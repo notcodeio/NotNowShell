@@ -1382,3 +1382,10 @@ just now	gerade eben
 %d min ago	vor %d Min.
 %d h ago	vor %d Std.
 %d d ago	vor %d T.
+Player	Player
+Mic	Mikro
+Devs	Ger.
+Device charge	Ladestand der Geräte
+Wireless devices: nothing to charge	Drahtlose Geräte: nichts zu laden
+. Middle click turns it off	. Mittlere Maustaste schaltet es aus
+Player: nothing is playing	Player: nichts wird wiedergegeben

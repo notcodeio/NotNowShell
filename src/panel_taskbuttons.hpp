@@ -329,6 +329,9 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         m.widget[k] = MulDiv(two ? 60 : 30, p->dpi, 96);
     }
     m.widget[(int)panel::Block::WAgents - panel::FirstWidget] = MulDiv(30 * agentIslandCells(), p->dpi, 96);
+    // The player, the microphone and the file shelf are one cell, the charge of the devices two (icon, then the percentage), as in the tray row.
+    m.widget[(int)panel::Block::WMedia - panel::FirstWidget] = m.widget[(int)panel::Block::WMic - panel::FirstWidget] = m.widget[(int)panel::Block::WShelf - panel::FirstWidget] = MulDiv(30, p->dpi, 96);
+    m.widget[(int)panel::Block::WDevices - panel::FirstWidget] = MulDiv(60, p->dpi, 96);
     m.order = order ? *order : blockOrder;
     m.desktop = std::find(m.order.begin(), m.order.end(), panel::Block::Desktop) != m.order.end();
     m.editing = editingOn(p); // the other bars show the draft as it will look

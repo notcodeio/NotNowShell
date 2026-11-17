@@ -18,6 +18,7 @@ struct Indicator {
     bool playing = false;  // media: a track is playing (the glyph is "pause"), else "play"
     int cpu = 0, memory = 0, gpu = 0; // system: load in percent (three mini bars)
     bool gpuKnown = false;
+    bool idle = false;     // a module that is on the bar as an island of its own while it has nothing to show (microphone on, nothing playing, no low device): drawn quiet
     // The speed readout is two lines: a column on a vertical panel (two cells high), but on a horizontal one it fits one cell (five characters at most), so the row keeps an even rhythm.
     int cells() const { return kind == Battery || kind == Sound || kind == Devices || (kind == Speed && vertical()) ? 2 : 1; }
     // "Looks the same": the system meters are three bars a few dozen pixels high, so a change of a percent or two is
@@ -29,7 +30,7 @@ struct Indicator {
                                            meterStep(gpu) == meterStep(o.gpu)
                                      : tip == o.tip && cpu == o.cpu && memory == o.memory && gpu == o.gpu;
         return kind == o.kind && agent == o.agent && text == o.text && text2 == o.text2 && meters && level == o.level && charging == o.charging && link == o.link &&
-               muted == o.muted && known == o.known && playing == o.playing && gpuKnown == o.gpuKnown;
+               muted == o.muted && known == o.known && playing == o.playing && gpuKnown == o.gpuKnown && idle == o.idle;
     }
 };
 static media::Service mediaService; // polls the system media sessions while the module is on (media.hpp)
@@ -90,23 +91,35 @@ static void loadIndicators() {
         unsigned mask = panel::parseMask(hidden);
         static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
             {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
-            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents}};
-        const bool agentsOn = GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0;
+            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
+            {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}};
+        // The modules that have a switch of their own: pulled out onto the bar they follow it (an island of a module that is off is not there).
+        auto switchedOn = [&](Indicator::Kind kind) {
+            switch (kind) {
+                case Indicator::Agents: return GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0;
+                case Indicator::Shelf: return GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0;
+                case Indicator::Mic: return GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0;
+                case Indicator::Devices: return GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0;
+                case Indicator::Media: return media::placement(host.config) == media::Placement::Icon;
+                default: return true;
+            }
+        };
         if (panelEnabled)
             for (auto b : panel::parseOrder(ini(host.config, L"appearance", L"panelOrder", L"")))
                 if (panel::isWidget(b) && !(mask & (1u << (int)b)))
                     for (auto& k : kinds)
-                        if (std::wstring(k.first) == panel::widgetOf(b) && (k.second != Indicator::Agents || agentsOn)) {
+                        if (std::wstring(k.first) == panel::widgetOf(b) && switchedOn(k.second)) {
                             detachedKinds.push_back(k.second);
                             if (std::find(wantedIndicators.begin(), wantedIndicators.end(), k.second) == wantedIndicators.end())
                                 wantedIndicators.push_back(k.second);
                         }
     }
-    if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
+    auto wanted = [&](Indicator::Kind kind) { return std::find(wantedIndicators.begin(), wantedIndicators.end(), kind) != wantedIndicators.end(); }; // already there when the island stands on the bar
+    if (GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0 && !wanted(Indicator::Devices)) wantedIndicators.push_back(Indicator::Devices); // shown only while a device is low
     // `[tray] micIcon=1` (the default): a crossed-out microphone while the microphone is muted (tray_mic.hpp), else nothing.
-    if (GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0) wantedIndicators.push_back(Indicator::Mic);
+    if (GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0 && !wanted(Indicator::Mic)) wantedIndicators.push_back(Indicator::Mic);
     // `[media] mode=icon` (the default): the player is a module of its own, shown while some player exists; its flyout is NotNowQuick --media.
-    if (media::placement(host.config) == media::Placement::Icon) wantedIndicators.push_back(Indicator::Media);
+    if (media::placement(host.config) == media::Placement::Icon && !wanted(Indicator::Media)) wantedIndicators.push_back(Indicator::Media);
     // `[tray] agents=1` (panel editor, Widgets tab; off by default): the AI agent status (tray_agents.hpp).
     if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0) {
         if (std::find(wantedIndicators.begin(), wantedIndicators.end(), Indicator::Agents) == wantedIndicators.end()) wantedIndicators.push_back(Indicator::Agents); // already there when the island stands on the bar
@@ -114,7 +127,7 @@ static void loadIndicators() {
     } else
         agentstatus::stop();
     // `[shelf] enabled=1` (off by default, 17.11.2026; panel editor, Widgets tab): NotNowShelf.exe runs and its icon always stands on the panel.
-    if (GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0) wantedIndicators.push_back(Indicator::Shelf);
+    if (GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0 && !wanted(Indicator::Shelf)) wantedIndicators.push_back(Indicator::Shelf);
 }
 // The file shelf (NotNowShelf.exe, src/shelf.cpp): its window says how many files lie on it in a window property.
 static HWND shelfWindow() { return FindWindowW(L"NotNow.Shelf", nullptr); }
@@ -273,6 +286,7 @@ static void publishPreview() {
 }
 static bool refreshIndicators() {
     std::vector<Indicator> now;
+    auto detached = [&](Indicator::Kind kind) { return std::find(detachedKinds.begin(), detachedKinds.end(), kind) != detachedKinds.end(); };
     for (auto kind : wantedIndicators) {
         Indicator i{kind};
         if (kind == Indicator::AgentPin) {
@@ -347,12 +361,31 @@ static bool refreshIndicators() {
             const battery::Device* lowest = nullptr; // the emptiest device that is not on a charger
             for (auto& d : deviceList)
                 if (battery::isLow(d) && (!lowest || d.percent < lowest->percent)) lowest = &d;
+            if (!lowest && detached(kind)) { // an island on the bar stays in its place: the device that is emptiest, quietly, or just the keyboard
+                const battery::Device* emptiest = nullptr;
+                for (auto& d : deviceList)
+                    if (!emptiest || d.percent < emptiest->percent) emptiest = &d;
+                i.idle = true;
+                i.level = emptiest ? emptiest->percent : -1;
+                i.text = emptiest ? emptiest->name : L"";
+                i.tip = emptiest ? emptiest->name + L" " + std::to_wstring(emptiest->percent) + L"%"
+                                 : std::wstring(tr::pick(L"Wireless devices: nothing to charge", L"Беспроводные устройства: заряжать нечего"));
+                now.push_back(i);
+                continue;
+            }
             if (!lowest) continue;
             i.level = lowest->percent;
             i.text = lowest->name;
             i.tip = lowest->name + L" " + std::to_wstring(lowest->percent) + L"%" + tr::pick(L", charge it", L", пора зарядить");
         } else if (kind == Indicator::Mic) {
-            if (!mic::trayIconShown(true, micShown.known, micShown.muted)) continue;
+            if (!mic::trayIconShown(true, micShown.known, micShown.muted)) {
+                if (!detached(kind)) continue;
+                i.idle = true; // an island on the bar: the microphone is on (or there is none), shown quietly
+                i.text = micShown.name;
+                i.tip = tr::pick(L"Microphone: ", L"Микрофон: ") + micShown.name + tr::pick(L". Middle click turns it off", L". Средняя кнопка мыши выключает");
+                now.push_back(i);
+                continue;
+            }
             i.muted = true;
             i.text = micShown.name;
             i.tip = tr::pick(L"Microphone off: ", L"Микрофон выключен: ") + micShown.name +
@@ -373,11 +406,17 @@ static bool refreshIndicators() {
             i.text = count > 0 ? std::to_wstring(count) : L"";
             i.tip = std::wstring(tr::pick(L"File shelf", L"Полка для файлов")) + (count > 0 ? L": " + shelf::countText((size_t)count, tr::russian()) : L"");
         } else if (kind == Indicator::Media) {
-            auto now = mediaService.snapshot();
+            auto session = mediaService.snapshot();
 
-            if (!now.present()) continue; // nothing is playing anywhere: the module is not shown
-            i.playing = now.playing();
-            i.tip = media::headline(now) + (now.app.empty() || now.title.empty() ? L"" : L"  ·  " + now.app);
+            if (!session.present()) { // nothing is playing anywhere: the module is not shown, an island on the bar stays in its place
+                if (!detached(kind)) continue;
+                i.idle = true;
+                i.tip = tr::pick(L"Player: nothing is playing", L"Плеер: ничего не играет");
+                now.push_back(i);
+                continue;
+            }
+            i.playing = session.playing();
+            i.tip = media::headline(session) + (session.app.empty() || session.title.empty() ? L"" : L"  ·  " + session.app);
         } else if (kind == Indicator::Sound) {
             readVolume();
             i.known = volumeKnown;

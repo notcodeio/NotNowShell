@@ -1383,3 +1383,10 @@ just now	az önce
 %d min ago	%d dk önce
 %d h ago	%d sa önce
 %d d ago	%d gün önce
+Player	Oynatıcı
+Mic	Mik.
+Devs	Cih.
+Device charge	Cihaz şarjı
+Wireless devices: nothing to charge	Kablosuz cihazlar: şarj edilecek bir şey yok
+. Middle click turns it off	. Orta tıklama kapatır
+Player: nothing is playing	Oynatıcı: hiçbir şey çalmıyor

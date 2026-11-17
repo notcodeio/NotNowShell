@@ -1382,3 +1382,10 @@ just now	たった今
 %d min ago	%d 分前
 %d h ago	%d 時間前
 %d d ago	%d 日前
+Player	プレーヤー
+Mic	マイク
+Devs	機器
+Device charge	デバイスの充電
+Wireless devices: nothing to charge	ワイヤレスデバイス: 充電の必要なし
+. Middle click turns it off	。中クリックでオフにします
+Player: nothing is playing	プレーヤー: 再生中のものはありません

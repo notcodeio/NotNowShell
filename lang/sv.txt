@@ -1382,3 +1382,10 @@ just now	just nu
 %d min ago	för %d min sedan
 %d h ago	för %d tim sedan
 %d d ago	för %d d sedan
+Player	Spelare
+Mic	Mikr.
+Devs	Enh.
+Device charge	Enheters laddning
+Wireless devices: nothing to charge	Trådlösa enheter: inget att ladda
+. Middle click turns it off	. Mittenklick stänger av den
+Player: nothing is playing	Spelare: inget spelas

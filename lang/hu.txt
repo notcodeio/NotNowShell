@@ -1383,3 +1383,10 @@ just now	épp most
 %d min ago	%d perce
 %d h ago	%d órája
 %d d ago	%d napja
+Player	Lejátszó
+Mic	Mikr.
+Devs	Eszk.
+Device charge	Eszközök töltöttsége
+Wireless devices: nothing to charge	Vezeték nélküli eszközök: nincs mit tölteni
+. Middle click turns it off	. A középső egérgomb kikapcsolja
+Player: nothing is playing	Lejátszó: nem szól semmi

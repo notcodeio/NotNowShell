@@ -1382,3 +1382,10 @@ just now	zojuist
 %d min ago	%d min geleden
 %d h ago	%d u geleden
 %d d ago	%d d geleden
+Player	Speler
+Mic	Mic
+Devs	Apparaat
+Device charge	Batterij van apparaten
+Wireless devices: nothing to charge	Draadloze apparaten: niets op te laden
+. Middle click turns it off	. Middelste klik schakelt uit
+Player: nothing is playing	Speler: er wordt niets afgespeeld

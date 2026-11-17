@@ -1382,3 +1382,10 @@ just now	vừa xong
 %d min ago	%d phút trước
 %d h ago	%d giờ trước
 %d d ago	%d ngày trước
+Player	Trình phát
+Mic	Mic
+Devs	Thiết bị
+Device charge	Pin thiết bị
+Wireless devices: nothing to charge	Thiết bị không dây: không cần sạc
+. Middle click turns it off	. Nhấp chuột giữa để tắt
+Player: nothing is playing	Trình phát: không có gì đang phát

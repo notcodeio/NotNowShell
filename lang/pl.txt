@@ -1383,3 +1383,10 @@ just now	przed chwilą
 %d min ago	%d min temu
 %d h ago	%d godz. temu
 %d d ago	%d dn. temu
+Player	Odtwarzacz
+Mic	Mikr.
+Devs	Urz.
+Device charge	Bateria urządzeń
+Wireless devices: nothing to charge	Urządzenia bezprzewodowe: nic do naładowania
+. Middle click turns it off	. Środkowy przycisk myszy wyłącza
+Player: nothing is playing	Odtwarzacz: nic nie jest odtwarzane

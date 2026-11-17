@@ -1382,3 +1382,10 @@ just now	剛剛
 %d min ago	%d 分鐘前
 %d h ago	%d 小時前
 %d d ago	%d 天前
+Player	播放器
+Mic	麥克風
+Devs	裝置
+Device charge	裝置電量
+Wireless devices: nothing to charge	無線裝置：無需充電
+. Middle click turns it off	。按滑鼠中鍵可關閉
+Player: nothing is playing	播放器：沒有正在播放的內容

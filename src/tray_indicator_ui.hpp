@@ -38,7 +38,7 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
         // Drawn with the same 1.6 dp stroke and the same 14 dp height as the speaker and the folder beside it (the font glyph
         // stood taller and thinner than its neighbours).
         ID2D1SolidColorBrush* note = nullptr;
-        dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, .75f + .25f * amount) : ink, &note);
+        dc->CreateSolidColorBrush(i.playing ? render::color(theme.accent, .75f + .25f * amount) : i.idle ? render::color(theme.fg, .55f + .3f * amount) : ink, &note);
         if (note && dcFactory) {
             float w = 1.6f * s, stem = cx + 2.5f * s;
             glyphs::line(dc, dcFactory, note, D2D1::Point2F(stem, cy + 4 * s), D2D1::Point2F(stem, cy - 7 * s), w);
@@ -50,12 +50,19 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     }
     if (i.kind == Indicator::Devices) { // a keyboard glyph and the percentage in the warning colour: some device needs charging
         RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
+        auto tone = i.idle ? render::color(theme.fg, .6f + .3f * amount) : render::color(theme.danger); // an island on the bar with nothing low: quiet
         render::text(dc, device.write, std::wstring(1, (wchar_t)0xE765), box, L"Segoe Fluent Icons", 16.f * s, DWRITE_FONT_WEIGHT_NORMAL,
-                     render::color(theme.danger), DWRITE_TEXT_ALIGNMENT_CENTER);
-        percent(i.level, render::color(theme.danger));
+                     tone, DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (i.level >= 0) percent(i.level, tone);
         return;
     }
     if (i.kind == Indicator::Mic) { // the microphone is muted: a crossed-out microphone in the danger colour (not the colour alone: the slash too)
+        if (i.idle) { // an island on the bar while the microphone is on: the same glyph in the ordinary ink, no slash
+            RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
+            render::text(dc, device.write, std::wstring(1, ui::icons::Microphone), box, L"Segoe Fluent Icons", 16.f * s, DWRITE_FONT_WEIGHT_NORMAL,
+                         render::color(theme.fg, .6f + .3f * amount), DWRITE_TEXT_ALIGNMENT_CENTER);
+            return;
+        }
         auto danger = render::color(theme.danger, .8f + .2f * amount);
         RECT box{(LONG)(cx - cell / 2.f), (LONG)(cy - cell / 2.f), (LONG)(cx + cell / 2.f), (LONG)(cy + cell / 2.f)};
         render::text(dc, device.write, std::wstring(1, ui::icons::Microphone), box, L"Segoe Fluent Icons", 16.f * s, DWRITE_FONT_WEIGHT_NORMAL,
