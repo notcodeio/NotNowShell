@@ -12,16 +12,22 @@ inline std::wstring env(const wchar_t* name) {
     wchar_t value[MAX_PATH]{};
     return GetEnvironmentVariableW(name, value, MAX_PATH) ? std::wstring(value) : std::wstring();
 }
-inline std::wstring home() { return env(L"USERPROFILE"); }
+// NOTNOW_AGENTS_HOME (tests and live checks): a fake user folder, so connecting never touches the real agents' settings; it
+// also ignores CLAUDE_CONFIG_DIR and CODEX_HOME.
+inline std::wstring testHome() { return env(L"NOTNOW_AGENTS_HOME"); }
+inline std::wstring home() {
+    auto fake = testHome();
+    return fake.empty() ? env(L"USERPROFILE") : fake;
+}
 // The folder that tells an agent is installed for this user.
 inline std::wstring agentHome(agents::Agent a) {
     switch (a) {
         case agents::Agent::Claude: {
-            auto dir = env(L"CLAUDE_CONFIG_DIR");
+            auto dir = testHome().empty() ? env(L"CLAUDE_CONFIG_DIR") : L"";
             return dir.empty() ? home() + L"\\.claude" : dir;
         }
         case agents::Agent::Codex: {
-            auto dir = env(L"CODEX_HOME");
+            auto dir = testHome().empty() ? env(L"CODEX_HOME") : L"";
             return dir.empty() ? home() + L"\\.codex" : dir;
         }
         default: return home() + L"\\.gemini\\antigravity";
@@ -63,6 +69,64 @@ inline std::string utf8(const std::wstring& w) {
     WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
     return s;
 }
+// %LOCALAPPDATA%\NotNow, or NOTNOW_AGENTS_DATA (tests and live checks: fake session records and markers).
+inline std::wstring dataFolder() {
+    auto fake = env(L"NOTNOW_AGENTS_DATA");
+    if (!fake.empty()) {
+        CreateDirectoryW(fake.c_str(), nullptr);
+        return fake;
+    }
+    auto base = env(L"LOCALAPPDATA");
+    if (base.empty()) return L"";
+    std::wstring dir = base + L"\\NotNow";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+inline std::wstring recordsFolder() {
+    auto dir = dataFolder();
+    if (dir.empty()) return L"";
+    dir += L"\\agents";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+// "Last signal" of an agent: an empty file `agents\seen\<agent id>` whose write time the hook program renews on every event (a
+// time and nothing else). Deleted when the agent is connected anew, so "connected, no signal yet" is honest.
+inline std::wstring seenFolder() {
+    auto dir = recordsFolder();
+    if (dir.empty()) return L"";
+    dir += L"\\seen";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir;
+}
+inline std::wstring seenFile(const std::string& agent) {
+    auto dir = seenFolder();
+    return dir.empty() || agent.empty() ? L"" : dir + L"\\" + wide(agents::fileNameOf(agent));
+}
+inline std::wstring probeFile(const std::string& agent) {
+    auto file = seenFile(agent);
+    return file.empty() ? L"" : file + L".probe";
+}
+inline void touch(const std::wstring& path) {
+    if (path.empty()) return;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now);
+    SetFileTime(f, nullptr, nullptr, &now);
+    CloseHandle(f);
+}
+inline void markSeen(const std::string& agent) { touch(seenFile(agent)); }
+inline void forgetSeen(const std::string& agent) {
+    auto file = seenFile(agent);
+    if (!file.empty()) DeleteFileW(file.c_str());
+}
+// The file time of the agent's last signal, 0 when none came since it was connected.
+inline unsigned long long lastSignal(const std::string& agent) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    auto file = seenFile(agent);
+    if (file.empty() || !GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &data)) return 0;
+    return ((unsigned long long)data.ftLastWriteTime.dwHighDateTime << 32) | data.ftLastWriteTime.dwLowDateTime;
+}
 inline bool connected(agents::Agent a) {
     agents::Json root;
     auto text = readBytes(hooksFile(a));
@@ -91,8 +155,10 @@ inline bool connect(agents::Agent a, bool on, const std::wstring& exe) {
     agents::Json root;
     if (!text.empty() && !agents::parse(text, root)) return false;
     auto& spec = agents::specOf(a);
+    bool was = !text.empty() && agents::installed(root, spec);
     if (on) {
         if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES || !agents::install(root, utf8(exe), spec)) return false;
+        if (!was) forgetSeen(spec.id); // a fresh connection waits for its own first signal
     } else {
         if (text.empty()) return true;
         agents::uninstall(root, spec);
@@ -113,19 +179,57 @@ inline bool connect(agents::Agent a, bool on, const std::wstring& exe) {
     }
     return connected(a) == on;
 }
-inline std::wstring recordsFolder() {
-    auto base = env(L"LOCALAPPDATA");
-    if (base.empty()) return L"";
-    std::wstring dir = base + L"\\NotNow";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    dir += L"\\agents";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir;
-}
 inline unsigned long long fileTimeNow() {
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
     return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
+}
+// Runs our command exactly as the agent's settings file has it, with a test event on its standard input, and waits up to
+// `waitMs` for the probe the hook program answers with. True when NotNow's side works (the program exists and writes); whether
+// the agent itself runs the hooks shows later as its "last signal". Blocking: the card calls it on a thread of its own.
+inline bool testHook(agents::Agent a, DWORD waitMs = 3000) {
+    agents::Json root;
+    auto text = readBytes(hooksFile(a));
+    if (text.empty() || !agents::parse(text, root)) return false;
+    auto& spec = agents::specOf(a);
+    auto command = agents::ourCommand(root, spec);
+    auto probe = probeFile(spec.id);
+    if (command.empty() || probe.empty()) return false;
+    DeleteFileW(probe.c_str());
+    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+    HANDLE readEnd = nullptr, writeEnd = nullptr;
+    if (!CreatePipe(&readEnd, &writeEnd, &inherit, 0)) return false;
+    SetHandleInformation(writeEnd, HANDLE_FLAG_INHERIT, 0);
+    HANDLE none = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = readEnd;
+    si.hStdOutput = none;
+    si.hStdError = none;
+    PROCESS_INFORMATION pi{};
+    auto line = wide(command);
+    bool started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    CloseHandle(readEnd);
+    if (none != INVALID_HANDLE_VALUE) CloseHandle(none);
+    if (!started) {
+        CloseHandle(writeEnd);
+        return false;
+    }
+    auto event = agents::testEvent();
+    DWORD put = 0;
+    WriteFile(writeEnd, event.data(), (DWORD)event.size(), &put, nullptr);
+    CloseHandle(writeEnd);
+    WaitForSingleObject(pi.hProcess, waitMs);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    bool answered = false;
+    for (int k = 0; k < 10 && !answered; ++k) { // the program has exited (or is late): its probe may land a moment later
+        answered = GetFileAttributesW(probe.c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (!answered) Sleep(50);
+    }
+    DeleteFileW(probe.c_str());
+    return answered;
 }
 inline unsigned long long processStart(HANDLE process) {
     FILETIME created{}, exited{}, kernel{}, user{};
@@ -209,11 +313,8 @@ inline void dismiss(const agents::Record& row) {
 }
 // Custom user-defined agents stored in %LOCALAPPDATA%\NotNow\custom_agents.tsv
 inline std::wstring customAgentsFile() {
-    auto base = env(L"LOCALAPPDATA");
-    if (base.empty()) return L"";
-    std::wstring dir = base + L"\\NotNow";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir + L"\\custom_agents.tsv";
+    auto dir = dataFolder();
+    return dir.empty() ? L"" : dir + L"\\custom_agents.tsv";
 }
 inline std::vector<agents::CustomAgent> readCustomAgents() {
     auto file = customAgentsFile();

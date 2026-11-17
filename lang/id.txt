@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	Letakkan berkas di sini, lalu
 into any program	seret ke program mana pun
 Settings and help	Pengaturan dan bantuan
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Rak berkas: ikon di panel dengan penghitung. Letakkan berkas di atasnya, lalu seret ke program mana pun. Nonaktif secara bawaan: aktifkan di editor (Widget, Alat).
+ waiting for you	 menunggu Anda
+ working	 bekerja
+waiting for your answer	menunggu jawaban Anda
+needs permission: 	minta izin: 
+thinking	berpikir
+no news for a while	lama tidak ada kabar
+waiting for a task	menunggu tugas
+Go to	Buka
+%d more	%d lagi
+Nobody is working right now	Tidak ada yang bekerja sekarang
+ or 	 atau 
+Connect an agent on the Connections page.	Hubungkan agen di halaman Koneksi.
+Start a task in %s: it shows up here.	Mulai tugas di %s: tugas akan muncul di sini.
+Connections ›	Koneksi ›
+Connected. Open a new session: it shows up here	Terhubung. Buka sesi baru: sesi akan muncul di sini
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Terhubung. Codex akan bertanya soal hook: ketik /hooks lalu pilih Trust
+Working · last signal %s	Aktif · sinyal terakhir %s
+Could not change the settings file: it is busy or damaged	Tidak dapat mengubah file pengaturan: sedang dipakai atau rusak
+NotNow added %d commands to the file	NotNow menambahkan %d perintah ke file
+NotNow adds %d commands to the file	NotNow akan menambahkan %d perintah ke file
+A copy from before the change: %s	Salinan sebelum perubahan: %s
+Other settings stay as they are. A copy of the file is kept: %s	Pengaturan lain tidak berubah. Salinan file disimpan: %s
+Test connection	Uji koneksi
+What changed	Apa yang berubah
+Checking…	Memeriksa…
+NotNow receives signals. Now start a session in the agent	NotNow menerima sinyal. Sekarang mulai sesi di agen
+NotNow's helper did not answer. Turn the switch off and on	Program bantu NotNow tidak menjawab. Matikan lalu nyalakan sakelar
+Open folder	Buka folder
+Own icon on the panel	Ikon sendiri di panel
+Connections	Koneksi
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow mengetahui apa yang dikerjakan agen melalui hook-nya: perintah singkat yang dijalankan agen sendiri. Teks permintaan dan perintah tidak pernah disimpan atau ditampilkan.
+Found on this PC	Ditemukan di PC ini
+Not found on this PC: %s	Tidak ditemukan di PC ini: %s
+Your own script or program	Skrip atau program sendiri
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Untuk skrip sendiri: tambahkan nama, lalu skrip melaporkan statusnya dengan perintah di bawah. Hanya status yang dicatat.
+Copied	Disalin
+Disconnect all	Putuskan semua
+Do this before you uninstall NotNow	Lakukan ini sebelum menghapus NotNow
+just now	baru saja
+%d min ago	%d mnt lalu
+%d h ago	%d jam lalu
+%d d ago	%d hr lalu

@@ -1,6 +1,7 @@
 #pragma once
 // Unit checks for agents_model.hpp (the Claude Code hooks in its settings, session records) and shelf_model.hpp (the file shelf).
 #include "../src/agents_model.hpp"
+#include "../src/agents_install.hpp"
 #include "../src/shelf_model.hpp"
 template <class Check> void runAgentsShelfTests(Check check) {
     using namespace agents;
@@ -167,6 +168,33 @@ template <class Check> void runAgentsShelfTests(Check check) {
     auto parsed = parseCustomAgents(formatted);
     check(parsed.size() == 2 && parsed[0].id == "aider" && parsed[1].name == "My Bot", "custom agents parse back");
     check(parseCustomAgents("single\n").size() == 1 && parseCustomAgents("single\n")[0].name == "single", "single-token lines use id as name");
+    // AI agents window (17.11.2026): our command for "Test connection", the test session, "last signal N min ago", the order
+    {
+        Json mine = Json::object();
+        install(mine, "C:\\Program Files\\NotNow Shell\\NotNowAgent.exe", specOf(Agent::Codex));
+        check(ourCommand(mine, specOf(Agent::Codex)) == "\"C:/Program Files/NotNow Shell/NotNowAgent.exe\" --hook idle --agent codex",
+              "Test connection runs our command exactly as the agent's file has it");
+        Json anti = Json::object();
+        install(anti, "C:\\n\\NotNowAgent.exe", specOf(Agent::Antigravity));
+        check(ourCommand(anti, specOf(Agent::Antigravity)).find("--agent antigravity") != std::string::npos, "our command is found in the Antigravity layout too");
+        Json other;
+        parse(user, other);
+        check(ourCommand(other, specOf(Agent::Claude)).empty(), "someone else's hook is never taken for ours");
+        Json event;
+        check(parse(testEvent(), event) && isTestSession(eventInfo(event, specOf(Agent::Claude)).session) && !isTestSession("abc"),
+              "the test event carries the test session, which never becomes a record");
+        unsigned long long minute = 600000000ull, t0 = 1000 * minute;
+        check(agoText(t0, t0 + 30 * 10000000ull, true) == L"только что" && agoText(t0, t0 + 2 * minute, true) == L"2 мин назад" &&
+                  agoText(t0, t0 + 125 * minute, true) == L"2 ч назад" && agoText(t0, t0 + 3 * 1440 * minute, true) == L"3 дн. назад" &&
+                  agoText(t0, t0 + 2 * minute, false) == L"2 min ago" && agoText(t0, t0, false) == L"just now",
+              "the last signal reads as minutes, hours or days ago");
+        std::vector<Record> order(3);
+        order[0].state = State::Idle, order[0].time = 9;
+        order[1].state = State::Idle, order[1].quiet = true, order[1].time = 1;
+        order[2].state = State::Done, order[2].time = 2;
+        sortForCard(order);
+        check(order[0].state == State::Done && order[1].quiet && !order[2].quiet, "the card order: done, then long silent, then waiting for a task");
+    }
     // the shelf
     std::vector<std::wstring> items;
     check(shelf::add(items, {L"C:\\a.txt", L"C:\\B.png"}) == 2 && shelf::add(items, {L"c:\\A.TXT", L"", L"C:\\c"}) == 1 && items.size() == 3,
@@ -187,4 +215,42 @@ template <class Check> void runAgentsShelfTests(Check check) {
     auto card = shelf::card(RECT{0, 40, 1000, 500}, false, 30, 300, 200, 12);
     check(card.right == 988 && card.top == 52 && card.bottom == 252, "the card stays inside the work area beside the edge");
     check(shelf::dragging({10, 10}, {14, 10}, 4) == false && shelf::dragging({10, 10}, {10, 15}, 4), "a drag starts past the threshold");
+    // Connecting in a fake user folder (NOTNOW_AGENTS_HOME / NOTNOW_AGENTS_DATA): the real agents' settings are never touched;
+    // a fresh connection forgets the old "last signal"; disconnecting keeps the other settings and the copy.
+    {
+        wchar_t temp[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, temp);
+        std::wstring root = std::wstring(temp) + L"nn-agents-unit-" + std::to_wstring(GetCurrentProcessId());
+        std::wstring home = root + L"\\home", data = root + L"\\data";
+        CreateDirectoryW(root.c_str(), nullptr);
+        CreateDirectoryW(home.c_str(), nullptr);
+        CreateDirectoryW((home + L"\\.claude").c_str(), nullptr);
+        SetEnvironmentVariableW(L"NOTNOW_AGENTS_HOME", home.c_str());
+        SetEnvironmentVariableW(L"NOTNOW_AGENTS_DATA", data.c_str());
+        auto settings = home + L"\\.claude\\settings.json";
+        HANDLE f = CreateFileW(settings.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        const char* mineText = "{\"model\": \"opus\"}";
+        DWORD put = 0;
+        WriteFile(f, mineText, (DWORD)strlen(mineText), &put, nullptr);
+        CloseHandle(f);
+        std::wstring self = root + L"\\NotNowAgent.exe"; // an empty file stands in for the hook program (ours are found by its name)
+        CloseHandle(CreateFileW(self.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
+        check(agentfiles::hooksFile(Agent::Claude) == settings && agentfiles::present(Agent::Claude) && !agentfiles::present(Agent::Codex),
+              "the fake user folder replaces the real one");
+        agentfiles::markSeen("claude");
+        check(agentfiles::lastSignal("claude") != 0, "a hook event leaves the agent's last signal");
+        check(agentfiles::connect(Agent::Claude, true, self) && agentfiles::connected(Agent::Claude) && agentfiles::lastSignal("claude") == 0,
+              "a fresh connection waits for its own first signal");
+        agentfiles::markSeen("claude");
+        check(agentfiles::connect(Agent::Claude, true, self) && agentfiles::lastSignal("claude") != 0, "connecting again keeps the signal");
+        check(agentfiles::connect(Agent::Claude, false, self) && !agentfiles::connected(Agent::Claude) &&
+                  agentfiles::readBytes(settings).find("\"model\": \"opus\"") != std::string::npos &&
+                  GetFileAttributesW((settings + L".notnow-backup").c_str()) != INVALID_FILE_ATTRIBUTES,
+              "disconnecting keeps the other settings and the copy");
+        check(agentfiles::recordsFolder() == data + L"\\agents", "session records follow the fake data folder");
+        SetEnvironmentVariableW(L"NOTNOW_AGENTS_HOME", nullptr);
+        SetEnvironmentVariableW(L"NOTNOW_AGENTS_DATA", nullptr);
+        for (auto file : {settings, settings + L".notnow-backup", data + L"\\agents\\seen\\claude", self}) DeleteFileW(file.c_str());
+        for (auto dir : {data + L"\\agents\\seen", data + L"\\agents", data, home + L"\\.claude", home, root}) RemoveDirectoryW(dir.c_str());
+    }
 }

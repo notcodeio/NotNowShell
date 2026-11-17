@@ -23,8 +23,7 @@ static void stop() {
 static void readConnected() {
     connected = false;
     for (auto& s : agents::agentSpecs())
-        if (agentfiles::present(s.agent) && agentfiles::connected(s.agent)) connected = true;
-    if (!agentfiles::readCustomAgents().empty()) connected = true;
+        if (agentfiles::present(s.agent) && agentfiles::connected(s.agent)) connected = true; // built-in agents only: an agent of your own has no hooks
     connectedAt = GetTickCount64();
 }
 // Called by every indicator refresh while the icon is on: true when the records were read again.
@@ -58,7 +57,7 @@ static std::wstring stateText(agents::State s) {
         case agents::State::Working: return tr::pick(L"working", L"работает");
         case agents::State::Waiting: return tr::pick(L"waiting for you", L"ждёт ответа");
         case agents::State::Done: return tr::pick(L"done", L"готово");
-        default: return tr::pick(L"ready", L"готов");
+        default: return tr::pick(L"waiting for a task", L"ждёт задачу");
     }
 }
 // The tooltip: one line per session, or how to connect.

@@ -1,12 +1,14 @@
 // NotNowAgent.exe: the hook program of the AI agent status (agents_model.hpp explains the scheme).
 //   --hook <state>   Claude Code runs this on its events with the event as JSON on standard input. It writes the session's
 //                    record into %LOCALAPPDATA%\NotNow\agents (or removes it on "end") and exits at once. It never fails
-//                    the agent: whatever happens, the exit code is 0 and nothing is printed.
+//                    the agent: whatever happens, the exit code is 0 and nothing is printed. Every event also renews the
+//                    agent's "last signal" (agents\seen\<agent>: a file time only); the card's test event (session
+//                    `notnow-test`) only leaves a probe file next to it.
 //   report           Direct report from CLI/scripts: `report --status <working|waiting|done|end> [--agent <id>] [--pid <n>]`
 //   add / remove     `add --agent <id> [--name <name>]`, `remove --agent <id>`; `list` prints the custom agents; `--help` the usage
 // Only the state and the name of the tool are recorded: never the text of a prompt, a command or a file name (agents_model.hpp).
 // In a console the output and the error messages go to that console (the program is a GUI program: a hook has no console).
-// The panel (tray_agents.hpp) installs and removes the hooks itself; this program only writes records.
+// The card (agents_card.cpp) installs and removes the hooks itself; this program only writes records.
 #include <windows.h>
 #include <shellapi.h>
 #include "agents_install.hpp"
@@ -169,14 +171,15 @@ static int hook(const std::string& stateName, const agents::AgentSpec& spec) {
     agents::Json event;
     if (!agents::parse(input, event) || event.type != agents::Json::Object) return 0;
     auto info = agents::eventInfo(event, spec);
+    if (agents::isTestSession(info.session)) { // "Test connection" of the card: answer with a probe, no record, no signal
+        agentfiles::touch(agentfiles::probeFile(spec.id));
+        return 0;
+    }
     auto session = agents::fileNameOf(info.session);
     if (session.empty()) return 0;
-    wchar_t base[MAX_PATH]{};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH)) return 0;
-    std::wstring dir = std::wstring(base) + L"\\NotNow";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    dir += L"\\agents";
-    CreateDirectoryW(dir.c_str(), nullptr);
+    auto dir = agentfiles::recordsFolder();
+    if (dir.empty()) return 0;
+    agentfiles::markSeen(spec.id); // the agent's "last signal": a file time, nothing else
     auto file = dir + L"\\" + wide(session) + L".txt";
     if (stateName == "end") {
         DeleteFileW(file.c_str());

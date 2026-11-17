@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <cwchar>
 #include <string>
 #include <utility>
 #include <vector>
@@ -421,6 +422,28 @@ inline bool installed(const Json& root, const AgentSpec& spec) {
     return true;
 }
 inline bool installed(const Json& root) { return installed(root, specOf(Agent::Claude)); }
+// Our command as the agent's file has it (the first one found), or "": "Test connection" runs exactly this, so it checks the real
+// program path written into the agent's settings.
+inline std::string ourCommand(const Json& root, const AgentSpec& spec) {
+    auto hooks = root.find(spec.named ? NamedEntry : "hooks");
+    if (!hooks || hooks->type != Json::Object) return "";
+    for (auto& e : spec.events) {
+        auto list = hooks->find(e.event);
+        if (!list || list->type != Json::Array) continue;
+        for (auto& g : list->items) {
+            if (mentionsUs(text(g, "command"))) return text(g, "command");
+            if (auto inner = g.find("hooks"); inner && inner->type == Json::Array)
+                for (auto& h : inner->items)
+                    if (mentionsUs(text(h, "command"))) return text(h, "command");
+        }
+    }
+    return "";
+}
+// The session id of "Test connection": the hook program answers it with a probe file next to the "last signal" markers and never
+// makes a session record of it (so it neither shows in the list nor counts as a real signal).
+constexpr const char* TestSession = "notnow-test";
+inline bool isTestSession(const std::string& session) { return session == TestSession; }
+inline std::string testEvent() { return std::string("{\"session_id\":\"") + TestSession + "\",\"hook_event_name\":\"Stop\"}"; }
 // Takes our hooks out (other hooks stay); events and the "hooks" object left empty by that go too.
 inline void uninstall(Json& root, const AgentSpec& spec) {
     auto drop = [&](const char* key) {
@@ -718,11 +741,11 @@ inline const Record* onlyWaiting(const std::vector<Record>& records, const std::
         }
     return found;
 }
-// The card order: waiting first, then working, finished, ready; newest first inside each.
+// The card order: waiting first, then working, finished, long silent, waiting for a task; newest first inside each.
 inline void sortForCard(std::vector<Record>& records) {
-    auto rank = [](State s) { return s == State::Waiting ? 0 : s == State::Working ? 1 : s == State::Done ? 2 : 3; };
+    auto rank = [](const Record& r) { return r.state == State::Waiting ? 0 : r.state == State::Working ? 1 : r.state == State::Done ? 2 : r.quiet ? 3 : 4; };
     std::stable_sort(records.begin(), records.end(), [&](const Record& a, const Record& b) {
-        return rank(a.state) != rank(b.state) ? rank(a.state) < rank(b.state) : a.time > b.time;
+        return rank(a) != rank(b) ? rank(a) < rank(b) : a.time > b.time;
     });
 }
 // "4 min", "1 h 5 min" / "4 мин", "1 ч 5 мин" between two file times.
@@ -731,6 +754,16 @@ inline std::wstring durationText(unsigned long long from, unsigned long long now
     if (minutes < 1) return russian ? L"сейчас" : tr::translate(L"now");
     if (minutes < 60) return std::to_wstring(minutes) + (russian ? L" мин" : tr::translate(L" min"));
     return std::to_wstring(minutes / 60) + (russian ? L" ч " : tr::translate(L" h ")) + std::to_wstring(minutes % 60) + (russian ? L" мин" : tr::translate(L" min"));
+}
+// How long ago a file time was, for "last signal 2 min ago": "just now", "N min ago", "N h ago", "N d ago" (and Russian).
+inline std::wstring agoText(unsigned long long from, unsigned long long now, bool russian) {
+    unsigned long long minutes = now > from ? (now - from) / 600000000ull : 0;
+    wchar_t out[64];
+    if (minutes < 1) return russian ? L"только что" : tr::translate(L"just now");
+    if (minutes < 60) swprintf(out, 64, russian ? L"%d мин назад" : tr::translate(L"%d min ago"), (int)minutes);
+    else if (minutes < 24 * 60) swprintf(out, 64, russian ? L"%d ч назад" : tr::translate(L"%d h ago"), (int)(minutes / 60));
+    else swprintf(out, 64, russian ? L"%d дн. назад" : tr::translate(L"%d d ago"), (int)(minutes / (24 * 60)));
+    return out;
 }
 // A record not touched for this long is a session that ended without saying so (a closed terminal): 12 hours in file time.
 constexpr unsigned long long StaleAfter = 12ull * 3600 * 10000000;

@@ -1341,3 +1341,45 @@ Drop files here, then drag them out	Перетягніть сюди файли �
 into any program	можна витягнути в будь-яку програму
 Settings and help	Налаштування та довідка
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Полиця для файлів: значок на панелі з лічильником. Киньте на нього файли, потім витягніть у будь-яку програму. За замовчуванням вимкнена: вмикається в редакторі (Віджети, Інструменти).
+ waiting for you	 чекає на вас
+ working	 працює
+waiting for your answer	чекає на вашу відповідь
+needs permission: 	чекає дозволу: 
+thinking	думає
+no news for a while	давно немає новин
+waiting for a task	чекає на завдання
+Go to	Перейти
+%d more	Ще %d
+Nobody is working right now	Зараз ніхто не працює
+ or 	 або 
+Connect an agent on the Connections page.	Підключіть агента на сторінці «Підключення».
+Start a task in %s: it shows up here.	Почніть завдання в %s — воно з'явиться тут.
+Connections ›	Підключення ›
+Connected. Open a new session: it shows up here	Підключено. Відкрийте нову сесію — вона з'явиться тут
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Підключено. Codex запитає про хуки — введіть /hooks і виберіть «Trust»
+Working · last signal %s	Працює · останній сигнал %s
+Could not change the settings file: it is busy or damaged	Не вдалося змінити файл налаштувань: він зайнятий або пошкоджений
+NotNow added %d commands to the file	NotNow додав %d команд у файл
+NotNow adds %d commands to the file	NotNow додасть %d команд у файл
+A copy from before the change: %s	Копія файлу до зміни: %s
+Other settings stay as they are. A copy of the file is kept: %s	Інші налаштування не змінюються. Копію файлу буде збережено: %s
+Test connection	Перевірити зв'язок
+What changed	Що змінено
+Checking…	Перевіряю…
+NotNow receives signals. Now start a session in the agent	NotNow отримує сигнали. Залишилося почати сесію в агенті
+NotNow's helper did not answer. Turn the switch off and on	Програма NotNow не відповідає. Вимкніть і ввімкніть перемикач
+Open folder	Відкрити папку
+Own icon on the panel	Окремий значок на панелі
+Connections	Підключення
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow дізнається, чим зайнятий агент, через його хуки — короткі команди, які агент запускає сам. Тексти запитів і команд не зберігаються й не показуються.
+Found on this PC	Знайдено на цьому ПК
+Not found on this PC: %s	Не знайдено на цьому ПК: %s
+Your own script or program	Свій скрипт або програма
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Для власних скриптів: додайте назву — скрипт повідомлятиме свій стан командою нижче. Записується лише стан.
+Copied	Скопійовано
+Disconnect all	Відключити всіх
+Do this before you uninstall NotNow	Зробіть це перед видаленням NotNow
+just now	щойно
+%d min ago	%d хв тому
+%d h ago	%d год тому
+%d d ago	%d дн. тому

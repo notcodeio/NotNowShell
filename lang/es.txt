@@ -1340,3 +1340,45 @@ Drop files here, then drag them out	Suelta aquí los archivos y luego
 into any program	arrástralos a cualquier programa
 Settings and help	Ajustes y ayuda
 File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Estante de archivos: un icono en el panel con contador. Suelta archivos sobre él y arrástralos después a cualquier programa. Desactivado por defecto: actívalo en el editor (Widgets, Herramientas).
+ waiting for you	 te espera
+ working	 trabajando
+waiting for your answer	espera tu respuesta
+needs permission: 	pide permiso: 
+thinking	pensando
+no news for a while	sin noticias desde hace rato
+waiting for a task	espera una tarea
+Go to	Ir
+%d more	%d más
+Nobody is working right now	Nadie está trabajando ahora
+ or 	 o 
+Connect an agent on the Connections page.	Conecta un agente en la página Conexiones.
+Start a task in %s: it shows up here.	Inicia una tarea en %s: aparecerá aquí.
+Connections ›	Conexiones ›
+Connected. Open a new session: it shows up here	Conectado. Abre una sesión nueva: aparecerá aquí
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectado. Codex preguntará por los hooks: escribe /hooks y elige Trust
+Working · last signal %s	Activo · última señal %s
+Could not change the settings file: it is busy or damaged	No se pudo cambiar el archivo de configuración: está en uso o dañado
+NotNow added %d commands to the file	NotNow añadió %d comandos al archivo
+NotNow adds %d commands to the file	NotNow añade %d comandos al archivo
+A copy from before the change: %s	Copia de antes del cambio: %s
+Other settings stay as they are. A copy of the file is kept: %s	El resto de la configuración no cambia. Se guarda una copia del archivo: %s
+Test connection	Probar conexión
+What changed	Qué ha cambiado
+Checking…	Comprobando…
+NotNow receives signals. Now start a session in the agent	NotNow recibe señales. Ahora inicia una sesión en el agente
+NotNow's helper did not answer. Turn the switch off and on	El programa de NotNow no responde. Apaga y enciende el interruptor
+Open folder	Abrir carpeta
+Own icon on the panel	Icono propio en el panel
+Connections	Conexiones
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow sabe qué hace un agente gracias a sus hooks: comandos cortos que el propio agente ejecuta. El texto de las peticiones y los comandos nunca se guarda ni se muestra.
+Found on this PC	Encontrados en este equipo
+Not found on this PC: %s	No encontrados en este equipo: %s
+Your own script or program	Tu propio script o programa
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Para tus propios scripts: añade un nombre y el script informará de su estado con el comando de abajo. Solo se registra el estado.
+Copied	Copiado
+Disconnect all	Desconectar todos
+Do this before you uninstall NotNow	Hazlo antes de desinstalar NotNow
+just now	ahora mismo
+%d min ago	hace %d min
+%d h ago	hace %d h
+%d d ago	hace %d d
