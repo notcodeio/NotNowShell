@@ -6,6 +6,8 @@
 #include "vsync.hpp"
 #include "crash_handler.hpp"
 #include "shelf_model.hpp"
+#include "panel_layout.hpp"
+#include "panel_autohide.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -62,18 +64,31 @@ static void dropMissing() {
     publishCount();
 }
 // ---- Placement --------------------------------------------------------------------------------------------------------
-static RECT placeAt(POINT at, bool anchored) {
+// The part of the monitor the card may stand in: the monitor without the panel's band (its thickness and side come from the
+// config). The work area is not used: it can lag behind the bar, and then the card stood under the bar.
+static RECT freeArea(HMONITOR monitor) {
     MONITORINFO mi{sizeof(mi)};
-    GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST), &mi);
-    int w = px(CardW), h = cardHeight();
-    if (!anchored) return shelf::card(mi.rcWork, leftEdge, at.y, w, h, px(12));
-    // from the panel icon: under (or above, beside) it, as the other flyouts
-    auto edge = ini(configPath.c_str(), L"appearance", L"panelPosition", L"top");
-    int x = std::clamp((int)at.x - w / 2, (int)mi.rcWork.left + px(12), (int)mi.rcWork.right - w - px(12));
-    int y = !_wcsicmp(edge.c_str(), L"bottom") ? (int)mi.rcWork.bottom - h - px(8) : (int)mi.rcWork.top + px(8);
-    int sideY = std::clamp((int)at.y - h / 2, (int)mi.rcWork.top + px(8), std::max((int)mi.rcWork.top + px(8), (int)mi.rcWork.bottom - h - px(8)));
-    if (!_wcsicmp(edge.c_str(), L"left")) x = mi.rcWork.left + px(8), y = sideY;
-    if (!_wcsicmp(edge.c_str(), L"right")) x = mi.rcWork.right - w - px(8), y = sideY;
+    GetMonitorInfoW(monitor, &mi);
+    auto cfg = configPath.c_str();
+    if (autohide::parse(ini(cfg, L"appearance", L"panelAutoHide", L"off")) == autohide::Mode::Always) return mi.rcMonitor; // no band kept
+    int bar = std::clamp((int)GetPrivateProfileIntW(L"appearance", L"panelHeight", 42, cfg), 28, 90);
+    int margin = std::clamp((int)GetPrivateProfileIntW(L"appearance", L"panelMargin", 8, cfg), 0, 24);
+    auto edge = panel::parseEdge(ini(cfg, L"appearance", L"panelPosition", L"top"));
+    return panel::without(mi.rcMonitor, MulDiv(bar + 2 * margin, dpi, 96), edge);
+}
+static POINT anchorAt{};     // where the card was opened from (the panel icon), kept so it can stay next to it when it changes size
+static bool anchorOn = false; // opened from the panel icon (not by a drag at the edge)
+static RECT placeAt(POINT at, bool anchored) {
+    RECT area = freeArea(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST));
+    int w = px(CardW), h = cardHeight(), margin = px(12), gap = px(8);
+    if (!anchored) return shelf::card(area, leftEdge, at.y, w, h, margin);
+    // from the panel icon: just beside the panel's band, on its side (top, bottom, left or right)
+    auto edge = panel::parseEdge(ini(configPath.c_str(), L"appearance", L"panelPosition", L"top"));
+    int x = std::clamp((int)at.x - w / 2, (int)area.left + margin, std::max((int)area.left + margin, (int)area.right - w - margin));
+    int y = edge == panel::Edge::Bottom ? (int)area.bottom - h - gap : (int)area.top + gap;
+    int sideY = std::clamp((int)at.y - h / 2, (int)area.top + gap, std::max((int)area.top + gap, (int)area.bottom - h - gap));
+    if (edge == panel::Edge::Left) x = (int)area.left + gap, y = sideY;
+    if (edge == panel::Edge::Right) x = (int)area.right - w - gap, y = sideY;
     return {x, y, x + w, y + h};
 }
 static RECT restRect{};
@@ -91,6 +106,8 @@ static void open(POINT at, bool anchored, bool focus = true) {
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     dropMissing();
     restRect = placeAt(at, anchored);
+    anchorAt = at;
+    anchorOn = anchored;
     if (!shown || closing) {
         openedAt = ui::reducedMotion() ? nowMs() - 1000 : nowMs();
         closing = false;
@@ -120,12 +137,15 @@ static void relayout() {
     hot.resize(items.size(), 0.f);
     publishCount();
     if (shown) {
-        RECT r = restRect;
-        r.bottom = r.top + cardHeight();
-        MONITORINFO mi{sizeof(mi)};
-        GetMonitorInfoW(MonitorFromRect(&restRect, MONITOR_DEFAULTTONEAREST), &mi);
-        if (r.bottom > mi.rcWork.bottom - px(8)) OffsetRect(&r, 0, mi.rcWork.bottom - px(8) - r.bottom);
-        restRect = r;
+        if (anchorOn) {
+            restRect = placeAt(anchorAt, true); // the height changed: from the bottom panel it grows upwards, not into the bar
+        } else {
+            RECT r = restRect;
+            r.bottom = r.top + cardHeight();
+            RECT area = freeArea(MonitorFromRect(&restRect, MONITOR_DEFAULTTONEAREST));
+            if (r.bottom > area.bottom - px(8)) OffsetRect(&r, 0, area.bottom - px(8) - r.bottom);
+            restRect = r;
+        }
         applyFrame();
     }
     InvalidateRect(card, nullptr, FALSE);
