@@ -638,8 +638,9 @@ int main() {
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
             using panel::Block;
             int zones[panel::BlockCount]{};
-            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == L"llccrrrrrrrrrrrr" &&
-                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) && !panel::parseZones(L"lllllllllllllllll", zones) &&
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == std::wstring(L"llcc") + std::wstring(panel::BlockCount - 4, L'r') &&
+                      !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) &&
+                      !panel::parseZones(std::wstring(panel::BlockCount + 1, L'l'), zones) &&
                       panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
                   "zones: the zone list parses and formats, a short list keeps the classic place of the rest");
             std::vector<std::vector<Block>> orders = {panel::defaultOrder(),
@@ -888,7 +889,7 @@ int main() {
         GetTempPathW(MAX_PATH, temp);
         auto file = std::wstring(temp) + L"notnow-modifier-test.ini";
         DeleteFileW(file.c_str());
-        check(modifierFor(file.c_str(), FALSE) == (MOD_CONTROL | MOD_ALT), "Mod defaults to Ctrl+Alt next to Explorer");
+        check(modifierFor(file.c_str(), FALSE) == MOD_WIN, "Mod defaults to Win next to Explorer (owner, 10.11.2026)");
         check(modifierFor(file.c_str(), TRUE) == MOD_WIN, "Mod is Win when NotNow Shell is the shell");
         WritePrivateProfileStringW(L"keys", L"modifier", L"win", file.c_str());
         check(modifierFor(file.c_str(), FALSE) == MOD_WIN, "[keys] modifier=win makes Mod the Win key next to Explorer");
