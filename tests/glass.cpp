@@ -73,11 +73,21 @@ int wmain(int argc, wchar_t** argv) {
                 }, (LPARAM)&backdrops);
                 return backdrops.size() >= 2;
             }, 15000), "glass+islands: multiple companion windows appear");
-            HWND panel = FindWindowW(L"NotNow.Panel", nullptr);
-            RECT p{};
-            GetWindowRect(panel, &p);
+            // One panel per monitor: each companion must lie inside the panel of its own monitor (FindWindowW gives just one of them).
+            std::vector<HWND> panels;
+            EnumDesktopWindows(desk, [](HWND w, LPARAM l) -> BOOL {
+                auto list = (std::vector<HWND>*)l;
+                wchar_t cls[64]{};
+                if (GetClassNameW(w, cls, 64) && !wcscmp(cls, L"NotNow.Panel") && IsWindowVisible(w)) list->push_back(w);
+                return TRUE;
+            }, (LPARAM)&panels);
             for (auto b : backdrops) {
-                RECT r{};
+                HWND panel = nullptr;
+                for (auto q : panels)
+                    if (MonitorFromWindow(q, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(b, MONITOR_DEFAULTTONEAREST)) panel = q;
+                check(panel != nullptr, "glass+islands: a panel on the companion's monitor");
+                RECT p{}, r{};
+                if (panel) GetWindowRect(panel, &p);
                 GetWindowRect(b, &r);
                 check(r.left >= p.left && r.top >= p.top && r.right <= p.right && r.bottom <= p.bottom,
                       "glass+islands: companion lies inside panel band");
