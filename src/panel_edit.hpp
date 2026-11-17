@@ -67,6 +67,7 @@ struct EditSnapshot {
     int lengthPercent=100, align=1, radius=8, edgeValue=0; // edgeValue: panel::Edge
     int options[ui::PanelEditorCard::OptionCount]{}; // the other settings of the card (opacity, margin, functions)
     bool zoned=false; int zone[panel::BlockCount]{}; // the zones of the parts (panelZones)
+    int pad[panel::BlockCount]{}; // their free places inside the zones (panelPads)
     std::wstring logoText=L"NOTNOW"; // the word beside the diamond (panelLogoText)
     int logoPos=0; // panelLogoPos
     std::vector<std::wstring> widgets; // the tray widgets that are on, in order
@@ -188,7 +189,7 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
-    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); s.logoText=logoText; s.logoPos=logoPos; s.widgets=widgetOrder; s.off=offDraft; s.tray=trayScreenDraft;
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); std::copy(std::begin(blockPad),std::end(blockPad),s.pad); s.logoText=logoText; s.logoPos=logoPos; s.widgets=widgetOrder; s.off=offDraft; s.tray=trayScreenDraft;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
 }
@@ -197,7 +198,7 @@ static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); logoText=s.logoText; logoPos=s.logoPos; logoTyping=false; widgetOrder=s.widgets; offDraft=s.off; trayScreenDraft=s.tray;
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); std::copy(std::begin(s.pad),std::end(s.pad),blockPad); logoText=s.logoText; logoPos=s.logoPos; logoTyping=false; widgetOrder=s.widgets; offDraft=s.off; trayScreenDraft=s.tray;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -334,6 +335,9 @@ static void setEditing(bool on, Panel* at = nullptr) {
 static bool zoneSame(const EditSnapshot& s) { // the zones of the draft equal those of `s`
     if(s.zoned!=zonedBar) return false;
     return !zonedBar || std::equal(std::begin(s.zone),std::end(s.zone),std::begin(blockZone));
+}
+static bool padSame(const EditSnapshot& s) { // the free places of the draft equal those of `s`
+    return std::equal(std::begin(s.pad),std::end(s.pad),std::begin(blockPad));
 }
 // The picture the logo shows: the draft while one is chosen, none after "default icon", else the saved file (if the INI says so).
 static std::wstring logoIconFile() {
@@ -484,6 +488,7 @@ static bool finishEditing() {
             (!lengthChanged || (tx.write(L"appearance",L"panelLength",lengthContent ? L"content" : lengthPercent<100 ? L"percent" : L"full") &&
                                 (lengthContent || lengthPercent>=100 || tx.write(L"appearance",L"panelLengthPercent",std::to_wstring(lengthPercent))))) &&
             (zoneSame(editOriginal) || (zonedBar ? tx.write(L"appearance",L"panelZones",panel::formatZones(blockZone)) : tx.remove(L"appearance",L"panelZones"))) &&
+            ((zoneSame(editOriginal) && padSame(editOriginal)) || (zonedBar && panel::anyPad(blockPad) ? tx.write(L"appearance",L"panelPads",panel::formatPads(blockZone,blockPad)) : tx.remove(L"appearance",L"panelPads"))) &&
             (trayScreenDraft==editOriginal.tray || (trayScreenDraft.empty() ? tx.remove(L"tray",L"monitor") : tx.write(L"tray",L"monitor",trayScreenDraft))) &&
             (offDraft==editOriginal.off || (offDraft.empty() ? tx.remove(L"appearance",L"panelOffMonitors") : tx.write(L"appearance",L"panelOffMonitors",panel::formatOffMonitors(offDraft)))) &&
             (logoIconState==0 || ((logoIconState==1 ? tx.write(L"appearance",L"panelLogoIcon",L"1") : tx.remove(L"appearance",L"panelLogoIcon")) &&
@@ -527,8 +532,9 @@ static bool finishEditing() {
 }
 static void resetDraftOrder() {
     bool customIcon=logoIconState==1 || (logoIconState==0 && logoIconOn);
-    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && logoText==L"NOTNOW" && logoPos==0 && !customIcon)return;
+    if(blockOrder==panel::defaultOrder() && partsHidden==0 && !zonedBar && !panel::anyPad(blockPad) && logoText==L"NOTNOW" && logoPos==0 && !customIcon)return;
     rememberEdit();
+    std::fill(std::begin(blockPad),std::end(blockPad),0);
     for(auto b:blockOrder) if(panel::isWidget(b)) widgetOrder.push_back(panel::widgetOf(b)); // widgets on the bar go back into the tray
     blockOrder=panel::defaultOrder(); editOptions[ui::PanelEditorCard::OptDesktopButton]=0; partsHidden=0; zonedBar=false; logoText=L"NOTNOW"; logoPos=0; logoTyping=false;
     if(customIcon) logoIconState=2;

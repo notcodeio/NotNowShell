@@ -149,12 +149,50 @@ constexpr float Radius = 8.f;
 // A window that shows nothing but the blurred desktop, exactly under the card of another window. DWM ignores window
 // regions for acrylic and the system backdrop only lives while its window is active, so the blur is its own small
 // window: acrylic accent, Windows' rounded corners, never active, never hit. The owner draws its card on top.
+//
+// Large corners (owner, 18.11.2026: at the largest radius the Liquid bar did not look like a pill): DWM only rounds a window by 8 px
+// (or 4), and neither a window region nor per-pixel alpha shapes acrylic (tried: the blur always fills the whole window rectangle).
+// So a card whose corners are wider than that (`capsule` = its radius in px) gets its blur from a stack of square windows: one for
+// the straight middle and a few bands that narrow towards the top and the bottom, each cut inside the quarter circle. The card's
+// own tint and rim are drawn over them, so the small steps of the staircase do not show.
 struct Backdrop {
-    HWND window = nullptr;
+    struct Piece {
+        HWND window = nullptr;
+        RECT at{};
+        COLORREF base = 0;
+        bool shown = false;
+        int cornerSet = 0;
+    };
+    std::vector<Piece> pieces;
+    HWND window = nullptr; // the lowest piece in z-order: the next card of the same bar sits directly under it
     RECT at{};
     COLORREF base = 0;
     bool shown = false;
-    int corner = 2, cornerSet = 0; // DWM_WINDOW_CORNER_PREFERENCE: 1 square, 2 round (8 px), 3 small (4 px); `cornerSet` is what the window has now
+    float capsule = 0; // corner radius in px when it is wider than DWM's own 8 px (then `corner` is ignored); 0 = DWM rounds the window
+    int corner = 2; // DWM_WINDOW_CORNER_PREFERENCE: 1 square, 2 round (8 px), 3 small (4 px)
+    struct Target {
+        RECT rect;
+        int corner;
+    };
+    static std::vector<Target> stackFor(const RECT& screen, float radius) {
+        std::vector<Target> out;
+        int height = screen.bottom - screen.top, width = screen.right - screen.left;
+        int r = (int)std::lround(std::min(radius, std::min(width, height) / 2.f));
+        if (r < 1) return {{screen, 1}};
+        int bands = std::clamp(r / 7, 2, 6);
+        if (height - 2 * r > 0) out.push_back({RECT{screen.left, screen.top + r, screen.right, screen.bottom - r}, 1});
+        for (int j = 0; j < bands; ++j) {
+            int from = (int)std::lround((double)j * r / bands), to = (int)std::lround((double)(j + 1) * r / bands);
+            if (to <= from) continue;
+            // The band is as wide as the quarter circle is at 40 % of its height (a little inside the rim at the top, the card's edge covers the rest).
+            double up = r - (from + (to - from) * .4); // distance of that line from the circle's centre
+            int inset = (int)std::lround(r - std::sqrt(std::max(0.0, (double)r * r - up * up)));
+            if (screen.right - screen.left - 2 * inset <= 0) continue;
+            out.push_back({RECT{screen.left + inset, screen.top + from, screen.right - inset, screen.top + to}, 1});
+            out.push_back({RECT{screen.left + inset, screen.bottom - to, screen.right - inset, screen.bottom - from}, 1});
+        }
+        return out;
+    }
     static void registerClass() {
         WNDCLASSW wc{};
         wc.lpfnWndProc = DefWindowProcW;
@@ -173,41 +211,68 @@ struct Backdrop {
         return alpha | (base & 0xFFFFFFu); // 0xAABBGGRR
     }
     // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
-    void place(HWND above, const RECT& screen, COLORREF paletteBase) {
-        if (!window) {
+    // One acrylic window under `above` (the one before it in the stack).
+    static void placePiece(Piece& piece, HWND above, const RECT& screen, int cornerWanted, COLORREF paletteBase) {
+        if (!piece.window) {
             registerClass();
-            window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.Glass",
-                                     L"", WS_POPUP, screen.left, screen.top, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-            if (!window) return;
-            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-            cornerSet = corner;
-            noBorder(window);
-            shown = false;
+            piece.window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.Glass",
+                                           L"", WS_POPUP, screen.left, screen.top, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+            if (!piece.window) return;
+            DwmSetWindowAttribute(piece.window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerWanted, sizeof(cornerWanted));
+            piece.cornerSet = cornerWanted;
+            noBorder(piece.window);
+            piece.shown = false;
         }
-        if (cornerSet != corner) {
-            DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
-            cornerSet = corner;
+        if (piece.cornerSet != cornerWanted) {
+            DwmSetWindowAttribute(piece.window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &cornerWanted, sizeof(cornerWanted));
+            piece.cornerSet = cornerWanted;
         }
-        if (shown && EqualRect(&at, &screen) && base == paletteBase) {
+        if (piece.shown && EqualRect(&piece.at, &screen) && piece.base == paletteBase) {
             // Same place, but the owner may have been re-ordered since (the panel and its tray raise themselves): the blur
             // must stay right under its card, never over it (5.11.2026: the glass hid the whole panel).
-            if (above && GetWindow(above, GW_HWNDNEXT) != window)
-                SetWindowPos(window, above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+            if (above && GetWindow(above, GW_HWNDNEXT) != piece.window)
+                SetWindowPos(piece.window, above, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
             return;
         }
-        if (!shown || base != paletteBase) accent(window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(paletteBase));
-        base = paletteBase;
-        at = screen;
-        SetWindowPos(window, above, screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top,
+        if (!piece.shown || piece.base != paletteBase) accent(piece.window, 4 /* ACCENT_ENABLE_ACRYLICBLURBEHIND */, tint(paletteBase));
+        piece.base = paletteBase;
+        piece.at = screen;
+        SetWindowPos(piece.window, above, screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        shown = true;
+        piece.shown = true;
+    }
+    // `above`: the window this one sits directly under in z-order. `screen`: the card in screen coordinates.
+    void place(HWND above, const RECT& screen, COLORREF paletteBase) {
+        std::vector<Target> targets;
+        if (capsule > 0) targets = stackFor(screen, capsule);
+        else targets.push_back({screen, corner});
+        if (pieces.size() < targets.size()) pieces.resize(targets.size());
+        HWND under = above;
+        for (size_t i = 0; i < pieces.size(); ++i) {
+            if (i >= targets.size()) {
+                if (pieces[i].window && pieces[i].shown) ShowWindow(pieces[i].window, SW_HIDE);
+                pieces[i].shown = false;
+                continue;
+            }
+            placePiece(pieces[i], under, targets[i].rect, targets[i].corner, paletteBase);
+            if (pieces[i].window) under = pieces[i].window;
+        }
+        window = under == above ? nullptr : under;
+        at = screen;
+        base = paletteBase;
+        shown = !pieces.empty() && pieces[0].shown;
     }
     void hide() {
-        if (window && shown) ShowWindow(window, SW_HIDE);
+        for (auto& piece : pieces) {
+            if (piece.window && piece.shown) ShowWindow(piece.window, SW_HIDE);
+            piece.shown = false;
+        }
         shown = false;
     }
     void destroy() {
-        if (window) DestroyWindow(window);
+        for (auto& piece : pieces)
+            if (piece.window) DestroyWindow(piece.window);
+        pieces.clear();
         window = nullptr;
         shown = false;
     }

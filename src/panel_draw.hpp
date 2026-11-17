@@ -90,11 +90,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     for (auto& r : l.islands) plates.push_back(render::rect(r));
     if (plates.empty()) plates.push_back(bar);
     // Acrylic cannot be cut to a shape (a window region does not clip it): DWM rounds the blur window by a fixed 8 px (4 px, or square).
-    // With glass on, every plate takes the nearest of those, so the card, its edge and the blur are one shape (13.11.2026, owner: capsule
-    // plates over a square-cornered blur looked wrong).
+    // With glass on, a radius up to 8 dp takes the nearest of those, so the card, its edge and the blur are one shape (13.11.2026, owner:
+    // capsule plates over a square-cornered blur looked wrong). A wider one, up to the full capsule (18.11.2026, owner), is followed by a
+    // stack of square blur windows (glass::Backdrop::capsule).
     auto plateRadiusOf = [&](const D2D1_RECT_F& plate) {
         float wanted = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
         if (!glassOn) return wanted;
+        if (wanted > 8.f * s) return wanted;
         return wanted < 2.f * s ? 0.f : wanted < 6.f * s ? 4.f * s : 8.f * s;
     };
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
@@ -112,6 +114,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             float plateRadius = plateRadiusOf(plate);
             RECT shape{window.left + (LONG)plate.left, window.top + (LONG)plate.top, window.left + (LONG)plate.right, window.top + (LONG)plate.bottom};
             p->backdrops[i]->corner = plateRadius < 2.f * s ? 1 : plateRadius < 6.f * s ? 3 : 2;
+            p->backdrops[i]->capsule = plateRadius > 8.f * s ? plateRadius : 0.f;
             p->backdrops[i]->place(prev, shape, t.bg);
             if (p->backdrops[i]->window) prev = p->backdrops[i]->window;
             glass::decorate(dc, plate, plateRadius, t.bg, s, .18f * panelOpacity / 88.f);
