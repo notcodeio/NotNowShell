@@ -402,6 +402,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         }
         return;
     }
+    if (m == EV_CONFIG) previewStale = true; // the editor's pictures of a tray that did not start (tray_preview.hpp)
     if (m == EV_CONFIG && tray) {
         loadLayout();
         sortIcons();
