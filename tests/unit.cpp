@@ -732,6 +732,10 @@ int main() {
                 panel::parseZones(L"cllrrrr", otherZones);
                 padsIn[0] = 40; padsIn[5] = -20;
                 auto text = panel::formatPads(zoneText, padsIn);
+                check(panel::widgetBlock(L"media") == (int)Block::WMedia && panel::widgetBlock(L"mic") == (int)Block::WMic && panel::widgetBlock(L"devices") == (int)Block::WDevices &&
+                          panel::widgetBlock(L"shelf") == (int)Block::WShelf && panel::isWidget(Block::WShelf) && panel::parseOrder(L"logo,w-mic,tasks,w-shelf,clock").size() == 8 &&
+                          std::wstring(panel::widgetOf(Block::WDevices)) == L"devices",
+                      "widgets: the player, microphone, device charge and shelf are parts of the bar of their own");
                 check(panel::parsePads(text, zoneText, padsOut) && padsOut[0] == 40 && padsOut[5] == -20 && !panel::parsePads(text, otherZones, padsOut) &&
                           !panel::parsePads(L"", zoneText, padsOut) && !panel::parsePads(std::wstring(panel::formatZones(zoneText)) + L":x", zoneText, padsOut),
                       "pads: the free places parse and format, places made for other zones are dropped");

@@ -96,7 +96,17 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
     {L"appearance", L"", 0, 0, 1}, // the show-desktop button: written with panelOrder
     {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 0, 0, 1}}; // the tools of the Widgets tab: the core reloads after Done
-static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents"}; // "agents" is not a `[tray] indicators=` name: its chip stands for `[tray] agents=1`
+static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents", L"media", L"mic", L"devices", L"shelf"}; // from "agents" on they are not `[tray] indicators=` names: each chip stands for the module's own switch (`[tray] agents`, `[media] mode`, `[tray] micIcon`, `[quick] devices`, `[shelf] enabled`)
+constexpr int pseudoWidgetFirst = 7, widgetNameCount = 12; // index of "agents" in widgetNames, and how many names there are
+// Is the module behind a chip that has no toggle on the card switched on in the INI (the chip is there then, to be dragged out onto the bar)?
+static bool pseudoWidgetOn(const std::wstring& name) {
+    if (name == L"agents") return GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0;
+    if (name == L"shelf") return GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0;
+    if (name == L"mic") return GetPrivateProfileIntW(L"tray", L"micIcon", 1, host.config) != 0;
+    if (name == L"devices") return GetPrivateProfileIntW(L"quick", L"devices", 1, host.config) != 0;
+    if (name == L"media") return !_wcsicmp(ini(host.config, L"media", L"mode", L"icon").c_str(), L"icon");
+    return false;
+}
 static bool isWidgetOption(int i) { return i >= ui::PanelEditorCard::OptWidgetLayout && i <= ui::PanelEditorCard::OptWidgetSystem; }
 static int editOptions[ui::PanelEditorCard::OptionCount]{};
 static const wchar_t* autoHideNames[3] = {L"off", L"maximized", L"always"};
@@ -109,9 +119,10 @@ static void readEditOptions() {
     auto widgets = traylayout::parse(ini(host.config, L"tray", L"indicators", L""));
     widgetOrder.clear();
     for (auto& name : widgets)
-        for (auto known : widgetNames)
-            if (name == known && !widgetDetached(name)) widgetOrder.push_back(name);
-    if (GetPrivateProfileIntW(L"tray", L"agents", 0, host.config) != 0 && !widgetDetached(L"agents")) widgetOrder.push_back(L"agents");
+        for (int k = 0; k < pseudoWidgetFirst; ++k)
+            if (name == widgetNames[k] && !widgetDetached(name)) widgetOrder.push_back(name);
+    for (int k = pseudoWidgetFirst; k < widgetNameCount; ++k)
+        if (pseudoWidgetOn(widgetNames[k]) && !widgetDetached(widgetNames[k])) widgetOrder.push_back(widgetNames[k]);
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
         if (isWidgetOption(i)) {
@@ -171,6 +182,13 @@ static void applyEditOptions() {
         else if (!editOptions[C::OptAgents] && at != widgetOrder.end()) widgetOrder.erase(at);
         else if (!editOptions[C::OptAgents] && widgetDetached(L"agents"))
             blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), panel::Block::WAgents));
+    }
+    { // the file shelf: its switch on the Widgets tab adds or takes away the chip (and the island, when it stands on the bar)
+        auto at = std::find(widgetOrder.begin(), widgetOrder.end(), L"shelf");
+        if (editOptions[C::OptShelf] && at == widgetOrder.end() && !widgetDetached(L"shelf")) widgetOrder.push_back(L"shelf");
+        else if (!editOptions[C::OptShelf] && at != widgetOrder.end()) widgetOrder.erase(at);
+        else if (!editOptions[C::OptShelf] && widgetDetached(L"shelf"))
+            blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), panel::Block::WShelf));
     }
     for (auto p : panels) {
         if (!glassOn) p->hideBackdrops();
@@ -396,9 +414,9 @@ static bool editChar(wchar_t c) {
 // The widgets beside the tray as chips inside the tray frame while editing (the tray window itself is hidden then): drag a chip along the row to
 // change the order of the widgets. Horizontal bars only.
 static const wchar_t* widgetLabel(const std::wstring& name) {
-    static const wchar_t* ru[8] = {L"Язык", L"Сеть", L"Скор.", L"Звук", L"Заряд", L"Быстр.", L"ЦП", L"Агент"};
-    static const wchar_t* en[8] = {L"Lang", L"Net", L"Speed", L"Sound", L"Battery", L"Quick", L"CPU", L"Agents"};
-    for(int i=0;i<8;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
+    static const wchar_t* ru[12] = {L"Язык", L"Сеть", L"Скор.", L"Звук", L"Заряд", L"Быстр.", L"ЦП", L"Агент", L"Плеер", L"Микр.", L"Устр.", L"Полка"};
+    static const wchar_t* en[12] = {L"Lang", L"Net", L"Speed", L"Sound", L"Battery", L"Quick", L"CPU", L"Agents", L"Player", L"Mic", L"Devs", L"Shelf"};
+    for(int i=0;i<12;++i) if(name==widgetNames[i]) return tr::pick(en[i],ru[i]);
     return L"?";
 }
 // What the tray module paints (tray_preview.hpp, called on this thread): the editor draws the tray widgets with the tray's own pictures,
@@ -423,7 +441,7 @@ static const TrayPictures& trayPictures() {
 }
 // Cells of a tray widget in the tray row (sound, battery and, on a vertical bar, speed take two; the agents island one per icon).
 static int widgetCells(const std::wstring& n, bool vertical) {
-    return n==L"agents" ? std::max(1,agentIslandCells()) : n==L"sound" || n==L"battery" || (vertical && n==L"speed") ? 2 : 1;
+    return n==L"agents" ? std::max(1,agentIslandCells()) : n==L"sound" || n==L"battery" || n==L"devices" || (vertical && n==L"speed") ? 2 : 1;
 }
 // The widgets of the draft that the live tray shows now, in cells: the tray length kept from before editing holds these (panel.cpp trayLength).
 static int liveWidgetCells(const std::vector<std::wstring>& names) {
@@ -504,7 +522,7 @@ static bool finishEditing() {
             if(isWidgetOption(i) && editOptions[i]!=editOriginal.options[i]) changed=true;
         if(ok && changed) { // the dragged order, then whatever else the list held (names this editor does not know stay)
             std::vector<std::wstring> names;
-            for(auto& n:widgetOrder) if(n!=L"agents") names.push_back(n);
+            for(auto& n:widgetOrder) { bool listed=true; for(int k=pseudoWidgetFirst;k<widgetNameCount;++k) listed&=n!=widgetNames[k]; if(listed) names.push_back(n); } // the modules with a switch of their own are not in `[tray] indicators=`
             for(auto& name:traylayout::parse(ini(host.config,L"tray",L"indicators",L""))) {
                 bool known=false;
                 for(auto w:widgetNames) known|=name==w;

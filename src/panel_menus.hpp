@@ -44,6 +44,10 @@ static std::wstring partName(panel::Block b) {
         default: break;
     }
     if (b == panel::Block::WAgents) return tr::pick(L"AI agents", L"ИИ-агенты");
+    if (b == panel::Block::WMedia) return tr::pick(L"Player", L"Плеер");
+    if (b == panel::Block::WMic) return tr::pick(L"Microphone", L"Микрофон");
+    if (b == panel::Block::WDevices) return tr::pick(L"Device charge", L"Заряд устройств");
+    if (b == panel::Block::WShelf) return tr::pick(L"File shelf", L"Полка для файлов");
     if (panel::isWidget(b)) { // a tray widget standing on the bar
         static const wchar_t* en[panel::WidgetCount] = {L"Keyboard layout", L"Network", L"Network speed", L"Sound", L"Battery", L"Quick settings", L"System load"};
         static const wchar_t* ru[panel::WidgetCount] = {L"Раскладка", L"Сеть", L"Скорость сети", L"Звук", L"Батарея", L"Быстрые настройки", L"Нагрузка"};

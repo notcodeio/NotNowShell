@@ -1383,3 +1383,10 @@ just now	щойно
 %d min ago	%d хв тому
 %d h ago	%d год тому
 %d d ago	%d дн. тому
+Player	Плеєр
+Mic	Мікр.
+Devs	Прист.
+Device charge	Заряд пристроїв
+Wireless devices: nothing to charge	Бездротові пристрої: заряджати нічого
+. Middle click turns it off	. Середня кнопка миші вимикає
+Player: nothing is playing	Плеєр: нічого не грає

@@ -1382,3 +1382,10 @@ just now	à l'instant
 %d min ago	il y a %d min
 %d h ago	il y a %d h
 %d d ago	il y a %d j
+Player	Lecteur
+Mic	Micro
+Devs	Périph.
+Device charge	Charge des appareils
+Wireless devices: nothing to charge	Appareils sans fil : rien à recharger
+. Middle click turns it off	. Le clic central l'éteint
+Player: nothing is playing	Lecteur : rien en lecture

@@ -1382,3 +1382,10 @@ just now	ahora mismo
 %d min ago	hace %d min
 %d h ago	hace %d h
 %d d ago	hace %d d
+Player	Reproductor
+Mic	Mic.
+Devs	Disp.
+Device charge	Carga de dispositivos
+Wireless devices: nothing to charge	Dispositivos inalámbricos: nada que cargar
+. Middle click turns it off	. El clic central lo apaga
+Player: nothing is playing	Reproductor: no se reproduce nada

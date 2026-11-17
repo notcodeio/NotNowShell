@@ -346,7 +346,7 @@ inline bool valid(const Field& field, const std::wstring& value) {
     if (field.section == L"clock" && field.key == L"dateFormat") return !value.empty() && clockformat::valid(value); // presets in the list, any picture in the INI
     if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
-        if (value.size() > 15) return false; // the seven parts of the bar, the tray widgets, then the Explorer button (panel::parseZones)
+        if (value.size() > 24) return false; // one letter per part of the bar (panel::BlockCount, 21 now)
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;
         return true;
     }

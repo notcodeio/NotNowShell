@@ -1382,3 +1382,10 @@ just now	baru saja
 %d min ago	%d mnt lalu
 %d h ago	%d jam lalu
 %d d ago	%d hr lalu
+Player	Pemutar
+Mic	Mik.
+Devs	Perang.
+Device charge	Daya perangkat
+Wireless devices: nothing to charge	Perangkat nirkabel: tidak ada yang perlu diisi
+. Middle click turns it off	. Klik tengah mematikannya
+Player: nothing is playing	Pemutar: tidak ada yang diputar

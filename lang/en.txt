@@ -1382,3 +1382,10 @@ just now	just now
 %d min ago	%d min ago
 %d h ago	%d h ago
 %d d ago	%d d ago
+Player	Player
+Mic	Mic
+Devs	Devs
+Device charge	Device charge
+Wireless devices: nothing to charge	Wireless devices: nothing to charge
+. Middle click turns it off	. Middle click turns it off
+Player: nothing is playing	Player: nothing is playing

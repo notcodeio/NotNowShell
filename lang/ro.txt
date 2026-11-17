@@ -1382,3 +1382,10 @@ just now	chiar acum
 %d min ago	acum %d min
 %d h ago	acum %d h
 %d d ago	acum %d z
+Player	Player
+Mic	Mic.
+Devs	Disp.
+Device charge	Încărcarea dispozitivelor
+Wireless devices: nothing to charge	Dispozitive wireless: nimic de încărcat
+. Middle click turns it off	. Clic mijlociu îl oprește
+Player: nothing is playing	Player: nu se redă nimic

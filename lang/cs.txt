@@ -1383,3 +1383,10 @@ just now	právě teď
 %d min ago	před %d min
 %d h ago	před %d h
 %d d ago	před %d d
+Player	Přehrávač
+Mic	Mikr.
+Devs	Zař.
+Device charge	Nabití zařízení
+Wireless devices: nothing to charge	Bezdrátová zařízení: není co nabíjet
+. Middle click turns it off	. Prostřední tlačítko myši ho vypne
+Player: nothing is playing	Přehrávač: nic nehraje

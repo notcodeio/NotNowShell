@@ -25,6 +25,10 @@ static const wchar_t* satelliteName(Indicator::Kind kind) {
         case Indicator::Quick: return L"quick";
         case Indicator::System: return L"system";
         case Indicator::Agents: return L"agents";
+        case Indicator::Media: return L"media";
+        case Indicator::Mic: return L"mic";
+        case Indicator::Devices: return L"devices";
+        case Indicator::Shelf: return L"shelf";
         default: return L"";
     }
 }

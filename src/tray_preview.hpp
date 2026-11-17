@@ -26,7 +26,8 @@ static bool previewReady() {
 static bool previewKind(const wchar_t* name, Indicator::Kind& kind) {
     static const std::pair<const wchar_t*, Indicator::Kind> names[] = {
         {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
-        {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents}};
+        {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
+        {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}};
     for (auto& n : names)
         if (!wcscmp(n.first, name)) {
             kind = n.second;
@@ -51,6 +52,9 @@ static Indicator previewFallback(Indicator::Kind kind) {
             i.text2 = L"↑" + sysmon::rateShort(0, tr::russian());
             break;
         case Indicator::System: i.cpu = 12; i.memory = 40; i.gpu = 8; i.gpuKnown = true; break;
+        case Indicator::Media: i.idle = true; break; // the modules that show up only now and then: quiet, as an island on the bar shows them
+        case Indicator::Mic: i.idle = true; break;
+        case Indicator::Devices: i.idle = true; i.level = 80; break;
         default: break;
     }
     return i;
@@ -122,22 +126,12 @@ extern "C" __declspec(dllexport) int PaintWidget(ID2D1DeviceContext* dc, const w
     if (opacity < .99f) dc->PopLayer();
     return cells;
 }
-// The rest of the live tray after the widgets: the modules that are not widgets (device charge, muted microphone, player,
-// shelf), then the drawer button. `at` starts where the widgets end. Returns the cells painted.
+// The rest of the live tray after the widgets: the drawer button. `at` starts where the widgets end. Returns the cells painted.
+// (Device charge, muted microphone, player and shelf are widgets of their own now, 18.11.2026: chips like the others.)
 extern "C" __declspec(dllexport) int PaintTrayRest(ID2D1DeviceContext* dc, const RECT* at, float s) {
     if (!dc || !at || !previewReady()) return 0;
     PreviewCell own(s);
-    std::vector<Indicator> rest;
-    {
-        std::lock_guard<std::mutex> hold(previewLock);
-        for (auto& i : previewData)
-            if (i.kind == Indicator::Devices || i.kind == Indicator::Mic || i.kind == Indicator::Media || i.kind == Indicator::Shelf) rest.push_back(i);
-    }
     int cells = 0;
-    for (auto& i : rest) {
-        previewDraw(dc, i, previewStrip(*at, cells, i.cells()), s);
-        cells += i.cells();
-    }
     if (previewChevron) { // the drawer button, closed: four rounded tiles
         RECT one = previewStrip(*at, cells, 1);
         float cx = (one.left + one.right) / 2.f, cy = (one.top + one.bottom) / 2.f;
