@@ -86,13 +86,13 @@ static void loadIndicators() {
         else if (name == L"speed")
             wantedIndicators.push_back(Indicator::Speed);
     detachedKinds.clear();
+    static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
+        {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
+        {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
+        {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}, {L"drawer", Indicator::Drawer}};
     {
         auto hidden = ini(host.config, L"appearance", L"panelHidden", L"");
         unsigned mask = panel::parseMask(hidden);
-        static const std::pair<const wchar_t*, Indicator::Kind> kinds[] = {
-            {L"layout", Indicator::Layout}, {L"network", Indicator::Network}, {L"speed", Indicator::Speed}, {L"sound", Indicator::Sound},
-            {L"battery", Indicator::Battery}, {L"quick", Indicator::Quick}, {L"system", Indicator::System}, {L"agents", Indicator::Agents},
-            {L"media", Indicator::Media}, {L"mic", Indicator::Mic}, {L"devices", Indicator::Devices}, {L"shelf", Indicator::Shelf}, {L"drawer", Indicator::Drawer}};
         // The modules that have a switch of their own: pulled out onto the bar they follow it (an island of a module that is off is not there).
         auto switchedOn = [&](Indicator::Kind kind) {
             switch (kind) {
@@ -130,6 +130,21 @@ static void loadIndicators() {
         agentstatus::stop();
     // `[shelf] enabled=1` (off by default, 17.11.2026; panel editor, Widgets tab): NotNowShelf.exe runs and its icon always stands on the panel.
     if (GetPrivateProfileIntW(L"shelf", L"enabled", 0, host.config) != 0 && !wanted(Indicator::Shelf)) wantedIndicators.push_back(Indicator::Shelf);
+    // `[tray] widgetOrder=` (the panel editor writes it after the chips were dragged): the order of all the modules in the row, the ones with a
+    // switch of their own among them. The ones it does not name keep their place after the named ones (the agent pins follow their module).
+    auto chipOrder = traylayout::parse(ini(host.config, L"tray", L"widgetOrder", L""));
+    if (!chipOrder.empty()) {
+        auto rank = [&](Indicator::Kind kind) {
+            if (kind == Indicator::AgentPin) kind = Indicator::Agents;
+            for (auto& k : kinds)
+                if (k.second == kind) {
+                    auto at = std::find(chipOrder.begin(), chipOrder.end(), k.first);
+                    return (size_t)(at - chipOrder.begin());
+                }
+            return chipOrder.size();
+        };
+        std::stable_sort(wantedIndicators.begin(), wantedIndicators.end(), [&](Indicator::Kind a, Indicator::Kind b) { return rank(a) < rank(b); });
+    }
 }
 // The file shelf (NotNowShelf.exe, src/shelf.cpp): its window says how many files lie on it in a window property.
 static HWND shelfWindow() { return FindWindowW(L"NotNow.Shelf", nullptr); }

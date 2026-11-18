@@ -13,7 +13,11 @@ struct Satellite {
     render::Surface surface;
     bool hot = false;
     int hotItem = 0; // the agents island holds several icons side by side: the one under the pointer
+    bool dropping = false; // the shelf island takes files (tray_shelf_drop.hpp)
 };
+static bool dropReady();
+static void dropTargetOn(HWND window);
+static void dropTargetOff(HWND window);
 static std::vector<std::unique_ptr<Satellite>> satellites;
 static const wchar_t* satelliteName(Indicator::Kind kind) {
     switch (kind) {
@@ -221,6 +225,8 @@ static LRESULT CALLBACK satelliteProc(HWND w, UINT m, WPARAM a, LPARAM b) {
 }
 static void dropSatellite(Satellite& s) {
     s.surface.detach();
+    if (s.window && s.dropping) dropTargetOff(s.window);
+    s.dropping = false;
     if (s.window) DestroyWindow(s.window);
     s.window = nullptr;
 }
@@ -274,6 +280,10 @@ static void placeSatellites(HWND trayPanel, bool trayCovered) {
                 s->window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayWidget",
                                             name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
                 if (!s->window) continue;
+            }
+            if (kind == Indicator::Shelf && !s->dropping && dropReady()) { // after startShelfDrop has made OLE ready
+                dropTargetOn(s->window);
+                s->dropping = true;
             }
             int x = (int)(UINT)(at & 0xFFFFFFFF), y = (int)(UINT)(at >> 32), width = (int)(UINT)(size & 0xFFFFFFFF), height = (int)(UINT)(size >> 32);
             RECT was{};
