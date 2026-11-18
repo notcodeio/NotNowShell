@@ -1,25 +1,32 @@
 #include "common.hpp"
 #include "paths.hpp"
+#include "config_transaction.hpp"
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include <dwmapi.h>
-// Window overview (Mod+Tab): every workspace as a panel with live thumbnails of its windows, on a full-screen overlay of the
-// monitor under the pointer. Click a window to go to it (its workspace is shown first), click a panel to switch to that
-// workspace, drag a window onto another panel to move it, middle click (or the cross) closes a window, 1-9 jump to a
-// workspace, arrows and Enter work as well, Esc closes. Windows of other workspaces are hidden by the tiling module: they
-// show their icon instead of a thumbnail. Reads `NotNow.Workspace` of each window and `NotNow.CurrentSpace` of the
-// controller window; sends the workspace commands to the controller.
+// Window overview (Mod+Tab, Win+Tab), in the manner of Windows 11 Task View: the windows of the current workspace as large
+// thumbnails in centred rows (sized to fit, proportions kept), each with the program icon and title above it, over the
+// dimmed desktop (a translucent layer, no blur); a window that is minimized, or has nothing to show, is a card with its icon.
+// A strip of workspaces lies along the bottom: one tile per workspace with the icons of its windows, the current one marked;
+// a click switches, a window dropped on a tile moves there, "New workspace" raises `[windows] workspaces` by one. Click or Enter
+// opens a window (its workspace is shown first), middle click or the cross closes it, arrows move the choice, 1-9 jump to a
+// workspace, Esc (or the chord again) closes. Windows of other workspaces are hidden by the tiling module: only their icons
+// show on the strip. Reads `NotNow.Workspace` of each window and `NotNow.CurrentSpace` of the controller window; sends the
+// workspace commands to the controller. The overview window composes with per-pixel alpha (render::Surface); the Alt+Tab
+// strip below it keeps a plain window.
 static HWND window, controller;
 static HANDLE activator = nullptr;
 static bool switcher = false; // `--switch`: the Alt+Tab strip instead of the overview
 static ui::Style style;
 static render::Device device;
-static render::HwndTarget target;
+static render::HwndTarget target; // the Alt+Tab strip (and the overview when no composition surface can be made)
+static render::Surface surface;   // the overview
+static bool composed = false;     // the overview window draws through `surface`: the desktop shows through the dim layer
 static std::wstring configPath;
 static int dpi = 96, spaces = 5, current = 0;
 static RECT screen{};
-static int topInset = 0; // the NotNow panel covers the top edge of the monitor: the title and the panels start below it
+static int topInset = 0; // the NotNow panel covers the top edge of the monitor: the windows start below it
 
 static bool closing = false, activated = false;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
@@ -35,22 +42,27 @@ struct Card {
     ID2D1Bitmap* bitmap = nullptr;
     HTHUMBNAIL thumb = nullptr;
     bool live = false; // a thumbnail is registered and shown
+    bool iconic = false; // minimized: DWM has nothing to show, the card carries the icon
     bool movable = true; // only a window the tiling module manages (and does not pin) can change workspace: for the others the card would move and the window not
-    RECT box{}, image{}; // card and the area the thumbnail or icon fills
+    SIZE source{1, 1};   // the size of the window (its restored size when minimized): the proportions of the thumbnail
+    RECT box{}, header{}, image{}; // the tile, the line with icon and title, and the area the thumbnail or icon fills
     RECT close{};
     float hot = 0.f;
 };
-struct Panel {
-    RECT box{}, header{};
+// One tile of the workspace strip; the one after the last workspace is "New workspace".
+struct Tile {
+    RECT box{};
     float hot = 0.f;
 };
 static std::vector<Card> cards;
-static std::vector<Panel> panels;
+static std::vector<Tile> tiles;
 static render::BitmapOwner bitmapOwner;
-static int hoverCard = -1, hoverPanel = -1, pressedCard = -1, pressedPanel = -1, dragCard = -1, dragPanel = -1, focusCard = -1;
-static POINT pressAt{}, dragAt{};
-static ui::Press press; // the held card (index) or panel (PressPanel + index): the ui::press rule
-constexpr int PressPanel = 1000;
+static int hoverCard = -1, hoverTile = -1, pressedCard = -1, pressedTile = -1, dragCard = -1, dragTile = -1, focusCard = -1;
+static bool keyed = false; // the keyboard moved the choice: its ring shows (a mouse move hides it)
+static int hiddenCount = 0; // windows of this workspace that do not fit even at the smallest size
+static POINT pressAt{}, dragAt{}, lastPointer{-1, -1};
+static ui::Press press; // the held card (index) or strip tile (PressTile + index): the ui::press rule
+constexpr int PressTile = 1000;
 static bool dragging = false;
 static HWND goWindow = nullptr;
 static int goSpace = -1;
@@ -106,6 +118,15 @@ static void releaseBitmaps() {
     for (auto& c : cards) render::release(c.bitmap);
     bitmapOwner = {};
 }
+// The icon of a card as a Direct2D bitmap (made on first use for the surface that draws it); null when the window has none.
+static ID2D1Bitmap* bitmapOf(ID2D1RenderTarget* rt, Card& card) {
+    if (!card.bitmap && rt) {
+        if (bitmapOwner && !bitmapOwner.is(rt)) releaseBitmaps();
+        bitmapOwner.take(rt);
+        card.bitmap = iconBitmap(rt, card.icon);
+    }
+    return card.bitmap;
+}
 static void dropThumbnail(Card& c) {
     if (c.thumb) DwmUnregisterThumbnail(c.thumb);
     c.thumb = nullptr;
@@ -132,62 +153,119 @@ static BOOL CALLBACK collect(HWND w, LPARAM) {
     c.title = text;
     c.icon = iconOf(w);
     c.movable = managed && !GetPropW(w, L"NotNow.Pinned");
+    c.iconic = IsIconic(w) != FALSE;
+    RECT size{};
+    if (c.iconic) {
+        WINDOWPLACEMENT placement{sizeof(placement)};
+        if (GetWindowPlacement(w, &placement)) size = placement.rcNormalPosition;
+    } else
+        GetWindowRect(w, &size);
+    c.source = SIZE{std::max<LONG>(1, size.right - size.left), std::max<LONG>(1, size.bottom - size.top)};
     cards.push_back(std::move(c));
     return TRUE;
 }
-// Panels side by side, the windows of each as a grid of cards; also places the live thumbnails.
-static void layout() {
-    panels.assign(spaces, Panel{});
-    int margin = px(48), gap = px(16), top = px(96) + topInset, bottom = px(56);
-    int width = screen.right - screen.left, height = screen.bottom - screen.top;
-    // One row of panels; on a narrow screen two rows. A panel is a small desktop: its height follows the screen shape.
-    int perRow = spaces, lines = 1;
-    if ((width - 2 * margin - (spaces - 1) * gap) / spaces < px(380) && spaces > 1) {
-        perRow = (spaces + 1) / 2;
-        lines = 2;
-    }
-    int pw = (width - 2 * margin - (perRow - 1) * gap) / perRow;
-    int available = height - top - bottom - (lines - 1) * gap;
-    // The row of workspaces takes the free height (a panel is at most about as tall as it is wide), so the cards inside get room.
-    int ph = std::min<int>(available / lines, pw * 5 / 4);
-    int usedHeight = lines * ph + (lines - 1) * gap, startY = top + std::max(0, (height - top - bottom - usedHeight) / 2);
-    for (int i = 0; i < spaces; ++i) {
-        int row = i / perRow, col = i % perRow;
-        int inRow = row == lines - 1 ? spaces - row * perRow : perRow; // the last row is centred
-        int rowLeft = margin + (perRow - inRow) * (pw + gap) / 2;
-        int left = rowLeft + col * (pw + gap), y = startY + row * (ph + gap);
-        panels[i].box = RECT{left, y, left + pw, y + ph};
-        panels[i].header = RECT{panels[i].box.left, panels[i].box.top, panels[i].box.right, panels[i].box.top + px(44)};
-    }
-    for (int s = 0; s < spaces; ++s) {
-        std::vector<int> members;
-        for (size_t i = 0; i < cards.size(); ++i)
-            if (cards[i].space == s) members.push_back((int)i);
-        int shown = std::min<int>((int)members.size(), 9);
-        int cols = shown <= 2 ? 1 : shown <= 6 ? 2 : 3, rows = shown ? (shown + cols - 1) / cols : 0;
-        int pad = px((int)ui::space::Small);
-        RECT area{panels[s].box.left + pad, panels[s].header.bottom + pad / 2, panels[s].box.right - pad, panels[s].box.bottom - pad};
-        int cw = cols ? (area.right - area.left - (cols - 1) * pad) / cols : 0;
-        int ch = rows ? std::min<int>(cw * 3 / 4 + px(30), ((int)(area.bottom - area.top) - (rows - 1) * pad) / rows) : 0;
-        for (int k = 0; k < (int)members.size(); ++k) {
-            auto& c = cards[members[k]];
-            if (k >= shown) {
-                c.box = RECT{};
-                dropThumbnail(c);
-                continue;
-            }
-            int col = k % cols, row = k / cols;
-            c.box = RECT{area.left + col * (cw + pad), area.top + row * (ch + pad), area.left + col * (cw + pad) + cw, area.top + row * (ch + pad) + ch};
-            c.image = RECT{c.box.left + px(6), c.box.top + px(6), c.box.right - px(6), c.box.bottom - px(28)};
-            c.close = RECT{c.box.right - px(30), c.box.top + px(4), c.box.right - px(6), c.box.top + px(28)};
+// ---- Layout -----------------------------------------------------------------------------------------------------------------
+constexpr int MaxSpaces = 9;
+static int tileCount() { return spaces + (spaces < MaxSpaces ? 1 : 0); }
+static bool isNewTile(int index) { return index == spaces; }
+// The proportions a window's thumbnail is given: an extreme window (a tall sidebar, a wide ticker) keeps a sensible card.
+static double aspectOf(const Card& c) { return std::clamp((double)c.source.cx / c.source.cy, .45, 2.8); }
+static std::vector<int> membersOfCurrent() {
+    std::vector<int> members;
+    for (size_t i = 0; i < cards.size(); ++i)
+        if (cards[i].space == current) members.push_back((int)i);
+    return members;
+}
+// Splits the windows into rows for the thumbnail height `h`: a row ends when the next card would not fit its width.
+static std::vector<std::vector<int>> rowsFor(const std::vector<int>& members, int h, int availWidth, int gap, int pad, std::vector<int>* widths = nullptr) {
+    std::vector<std::vector<int>> rows;
+    int used = 0;
+    if (widths) widths->assign(cards.size(), 0);
+    for (int index : members) {
+        int image = std::max(px(120), (int)std::lround(h * aspectOf(cards[index])));
+        int w = std::min(image, availWidth - 2 * pad) + 2 * pad;
+        if (widths) (*widths)[index] = w;
+        if (rows.empty() || (used > 0 && used + gap + w > availWidth)) {
+            rows.emplace_back();
+            used = 0;
         }
+        used += (used ? gap : 0) + w;
+        rows.back().push_back(index);
     }
+    return rows;
+}
+// The strip of workspaces at the bottom and the thumbnails of the current workspace above it; also places the live thumbnails.
+static void layout() {
+    int width = screen.right - screen.left, height = screen.bottom - screen.top;
+    // ---- the strip
+    bool single = spaces == 1; // one workspace: a small unobtrusive strip
+    int count = tileCount(), gap = px(12), edge = px(24);
+    int tileH = single ? px(44) : px(100);
+    int tileW = single ? px(150) : px(188);
+    tileW = std::min(tileW, (width - 2 * px(32) - (count - 1) * gap) / count);
+    int freshW = single ? std::min(px(200), tileW + px(50)) : tileW; // "New workspace" needs more room in the small strip
+    int total = spaces * tileW + (count - spaces) * freshW + (count - 1) * gap, left = (width - total) / 2, stripTop = height - edge - tileH;
+    tiles.resize(count);
+    for (int i = 0, x = left; i < count; ++i) {
+        int w = isNewTile(i) ? freshW : tileW;
+        tiles[i].box = RECT{x, stripTop, x + w, stripTop + tileH};
+        x += w + gap;
+    }
+    // ---- the windows of the current workspace: rows of equal image height, each row centred
+    int pad = px(8), headerH = px(38), rowGap = px(18), colGap = px(18);
+    RECT area{px(64), topInset + px(48), width - px(64), stripTop - px(36)};
+    int availW = area.right - area.left, availH = std::max(px(120), (int)(area.bottom - area.top));
+    for (auto& c : cards) c.box = c.header = c.image = c.close = RECT{};
+    auto members = membersOfCurrent();
+    hiddenCount = 0;
+    int minH = px(90), maxH = std::min(px(460), availH - headerH - pad);
+    std::vector<std::vector<int>> rows;
+    std::vector<int> widths;
+    int h = minH;
+    int fitted = (int)members.size();
+    for (; fitted > 0; --fitted) { // too many windows for the smallest cards: the last ones are only counted
+        std::vector<int> head(members.begin(), members.begin() + fitted);
+        bool found = false;
+        for (int trial = std::max(minH, maxH); trial >= minH; trial -= px(6)) {
+            rows = rowsFor(head, trial, availW, colGap, pad, &widths);
+            int rowsHeight = (int)rows.size() * (headerH + trial + pad) + ((int)rows.size() - 1) * rowGap;
+            if (rowsHeight <= availH) {
+                h = trial;
+                found = true;
+                break;
+            }
+        }
+        if (found) break;
+    }
+    if (fitted == 0) rows.clear(); // not even one card fits (a tiny screen): nothing is placed
+    hiddenCount = (int)members.size() - fitted;
+    int blockHeight = rows.empty() ? 0 : (int)rows.size() * (headerH + h + pad) + ((int)rows.size() - 1) * rowGap;
+    int y = area.top + std::max(0, (availH - blockHeight) / 2);
+    for (auto& row : rows) {
+        int rowWidth = 0, x;
+        for (int index : row) rowWidth += widths[index];
+        rowWidth += ((int)row.size() - 1) * colGap;
+        x = area.left + std::max(0, (availW - rowWidth) / 2);
+        for (int index : row) {
+            auto& c = cards[index];
+            c.box = RECT{x, y, x + widths[index], y + headerH + h + pad};
+            c.header = RECT{c.box.left + pad, c.box.top + px(6), c.box.right - pad, c.box.top + headerH - px(2)};
+            c.image = RECT{c.box.left + pad, c.box.top + headerH, c.box.right - pad, c.box.bottom - pad};
+            c.close = RECT{c.header.right - px(28), c.header.top, c.header.right, c.header.top + px(28)};
+            x += widths[index] + colGap;
+        }
+        y += headerH + h + pad + rowGap;
+    }
+    for (auto& c : cards)
+        if (c.box.right == c.box.left) dropThumbnail(c);
 }
 static void placeThumbnails(int only = -1) { // only >= 0: just that card (the press animation)
     for (size_t i = 0; i < cards.size(); ++i) {
         if (only >= 0 && (int)i != only) continue;
         auto& c = cards[i];
-        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && (int)i != dragCard;
+        // A minimized window has nothing for DWM to show (black): its card carries the icon. While a card is carried the
+        // thumbnails go too: they are a layer above our window and would cover the carried card.
+        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && (int)i != dragCard && !dragging;
         if (!wanted) {
             dropThumbnail(c);
             continue;
@@ -197,20 +275,21 @@ static void placeThumbnails(int only = -1) { // only >= 0: just that card (the p
             continue;
         }
         SIZE source{};
-        DwmQueryThumbnailSourceSize(c.thumb, &source);
+        if (FAILED(DwmQueryThumbnailSourceSize(c.thumb, &source)) || source.cx <= 0 || source.cy <= 0) { // nothing to show: the icon card
+            dropThumbnail(c);
+            continue;
+        }
         RECT fit = c.image;
         int aw = fit.right - fit.left, ah = fit.bottom - fit.top;
-        if (source.cx > 0 && source.cy > 0) { // keep the window's proportions, centred
-            double scale = std::min((double)aw / source.cx, (double)ah / source.cy);
-            int w = (int)(source.cx * scale), h = (int)(source.cy * scale);
-            fit = RECT{fit.left + (aw - w) / 2, fit.top + (ah - h) / 2, fit.left + (aw - w) / 2 + w, fit.top + (ah - h) / 2 + h};
-        }
+        double scale = std::min((double)aw / source.cx, (double)ah / source.cy); // keep the window's proportions, centred
+        int w = std::max(1, (int)(source.cx * scale)), h = std::max(1, (int)(source.cy * scale));
+        fit = RECT{fit.left + (aw - w) / 2, fit.top + (ah - h) / 2, fit.left + (aw - w) / 2 + w, fit.top + (ah - h) / 2 + h};
         float held = press.of((int)i); // a held card shrinks with its frame and dims (the thumbnail is a DWM layer over our window)
         if (held > 0.f) {
             double shrink = 1.0 - motion::PressScale * held;
-            int w = (int)((fit.right - fit.left) * shrink), h = (int)((fit.bottom - fit.top) * shrink);
+            int w2 = (int)((fit.right - fit.left) * shrink), h2 = (int)((fit.bottom - fit.top) * shrink);
             int cx = (fit.left + fit.right) / 2, cy = (fit.top + fit.bottom) / 2;
-            fit = RECT{cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h};
+            fit = RECT{cx - w2 / 2, cy - h2 / 2, cx - w2 / 2 + w2, cy - h2 / 2 + h2};
         }
         DWM_THUMBNAIL_PROPERTIES p{};
         p.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
@@ -225,16 +304,12 @@ static void snapshot() {
     for (auto& c : cards) dropThumbnail(c);
     releaseBitmaps();
     cards.clear();
-    EnumWindows(collect, 0);
-    // Order inside a workspace: the foreground window first, the rest as Windows lists them (front to back).
-    HWND front = GetForegroundWindow();
-    std::stable_sort(cards.begin(), cards.end(), [&](const Card& a, const Card& b) {
-        if (a.space != b.space) return a.space < b.space;
-        return false;
-    });
-    (void)front;
+    EnumWindows(collect, 0); // front to back: the window in use first
     layout();
     placeThumbnails();
+    focusCard = -1;
+    for (size_t i = 0; i < cards.size() && focusCard < 0; ++i)
+        if (cards[i].space == current && cards[i].box.right > cards[i].box.left) focusCard = (int)i;
 }
 static int cardAt(int x, int y) {
     for (size_t i = 0; i < cards.size(); ++i)
@@ -242,9 +317,9 @@ static int cardAt(int x, int y) {
             return (int)i;
     return -1;
 }
-static int panelAt(int x, int y) {
-    for (size_t i = 0; i < panels.size(); ++i)
-        if (x >= panels[i].box.left && x < panels[i].box.right && y >= panels[i].box.top && y < panels[i].box.bottom) return (int)i;
+static int tileAt(int x, int y) {
+    for (size_t i = 0; i < tiles.size(); ++i)
+        if (x >= tiles[i].box.left && x < tiles[i].box.right && y >= tiles[i].box.top && y < tiles[i].box.bottom) return (int)i;
     return -1;
 }
 static void wake() {
@@ -282,6 +357,19 @@ static void moveTo(int index, int space) {
     if (index < 0 || index >= (int)cards.size() || cards[index].space == space || !cards[index].movable) return;
     if (controller) PostMessageW(controller, EV_COMMAND, MoveWorkspace + space, (LPARAM)cards[index].w);
     cards[index].space = space; // the module answers within a frame or two; show it at once
+    focusCard = -1;
+    layout();
+    placeThumbnails();
+}
+// "New workspace": `[windows] workspaces` goes up by one (at most 9) through the INI write path; the core reads it again.
+static void addWorkspace() {
+    if (spaces >= MaxSpaces) return;
+    wchar_t value[8];
+    swprintf(value, 8, L"%d", spaces + 1);
+    if (!writeConfigValue(configPath.c_str(), L"windows", L"workspaces", value)) return;
+    if (controller) PostMessageW(controller, EV_COMMAND, ReloadConfig, 0);
+    ++spaces;
+    hoverTile = pressedTile = -1;
     layout();
     placeThumbnails();
 }
@@ -292,6 +380,7 @@ static void closeCard(int index) {
     closing_.push_back(cards[index].w);
     SetTimer(window, CloseTimer, 1200, nullptr); // a window with an unsaved document asks first and stays: its card comes back
     dropThumbnail(cards[index]);
+    render::release(cards[index].bitmap);
     cards.erase(cards.begin() + index);
     hoverCard = pressedCard = dragCard = focusCard = -1;
     press = ui::Press{};
@@ -299,6 +388,7 @@ static void closeCard(int index) {
     placeThumbnails();
 }
 // ---- Drawing ----------------------------------------------------------------------------------------------------------------
+// The Alt+Tab strip's card: icon or thumbnail with the title under it (the overview has its own, below).
 static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, bool ghost) {
     float s = style.s;
     float held = ghost ? 0.f : press.of((int)(&card - cards.data()));
@@ -307,16 +397,11 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
     c.fill(box, ui::radius::Row, c.fg(ghost ? .16f : .06f + .08f * hot));
     if (hot > .01f && !ghost) c.stroke(box, ui::radius::Row, c.accent(.35f + .5f * hot), (switcher ? 1.5f + 1.f * hot : 1.5f) * s); // the strip: the chosen card gets a thicker frame
     if (!card.live || ghost) { // no thumbnail (hidden or minimized window): a large icon
-        if (!card.bitmap && rt) {
-            if (bitmapOwner && !bitmapOwner.is(rt)) releaseBitmaps();
-            bitmapOwner.take(rt);
-            card.bitmap = iconBitmap(rt, card.icon);
-        }
         float side = std::min<float>((float)(card.image.right - card.image.left), (float)(card.image.bottom - card.image.top)) * .5f;
         side = std::min(side, 64.f * s);
         float cx = (card.image.left + card.image.right) / 2.f, cy = (card.image.top + card.image.bottom) / 2.f;
-        if (card.bitmap)
-            rt->DrawBitmap(card.bitmap, D2D1::RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), ghost ? .9f : .85f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        if (auto bitmap = bitmapOf(rt, card))
+            rt->DrawBitmap(bitmap, D2D1::RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), ghost ? .9f : .85f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     }
     RECT label{card.box.left + px(10), card.box.bottom - px(28), card.box.right - px(10), card.box.bottom - px(4)};
     c.text(card.title, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
@@ -328,60 +413,161 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
         c.line(D2D1::Point2F(cx + h, cy - h), D2D1::Point2F(cx - h, cy + h), c.fg(.85f * hot), 1.5f * s);
     }
 }
+// The program icon at `box` (a letter in an accent square when the window has none).
+static void drawIcon(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, const D2D1_RECT_F& box, float opacity = 1.f) {
+    if (auto bitmap = bitmapOf(rt, card)) {
+        rt->DrawBitmap(bitmap, box, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        return;
+    }
+    c.fill(box, ui::radius::Chip, c.accent(.25f * opacity));
+    RECT letter{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+    c.text(card.title.substr(0, 1), letter, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent(opacity), DWRITE_TEXT_ALIGNMENT_CENTER);
+}
+// The window's tile of the overview: icon and title above, the thumbnail (a DWM layer on top of us) or the large icon below.
+static void drawTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int index, bool focus) {
+    auto& card = cards[index];
+    float s = style.s;
+    auto box = ui::pressedBox(render::rect(card.box), press.of(index), s);
+    float hot = card.hot;
+    c.fill(box, ui::radius::Card, render::color(style.bg, .90f));
+    c.fill(box, ui::radius::Card, c.fg(.05f * hot));
+    c.stroke(box, ui::radius::Card, hot > .01f ? c.accent(.35f + .55f * hot) : c.fg(ui::alpha::Border), hot > .01f ? 2.f * s : 1.f);
+    if (focus) ui::focusRing(c, box, ui::radius::Card);
+    float icon = (float)px(20);
+    float top = (float)card.header.top + ((card.header.bottom - card.header.top) - icon) / 2;
+    drawIcon(c, rt, card, D2D1::RectF((float)card.header.left, top, card.header.left + icon, top + icon));
+    bool cross = hot > .05f && !dragging;
+    RECT title{card.header.left + px(28), card.header.top, card.header.right - (cross ? px(32) : 0), card.header.bottom};
+    c.text(card.title, title, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
+    if (cross) { // close cross
+        auto x = render::rect(card.close);
+        float cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2, h = 4.5f * s;
+        c.fill(x, ui::radius::Chip, c.fg(.12f * hot));
+        c.line(D2D1::Point2F(cx - h, cy - h), D2D1::Point2F(cx + h, cy + h), c.fg(.85f * hot), 1.5f * s);
+        c.line(D2D1::Point2F(cx + h, cy - h), D2D1::Point2F(cx - h, cy + h), c.fg(.85f * hot), 1.5f * s);
+    }
+    if (!card.live) { // minimized, or nothing to show: a large icon on a darker plate
+        auto plate = render::rect(card.image);
+        c.fill(plate, ui::radius::Row, c.fg(.07f));
+        float side = std::min((float)(card.image.right - card.image.left), (float)(card.image.bottom - card.image.top)) * .5f;
+        side = std::min(side, 72.f * s);
+        float cx = (plate.left + plate.right) / 2.f, cy = (plate.top + plate.bottom) / 2.f;
+        drawIcon(c, rt, card, D2D1::RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), .95f);
+    }
+}
+// One tile of the workspace strip.
+static void drawStripTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int i) {
+    float s = style.s;
+    auto& t = tiles[i];
+    bool fresh = isNewTile(i), isCurrent = !fresh && i == current;
+    bool single = spaces == 1;
+    bool target_ = dragging && i == dragTile && !fresh && dragCard >= 0 && dragCard < (int)cards.size() && cards[dragCard].space != i;
+    auto box = ui::pressedBox(render::rect(t.box), press.of(PressTile + i), s);
+    c.fill(box, ui::radius::Card, render::color(style.bg, fresh ? .55f : .92f));
+    c.fill(box, ui::radius::Card, c.fg(.07f * t.hot));
+    if (isCurrent) c.fill(box, ui::radius::Card, c.accent(.12f));
+    if (target_) c.fill(box, ui::radius::Card, c.accent(.22f));
+    c.stroke(box, ui::radius::Card, isCurrent ? c.accent(.85f) : (target_ ? c.accent(.7f) : c.fg(ui::alpha::Border + .06f * t.hot)), isCurrent ? 2.f * s : 1.f);
+    int pad = px(10);
+    if (fresh) {
+        RECT label{t.box.left + pad, t.box.top, t.box.right - pad, t.box.bottom};
+        float cx = (float)(t.box.left + t.box.right) / 2, cy = (float)(t.box.top + t.box.bottom) / 2;
+        float h = (single ? 5.f : 8.f) * s;
+        if (single) {
+            c.line(D2D1::Point2F(t.box.left + pad + h, cy - h), D2D1::Point2F(t.box.left + pad + h, cy + h), c.fg(.75f), 1.5f * s);
+            c.line(D2D1::Point2F(t.box.left + pad, cy), D2D1::Point2F(t.box.left + pad + 2 * h, cy), c.fg(.75f), 1.5f * s);
+            label.left += px(26);
+            c.text(tr::pick(L"New workspace", L"Новый рабочий стол"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.85f));
+        } else {
+            c.line(D2D1::Point2F(cx, cy - h - px(12)), D2D1::Point2F(cx, cy + h - px(12)), c.fg(.75f), 1.5f * s);
+            c.line(D2D1::Point2F(cx - h, cy - px(12)), D2D1::Point2F(cx + h, cy - px(12)), c.fg(.75f), 1.5f * s);
+            RECT under{t.box.left + pad, (LONG)(cy + px(2)), t.box.right - pad, t.box.bottom - px(6)};
+            c.text(tr::pick(L"New workspace", L"Новый рабочий стол"), under, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        return;
+    }
+    RECT name{t.box.left + pad, t.box.top + px(6), t.box.right - pad, t.box.top + px(30)};
+    if (single) name = RECT{t.box.left + pad, t.box.top, t.box.right - pad, t.box.bottom};
+    c.text(std::wstring(tr::pick(L"Workspace ", L"Рабочий стол ")) + std::to_wstring(i + 1), name, ui::font::Caption,
+           isCurrent ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, isCurrent ? c.accent() : c.fg(.85f));
+    if (single) return;
+    // the icons of the windows living there (also those hidden by the tiling module)
+    float icon = (float)px(24), gap = (float)px(6), x = (float)t.box.left + pad, y = (float)t.box.top + px(40);
+    float room = (float)(t.box.right - pad) - x;
+    int members = 0;
+    for (auto& card : cards) members += card.space == i;
+    if (!members) {
+        RECT empty{t.box.left + pad, (LONG)y, t.box.right - pad, (LONG)(y + icon)};
+        c.text(tr::pick(L"Empty", L"Пусто"), empty, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+        return;
+    }
+    int capacity = std::max(1, (int)((room + gap) / (icon + gap)));
+    int drawn = 0;
+    bool more = members > capacity;
+    if (more) --capacity; // the last slot says "+N"
+    for (auto& card : cards) {
+        if (card.space != i) continue;
+        if (drawn >= capacity) break;
+        drawIcon(c, rt, card, D2D1::RectF(x, y, x + icon, y + icon));
+        x += icon + gap;
+        ++drawn;
+    }
+    if (more) {
+        RECT rest{(LONG)x, (LONG)y, t.box.right - pad / 2, (LONG)(y + icon)};
+        c.text(L"+" + std::to_wstring(members - drawn), rest, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.7f));
+    }
+}
 static void draw() {
-    auto rt = target.begin(device, window);
+    ID2D1RenderTarget* rt = composed ? (ID2D1RenderTarget*)surface.begin() : target.begin(device, window);
     if (!rt) return;
     RECT r;
     GetClientRect(window, &r);
     ui::Canvas c{rt, device.write, style};
-    float s = style.s;
-    rt->Clear(render::color(ui::shade(style.bg, 55)));
-    RECT title{px(48), px(28) + topInset, r.right - px(48), px(76) + topInset};
-    c.text(tr::pick(L"Windows and workspaces", L"Окна и рабочие столы"), title, ui::font::scaled(22.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    for (int i = 0; i < (int)panels.size(); ++i) {
-        auto& p = panels[i];
-        auto box = ui::pressedBox(render::rect(p.box), press.of(PressPanel + i), style.s);
-        bool isCurrent = i == current, target_ = dragging && i == dragPanel;
-        c.fill(box, ui::radius::Card, render::color(style.bg, .92f));
-        c.stroke(box, ui::radius::Card, isCurrent ? c.accent(.8f) : c.fg(ui::alpha::Border + .06f * p.hot), isCurrent ? 2.f * s : 1.f);
-        if (target_) c.fill(box, ui::radius::Card, c.accent(.12f));
-        int count = 0;
-        for (auto& card : cards) count += card.space == i;
-        RECT name{p.header.left + px(14), p.header.top, p.header.right - px(14), p.header.bottom};
-        c.text(std::to_wstring(i + 1), name, ui::font::scaled(18.f), DWRITE_FONT_WEIGHT_SEMI_BOLD, isCurrent ? c.accent() : c.fg(.85f));
-        RECT sub{p.header.left + px(40), p.header.top, p.header.right - px(14), p.header.bottom};
-        c.text(count ? std::to_wstring(count) + (tr::russian() ? (count % 10 == 1 && count % 100 != 11 ? L" окно" : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)) ? L" окна" : L" окон")
-                                                    : (count == 1 ? tr::pick(L" window", L" окно") : tr::pick(L" windows", L" окон")))
-                : std::wstring(tr::pick(L"Empty", L"Пусто")), sub,
-               ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
-        ui::divider(c, box.left + px(10), box.right - px(10), (float)p.header.bottom);
-        int extra = 0;
-        for (auto& card : cards)
-            if (card.space == i && card.box.right == card.box.left) ++extra;
-        if (extra) {
-            RECT more{p.box.left, p.box.bottom - px(26), p.box.right, p.box.bottom - px(6)};
-            c.text(L"+" + std::to_wstring(extra), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    {
+        ui::FadeLayers fade(rt); // the whole picture fades in and out; the DWM thumbnails by their own opacity
+        float visible = std::clamp(shown, 0.f, 1.f);
+        if (composed) fade.row(visible, 0.f, 0.f);
+        // The desktop, dimmed: a translucent layer of the theme's dark tone (no blur). Without a composition surface (or in
+        // high contrast) it is solid.
+        float dim = composed && !style.contrast ? .72f : 1.f;
+        c.fill(D2D1::RectF(0, 0, (float)r.right, (float)r.bottom), 0.f, render::color(ui::shade(style.bg, 40), dim));
+        int visibleCards = 0;
+        for (int i = 0; i < (int)cards.size(); ++i) visibleCards += cards[i].space == current && cards[i].box.right > cards[i].box.left;
+        for (int i = 0; i < (int)cards.size(); ++i)
+            if (cards[i].space == current && cards[i].box.right > cards[i].box.left && i != dragCard) drawTile(c, rt, i, keyed && i == focusCard);
+        if (dragCard >= 0 && dragCard < (int)cards.size() && cards[dragCard].box.right > cards[dragCard].box.left) { // the slot of the carried window
+            auto slot = render::rect(cards[dragCard].box);
+            c.fill(slot, ui::radius::Card, c.fg(.05f));
+            c.stroke(slot, ui::radius::Card, c.fg(.25f), 1.f);
         }
+        if (!visibleCards) {
+            RECT text{px(64), topInset + px(48), r.right - px(64), tiles.empty() ? r.bottom : tiles[0].box.top - px(36)};
+            float width = px(280);
+            RECT chip{(LONG)((text.left + text.right) / 2 - width / 2), (LONG)((text.top + text.bottom) / 2 - px(22)), (LONG)((text.left + text.right) / 2 + width / 2), (LONG)((text.top + text.bottom) / 2 + px(22))};
+            c.fill(render::rect(chip), ui::radius::Card, render::color(style.bg, .90f));
+            c.text(tr::pick(L"No open windows", L"Нет открытых окон"), chip, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        } else if (hiddenCount > 0 && !tiles.empty()) {
+            RECT chip{(LONG)(r.right / 2 - px(40)), tiles[0].box.top - px(34), (LONG)(r.right / 2 + px(40)), tiles[0].box.top - px(8)};
+            c.fill(render::rect(chip), ui::radius::Chip, render::color(style.bg, .90f));
+            c.text(L"+" + std::to_wstring(hiddenCount), chip, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        for (int i = 0; i < (int)tiles.size(); ++i) drawStripTile(c, rt, i);
+        if (dragging && dragCard >= 0 && dragCard < (int)cards.size()) { // the carried window: a chip with its icon and title at the pointer
+            auto& card = cards[dragCard];
+            float w = (float)px(240), h = (float)px(44);
+            auto chip = D2D1::RectF(dragAt.x - w / 2, dragAt.y - h / 2, dragAt.x + w / 2, dragAt.y + h / 2);
+            ui::shadow(c, chip, ui::radius::Card);
+            c.fill(chip, ui::radius::Card, render::color(style.bg, .97f));
+            c.stroke(chip, ui::radius::Card, c.accent(.8f), 2.f * style.s);
+            float icon = (float)px(24);
+            drawIcon(c, rt, card, D2D1::RectF(chip.left + px(10), chip.top + (h - icon) / 2, chip.left + px(10) + icon, chip.top + (h - icon) / 2 + icon));
+            RECT label{(LONG)chip.left + px(42), (LONG)chip.top, (LONG)chip.right - px(10), (LONG)chip.bottom};
+            c.text(card.title, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
+        }
+        fade.end();
     }
-    for (size_t i = 0; i < cards.size(); ++i)
-        if (cards[i].box.right > cards[i].box.left) drawCard(c, rt, cards[i], false);
-    if (dragging && dragCard >= 0 && dragCard < (int)cards.size()) {
-        Card ghost = cards[dragCard];
-        int w = ghost.box.right - ghost.box.left, h = ghost.box.bottom - ghost.box.top;
-        RECT moved{dragAt.x - w / 2, dragAt.y - h / 2, dragAt.x + w / 2, dragAt.y + h / 2};
-        int dx = moved.left - ghost.box.left, dy = moved.top - ghost.box.top;
-        ghost.box = moved;
-        OffsetRect(&ghost.image, dx, dy);
-        ghost.bitmap = cards[dragCard].bitmap;
-        drawCard(c, rt, ghost, true);
-    }
-    RECT hint{px(48), r.bottom - px(44), r.right - px(48), r.bottom - px(14)};
-    c.text(tr::pick(L"Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close",
-                    L"Клик: перейти · перетащить: на другой стол · средняя кнопка: закрыть · 1–9: рабочий стол · Esc: закрыть"),
-           hint, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::Hint), DWRITE_TEXT_ALIGNMENT_CENTER);
-    if (shown < 1.f) // fade: a veil of the background colour over everything we drew (the thumbnails fade by their own opacity)
-        c.fill(D2D1::RectF(0, 0, (float)r.right, (float)r.bottom), 0.f, render::color(ui::shade(style.bg, 55), 1.f - std::clamp(shown, 0.f, 1.f)));
-    target.end();
+    if (composed) surface.end();
+    else target.end();
 }
 static void step() {
     double now = nowMs();
@@ -398,8 +584,8 @@ static void step() {
         leave();
         return;
     }
-    for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == hoverCard && !dragging ? 1.f : (i == focusCard ? .6f : 0.f), dt, ui::time::Hover);
-    for (int i = 0; i < (int)panels.size(); ++i) busy |= ui::approach(panels[i].hot, i == hoverPanel ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int i = 0; i < (int)cards.size(); ++i) busy |= ui::approach(cards[i].hot, i == hoverCard && !dragging ? 1.f : (keyed && i == focusCard ? .6f : 0.f), dt, ui::time::Hover);
+    for (int i = 0; i < (int)tiles.size(); ++i) busy |= ui::approach(tiles[i].hot, i == hoverTile ? 1.f : 0.f, dt, ui::time::Hover);
     if (int held = press.key; held != ui::Press::None) {
         busy |= press.step(dt, ui::reducedMotion());
         if (held >= 0 && held < (int)cards.size()) placeThumbnails(held);
@@ -410,20 +596,39 @@ static void step() {
         lastTick = 0;
     }
 }
+// The choice moves: left/right through the windows in reading order (wrapping), up/down to the nearest card in the row above or below.
 static void moveFocus(int dx, int dy) {
     std::vector<int> order;
-    for (int s = 0; s < spaces; ++s)
-        for (size_t i = 0; i < cards.size(); ++i)
-            if (cards[i].space == s && cards[i].box.right > cards[i].box.left) order.push_back((int)i);
+    for (size_t i = 0; i < cards.size(); ++i)
+        if (cards[i].space == current && cards[i].box.right > cards[i].box.left) order.push_back((int)i);
     if (order.empty()) return;
+    keyed = true;
     auto at = std::find(order.begin(), order.end(), focusCard);
-    int index = at == order.end() ? 0 : (int)(at - order.begin());
-    int step = dx ? dx : dy * 2; // rows have two or three cards: a vertical step jumps a couple of cards
-    index = ((index + step) % (int)order.size() + (int)order.size()) % (int)order.size();
-    focusCard = order[index];
+    if (at == order.end()) {
+        focusCard = order[0];
+        wake();
+        return;
+    }
+    int index = (int)(at - order.begin());
+    if (dx) {
+        index = ((index + dx) % (int)order.size() + (int)order.size()) % (int)order.size();
+        focusCard = order[index];
+    } else {
+        const RECT& from = cards[focusCard].box;
+        int fromX = (from.left + from.right) / 2, fromY = (from.top + from.bottom) / 2, best = -1;
+        long long bestScore = 0;
+        for (int candidate : order) {
+            const RECT& to = cards[candidate].box;
+            int toX = (to.left + to.right) / 2, toY = (to.top + to.bottom) / 2;
+            if (dy > 0 ? toY <= from.bottom : toY >= from.top) continue; // only rows below / above
+            long long score = (long long)std::abs(toY - fromY) * 4 + std::abs(toX - fromX);
+            if (best < 0 || score < bestScore) best = candidate, bestScore = score;
+        }
+        if (best >= 0) focusCard = best;
+    }
     wake();
 }
-// The button came up (or the pointer left): the held card or panel springs back.
+// The button came up (or the pointer left): the held card or tile springs back.
 static void releasePress() {
     if (!press.held) return;
     press.up();
@@ -465,20 +670,24 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEMOVE: {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (x != lastPointer.x || y != lastPointer.y) { // a real move (a resting pointer reports once when the window appears)
+                if (lastPointer.x >= 0) keyed = false;
+                lastPointer = POINT{x, y};
+            }
             if (pressedCard >= 0 && !dragging && cards[pressedCard].movable && (abs(x - pressAt.x) > px(6) || abs(y - pressAt.y) > px(6))) {
                 dragging = true;
                 dragCard = pressedCard;
                 releasePress();
-                dropThumbnail(cards[dragCard]);
+                for (auto& c : cards) dropThumbnail(c); // the thumbnails are a layer above the window: they would cover the carried card
                 SetCapture(w);
             }
             if (dragging) {
                 dragAt = POINT{x, y};
-                dragPanel = panelAt(x, y);
+                dragTile = tileAt(x, y);
             }
-            int card = dragging ? -1 : cardAt(x, y);
-            hoverCard = card;
-            hoverPanel = panelAt(x, y);
+            hoverCard = dragging ? -1 : cardAt(x, y);
+            if (hoverCard >= 0 && cards[hoverCard].space != current) hoverCard = -1;
+            hoverTile = tileAt(x, y);
             wake();
             InvalidateRect(w, nullptr, FALSE);
             TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
@@ -486,8 +695,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_MOUSELEAVE:
-            hoverCard = hoverPanel = -1;
-            if (press.held) { releasePress(); pressedCard = pressedPanel = -1; }
+            hoverCard = hoverTile = -1;
+            if (press.held) { releasePress(); pressedCard = pressedTile = -1; }
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
@@ -497,12 +706,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 return 0;
             }
             pressedCard = card;
-            pressedPanel = card < 0 ? panelAt(x, y) : -1;
+            pressedTile = card < 0 ? tileAt(x, y) : -1;
             pressAt = POINT{x, y};
             if (card >= 0) press.down(card);
-            else if (pressedPanel >= 0) press.down(PressPanel + pressedPanel);
+            else if (pressedTile >= 0) press.down(PressTile + pressedTile);
             wake();
-            if (card < 0 && pressedPanel < 0) finish(); // a click outside every panel closes the overview
+            if (card < 0 && pressedTile < 0) finish(); // a click on the empty dimmed desktop closes the overview
             return 0;
         }
         case WM_LBUTTONUP: {
@@ -510,11 +719,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             releasePress();
             if (dragging) {
                 ReleaseCapture();
-                int target_ = panelAt(x, y), source = dragCard;
+                int over = tileAt(x, y), source = dragCard;
                 dragging = false;
                 dragCard = -1;
-                dragPanel = -1;
-                if (target_ >= 0 && source >= 0 && source < (int)cards.size() && cards[source].space != target_) moveTo(source, target_);
+                dragTile = -1;
+                if (over >= 0 && !isNewTile(over) && source >= 0 && source < (int)cards.size() && cards[source].space != over) moveTo(source, over);
                 else {
                     layout();
                     placeThumbnails();
@@ -522,24 +731,37 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 wake();
             } else if (pressedCard >= 0 && pressedCard == cardAt(x, y))
                 go(cards[pressedCard].space, cards[pressedCard].w);
-            else if (pressedPanel >= 0 && pressedPanel == panelAt(x, y))
-                go(pressedPanel, nullptr);
-            pressedCard = pressedPanel = -1;
+            else if (pressedTile >= 0 && pressedTile == tileAt(x, y)) {
+                if (isNewTile(pressedTile)) addWorkspace();
+                else go(pressedTile, nullptr);
+            }
+            pressedCard = pressedTile = -1;
+            wake();
             return 0;
         }
+        case WM_CAPTURECHANGED:
+            if (dragging && (HWND)b != w) { // the capture was taken away: the carried window is put back
+                dragging = false;
+                dragCard = dragTile = -1;
+                layout();
+                placeThumbnails();
+                wake();
+            }
+            return 0;
         case WM_MBUTTONUP: {
             int card = cardAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
-            if (card >= 0) closeCard(card);
+            if (card >= 0 && cards[card].space == current) closeCard(card);
             return 0;
         }
         case WM_KEYDOWN:
             if (a == VK_ESCAPE) finish();
             else if (a >= '1' && a <= '9' && (int)(a - '1') < spaces) go((int)(a - '1'), nullptr);
-            else if (a == VK_RIGHT || a == VK_TAB) moveFocus(1, 0);
+            else if (a == VK_TAB) moveFocus(GetKeyState(VK_SHIFT) < 0 ? -1 : 1, 0);
+            else if (a == VK_RIGHT) moveFocus(1, 0);
             else if (a == VK_LEFT) moveFocus(-1, 0);
             else if (a == VK_DOWN) moveFocus(0, 1);
             else if (a == VK_UP) moveFocus(0, -1);
-            else if (a == VK_RETURN && focusCard >= 0 && focusCard < (int)cards.size()) go(cards[focusCard].space, cards[focusCard].w);
+            else if ((a == VK_RETURN || a == VK_SPACE) && focusCard >= 0 && focusCard < (int)cards.size()) go(cards[focusCard].space, cards[focusCard].w);
             else if (a == VK_DELETE && focusCard >= 0) closeCard(focusCard);
             return 0;
         case WM_ACTIVATE:
@@ -554,6 +776,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             frames.stop();
             for (auto& c : cards) dropThumbnail(c);
             releaseBitmaps();
+            surface.detach();
             render::release(target.target);
             PostQuitMessage(0);
             return 0;
@@ -850,7 +1073,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, wc.lpszClassName, tr::pick(L"NotNow Shell — overview", L"NotNow Shell — обзор окон"), WS_POPUP,
+    composed = device.ready(); // a composition window: the dimmed desktop shows through (no GPU device: a plain, solid one)
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (composed ? WS_EX_NOREDIRECTIONBITMAP : 0), wc.lpszClassName, tr::pick(L"NotNow Shell — overview", L"NotNow Shell — обзор окон"), WS_POPUP,
                              screen.left, screen.top, screen.right - screen.left, screen.bottom - screen.top, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -858,6 +1082,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
+    if (composed && !surface.attach(device, window)) {
+        DestroyWindow(window);
+        if (SUCCEEDED(com)) CoUninitialize();
+        return 1;
+    }
     shown = ui::reducedMotion() ? 1.f : 0.f;
     snapshot();
     openedAt = nowMs();

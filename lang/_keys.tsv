@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Настройки и справ
 Skip	Пропустить
 Back	Назад
 Next	Далее
-Windows and workspaces	Окна и рабочие столы
- window	 окно
- windows	 окон
 Empty	Пусто
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Клик: перейти · перетащить: на другой стол · средняя кнопка: закрыть · 1–9: рабочий стол · Esc: закрыть
+New workspace	Новый рабочий стол
+No open windows	Нет открытых окон
 NotNow Shell — overview	NotNow Shell — обзор окон
 Tray icons	Значки
 hidden	скрыто

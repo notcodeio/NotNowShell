@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Settings and this guide: right-c
 Skip	Skip
 Back	Back
 Next	Next
-Windows and workspaces	Windows and workspaces
- window	 window
- windows	 windows
 Empty	Empty
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close
+New workspace	New workspace
+No open windows	No open windows
 NotNow Shell — overview	NotNow Shell — overview
 Tray icons	Tray icons
 hidden	hidden

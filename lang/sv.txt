@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Inställningar och den här guid
 Skip	Hoppa över
 Back	Tillbaka
 Next	Nästa
-Windows and workspaces	Fönster och skrivbord
- window	 fönster
- windows	 fönster
 Empty	Tomt
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klick: gå till · dra: flytta till annat skrivbord · mittenklick: stäng · 1–9: skrivbord · Esc: stäng
+New workspace	Nytt skrivbord
+No open windows	Inga öppna fönster
 NotNow Shell — overview	NotNow Shell — översikt
 Tray icons	Systemfältsikoner
 hidden	dold

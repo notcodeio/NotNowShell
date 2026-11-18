@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Setări și acest ghid: clic dre
 Skip	Omitere
 Back	Înapoi
 Next	Următorul
-Windows and workspaces	Ferestre și spații de lucru
- window	 fereastră
- windows	 ferestre
 Empty	Gol
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clic: mergeți · glisare: mutați pe alt desktop · clic mijloc: închideți · 1–9: desktop · Esc: închideți
+New workspace	Desktop nou
+No open windows	Nicio fereastră deschisă
 NotNow Shell — overview	NotNow Shell — privire de ansamblu
 Tray icons	Pictograme din bară
 hidden	ascuns

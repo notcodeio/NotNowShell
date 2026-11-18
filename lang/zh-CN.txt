@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	设置和本指南：右键单�
 Skip	跳过
 Back	上一步
 Next	下一步
-Windows and workspaces	窗口和工作区
- window	 个窗口
- windows	 个窗口
 Empty	空
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	单击：切换 · 拖动：移到其他工作区 · 中键：关闭 · 1–9：工作区 · Esc：关闭
+New workspace	新建工作区
+No open windows	没有打开的窗口
 NotNow Shell — overview	NotNow Shell — 概览
 Tray icons	托盘图标
 hidden	已隐藏

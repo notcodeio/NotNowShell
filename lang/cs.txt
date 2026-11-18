@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Nastavení a průvodce: kliknět
 Skip	Přeskočit
 Back	Zpět
 Next	Další
-Windows and workspaces	Okna a plochy
- window	 okno
- windows	 oken
 Empty	Prázdné
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Kliknutí: přejít · přetažení: na jinou plochu · prostřední tlačítko: zavřít · 1–9: plocha · Esc: zavřít
+New workspace	Nová plocha
+No open windows	Žádná otevřená okna
 NotNow Shell — overview	NotNow Shell — přehled oken
 Tray icons	Ikony v oznamovací oblasti
 hidden	skryto

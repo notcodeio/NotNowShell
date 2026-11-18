@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Ayarlar ve bu kılavuz: panele s
 Skip	Atla
 Back	Geri
 Next	İleri
-Windows and workspaces	Pencereler ve çalışma alanları
- window	 pencere
- windows	 pencere
 Empty	Boş
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Tıklama: git · sürükleme: başka alana taşı · orta tık: kapat · 1–9: çalışma alanı · Esc: kapat
+New workspace	Yeni çalışma alanı
+No open windows	Açık pencere yok
 NotNow Shell — overview	NotNow Shell — genel bakış
 Tray icons	Tepsi simgeleri
 hidden	gizli

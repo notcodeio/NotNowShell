@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Impostazioni e guida: clic destr
 Skip	Salta
 Back	Indietro
 Next	Avanti
-Windows and workspaces	Finestre e desktop
- window	 finestra
- windows	 finestre
 Empty	Vuoto
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clic: vai · trascina: sposta su un altro desktop · clic centrale: chiudi · 1–9: desktop · Esc: chiudi
+New workspace	Nuovo desktop
+No open windows	Nessuna finestra aperta
 NotNow Shell — overview	NotNow Shell — panoramica
 Tray icons	Icone di notifica
 hidden	nascosto

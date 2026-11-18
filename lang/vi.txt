@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Cài đặt và hướng dẫn: 
 Skip	Bỏ qua
 Back	Quay lại
 Next	Tiếp theo
-Windows and workspaces	Cửa sổ và không gian làm việc
- window	 cửa sổ
- windows	 cửa sổ
 Empty	Trống
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Nhấp: chuyển đến · kéo: sang không gian khác · chuột giữa: đóng · 1–9: không gian làm việc · Esc: đóng
+New workspace	Không gian làm việc mới
+No open windows	Không có cửa sổ nào đang mở
 NotNow Shell — overview	NotNow Shell — tổng quan
 Tray icons	Biểu tượng khay hệ thống
 hidden	đã ẩn

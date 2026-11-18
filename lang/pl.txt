@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Ustawienia i przewodnik: kliknij
 Skip	Pomiń
 Back	Wstecz
 Next	Dalej
-Windows and workspaces	Okna i pulpity
- window	 okno
- windows	 okien
 Empty	Pusto
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Kliknięcie: przejdź · przeciągnięcie: na inny pulpit · środkowy przycisk: zamknij · 1–9: pulpit · Esc: zamknij
+New workspace	Nowy pulpit
+No open windows	Brak otwartych okien
 NotNow Shell — overview	NotNow Shell — podgląd okien
 Tray icons	Ikony zasobnika
 hidden	ukryte

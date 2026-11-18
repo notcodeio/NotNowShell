@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Configurações e este guia: cli
 Skip	Ignorar
 Back	Voltar
 Next	Avançar
-Windows and workspaces	Janelas e áreas de trabalho
- window	 janela
- windows	 janelas
 Empty	Vazio
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clique: ir · arrastar: mover para outra área de trabalho · clique do meio: fechar · 1–9: área de trabalho · Esc: fechar
+New workspace	Nova área de trabalho
+No open windows	Nenhuma janela aberta
 NotNow Shell — overview	NotNow Shell — visão geral
 Tray icons	Ícones da bandeja
 hidden	oculto

@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	設定とガイド: パネルを
 Skip	スキップ
 Back	戻る
 Next	次へ
-Windows and workspaces	ウィンドウとワークスペース
- window	 ウィンドウ
- windows	 ウィンドウ
 Empty	空
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	クリック: 切り替え · ドラッグ: ワークスペース移動 · 中クリック: 閉じる · 1–9: ワークスペース · Esc: 閉じる
+New workspace	新しいワークスペース
+No open windows	開いているウィンドウはありません
 NotNow Shell — overview	NotNow Shell — 概要
 Tray icons	トレイ アイコン
 hidden	非表示

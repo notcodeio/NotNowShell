@@ -40,3 +40,4 @@ Dated decisions of the owner. The rules that follow from them are in `AGENTS.md`
 - Commit yourself when everything works; never push (7.11.2026).
 - Docs dated before 22.10.2026 are history; old measurements do not certify the new build.
 - 19.10.2026: synthetic keys sent to the owner's desktop changed Claude Desktop settings — hence the ban on SendKeys/keybd_event.
+- 18.11.2026: the Win+Tab overview looks and works like Windows 11 Task View: large thumbnails of the current workspace over the dimmed (translucent, not blurred) desktop, a strip of workspaces at the bottom with a "New workspace" tile (owner).
