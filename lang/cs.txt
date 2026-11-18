@@ -1390,3 +1390,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Přetáhně
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Libovolnou ikonu můžete vyjmout jako samostatný ostrůvek: přehrávač, mikrofon, nabití zařízení, polici na soubory, tlačítko skrytých ikon.
 No hidden icons	Žádné skryté ikony
 Hidden tray icons (arrows, Enter, Esc)	Skryté ikony oznamovací oblasti (šipky, Enter, Esc)
+Launching 	Spouštím 
+Drive not available: 	Disk není dostupný: 
+Did not start in time: 	Nespustilo se včas: 

@@ -233,6 +233,11 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case IconReady:
             InvalidateRect(w, nullptr, FALSE);
             return 0;
+        case LaunchHintMsg: {
+            std::unique_ptr<std::wstring> text((std::wstring*)b);
+            if (text && device.ready()) launchHint.show(device, host.config, 0xE768, *text, false); // a short card at the bottom of the screen
+            return 0;
+        }
         case FrameMsg:
             pump.ack();
             if (animRunning) animStep();

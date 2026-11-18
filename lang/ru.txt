@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Перет�
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Любой значок можно вынести отдельным островком: плеер, микрофон, заряд устройств, полку, кнопку скрытых значков.
 No hidden icons	Скрытых значков нет
 Hidden tray icons (arrows, Enter, Esc)	Скрытые значки трея (стрелки, Enter, Esc)
+Launching 	Запускаю 
+Drive not available: 	Диск недоступен: 
+Did not start in time: 	Не запустилось вовремя: 

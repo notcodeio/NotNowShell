@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Kéo một 
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Biểu tượng nào cũng có thể tách thành một đảo riêng: trình phát, micro, pin thiết bị, kệ tệp, nút biểu tượng ẩn.
 No hidden icons	Không có biểu tượng ẩn
 Hidden tray icons (arrows, Enter, Esc)	Biểu tượng khay ẩn (mũi tên, Enter, Esc)
+Launching 	Đang chạy 
+Drive not available: 	Ổ đĩa không khả dụng: 
+Did not start in time: 	Không khởi chạy kịp lúc: 

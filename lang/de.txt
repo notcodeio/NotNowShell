@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Ziehen Sie 
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Jedes Symbol lässt sich als eigene Insel herauslösen: Player, Mikrofon, Ladestand der Geräte, Dateiablage, Schaltfläche der verborgenen Symbole.
 No hidden icons	Keine ausgeblendeten Symbole
 Hidden tray icons (arrows, Enter, Esc)	Ausgeblendete Tray-Symbole (Pfeile, Enter, Esc)
+Launching 	Starte 
+Drive not available: 	Laufwerk nicht erreichbar: 
+Did not start in time: 	Nicht rechtzeitig gestartet: 

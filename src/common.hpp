@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <cstdio>
 #include "explorer_launch.hpp"
+#include "launch_watch.hpp"
 #include "safe_mode.hpp"
 #include "skin.hpp"
 #include "tiling_types.hpp"
@@ -978,30 +979,47 @@ inline bool launchNow(HWND owner, const std::wstring& target, const wchar_t* arg
 }
 // A module with the Direct2D kit sets this to show the failure in its own card; without it a system box is shown.
 inline bool (*launchFailureNotice)(const std::wstring& text) = nullptr;
+// The same module shows "Launching <name>..." when a start is slow (launch_watch.hpp); called from the launch worker, so it only posts.
+inline void (*launchProgressNotice)(const std::wstring& text) = nullptr;
+inline std::wstring launchingText(const std::wstring& target) { return std::wstring(tr::pick(L"Launching ", L"Запускаю ")) + launchwatch::nameOf(target) + L"…"; }
 struct LaunchJob {
     HWND owner;
     std::wstring target, arguments;
     bool hasArguments;
     HMODULE self;
     std::wstring verb = L"open";
+    std::wstring key; // launchwatch::keyOf: the start counts as waiting until the worker is done
 };
 inline DWORD WINAPI launchWorker(void* value) {
     std::unique_ptr<LaunchJob> job((LaunchJob*)value);
     // ShellExecute needs an STA; it may block for as long as the target's path or handler takes.
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     DWORD error = 0;
-    bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
-                        job->hasArguments ? job->arguments.c_str() : nullptr, &error, job->verb.c_str());
-    if (!ok && error != ERROR_CANCELLED) { // "No" at the elevation prompt is the user's answer, not a failure
-        // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
-        // the mixer use run() too); the box is shown here, off the shared UI thread.
+    // Only the error code crosses to the controller (a pointer would be meaningless in another process: Files and
+    // the mixer use run() too); the box is shown here, off the shared UI thread.
+    auto report = [](DWORD code, const std::wstring& text) {
         DWORD controllerProcess = 0;
         auto controller = FindWindowW(L"NotNow.Controller", nullptr);
         if (controller && GetWindowThreadProcessId(controller, &controllerProcess) && controllerProcess == GetCurrentProcessId())
-            PostMessageW(controller, EV_LAUNCH_FAILED, error ? error : ERROR_GEN_FAILURE, 0);
-        auto text = tr::pick(L"Could not launch: ", L"Не удалось запустить: ") + job->target;
+            PostMessageW(controller, EV_LAUNCH_FAILED, code ? code : ERROR_GEN_FAILURE, 0);
         if (!launchFailureNotice || !launchFailureNotice(text)) MessageBoxW(nullptr, text.c_str(), L"NotNow Shell", MB_OK | MB_ICONERROR | MB_TOPMOST);
-    }
+    };
+    // A slow start (a dead network drive): after about a second "Launching ...", after about 15 s an error instead of silence.
+    launchwatch::Watch watch(
+        launchwatch::HintAfterMs, launchwatch::GiveUpMs,
+        [&]() { if (launchProgressNotice) launchProgressNotice(launchingText(job->target)); },
+        [&]() {
+            auto text = std::wstring(launchwatch::networkTarget(job->target) ? tr::pick(L"Drive not available: ", L"Диск недоступен: ")
+                                                                             : tr::pick(L"Did not start in time: ", L"Не запустилось вовремя: ")) + job->target;
+            report(WAIT_TIMEOUT, text);
+        });
+    bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
+                        job->hasArguments ? job->arguments.c_str() : nullptr, &error, job->verb.c_str());
+    bool alreadyReported = watch.gaveUp(); // the error of the wait was shown already
+    launchwatch::inflight().end(job->key);
+    if (!ok && error != ERROR_CANCELLED && !alreadyReported) // "No" at the elevation prompt is the user's answer, not a failure
+        report(error, std::wstring(tr::pick(L"Could not launch: ", L"Не удалось запустить: ")) + job->target);
+    watch.finish();
     HMODULE self = job->self;
     job.reset();
     if (SUCCEEDED(com)) CoUninitialize();
@@ -1014,9 +1032,16 @@ inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments
     if (target.empty()) return false;
     HMODULE self = nullptr; // keeps this module's code mapped if it is unloaded while the worker runs
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&launchWorker, &self);
-    auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self, verb ? verb : L"open"};
+    auto key = launchwatch::keyOf(verb ? verb : L"open", target, arguments ? arguments : L"");
+    if (!launchwatch::inflight().begin(key)) { // the same start still waits: no second one, only a reminder that it is on its way
+        if (self) FreeLibrary(self);
+        if (launchProgressNotice) launchProgressNotice(launchingText(target));
+        return true;
+    }
+    auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self, verb ? verb : L"open", key};
     auto thread = CreateThread(nullptr, 0, launchWorker, job, 0, nullptr);
     if (!thread) {
+        launchwatch::inflight().end(key);
         delete job;
         if (self) FreeLibrary(self);
         return false;

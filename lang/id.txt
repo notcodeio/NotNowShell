@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Seret sebua
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Ikon apa pun bisa dikeluarkan sebagai pulau tersendiri: pemutar, mikrofon, daya perangkat, rak berkas, tombol ikon tersembunyi.
 No hidden icons	Tidak ada ikon tersembunyi
 Hidden tray icons (arrows, Enter, Esc)	Ikon baki tersembunyi (panah, Enter, Esc)
+Launching 	Menjalankan 
+Drive not available: 	Drive tidak tersedia: 
+Did not start in time: 	Tidak berjalan tepat waktu: 

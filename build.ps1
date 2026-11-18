@@ -104,6 +104,14 @@ try {
             & "$out\tray-drawer-keys-tests.exe"
             if ($LASTEXITCODE) { throw 'Tray drawer keyboard tests failed' }
         } -Requires @("$out\tray-drawer-keys-tests.exe")
+        Invoke-TestStep 'Launch watch test build failed' {
+            & $Compiler c++ @common tests/launch_watch.cpp -o "$out\launch-watch-tests.exe" -municode @libs
+            if ($LASTEXITCODE) { throw 'Launch watch test build failed' }
+        } -Produces "$out\launch-watch-tests.exe"
+        Invoke-TestStep 'Launch watch tests failed' {
+            & "$out\launch-watch-tests.exe"
+            if ($LASTEXITCODE) { throw 'Launch watch tests failed' }
+        } -Requires @("$out\launch-watch-tests.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }

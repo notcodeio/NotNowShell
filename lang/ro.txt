@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Trageți o 
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Orice pictogramă poate deveni o insulă separată: player, microfon, încărcarea dispozitivelor, raftul de fișiere, butonul pictogramelor ascunse.
 No hidden icons	Nu există pictograme ascunse
 Hidden tray icons (arrows, Enter, Esc)	Pictograme ascunse din tavă (săgeți, Enter, Esc)
+Launching 	Se pornește 
+Drive not available: 	Unitatea nu este disponibilă: 
+Did not start in time: 	Nu a pornit la timp: 
