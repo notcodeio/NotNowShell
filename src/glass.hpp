@@ -179,14 +179,18 @@ struct Backdrop {
         int height = screen.bottom - screen.top, width = screen.right - screen.left;
         int r = (int)std::lround(std::min(radius, std::min(width, height) / 2.f));
         if (r < 1) return {{screen, 1}};
-        int bands = std::clamp(r / 7, 2, 6);
+        int bands = std::clamp(r / 3, 2, 9);
         if (height - 2 * r > 0) out.push_back({RECT{screen.left, screen.top + r, screen.right, screen.bottom - r}, 1});
+        // The steps are equal in width (not in height), and each band is inset as the circle is half a step below its TOP row, so it stays
+        // inside the card's outline (owner, 18.11.2026: the corners of the islands were notched, with bits of blur outside the rim).
+        auto rowOf = [&](int k) { // the row where the circle's inset has fallen to r * (1 - k / bands)
+            double a = r * (1.0 - (double)k / bands);
+            return r - std::sqrt(std::max(0.0, (double)r * r - (r - a) * (r - a)));
+        };
         for (int j = 0; j < bands; ++j) {
-            int from = (int)std::lround((double)j * r / bands), to = (int)std::lround((double)(j + 1) * r / bands);
+            int from = (int)std::lround(rowOf(j)), to = j + 1 == bands ? r : (int)std::lround(rowOf(j + 1));
             if (to <= from) continue;
-            // The band is as wide as the quarter circle is at 40 % of its height (a little inside the rim at the top, the card's edge covers the rest).
-            double up = r - (from + (to - from) * .4); // distance of that line from the circle's centre
-            int inset = (int)std::lround(r - std::sqrt(std::max(0.0, (double)r * r - up * up)));
+            int inset = (int)std::lround(r * (1.0 - (j + .5) / bands)); // half a step inside the top row's inset: the rim of the card covers that
             if (screen.right - screen.left - 2 * inset <= 0) continue;
             out.push_back({RECT{screen.left + inset, screen.top + from, screen.right - inset, screen.top + to}, 1});
             out.push_back({RECT{screen.left + inset, screen.bottom - to, screen.right - inset, screen.bottom - from}, 1});
