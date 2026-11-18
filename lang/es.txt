@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Configuración y esta guía: cli
 Skip	Omitir
 Back	Atrás
 Next	Siguiente
-Windows and workspaces	Ventanas y escritorios
- window	 ventana
- windows	 ventanas
 Empty	Vacío
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clic: ir · arrastrar: mover a otro escritorio · clic central: cerrar · 1–9: escritorio · Esc: cerrar
+New workspace	Nuevo escritorio
+No open windows	No hay ventanas abiertas
 NotNow Shell — overview	NotNow Shell — vista general
 Tray icons	Iconos de la bandeja
 hidden	oculto

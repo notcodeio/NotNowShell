@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Налаштування та д
 Skip	Пропустити
 Back	Назад
 Next	Далі
-Windows and workspaces	Вікна та робочі столи
- window	 вікно
- windows	 вікон
 Empty	Порожньо
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Клік: перейти · перетягти: на інший стіл · середня кнопка: закрити · 1–9: робочий стіл · Esc: закрити
+New workspace	Новий робочий стіл
+No open windows	Немає відкритих вікон
 NotNow Shell — overview	NotNow Shell — огляд вікон
 Tray icons	Значки
 hidden	сховано

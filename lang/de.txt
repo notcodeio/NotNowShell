@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Einstellungen und diese Einführ
 Skip	Überspringen
 Back	Zurück
 Next	Weiter
-Windows and workspaces	Fenster und Arbeitsbereiche
- window	 Fenster
- windows	 Fenster
 Empty	Leer
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klick: wechseln · Ziehen: auf anderen Arbeitsbereich · Mittelklick: schließen · 1–9: Arbeitsbereich · Esc: schließen
+New workspace	Neuer Arbeitsbereich
+No open windows	Keine offenen Fenster
 NotNow Shell — overview	NotNow Shell — Übersicht
 Tray icons	Infobereichssymbole
 hidden	ausgeblendet

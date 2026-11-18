@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Paramètres et ce guide : clic d
 Skip	Ignorer
 Back	Retour
 Next	Suivant
-Windows and workspaces	Fenêtres et bureaux
- window	 fenêtre
- windows	 fenêtres
 Empty	Vide
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Clic : aller · glisser : vers un autre bureau · clic milieu : fermer · 1–9 : bureau · Échap : fermer
+New workspace	Nouveau bureau
+No open windows	Aucune fenêtre ouverte
 NotNow Shell — overview	NotNow Shell — vue d’ensemble
 Tray icons	Icônes de la zone de notification
 hidden	masqué

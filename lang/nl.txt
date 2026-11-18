@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Instellingen en deze handleiding
 Skip	Overslaan
 Back	Terug
 Next	Volgende
-Windows and workspaces	Vensters en werkruimten
- window	 venster
- windows	 vensters
 Empty	Leeg
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klik: openen · slepen: verplaatsen naar andere werkruimte · middelste knop: sluiten · 1–9: werkruimte · Esc: sluiten
+New workspace	Nieuwe werkruimte
+No open windows	Geen geopende vensters
 NotNow Shell — overview	NotNow Shell — overzicht
 Tray icons	Systeemvakpictogrammen
 hidden	verborgen

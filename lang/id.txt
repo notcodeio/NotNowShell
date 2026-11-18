@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Pengaturan dan panduan ini: klik
 Skip	Lewati
 Back	Kembali
 Next	Berikutnya
-Windows and workspaces	Jendela dan ruang kerja
- window	 jendela
- windows	 jendela
 Empty	Kosong
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Klik: pindah · seret: ke ruang kerja lain · klik tengah: tutup · 1–9: ruang kerja · Esc: tutup
+New workspace	Ruang kerja baru
+No open windows	Tidak ada jendela terbuka
 NotNow Shell — overview	NotNow Shell — ikhtisar
 Tray icons	Ikon tray
 hidden	tersembunyi

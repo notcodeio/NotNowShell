@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	설정 및 가이드: 패널을 
 Skip	건너뛰기
 Back	뒤로
 Next	다음
-Windows and workspaces	창 및 가상 데스크톱
- window	개 창
- windows	개 창
 Empty	비어 있음
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	클릭: 이동 · 드래그: 다른 데스크톱으로 이동 · 가운데 클릭: 닫기 · 1–9: 데스크톱 · Esc: 닫기
+New workspace	새 데스크톱
+No open windows	열린 창 없음
 NotNow Shell — overview	NotNow Shell — 창 개요
 Tray icons	트레이 아이콘
 hidden	숨김

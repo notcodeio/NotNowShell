@@ -346,11 +346,9 @@ Settings and this guide: right-click the panel.	Beállítások és útmutató: j
 Skip	Kihagyás
 Back	Vissza
 Next	Tovább
-Windows and workspaces	Ablakok és munkaterületek
- window	 ablak
- windows	 ablak
 Empty	Üres
-Click: go · drag: move to another workspace · middle click: close · 1–9: workspace · Esc: close	Kattintás: váltás · húzás: másik munkaterületre · középső gomb: bezárás · 1–9: munkaterület · Esc: bezárás
+New workspace	Új munkaterület
+No open windows	Nincs megnyitott ablak
 NotNow Shell — overview	NotNow Shell — ablakok áttekintése
 Tray icons	Tálcaikonok
 hidden	rejtett
