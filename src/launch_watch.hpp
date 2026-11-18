@@ -7,6 +7,7 @@
 //   - Inflight: the same start asked again while the first still waits is not started a second time (no pile of windows).
 // The interface is shown by the module that has the card kit (launcher.cpp sets the hooks in common.hpp).
 #include <windows.h>
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <set>
@@ -60,6 +61,12 @@ class Inflight {
     std::mutex lock_;
     std::set<std::wstring> waiting_;
 };
+// Launch workers that have not finished: a short-lived program (the notification centre) waits for them before it exits, so a start it
+// asked for is not cut off and its error is not lost.
+inline std::atomic<int>& workers() {
+    static std::atomic<int> count{0};
+    return count;
+}
 inline Inflight& inflight() {
     static Inflight instance;
     return instance;

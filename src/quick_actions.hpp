@@ -582,6 +582,16 @@ static void clearNotices() {
     logBytes.clear();
     scrollFirst = 0;
 }
+// A click on the record of a notification (R62): the program that sent it comes forward when it has a window, otherwise it starts.
+static void openNoticeApp(const quick::Entry& entry) {
+    if (entry.launch.empty()) return;
+    if (HWND shown = noticeapp::findWindow(entry.launch)) {
+        noticeapp::bringForward(shown);
+        return;
+    }
+    if (noticeapp::startsWith(entry.launch, noticeapp::ExePrefix)) run(window, entry.launch.substr(wcslen(noticeapp::ExePrefix)));
+    else if (noticeapp::startsWith(entry.launch, noticeapp::AumidPrefix)) run(window, std::wstring(L"shell:AppsFolder") + L"\\" + entry.launch.substr(wcslen(noticeapp::AumidPrefix)));
+}
 static void activateCenter(int id) {
     if (id == Prev || id == Next) {
         quick::cal::shift(calendarYear, calendarMonth, id == Next ? 1 : -1);
@@ -608,6 +618,12 @@ static void activateCenter(int id) {
     } else if (id == DndToggle) {
         dndOn = !dndOn;
         writeSetting(L"notifications", L"dnd", dndOn ? L"1" : L"0");
+    } else if (id >= NoticeBase && id < NoticeClose) {
+        int index = scrollFirst + id - NoticeBase;
+        if (index >= 0 && index < (int)notices.size() && index != leavingNotice && !notices[index].launch.empty()) {
+            openNoticeApp(notices[index]);
+            startClose();
+        }
     } else if (id >= NoticeClose) {
         int index = scrollFirst + id - NoticeClose;
         if (index >= 0 && index < (int)notices.size() && index != leavingNotice) {
@@ -691,8 +707,8 @@ static bool describeItem(const Item& item, std::wstring& name, std::wstring& val
         const auto& n = notices[index];
         name = quick::prettyApp(n.app) + L": " + n.title;
         value = n.text;
-        role = ROLE_SYSTEM_LISTITEM;
-        actions = a11y::Focus;
+        role = n.launch.empty() ? ROLE_SYSTEM_LISTITEM : ROLE_SYSTEM_PUSHBUTTON; // a record with a program behind it opens that program
+        actions = n.launch.empty() ? a11y::Focus : (a11y::Focus | a11y::Activate);
     } else if (id >= NoticeClose) name = tr::pick(L"Close", L"Закрыть");
     else return false;
     return true;

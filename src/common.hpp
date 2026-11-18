@@ -1023,6 +1023,7 @@ inline DWORD WINAPI launchWorker(void* value) {
     HMODULE self = job->self;
     job.reset();
     if (SUCCEEDED(com)) CoUninitialize();
+    --launchwatch::workers();
     if (self) FreeLibraryAndExitThread(self, 0);
     return 0;
 }
@@ -1039,8 +1040,10 @@ inline bool run(HWND owner, const std::wstring& target, const wchar_t* arguments
         return true;
     }
     auto job = new LaunchJob{owner, target, arguments ? arguments : L"", arguments != nullptr, self, verb ? verb : L"open", key};
+    ++launchwatch::workers();
     auto thread = CreateThread(nullptr, 0, launchWorker, job, 0, nullptr);
     if (!thread) {
+        --launchwatch::workers();
         launchwatch::inflight().end(key);
         delete job;
         if (self) FreeLibrary(self);

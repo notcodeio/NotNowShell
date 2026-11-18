@@ -25,6 +25,7 @@
 #include "../src/web_search.hpp"
 #include "../src/launcher_smart.hpp"
 #include "../src/quick_model.hpp"
+#include "../src/notice_app.hpp"
 #include "../src/night_light.hpp"
 #include "../src/clip_model.hpp"
 #include "../src/toast_model.hpp"
@@ -1336,6 +1337,23 @@ int main() {
         auto all = parseAll(file, 10);
         check(all.size() == 3 && all[0].title == L"newest" && all[1].title == L"middle" && all[2].title == L"old", "history is listed newest first, garbage skipped");
         check(parseAll(file, 2).size() == 2 && parseAll("", 5).empty(), "history limit and empty file");
+        // R62: the program that sent the notification rides in a fifth field; older lines have none
+        auto sent = formatLine(400, L"chat.exe", L"Hi", L"text", noticeapp::forExe(L"C:\\Apps\\chat.exe"));
+        Entry known, oldLine, nameless;
+        check(parseLine(sent, known) && known.launch == L"exe:C:\\Apps\\chat.exe" && known.text == L"text" && known.raw == sent,
+              "a notification line keeps the program that sent it");
+        check(parseLine(formatLine(100, L"a.exe", L"old", L"1"), oldLine) && oldLine.launch.empty() && oldLine.text == L"1" && oldLine.title == L"old",
+              "an old notification line without the program is read as before");
+        auto plain = formatLine(100, L"a.exe", L"old", L"1");
+        check(plain == formatLine(100, L"a.exe", L"old", L"1", L"") && std::count(plain.begin(), plain.end(), '\t') == 3,
+              "no program: the line stays in the old format");
+        check(parseLine("100\ta.exe\tT\tbody\t", nameless) && nameless.launch.empty() && nameless.text == L"body", "an empty fifth field is no program");
+        auto mixed = parseAll(file + sent + "\n", 10);
+        check(mixed.size() == 4 && mixed[0].launch == L"exe:C:\\Apps\\chat.exe" && mixed[1].launch.empty(), "old and new lines live in one history");
+        check(noticeapp::forExe(L"C:\\Windows\\explorer.exe").empty() && noticeapp::forExe(L"C:\\Apps\\tool.dll").empty() && noticeapp::forExe(L"").empty(),
+              "the shell and non-programs are not offered as the sender");
+        check(noticeapp::forAumid(L"").empty() && noticeapp::forAumid(L"Pub.App_x!App") == L"aumid:Pub.App_x!App", "a toast keeps its application id");
+        check(noticeapp::findWindow(L"") == nullptr && noticeapp::findWindow(L"exe:C:\\No\\Such\\Program.exe") == nullptr, "no program: no window");
         check(prettyApp(L"discord.exe") == L"Discord" && prettyApp(L"Steam") == L"Steam", "application names are prettified");
         check(ageText(10000000ull * 100, 10000000ull * 70, true) == L"\x0441\x0435\x0439\x0447\x0430\x0441" && ageText(10000000ull * 3700, 10000000ull * 100, false) == L"1 h" &&
                   ageText(10000000ull * 86400 * 3, 0, false).empty() && ageText(10000000ull * (86400 * 3 + 10), 10000000ull * 10, false) == L"3 d",
