@@ -30,7 +30,14 @@
 static std::wstring configPath;
 static std::wstring storePath() { return configPath + L".clipboard"; }
 static std::wstring blobDir() { return configPath + L".clipboard.d"; }
-static std::wstring blobPath(unsigned long long id) { return blobDir() + L"\\" + std::to_wstring(id) + L".bmp"; }
+// Files next to the history: <id>.bmp (an image), <id>.rtf and <id>.htm (the formatting of a text, R53). `kind` picks the extension.
+enum BlobKind { BlobImage = 0, BlobRtf = 1, BlobHtml = 2 };
+static std::wstring blobPath(unsigned long long id, int kind = BlobImage) {
+    static const wchar_t* extensions[] = {L".bmp", L".rtf", L".htm"};
+    return blobDir() + L"\\" + std::to_wstring(id) + extensions[kind];
+}
+static unsigned long long blobKey(unsigned long long id, int kind) { return id * 4 + (unsigned)kind; }
+static std::wstring blobPathOfKey(unsigned long long key) { return blobPath(key / 4, (int)(key % 4)); }
 static const wchar_t* WatchClass = L"NotNow.ClipWatch";
 static const wchar_t* ShowClass = L"NotNow.Clip";
 enum ClipCommand : ULONG_PTR { CmdPin = 1, CmdRemove = 2, CmdClear = 3, CmdPromote = 4 };
@@ -90,25 +97,30 @@ static bool writeVolatile(HANDLE f, const void* data, size_t size) {
     DWORD put = 0;
     return SetFilePointerEx(f, zero, nullptr, FILE_BEGIN) && WriteFile(f, data, (DWORD)size, &put, nullptr) && put == size && SetEndOfFile(f);
 }
-static void deleteBlob(const clip::Entry& e) {
-    if (e.type != clip::Type::Image) return;
-    auto open = blobHandles.find(e.id);
+static void deleteBlobFile(unsigned long long id, int kind) {
+    auto open = blobHandles.find(blobKey(id, kind));
     if (open != blobHandles.end()) {
         CloseHandle(open->second); // delete-on-close: the file goes with the handle
         blobHandles.erase(open);
     } else
-        DeleteFileW(blobPath(e.id).c_str());
+        DeleteFileW(blobPath(id, kind).c_str());
 }
-static bool writeBlob(unsigned long long id, const std::string& bitmap) {
+static void deleteBlob(const clip::Entry& e) {
+    if (e.type == clip::Type::Image) deleteBlobFile(e.id, BlobImage);
+    if (e.formats & clip::FormatRtf) deleteBlobFile(e.id, BlobRtf);
+    if (e.formats & clip::FormatHtml) deleteBlobFile(e.id, BlobHtml);
+}
+static bool writeBlob(unsigned long long id, const std::string& bytes, int kind = BlobImage) {
     CreateDirectoryW(blobDir().c_str(), nullptr);
-    if (!memoryOnly) return writeFileAtomic(blobPath(id), bitmap.data(), bitmap.size());
-    HANDLE f = openVolatile(blobPath(id));
+    if (!memoryOnly) return writeFileAtomic(blobPath(id, kind), bytes.data(), bytes.size());
+    deleteBlobFile(id, kind); // a text copied again with other formatting: the old file goes first
+    HANDLE f = openVolatile(blobPath(id, kind));
     if (f == INVALID_HANDLE_VALUE) return false;
-    if (!writeVolatile(f, bitmap.data(), bitmap.size())) {
+    if (!writeVolatile(f, bytes.data(), bytes.size())) {
         CloseHandle(f);
         return false;
     }
-    blobHandles[id] = f;
+    blobHandles[blobKey(id, kind)] = f;
     return true;
 }
 // Memory-only start: whatever an earlier run left (a power cut, a build before 6.11.2026, the images of pinned entries
@@ -141,6 +153,22 @@ static void dropped(const std::vector<clip::Entry>& gone) {
 }
 constexpr size_t TextLimit = 1u << 20;       // characters
 constexpr SIZE_T ImageLimit = 64u << 20;      // bytes of a picture (a 4K screenshot is about 33 MB); a bigger one is not kept
+constexpr SIZE_T FormatLimit = 16u << 20;     // bytes of the RTF or the HTML of one text; a bigger one is not kept (the plain text still is)
+// RTF and HTML ("Rich Text Format", "HTML Format") of the text on the clipboard: the bytes as the program put them, without the padding.
+static std::string formatBytes(UINT format) {
+    std::string out;
+    if (!format || !IsClipboardFormatAvailable(format)) return out;
+    if (auto h = GetClipboardData(format)) {
+        SIZE_T size = GlobalSize(h);
+        auto p = (const char*)GlobalLock(h);
+        if (p && size > 0 && size <= FormatLimit) {
+            while (size > 0 && p[size - 1] == '\0') --size;
+            out.assign(p, size);
+        }
+        if (p) GlobalUnlock(h);
+    }
+    return out;
+}
 static std::wstring globalText(HGLOBAL h) {
     auto p = (const wchar_t*)GlobalLock(h);
     if (!p) return {};
@@ -152,7 +180,9 @@ static std::wstring globalText(HGLOBAL h) {
     return out;
 }
 // Reads the clipboard into an entry (and, for an image, the bitmap file bytes). False when there is nothing to keep.
-static bool read(clip::Entry& entry, std::string& bitmap) {
+static bool read(clip::Entry& entry, std::string& bitmap, std::string* rtf = nullptr, std::string* html = nullptr) {
+    static const UINT rtfFormat = RegisterClipboardFormatW(L"Rich Text Format");
+    static const UINT htmlFormat = RegisterClipboardFormatW(L"HTML Format");
     static const UINT exclude = RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
     static const UINT viewerIgnore = RegisterClipboardFormatW(L"Clipboard Viewer Ignore");
     static const UINT canInclude = RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
@@ -194,6 +224,10 @@ static bool read(clip::Entry& entry, std::string& bitmap) {
                         entry.type = clip::Type::Text;
                         entry.text = text;
                         keep = true;
+                        // The formatting rides along (R53): the same privacy rules, the clipboard was already cleared for them above.
+                        if (rtf) *rtf = formatBytes(rtfFormat);
+                        if (html) *html = formatBytes(htmlFormat);
+                        entry.formats = (rtf && !rtf->empty() ? clip::FormatRtf : 0) | (html && !html->empty() ? clip::FormatHtml : 0);
                     }
                 }
             } else if (IsClipboardFormatAvailable(CF_DIB)) {
@@ -229,12 +263,24 @@ static void update() {
     if (sequence == lastSequence) return;
     lastSequence = sequence;
     clip::Entry entry;
-    std::string bitmap;
-    if (!read(entry, bitmap)) return;
+    std::string bitmap, rtf, html;
+    if (!read(entry, bitmap, &rtf, &html)) return;
     entry.id = clip::nextId(list);
     entry.time = fileTimeNow();
     if (entry.type == clip::Type::Image && !writeBlob(entry.id, bitmap)) return;
+    int before = 0; // the same text copied again keeps its entry (and its id): its old formatting files are replaced or removed
+    for (auto& old : list)
+        if (old.type == entry.type && old.text == entry.text) before = old.formats;
     clip::push(list, entry);
+    if (entry.type == clip::Type::Text) {
+        auto& kept = list.front();
+        int now = 0;
+        if (!rtf.empty() && writeBlob(kept.id, rtf, BlobRtf)) now |= clip::FormatRtf;
+        if (!html.empty() && writeBlob(kept.id, html, BlobHtml)) now |= clip::FormatHtml;
+        if ((before & clip::FormatRtf) && !(now & clip::FormatRtf)) deleteBlobFile(kept.id, BlobRtf);
+        if ((before & clip::FormatHtml) && !(now & clip::FormatHtml)) deleteBlobFile(kept.id, BlobHtml);
+        kept.formats = now;
+    }
     dropped(clip::prune(list, limitSetting(), daysSetting(), fileTimeNow()));
     save();
 }
@@ -343,7 +389,7 @@ static int run(DWORD parentId) {
                 bytes.resize(got);
             }
             CloseHandle(open.second);
-            if (!bytes.empty()) writeFileAtomic(blobPath(open.first), bytes.data(), bytes.size());
+            if (!bytes.empty()) writeFileAtomic(blobPathOfKey(open.first), bytes.data(), bytes.size());
         }
         blobHandles.clear();
         if (storeHandle != INVALID_HANDLE_VALUE) CloseHandle(storeHandle);
@@ -693,6 +739,14 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
     std::wstring caption = quick::ageText(fileTimeNow(), e.time, tr::russian());
     if (e.pinned && e.type == clip::Type::Text) caption = tr::pick(L"Pinned", L"Закреплено");
     c.text(caption, age, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, ink(.6f));
+    if (e.formats) { // a small tag after the age: this copy keeps its formatting (bold, tables, links) when pasted
+        float after = ui::measure(c.write, caption, style.face, ui::font::Label * s) + px(8);
+        float tagW = px(24), tagH = px(15), tagX = (float)age.left + after, tagY = (float)(age.top + age.bottom) / 2 - tagH / 2;
+        auto tag = D2D1::RectF(tagX, tagY, tagX + tagW, tagY + tagH);
+        c.fill(tag, ui::radius::Base, ink(.16f));
+        RECT tagBox{(LONG)tag.left, (LONG)tag.top, (LONG)tag.right, (LONG)tag.bottom};
+        c.text(L"Aa", tagBox, ui::font::Caption - 1, DWRITE_FONT_WEIGHT_SEMI_BOLD, ink(.75f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
     float bx = box.right - px(12) - px(14);
     if (showButtons) {
         // pin, then remove
@@ -859,8 +913,22 @@ static bool setClipboard(const clip::Entry& e) {
         }
         return true;
     };
-    if (e.type == clip::Type::Text) ok = put(CF_UNICODETEXT, e.text.c_str(), (e.text.size() + 1) * sizeof(wchar_t));
-    else if (e.type == clip::Type::Files) {
+    if (e.type == clip::Type::Text) {
+        ok = put(CF_UNICODETEXT, e.text.c_str(), (e.text.size() + 1) * sizeof(wchar_t));
+        // The formatting that was copied with it (R53) goes back too: a program that understands it takes it, any other takes the plain text.
+        if (ok) {
+            static const UINT rtfFormat = RegisterClipboardFormatW(L"Rich Text Format");
+            static const UINT htmlFormat = RegisterClipboardFormatW(L"HTML Format");
+            if (e.formats & clip::FormatRtf) {
+                auto bytes = readFile(blobPath(e.id, BlobRtf));
+                if (!bytes.empty()) bytes.push_back('\0'), put(rtfFormat, bytes.data(), bytes.size());
+            }
+            if (e.formats & clip::FormatHtml) {
+                auto bytes = readFile(blobPath(e.id, BlobHtml));
+                if (!bytes.empty()) bytes.push_back('\0'), put(htmlFormat, bytes.data(), bytes.size());
+            }
+        }
+    } else if (e.type == clip::Type::Files) {
         std::wstring paths;
         for (size_t p = 0; p <= e.text.size();) {
             auto end = e.text.find(L'\n', p);

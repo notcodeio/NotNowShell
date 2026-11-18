@@ -18,6 +18,9 @@ namespace clip {
 enum class Type : char { Text = 't', Files = 'f', Image = 'i' };
 // What the row shows (icon and colour); derived from the entry, never stored.
 enum class Kind { Text, Link, Path, Code, Mail, Files, Image };
+// A text keeps the formatting it was copied with (R53): the bits say which files <id>.rtf / <id>.htm sit next to the history. The plain
+// text stays in the record whatever else is kept, and is what search and the list use.
+constexpr int FormatRtf = 1, FormatHtml = 2;
 struct Entry {
     unsigned long long id = 0;   // unique and growing: also the name of an image blob (<id>.bmp)
     Type type = Type::Text;
@@ -25,6 +28,7 @@ struct Entry {
     unsigned long long time = 0; // FILETIME (100 ns since 1601) of the last copy
     std::wstring text;           // Text: the text. Files: one path per line. Image: "<width>x<height>"
     int count = 1;               // Files: number of paths
+    int formats = 0;             // Text: FormatRtf | FormatHtml
 };
 inline std::string utf8(const std::wstring& text) {
     if (text.empty()) return {};
@@ -169,21 +173,23 @@ inline std::vector<size_t> view(const std::vector<Entry>& list, const std::wstri
     pinned.insert(pinned.end(), rest.begin(), rest.end());
     return pinned;
 }
-// ---- File format: "AUI-CLIP 1\n" then records "<id> <type> <pinned> <time> <count> <bytes>\n<payload bytes>\n" ---------------------
+// ---- File format: "AUI-CLIP 2\n" then records "<id> <type> <pinned> <time> <count> <bytes> <formats>\n<payload bytes>\n" ----------------
+// Version 1 (before the formatting: no <formats>) is still read; a file is always written as version 2 (docs/DECISIONS.md).
 inline std::string serialize(const std::vector<Entry>& list) {
-    std::string out = "AUI-CLIP 1\n";
+    std::string out = "AUI-CLIP 2\n";
     for (auto& e : list) {
         auto payload = utf8(e.text);
         out += std::to_string(e.id) + " " + (char)e.type + " " + (e.pinned ? "1" : "0") + " " + std::to_string(e.time) + " " +
-               std::to_string(e.count) + " " + std::to_string(payload.size()) + "\n" + payload + "\n";
+               std::to_string(e.count) + " " + std::to_string(payload.size()) + " " + std::to_string(e.formats) + "\n" + payload + "\n";
     }
     return out;
 }
 // Reads records until the data stops making sense (a torn last record is dropped, the earlier ones stay).
 inline std::vector<Entry> parse(const std::string& bytes) {
     std::vector<Entry> list;
-    static const std::string header = "AUI-CLIP 1\n";
-    if (bytes.compare(0, header.size(), header) != 0) return list;
+    static const std::string headerV1 = "AUI-CLIP 1\n", header = "AUI-CLIP 2\n";
+    bool version2 = bytes.compare(0, header.size(), header) == 0;
+    if (!version2 && bytes.compare(0, headerV1.size(), headerV1) != 0) return list;
     size_t at = header.size();
     while (at < bytes.size()) {
         size_t eol = bytes.find('\n', at);
@@ -191,8 +197,8 @@ inline std::vector<Entry> parse(const std::string& bytes) {
         unsigned long long id = 0, time = 0, size = 0;
         int count = 1;
         char type = 0;
-        int pinned = 0;
-        if (sscanf(bytes.substr(at, eol - at).c_str(), "%llu %c %d %llu %d %llu", &id, &type, &pinned, &time, &count, &size) != 6) break;
+        int pinned = 0, formats = 0;
+        if (sscanf(bytes.substr(at, eol - at).c_str(), "%llu %c %d %llu %d %llu %d", &id, &type, &pinned, &time, &count, &size, &formats) != (version2 ? 7 : 6)) break;
         if ((type != 't' && type != 'f' && type != 'i') || eol + 1 + size + 1 > bytes.size() || bytes[eol + 1 + size] != '\n') break;
         Entry e;
         e.id = id;
@@ -200,6 +206,7 @@ inline std::vector<Entry> parse(const std::string& bytes) {
         e.pinned = pinned != 0;
         e.time = time;
         e.count = std::max(count, 1);
+        e.formats = type == 't' ? (formats & (FormatRtf | FormatHtml)) : 0;
         e.text = wide(bytes.substr(eol + 1, (size_t)size));
         list.push_back(std::move(e));
         at = eol + 1 + (size_t)size + 1;
