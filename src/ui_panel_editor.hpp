@@ -56,6 +56,7 @@ class PanelEditorCard {
     struct Values {
         int height = 44;           // 28..90 px
         std::wstring themeName;    // the colour theme picked on the Style tab (empty = the one in use)
+        bool liquid = false;       // the Liquid theme: with the blur on its bar is never rounder than 8 px
         bool content = false;      // the length follows the content
         int percent = 100;         // 30..100 % of the edge
         int align = 1;             // 0 start, 1 middle, 2 end
@@ -483,8 +484,8 @@ class PanelEditorCard {
             case SlHeight: return std::to_wstring(v.height) + L" px";
             case SlLength: return v.content ? tr::pick(L"Fits the content", L"По содержимому") : v.percent >= 100 ? tr::pick(L"Whole edge", L"Весь край") : std::to_wstring(v.percent) + L" %";
             case SlRadius:
-                // With the blur on the bar is never rounder than 8 px (panel_draw.hpp, plateRadiusOf): the slider says so instead of "Capsule".
-                if (v.option[OptGlass] && v.radius > 8) return tr::pick(L"8 px with blur", L"8 px с размытием");
+                // Liquid with the blur on is never rounder than 8 px (panel_draw.hpp, plateRadiusOf): the slider says so instead of "Capsule".
+                if (v.liquid && v.option[OptGlass] && v.radius > 8) return tr::pick(L"8 px with blur", L"8 px с размытием");
                 switch (radiusStep(v)) {
                     case 0: return tr::pick(L"Square", L"Прямые");
                     case 1: return tr::pick(L"Minimal", L"Минимальное");

@@ -713,6 +713,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     if (editThemeNow >= 0 && editThemeNow < (int)editThemes.size()) v.themeName = editThemes[editThemeNow].name;
+    v.liquid = glass::liquidPalette(host.config); // the theme chips write the palette at once, so the INI is the one on screen
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
     return v;
 }
