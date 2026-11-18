@@ -36,6 +36,7 @@ Lightweight Windows 11 shell (C++17, Win32, Direct2D) that runs next to Explorer
 - Clang ignores `__declspec(uuid)`: pass IIDs explicitly. MinGW headers only forward-declare some audio interfaces (`audio.hpp` has its own).
 
 ## Code rules
+- A file over ~1500 lines gets nothing new: the part you work on moves into its own file first (pure move, own commit).
 - A window class registered in a header that several modules include uses the registering module's own `HMODULE` and is unregistered with its last window.
 - Launcher thread-pool work goes through `submitPinned`. Work-area writes go through `workarea.hpp`; INI writes through `ConfigTransaction`/`writeConfigValue` (INI is UTF-16LE with BOM).
 - Colours come from the theme (`ui::Style`, `render::color(style.x)`): no new `RGB(`/`ColorF(` literals (`dev/check-hardcoded-colors.ps1`, exceptions in `docs/AUDIT-CUSTOMIZATION.md`).
