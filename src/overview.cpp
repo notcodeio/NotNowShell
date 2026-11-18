@@ -430,7 +430,7 @@ static void drawTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int index, bool
     auto box = ui::pressedBox(render::rect(card.box), press.of(index), s);
     float hot = card.hot;
     c.fill(box, ui::radius::Card, render::color(style.bg, .90f));
-    c.fill(box, ui::radius::Card, c.fg(.05f * hot));
+    if (!style.contrast) c.fill(box, ui::radius::Card, c.fg(.05f * hot)); // in high contrast a tint is nearly opaque: a hover shows by the frame only
     c.stroke(box, ui::radius::Card, hot > .01f ? c.accent(.35f + .55f * hot) : c.fg(ui::alpha::Border), hot > .01f ? 2.f * s : 1.f);
     if (focus) ui::focusRing(c, box, ui::radius::Card);
     float icon = (float)px(20);
@@ -442,13 +442,13 @@ static void drawTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int index, bool
     if (cross) { // close cross
         auto x = render::rect(card.close);
         float cx = (x.left + x.right) / 2, cy = (x.top + x.bottom) / 2, h = 4.5f * s;
-        c.fill(x, ui::radius::Chip, c.fg(.12f * hot));
+        if (!style.contrast) c.fill(x, ui::radius::Chip, c.fg(.12f * hot));
         c.line(D2D1::Point2F(cx - h, cy - h), D2D1::Point2F(cx + h, cy + h), c.fg(.85f * hot), 1.5f * s);
         c.line(D2D1::Point2F(cx + h, cy - h), D2D1::Point2F(cx - h, cy + h), c.fg(.85f * hot), 1.5f * s);
     }
     if (!card.live) { // minimized, or nothing to show: a large icon on a darker plate
         auto plate = render::rect(card.image);
-        c.fill(plate, ui::radius::Row, c.fg(.07f));
+        if (!style.contrast) c.fill(plate, ui::radius::Row, c.fg(.07f));
         float side = std::min((float)(card.image.right - card.image.left), (float)(card.image.bottom - card.image.top)) * .5f;
         side = std::min(side, 72.f * s);
         float cx = (plate.left + plate.right) / 2.f, cy = (plate.top + plate.bottom) / 2.f;
@@ -464,7 +464,7 @@ static void drawStripTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int i) {
     bool target_ = dragging && i == dragTile && !fresh && dragCard >= 0 && dragCard < (int)cards.size() && cards[dragCard].space != i;
     auto box = ui::pressedBox(render::rect(t.box), press.of(PressTile + i), s);
     c.fill(box, ui::radius::Card, render::color(style.bg, fresh ? .55f : .92f));
-    c.fill(box, ui::radius::Card, c.fg(.07f * t.hot));
+    if (!style.contrast) c.fill(box, ui::radius::Card, c.fg(.07f * t.hot));
     if (isCurrent) c.fill(box, ui::radius::Card, c.accent(.12f));
     if (target_) c.fill(box, ui::radius::Card, c.accent(.22f));
     c.stroke(box, ui::radius::Card, isCurrent ? c.accent(.85f) : (target_ ? c.accent(.7f) : c.fg(ui::alpha::Border + .06f * t.hot)), isCurrent ? 2.f * s : 1.f);
@@ -537,7 +537,7 @@ static void draw() {
             if (cards[i].space == current && cards[i].box.right > cards[i].box.left && i != dragCard) drawTile(c, rt, i, keyed && i == focusCard);
         if (dragCard >= 0 && dragCard < (int)cards.size() && cards[dragCard].box.right > cards[dragCard].box.left) { // the slot of the carried window
             auto slot = render::rect(cards[dragCard].box);
-            c.fill(slot, ui::radius::Card, c.fg(.05f));
+            if (!style.contrast) c.fill(slot, ui::radius::Card, c.fg(.05f));
             c.stroke(slot, ui::radius::Card, c.fg(.25f), 1.f);
         }
         if (!visibleCards) {
@@ -718,11 +718,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
             releasePress();
             if (dragging) {
-                ReleaseCapture();
                 int over = tileAt(x, y), source = dragCard;
-                dragging = false;
+                dragging = false; // before ReleaseCapture: it sends WM_CAPTURECHANGED at once, which would put the carried window back
                 dragCard = -1;
                 dragTile = -1;
+                ReleaseCapture();
                 if (over >= 0 && !isNewTile(over) && source >= 0 && source < (int)cards.size() && cards[source].space != over) moveTo(source, over);
                 else {
                     layout();
