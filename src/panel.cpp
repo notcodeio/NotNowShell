@@ -92,6 +92,7 @@ struct Panel {
     POINT dragFrom{};
     bool dragging = false;
     long dragGrab = 0, dragAt = 0; // a carried icon: where the pointer holds it (from the start of its slot) and where the pointer is, along the bar
+    int dragFrames = 0; double dragFirstMs = 0, dragLastMs = 0, dragWorstGap = 0; // frames of that carry, logged when it is let go
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
     int dragChip = -1; // edit mode: a tray widget chip held by the pointer (widgetOrder index), or -1
