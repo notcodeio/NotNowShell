@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	Draadloze apparaten: niets op te laden
 Player: nothing is playing	Speler: er wordt niets afgespeeld
 Drag a part anywhere along the bar: it stays where you let go of it.	Sleep een onderdeel naar elke plek op de balk: het blijft staan waar u het loslaat.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Elk pictogram kan als eigen eiland worden losgemaakt: speler, microfoon, batterij van apparaten, bestandsplank, knop voor verborgen pictogrammen.
+No hidden icons	Geen verborgen pictogrammen
+Hidden tray icons (arrows, Enter, Esc)	Verborgen systeemvakpictogrammen (pijlen, Enter, Esc)

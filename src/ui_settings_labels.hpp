@@ -157,6 +157,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
         {L"keys/run", {L"Run a command (opens search)", L"Выполнить команду (открывает поиск)"}},
         {L"keys/terminal", {L"Terminal (Windows Terminal)", L"Терминал (Windows Terminal)"}},
+        {L"keys/trayDrawer", {L"Hidden tray icons (arrows, Enter, Esc)", L"Скрытые значки трея (стрелки, Enter, Esc)"}},
         {L"keys/micMute", {L"Microphone off / on", L"Выключить / включить микрофон"}},
         {L"tray/micIcon", {L"Show an icon while the microphone is off", L"Значок на панели, пока микрофон выключен"}},
         {L"peek/enabled", {L"Quick preview on Space", L"Быстрый предпросмотр по Space"}},

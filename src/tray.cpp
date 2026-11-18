@@ -115,6 +115,10 @@ static HWND drawer = nullptr;
 static render::Surface drawerSurface;
 static bool drawerOpen = false;
 static int drawerHover = -1;
+// Opened from the keyboard (tray_drawer.hpp): the drawer is the active window, `drawerSel` is the chosen icon, `drawerReturn` where the focus goes back on Esc.
+static bool drawerKeys = false;
+static int drawerSel = -1;
+static HWND drawerReturn = nullptr;
 // Animation state, advanced by one timer on the tray window while anything is moving.
 static float drawerT = 0.f, noticeT = 1.f, slotAmt[260]{}, drawerAmt[256]{};
 enum class Side { Below, Above, RightOf, LeftOf }; // where the drawer opens relative to the tray
@@ -381,6 +385,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     startToasts();
     startDevices();
     startMic();
+    bindDrawerKey();
     return TRUE;
 }
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
@@ -418,6 +423,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
         closeDrawer();
         syncIndicators();
         bindMic(); // the Keys page may have changed the chord
+        bindDrawerKey();
         if (balloon) InvalidateRect(balloon, nullptr, TRUE);
     }
     if (m == EV_REFRESH && tray) {
@@ -443,6 +449,8 @@ extern "C" __declspec(dllexport) void Stop() {
     // The tray window goes first and the programs are sent back to Explorer at once: stopping the services below waits for
     // their threads (media, toasts, devices), and meanwhile a program updating its icon would wait on a window that no
     // longer answers (5.11.2026: Claude and v2rayN hung after a slow quit).
+    if (tray) unbind(tray, DrawerHotkeyId);
+    drawerOsd.destroy();
     stopMic(); // before the window: its hotkey is unregistered and the worker no longer posts to it
     if (tray) {
         stopShelfDrop();

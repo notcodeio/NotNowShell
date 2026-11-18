@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	무선 장치: 충전할 것 없음
 Player: nothing is playing	플레이어: 재생 중인 항목 없음
 Drag a part anywhere along the bar: it stays where you let go of it.	부분을 막대의 원하는 위치로 끌어다 놓으면 놓은 자리에 그대로 있습니다.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	모든 아이콘을 독립된 섬으로 꺼낼 수 있습니다: 플레이어, 마이크, 기기 배터리, 파일 선반, 숨겨진 아이콘 버튼.
+No hidden icons	숨겨진 아이콘이 없습니다
+Hidden tray icons (arrows, Enter, Esc)	숨겨진 트레이 아이콘(화살표, Enter, Esc)

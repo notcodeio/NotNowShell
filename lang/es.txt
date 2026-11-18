@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	Dispositivos inalámbricos: nada que cargar
 Player: nothing is playing	Reproductor: no se reproduce nada
 Drag a part anywhere along the bar: it stays where you let go of it.	Arrastra una parte a cualquier punto de la barra: se queda donde la sueltes.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Cualquier icono puede salir como isla propia: reproductor, micrófono, carga de dispositivos, estante de archivos, botón de iconos ocultos.
+No hidden icons	No hay iconos ocultos
+Hidden tray icons (arrows, Enter, Esc)	Iconos ocultos de la bandeja (flechas, Intro, Esc)

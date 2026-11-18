@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	无线设备：无需充电
 Player: nothing is playing	播放器：没有正在播放的内容
 Drag a part anywhere along the bar: it stays where you let go of it.	将部件拖到栏上的任意位置：它会停在你松手的地方。
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何图标都可以单独拿出来成为一个岛：播放器、麦克风、设备电量、文件架、隐藏图标按钮。
+No hidden icons	没有隐藏的图标
+Hidden tray icons (arrows, Enter, Esc)	隐藏的托盘图标（方向键、Enter、Esc）

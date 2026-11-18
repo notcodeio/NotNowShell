@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	Appareils sans fil : rien à recharger
 Player: nothing is playing	Lecteur : rien en lecture
 Drag a part anywhere along the bar: it stays where you let go of it.	Faites glisser un élément n'importe où sur la barre : il reste là où vous le relâchez.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Chaque icône peut devenir un îlot à part : lecteur, micro, charge des appareils, étagère à fichiers, bouton des icônes masquées.
+No hidden icons	Aucune icône masquée
+Hidden tray icons (arrows, Enter, Esc)	Icônes masquées de la zone de notification (flèches, Entrée, Échap)
