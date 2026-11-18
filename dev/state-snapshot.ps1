@@ -74,7 +74,9 @@ $inside = {
     return $false
 }
 $panels = @($all | Where-Object { $_.Class -eq 'NotNow.Panel' -and $_.Visible } | ForEach-Object { "$($_.L),$($_.T),$($_.Rt),$($_.B)" })
-$taskbars = @($all | Where-Object { $_.Class -in 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd' } | ForEach-Object { [pscustomobject]@{ Class = $_.Class; Visible = $_.Visible } })
+# Explorer's taskbars only: with `[tray] takeover=1` NotNow has a Shell_TrayWnd of its own, hidden with the panel when it auto-hides.
+$ownPids = @($processes | ForEach-Object { [uint32]$_.Pid })
+$taskbars = @($all | Where-Object { $_.Class -in 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd' -and $ownPids -notcontains $_.Pid } | ForEach-Object { [pscustomobject]@{ Class = $_.Class; Visible = $_.Visible } })
 $apps = @($all | Where-Object { -not $_.Class.StartsWith('NotNow') -and -not $_.Class.StartsWith('Shell_') -and $_.Visible })
 $lost = @($apps | Where-Object { -not $_.Minimized -and -not (& $inside $_) } | ForEach-Object { "$($_.Title) [$($_.Class)] $($_.L),$($_.T),$($_.Rt),$($_.B)" })
 $crashDir = Join-Path $env:LOCALAPPDATA 'NotNow\crashes'

@@ -96,8 +96,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     auto plateRadiusOf = [&](const D2D1_RECT_F& plate) {
         float wanted = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
         if (!glassOn) return wanted;
-        // No capsule over the blur any more (owner, 18.11.2026: "not worth it if it costs speed"): a wider corner needed a stack of
-        // up to 13 blur windows per plate (172 on the owner's bar instead of 12). It can come back with one composition window per bar.
+        // Liquid: no capsule over the blur (owner, 18.11.2026: "not worth it if it costs speed"; its clear glass also shows the steps of
+        // the stacked blur). The other themes keep it (owner, same day: their frosted glass hides the steps): a wider corner gets a stack
+        // of blur windows (glass::Backdrop::capsule).
+        if (!glass::liquid && wanted > 8.f * s) return wanted;
         return wanted < 2.f * s ? 0.f : wanted < 6.f * s ? 4.f * s : 8.f * s;
     };
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
