@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Meghajtók a fájlkereséshez (üres = 
 Folders left out of the file search	Fájlkeresésből kihagyott mappák
 Folders to search inside files (empty = your user folder)	Mappák a fájlokon belüli kereséshez (üres = felhasználói mappa)
 Refresh the program list, seconds	Programlista frissítése, másodperc
-Glass look (experimental)	Üveg kinézet: elmosás a panel és a menü alatt (kísérleti)
+Blur behind the panel and menus	Elmosás a panel és a menük alatt
+Blur: not available with high contrast	Elmosás: nagy kontrasztnál nem érhető el
+Blur: transparency effects are off in Windows (open)	Elmosás: az átlátszósági effektusok ki vannak kapcsolva a Windowsban (megnyitás)
+8 px with blur	8 px elmosással
 Hide the panel	Panel elrejtése
 Panel length	Panel hossza
 Panel length, % of the edge (for the percent mode)	Panel hossza, a szegély %-a (százalékos módban)

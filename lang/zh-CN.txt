@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	用于文件搜索的驱动器（留空
 Folders left out of the file search	排除在文件搜索外的文件夹
 Folders to search inside files (empty = your user folder)	搜索文件内容的文件夹（留空 = 你的用户文件夹）
 Refresh the program list, seconds	刷新程序列表的时间间隔（秒）
-Glass look (experimental)	毛玻璃外观（实验性）
+Blur behind the panel and menus	面板和菜单后方模糊
+Blur: not available with high contrast	模糊：高对比度下不可用
+Blur: transparency effects are off in Windows (open)	模糊：Windows 已关闭透明效果（打开）
+8 px with blur	模糊时 8 px
 Hide the panel	隐藏面板
 Panel length	面板长度
 Panel length, % of the edge (for the percent mode)	面板长度，占边长百分比（针对百分比模式）

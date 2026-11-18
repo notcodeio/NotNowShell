@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Unități pentru căutare fișiere (gol
 Folders left out of the file search	Foldere excluse din căutarea de fișiere
 Folders to search inside files (empty = your user folder)	Foldere pentru căutare în interiorul fișierelor (gol = folderul dvs. de utilizator)
 Refresh the program list, seconds	Reîmprospătare listă de programe, secunde
-Glass look (experimental)	Aspect de sticlă (experimental)
+Blur behind the panel and menus	Estompare în spatele panoului și al meniurilor
+Blur: not available with high contrast	Estompare: indisponibilă cu contrast ridicat
+Blur: transparency effects are off in Windows (open)	Estompare: efectele de transparență sunt dezactivate în Windows (deschide)
+8 px with blur	8 px cu estompare
 Hide the panel	Ascundere panou
 Panel length	Lungime panou
 Panel length, % of the edge (for the percent mode)	Lungime panou, % din margine (pentru modul procentual)

@@ -74,7 +74,7 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         {0, L"appearance", L"accentFrom", L"theme", Kind::Choice, 0, 0, {L"theme", L"wallpaper"}}, // the accent from the wallpaper with any palette (skin::wallpaperAccent)
-        {0, L"appearance", L"glass", L"1", Kind::Toggle}, // the blur of the Liquid theme; listed only while that theme is on (ui_settings_page.hpp)
+        {0, L"appearance", L"glass", L"0", Kind::Toggle}, // the blur, for every theme (18.11.2026); no key = on in Liquid only (glass::setting, shown so by the page)
         {0, L"appearance", L"cornerRadius", L"8", Kind::Number, 0, 16}, // corners of cards, buttons, menus and our windows (ui::radius::use)
         // ---- Windows and tiling (tiling and gap stay the first two rows: tests/integration.cpp walks to the gap)
         {1, L"windows", L"tiling", L"1", Kind::Toggle},

@@ -985,8 +985,8 @@ void activate(int id, int arg) {
                     writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
                 } else {
                     writeConfigValue(config.c_str(), L"appearance", L"palette", opt.preset.c_str());
-                    if (opt.preset == L"clarity") {
-                        writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
+                    if (opt.preset == L"clarity") { // Liquid is glass: its blur is on (glass=0 here left it flat, 18.11.2026)
+                        writeConfigValue(config.c_str(), L"appearance", L"glass", L"1");
                     }
                 }
             } else {

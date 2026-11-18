@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Unidades para buscar archivos (vacío =
 Folders left out of the file search	Carpetas excluidas de la búsqueda de archivos
 Folders to search inside files (empty = your user folder)	Carpetas para buscar dentro de archivos (vacío = su carpeta de usuario)
 Refresh the program list, seconds	Actualizar lista de programas, segundos
-Glass look (experimental)	Efecto de cristal (experimental)
+Blur behind the panel and menus	Desenfoque tras el panel y los menús
+Blur: not available with high contrast	Desenfoque: no disponible con contraste alto
+Blur: transparency effects are off in Windows (open)	Desenfoque: los efectos de transparencia están desactivados en Windows (abrir)
+8 px with blur	8 px con desenfoque
 Hide the panel	Ocultar el panel
 Panel length	Longitud del panel
 Panel length, % of the edge (for the percent mode)	Longitud del panel, % del borde (para modo porcentaje)

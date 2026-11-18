@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Enheter att söka efter filer på (tomt
 Folders left out of the file search	Mappar som undantas från filsökning
 Folders to search inside files (empty = your user folder)	Mappar för att söka i filer (tomt = din användarmapp)
 Refresh the program list, seconds	Uppdatera programlistan, sekunder
-Glass look (experimental)	Glasutseende (experimentellt)
+Blur behind the panel and menus	Oskärpa bakom panelen och menyerna
+Blur: not available with high contrast	Oskärpa: inte tillgänglig med hög kontrast
+Blur: transparency effects are off in Windows (open)	Oskärpa: genomskinlighetseffekter är av i Windows (öppna)
+8 px with blur	8 px med oskärpa
 Hide the panel	Dölj panelen
 Panel length	Panellängd
 Panel length, % of the edge (for the percent mode)	Panellängd, % av skärmkanten (för procentläge)

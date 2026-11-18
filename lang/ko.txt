@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	파일 검색 드라이브 (비워 둠 
 Folders left out of the file search	파일 검색에서 제외할 폴더
 Folders to search inside files (empty = your user folder)	파일 내용 검색 폴더 (비워 둠 = 사용자 폴더)
 Refresh the program list, seconds	프로그램 목록 새로 고침 간격 (초)
-Glass look (experimental)	글래스 효과 (실험적 기능)
+Blur behind the panel and menus	패널과 메뉴 뒤 흐림
+Blur: not available with high contrast	흐림: 고대비에서는 사용할 수 없음
+Blur: transparency effects are off in Windows (open)	흐림: Windows에서 투명 효과가 꺼져 있음 (열기)
+8 px with blur	흐림 시 8 px
 Hide the panel	패널 숨기기
 Panel length	패널 길이
 Panel length, % of the edge (for the percent mode)	패널 길이 (화면 가장자리 비율 %, 백분율 모드용)
