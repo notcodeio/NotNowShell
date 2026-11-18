@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	檔案搜尋磁碟機 (留空 = 全部)
 Folders left out of the file search	排除在檔案搜尋外的資料夾
 Folders to search inside files (empty = your user folder)	搜尋檔案內文的資料夾 (留空 = 您的使用者資料夾)
 Refresh the program list, seconds	重新整理應用程式清單，秒
-Glass look (experimental)	毛玻璃外觀 (實驗性)
+Blur behind the panel and menus	面板和選單後方模糊
+Blur: not available with high contrast	模糊：高對比下無法使用
+Blur: transparency effects are off in Windows (open)	模糊：Windows 已關閉透明效果（開啟）
+8 px with blur	模糊時 8 px
 Hide the panel	隱藏面板
 Panel length	面板長度
 Panel length, % of the edge (for the percent mode)	面板長度，佔螢幕邊長百分比 (適用於百分比模式)

@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	ファイル検索対象ドライブ (�
 Folders left out of the file search	ファイル検索から除外するフォルダー
 Folders to search inside files (empty = your user folder)	ファイル内テキスト検索対象フォルダー (空欄 = ユーザー フォルダー)
 Refresh the program list, seconds	アプリ一覧の更新間隔 (秒)
-Glass look (experimental)	グラス効果 (試験段階)
+Blur behind the panel and menus	パネルとメニューの背景をぼかす
+Blur: not available with high contrast	ぼかし: ハイコントラスト中は使えません
+Blur: transparency effects are off in Windows (open)	ぼかし: Windows の透明効果がオフです (開く)
+8 px with blur	ぼかし時 8 px
 Hide the panel	パネルを隠す
 Panel length	パネルの長さ
 Panel length, % of the edge (for the percent mode)	パネルの長さ (画面端に対する %、パーセント モード用)

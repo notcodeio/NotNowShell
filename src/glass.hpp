@@ -10,14 +10,21 @@
 #include "skin.hpp"
 #include <dwmapi.h>
 namespace glass {
-// The blur belongs to the Liquid theme only (palette=clarity, owner 13.11.2026); `glass=0` is its switch (on when the INI has none).
-inline bool setting(const wchar_t* config) {
+// One switch for every theme (owner, 18.11.2026): `[appearance] glass` blurs the panel and the menus whatever the palette; the
+// theme only decides how the glass looks (Liquid: the clear pane with a lit edge, `liquid` below; any other: frosted, denser).
+// Without the key the Liquid theme (palette=clarity) has it on and every other theme off, as before.
+inline bool liquidPalette(const wchar_t* config) {
     wchar_t palette[32]{};
     GetPrivateProfileStringW(L"appearance", L"palette", L"", palette, 32, config);
-    return !_wcsicmp(palette, L"clarity") && GetPrivateProfileIntW(L"appearance", L"glass", 1, config) != 0;
+    return !_wcsicmp(palette, L"clarity");
+}
+inline bool setting(const wchar_t* config) {
+    return GetPrivateProfileIntW(L"appearance", L"glass", liquidPalette(config) ? 1 : 0, config) != 0;
 }
 // Windows' own switch (Settings > Personalization > Colors > Transparency effects).
 inline bool systemTransparency() {
+    wchar_t fake[4]{}; // tests: NOTNOW_FAKE_TRANSPARENCY=0|1 stands for the Windows switch (never changed by a test)
+    if (GetEnvironmentVariableW(L"NOTNOW_FAKE_TRANSPARENCY", fake, 4)) return fake[0] != L'0';
     DWORD value = 1, size = sizeof(value);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"EnableTransparency",
                  RRF_RT_REG_DWORD, nullptr, &value, &size);
@@ -31,9 +38,12 @@ inline bool highContrast() {
 // soft light from above and an edge lit along the top that fades towards the middle. Set by active(); every glass card of the
 // process follows it.
 inline bool liquid = false;
+// Windows lets the blur through: "Transparency effects" on and no high contrast. When it does not, the settings show the switch
+// greyed with the reason (ui_settings_page.hpp), never hidden.
+inline bool available() { return systemTransparency() && !highContrast(); }
 inline bool active(const wchar_t* config) {
-    bool on = setting(config) && systemTransparency() && !highContrast();
-    liquid = on; // setting() is true for Liquid only
+    bool on = setting(config) && available();
+    liquid = on && liquidPalette(config);
     return on;
 }
 // ---- backdrop -------------------------------------------------------------------------------------------------
@@ -179,7 +189,9 @@ struct Backdrop {
         int height = screen.bottom - screen.top, width = screen.right - screen.left;
         int r = (int)std::lround(std::min(radius, std::min(width, height) / 2.f));
         if (r < 1) return {{screen, 1}};
-        int bands = std::clamp(r / 3, 2, 9);
+        // At most 6 bands a corner (was 9, 18.11.2026): every band is a window DWM blurs on its own, and a bar of 12 capsule islands held
+        // 250 of them. 4 showed steps of the wallpaper inside the corner (seen on the owner's bar, 4K 150 %); 6 still reads as a curve.
+        int bands = std::clamp(r / 4, 2, 6);
         if (height - 2 * r > 0) out.push_back({RECT{screen.left, screen.top + r, screen.right, screen.bottom - r}, 1});
         // The steps are equal in width (not in height), and each band is inset as the circle is half a step below its TOP row, so it stays
         // inside the card's outline (owner, 18.11.2026: the corners of the islands were notched, with bits of blur outside the rim).

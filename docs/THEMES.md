@@ -75,7 +75,7 @@ panelMargin=8                    ; 0-24
 panelRadius=8                    ; 0-32
 panelOrder=logo,spaces,tasks,mode,tray,clock ; the order of the parts of the panel (any order of these six names, each once); set by Edit panel (right click on the panel). A theme that does not name it leaves the user's order alone
 panelPosition=top                ; top | bottom | left | right
-glass=0                          ; 0 | 1 (experimental blur, Windows 11)
+glass=0                          ; 0 | 1: blur behind the panel and menus, any theme (Windows 11, transparency effects on); Liquid looks clear, others frosted
 danger=EB5C5C                    ; the red of power buttons, errors and a low battery
 warning=FAC24D                   ; the amber of safe mode
 monoFont=Cascadia Mono           ; the code font (empty = automatic); an installed font name

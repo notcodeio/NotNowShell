@@ -840,6 +840,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_CONFIG && editing) { // a colour theme was picked on the editor card, Windows switched light/dark, the wallpaper changed or another window wrote a setting: the bar recolours, the draft stays (it lives in the live values: no reload here)
         themeReloadGuard = false;
+        glass::liquid = glassOn && glass::liquidPalette(host.config); // the look of the glass follows the theme picked (the switch stays the draft's)
         for (auto p : panels) {
             recolour(p);
             InvalidateRect(p->w, nullptr, FALSE);

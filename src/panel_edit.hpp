@@ -15,12 +15,20 @@ static std::vector<ThemeChoice> editThemes;
 static bool themeReloadGuard = false; // set while a theme step reloads the configuration: the panel in edit mode only recolours itself then
 static std::vector<themepack::Change> editThemeBackup;
 static int editThemeNow = -1, editThemeOriginal = -1; // the picked one and the one the INI describes (-1: neither is in the list)
+// The theme chips of the panel editor change the colours only (owner, 18.11.2026): the bar being shaped, the fonts, the wallpaper and
+// the blur switch stay as the user set them. The full theme (shape and all) is applied from Settings > Appearance.
+static bool colourKey(const themepack::Change& change) {
+    static const wchar_t* keys[] = {L"palette", L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"accentFrom"};
+    return change.section == L"appearance" && std::any_of(std::begin(keys), std::end(keys), [&](const wchar_t* key) { return change.key == key; });
+}
 static std::vector<themepack::Change> themeChangesOf(const ThemeChoice& choice) {
     std::vector<themepack::Change> changes;
-    if (choice.pack) // the user's tray widgets on the bar stay where they are (theme_pack.hpp, forCurrent)
-        return themepack::forCurrent(choice.pack->changes, [](const wchar_t* section, const wchar_t* key) { return ini(host.config, section, key, L""); });
+    if (choice.pack) {
+        for (const auto& change : choice.pack->changes)
+            if (colourKey(change)) changes.push_back(change);
+        return changes;
+    }
     changes.push_back({L"appearance", L"palette", choice.palette});
-    for (auto& [key, value] : preferences::themeBundle(choice.palette)) changes.push_back({L"appearance", key, value});
     if (choice.palette == L"aether") { // the one palette that carries its colours in the four keys
         const wchar_t* values[4] = {L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"};
         const wchar_t* keys[4] = {L"background", L"foreground", L"accent", L"muted"};
@@ -139,6 +147,8 @@ static void readEditOptions() {
         } else if (i == ui::PanelEditorCard::OptAutoHide) {
             auto text = ini(host.config, k.section, k.key, L"off");
             editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
+        } else if (i == ui::PanelEditorCard::OptGlass) {
+            editOptions[i] = glass::setting(host.config); // no key: on in Liquid, off in the other themes
         } else
             editOptions[i] = number(host.config, k.section, k.key, k.fallback, k.low, k.high);
     }
@@ -152,7 +162,7 @@ static void applyEditOptions() {
     bool seconds = clockSeconds != (editOptions[C::OptClockSeconds] != 0);
     panelOpacity = ui::highContrast() ? 100 : editOptions[C::OptOpacity];
     panelMargin = editOptions[C::OptMargin];
-    glassOn = editOptions[C::OptGlass] != 0;
+    glassOn = editOptions[C::OptGlass] != 0 && glass::available(); // Windows' transparency effects off or high contrast: the draft stays flat
     panelIslands = editOptions[C::OptIslands] != 0;
     spaces = editOptions[C::OptDesktops];
     wheelSwitch = editOptions[C::OptWheel] != 0;
@@ -619,15 +629,18 @@ static void loadEditThemes() {
     editThemes.push_back({tr::pick(L"Material (wallpaper)", L"Material (по обоям)"), L"material", nullptr});
     editThemes.push_back({L"Liquid", L"clarity", nullptr});
     for (auto& pack : editPacks)
-        if (pack.problem.empty() && !pack.changes.empty()) editThemes.push_back({pack.shownName(russian), L"", &pack});
+        if (pack.problem.empty() && std::any_of(pack.changes.begin(), pack.changes.end(), colourKey)) // a pack without colours has nothing to show here
+            editThemes.push_back({pack.shownName(russian), L"", &pack});
     // Which one is in use: a pack whose every value is in the INI, else the palette.
     editThemeOriginal = -1;
     auto same = [&](const themepack::Change& change) {
         const auto* field = themepack::fieldFor(change.section.c_str(), change.key.c_str());
         return themepack::sameAsTheme(change.section, change.key, ini(host.config, change.section.c_str(), change.key.c_str(), field ? field->fallback.c_str() : L""), change.value);
     };
-    for (size_t i = 4; i < editThemes.size() && editThemeOriginal < 0; ++i)
-        if (std::all_of(editThemes[i].pack->changes.begin(), editThemes[i].pack->changes.end(), same)) editThemeOriginal = (int)i;
+    for (size_t i = 4; i < editThemes.size() && editThemeOriginal < 0; ++i) { // the colours decide (the chips change only those)
+        auto colours = themeChangesOf(editThemes[i]);
+        if (!colours.empty() && std::all_of(colours.begin(), colours.end(), same)) editThemeOriginal = (int)i;
+    }
     if (editThemeOriginal < 0) {
         auto palette = themepack::lower(ini(host.config, L"appearance", L"palette", L"aether"));
         for (int i = 0; i < 4; ++i)

@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Dosya aranacak sürücüler (boş = tü
 Folders left out of the file search	Dosya aramasından hariç tutulan klasörler
 Folders to search inside files (empty = your user folder)	Dosya içinde arama yapılacak klasörler (boş = kullanıcı klasörünüz)
 Refresh the program list, seconds	Program listesini yenileme aralığı, saniye
-Glass look (experimental)	Cam görünümü: panel ve menü altında bulanıklık (deneysel)
+Blur behind the panel and menus	Panelin ve menülerin arkasında bulanıklık
+Blur: not available with high contrast	Bulanıklık: yüksek karşıtlıkta kullanılamaz
+Blur: transparency effects are off in Windows (open)	Bulanıklık: Windows'ta saydamlık efektleri kapalı (aç)
+8 px with blur	Bulanıkta 8 px
 Hide the panel	Paneli gizle
 Panel length	Panel uzunluğu
 Panel length, % of the edge (for the percent mode)	Panel uzunluğu, kenarın %'si (yüzde modu için)

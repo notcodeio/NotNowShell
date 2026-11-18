@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Диски для поиска файл
 Folders left out of the file search	Папки, которые не искать
 Folders to search inside files (empty = your user folder)	Папки для поиска по тексту внутри файлов (пусто — ваша папка)
 Refresh the program list, seconds	Обновлять список программ, секунд
-Glass look (experimental)	Стекло: размытие под панелью и меню (экспериментально)
+Blur behind the panel and menus	Размытие под панелью и меню
+Blur: not available with high contrast	Размытие: недоступно при высокой контрастности
+Blur: transparency effects are off in Windows (open)	Размытие: в Windows выключены эффекты прозрачности (открыть)
+8 px with blur	8 px с размытием
 Hide the panel	Скрывать панель
 Panel length	Длина панели
 Panel length, % of the edge (for the percent mode)	Длина панели, % края экрана (для режима «процент»)

@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Ổ đĩa để tìm kiếm tệp (tr�
 Folders left out of the file search	Thư mục bị loại khỏi tìm kiếm tệp
 Folders to search inside files (empty = your user folder)	Thư mục để tìm bên trong tệp (trống = thư mục người dùng của bạn)
 Refresh the program list, seconds	Làm mới danh sách chương trình, giây
-Glass look (experimental)	Giao diện kính (thử nghiệm)
+Blur behind the panel and menus	Làm mờ phía sau thanh và menu
+Blur: not available with high contrast	Làm mờ: không dùng được khi bật tương phản cao
+Blur: transparency effects are off in Windows (open)	Làm mờ: hiệu ứng trong suốt đang tắt trong Windows (mở)
+8 px with blur	8 px khi làm mờ
 Hide the panel	Ẩn bảng điều khiển
 Panel length	Chiều dài bảng điều khiển
 Panel length, % of the edge (for the percent mode)	Chiều dài bảng điều khiển, % mép màn hình (cho chế độ phần trăm)

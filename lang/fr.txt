@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Lecteurs où rechercher des fichiers (v
 Folders left out of the file search	Dossiers exclus de la recherche de fichiers
 Folders to search inside files (empty = your user folder)	Dossiers où chercher dans le contenu des fichiers (vide = dossier utilisateur)
 Refresh the program list, seconds	Actualisation de la liste des programmes, secondes
-Glass look (experimental)	Aspect verre (expérimental)
+Blur behind the panel and menus	Flou derrière le panneau et les menus
+Blur: not available with high contrast	Flou : indisponible en contraste élevé
+Blur: transparency effects are off in Windows (open)	Flou : les effets de transparence sont désactivés dans Windows (ouvrir)
+8 px with blur	8 px avec flou
 Hide the panel	Masquer le panneau
 Panel length	Longueur du panneau
 Panel length, % of the edge (for the percent mode)	Longueur du panneau, % du bord (pour le mode pourcentage)

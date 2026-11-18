@@ -936,7 +936,10 @@ Drives to search for files (empty = all)	Unità in cui cercare file (vuoto = tut
 Folders left out of the file search	Cartelle escluse dalla ricerca file
 Folders to search inside files (empty = your user folder)	Cartelle per la ricerca nei file (vuoto = cartella utente)
 Refresh the program list, seconds	Aggiorna elenco programmi, secondi
-Glass look (experimental)	Effetto vetro (sperimentale)
+Blur behind the panel and menus	Sfocatura dietro il pannello e i menu
+Blur: not available with high contrast	Sfocatura: non disponibile con contrasto elevato
+Blur: transparency effects are off in Windows (open)	Sfocatura: gli effetti di trasparenza sono disattivati in Windows (apri)
+8 px with blur	8 px con sfocatura
 Hide the panel	Nascondi il pannello
 Panel length	Lunghezza del pannello
 Panel length, % of the edge (for the percent mode)	Lunghezza del pannello, % del bordo (per la modalità percentuale)

@@ -1501,7 +1501,6 @@ public:
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields()) {
             if (field.group != group || (field.section == L"tray" && field.key == L"pinned") || offPage(field)) continue;
-            if (field.section == L"appearance" && field.key == L"glass" && read(L"appearance", L"palette", L"aether") != L"clarity") continue; // the blur is Liquid's own
             if (field.section == L"launcher" && field.key == L"webSearch" && read(L"launcher", L"webEngine", L"google") != L"custom") continue; // the address is only for "Custom"
             if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
@@ -1567,7 +1566,15 @@ public:
                 return hex;
             }
         }
+        if (glassRow(field)) // no key: the Liquid theme has the blur on, the others off (glass::setting)
+            return read(field.section, field.key, read(L"appearance", L"palette", L"aether") == L"clarity" ? L"1" : L"0");
         return read(field.section, field.key, field.fallback);
+    }
+    static bool glassRow(const Field& field) { return field.section == L"appearance" && field.key == L"glass"; }
+    // Why the blur switch is greyed (glass::available is false), said in its row instead of its name.
+    static std::wstring glassBlockedReason() {
+        return glass::highContrast() ? tr::pick(L"Blur: not available with high contrast", L"Размытие: недоступно при высокой контрастности")
+                                     : tr::pick(L"Blur: transparency effects are off in Windows (open)", L"Размытие: в Windows выключены эффекты прозрачности (открыть)");
     }
     // The settings window: open on section `first` (any section of WideOrder, else Appearance).
     void enterWide(int first = -1) {
@@ -1794,6 +1801,10 @@ public:
             if (activate) ruleActivate(field);
             ensureVisible();
             changed();
+            return;
+        }
+        if (glassRow(field) && !glass::available()) { // the switch is greyed: a click opens the Windows page that brings the blur back
+            if (activate && !glass::highContrast()) ShellExecuteW(nullptr, L"open", L"ms-settings:colors", nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
         auto current = value(field);
@@ -2092,6 +2103,7 @@ public:
                 UINT actions = a11y::Focus | a11y::Activate | a11y::SetValue;
                 auto detail = std::wstring(tr::get(tr::SmartPageHints));
                 if (field.section == L"windows" && field.key == L"layoutMemory") detail = tr::get(tr::LayoutMemoryHint);
+                if (glassRow(field) && !glass::available()) detail = glassBlockedReason();
                 if (field.kind == Kind::Toggle || field.kind == Kind::Indicator) {
                     role = ROLE_SYSTEM_CHECKBUTTON;
                     if (current == L"1") state |= STATE_SYSTEM_CHECKED;
@@ -2420,7 +2432,9 @@ public:
             if (themeRow) label.left += (LONG)style.px(76);
             auto labelInk = field.kind != Kind::Action || themeRow ? canvas.fg()
                             : (field.section == L"@restore" || field.key == L"delete") ? render::color(style.danger) : canvas.accent();
-            canvas.text(fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, labelInk);
+            bool glassBlocked = glassRow(field) && !glass::available(); // greyed, with the reason in place of the name
+            canvas.text(glassBlocked ? glassBlockedReason() : fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM,
+                        glassBlocked ? canvas.fg(ui::alpha::TextDim) : labelInk);
             RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : themeRow ? 110 : ui::space::Large), box.bottom};
             if (themeRow) {
                 drawThemeRow(canvas, rt, field, box, detail, index);
@@ -2446,7 +2460,9 @@ public:
                 int inset = field.kind == Kind::Indicator ? 92 : 14;
                 RECT toggle{box.right - (LONG)style.px(inset + 40), box.top + rowHeight / 2 - (LONG)style.px(10),
                             box.right - (LONG)style.px(inset), box.top + rowHeight / 2 + (LONG)style.px(10)};
-                ui::toggle(canvas, render::rect(toggle), text == L"1", state);
+                ui::State toggleState = state;
+                toggleState.disabled = glassBlocked;
+                ui::toggle(canvas, render::rect(toggle), text == L"1" && !glassBlocked, toggleState);
                 quiet = true;
                 if (field.kind == Kind::Indicator) {
                     RECT up{box.right - (LONG)style.px(88), box.top, box.right - (LONG)style.px(48), box.bottom};

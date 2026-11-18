@@ -146,7 +146,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"launcher/fileIndexExclude", {L"Folders left out of the file search", L"Папки, которые не искать"}},
         {L"launcher/fileContentFolders", {L"Folders to search inside files (empty = your user folder)", L"Папки для поиска по тексту внутри файлов (пусто — ваша папка)"}},
         {L"launcher/refreshSeconds", {L"Refresh the program list, seconds", L"Обновлять список программ, секунд"}},
-        {L"appearance/glass", {L"Glass look (experimental)", L"Стекло: размытие под панелью и меню (экспериментально)"}},
+        {L"appearance/glass", {L"Blur behind the panel and menus", L"Размытие под панелью и меню"}},
         {L"appearance/panelAutoHide", {L"Hide the panel", L"Скрывать панель"}},
         {L"appearance/panelLength", {L"Panel length", L"Длина панели"}},
         {L"appearance/panelLengthPercent", {L"Panel length, % of the edge (for the percent mode)", L"Длина панели, % края экрана (для режима «процент»)"}},
