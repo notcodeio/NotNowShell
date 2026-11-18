@@ -139,6 +139,26 @@ static void syncIcons(Panel* p) {
         if (GetTickCount64() - now >= 2) break;
         auto w = p->tasks[p->iconCursor++ % p->tasks.size()];
         auto& entry = p->icons[w];
+        if (int pin = (int)(INT_PTR)GetPropW(w, L"NotNow.PinIndex") - 1; pin >= 0) {
+            // A pinned program: its icon is held by its proxy window, which belongs to NotNow. Asked through the pool it can time out
+            // while the panel paints, and then the process icon (NotNow's diamond) took its place for good (owner, 18.11.2026).
+            // So it is read here, never asked, and the process icon is never used; a missing one is tried again every 4 s.
+            if (entry.icon && entry.executable) continue;
+            if (entry.fetched && now - entry.fetched < 4000) continue;
+            entry.fetched = now;
+            auto held = (HICON)GetPropW(w, L"NotNow.PinIcon");
+            if (!held && pin < (int)pinList.size() && !pins::isDivider(pinList[pin]))
+                if ((held = pins::shell::iconOf(pinList[pin].target, 32))) SetPropW(w, L"NotNow.PinIcon", held);
+            if (auto copy = held ? CopyIcon(held) : nullptr) {
+                render::release(entry.bitmap);
+                if (entry.owned && entry.icon) DestroyIcon(entry.icon);
+                entry.icon = copy;
+                entry.owned = true;
+                entry.executable = true; // the proxy's icon does not change
+                entry.size = 0;
+            }
+            continue;
+        }
         if (entry.token && !sameIconWindow(w, entry)) dropIcon(entry, w);
         if (entry.fetched && now - entry.fetched < 4000) continue;
         if (entry.executable && entry.icon) { // the executable's icon never changes

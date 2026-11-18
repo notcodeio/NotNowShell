@@ -108,7 +108,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     p->taskShift.erase(p->dragWindow); // it follows the pointer from now on
                 }
                 p->dragAt = vertical ? pt.y : pt.x;
-                if (p->dragging) InvalidateRect(w, nullptr, FALSE); // the icon moves with every mouse report
+                // The carried icon is drawn by the vblank frames (timer 6 starts them), which read the pointer themselves: one paint
+                // per refresh of the monitor whatever its rate, not one per mouse report (owner, 18.11.2026: not smooth at high Hz).
+                if (p->dragging) SetTimer(w, 6, 15, nullptr);
                 if (p->dragging && from != p->tasks.end() && !p->taskRects.empty() && !explorerButton(p, p->dragWindow)) {
                     // The slot is chosen by the middle of the carried icon, not by the pointer: it swaps when it covers half its neighbour.
                     size_t index = (size_t)(from - p->tasks.begin());
@@ -274,6 +276,15 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }
             }
             if (p->dragWindow && p->dragging) { // let go: the carried icon glides from the pointer into its slot
+                if (p->dragFrames > 1) { // how evenly the carry was drawn (one frame per refresh of the monitor is the aim)
+                    wchar_t line[160];
+                    double span = p->dragLastMs - p->dragFirstMs;
+                    swprintf(line, 160, L"panel drag: %d frames in %.0f ms (%.0f per second), worst gap %.1f ms", p->dragFrames, span,
+                             span > 0 ? (p->dragFrames - 1) * 1000.0 / span : 0.0, p->dragWorstGap);
+                    startupLog(host, line);
+                }
+                p->dragFrames = 0;
+                p->dragWorstGap = 0;
                 if (float slide = heldTaskSlide(p); slide != 0.f && !ui::reducedMotion()) {
                     p->taskShift[p->dragWindow] = slide;
                     SetTimer(w, 6, 15, nullptr);
@@ -435,6 +446,16 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     else dropIconBitmaps(p); // icons against the final bar colour
                 }
                 if (stepHeld(p, dt)) busy = true;
+                if (p->dragging && p->dragWindow) { // a window icon in the hand: where the pointer is at this very frame
+                    POINT cursor{};
+                    GetCursorPos(&cursor);
+                    ScreenToClient(w, &cursor);
+                    p->dragAt = panel::isVertical(edge) ? cursor.y : cursor.x;
+                    busy = true;
+                    if (p->dragFrames++) p->dragWorstGap = std::max(p->dragWorstGap, tick - p->dragLastMs);
+                    else p->dragFirstMs = tick;
+                    p->dragLastMs = tick;
+                }
                 if (!busy) {
                     KillTimer(w, 6);
                     p->motionPump.enable(false);

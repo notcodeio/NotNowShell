@@ -220,7 +220,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                          active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
-    // The carried icon is drawn last, over the neighbours it passes.
+    // The carried icon is drawn last, over the neighbours it passes, where the pointer is right now (read at the paint itself:
+    // the frame message came a moment earlier, and the icon would trail the pointer by that much).
+    if (p->dragging && p->dragWindow) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        ScreenToClient(p->w, &cursor);
+        p->dragAt = vertical ? cursor.y : cursor.x;
+    }
     std::vector<size_t> taskOrder;
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i)
         if (!(p->dragging && p->tasks[i] == p->dragWindow)) taskOrder.push_back(i);
