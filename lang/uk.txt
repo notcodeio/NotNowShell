@@ -1390,3 +1390,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Перет�
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Будь-яку піктограму можна винести окремим острівцем: плеєр, мікрофон, заряд пристроїв, полицю, кнопку прихованих піктограм.
 No hidden icons	Прихованих значків немає
 Hidden tray icons (arrows, Enter, Esc)	Приховані значки трея (стрілки, Enter, Esc)
+Launching 	Запускаю 
+Drive not available: 	Диск недоступний: 
+Did not start in time: 	Не запустилося вчасно: 

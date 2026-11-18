@@ -16,6 +16,7 @@
 #include "ui_tiling_groups.hpp"
 #include "tiling_memory_options.hpp"
 #include "file_index_client.hpp"
+#include "ui_osd.hpp"
 #include "launcher_query.hpp"
 #include "launcher_smart.hpp"
 #include "night_light.hpp"
@@ -391,6 +392,8 @@ static int baseX = 0, baseY = 0;
 static double animLast = 0;
 static vsync::Pump pump; // one frame per display refresh while animating
 static constexpr UINT FrameMsg = WM_APP + 74;
+static constexpr UINT LaunchHintMsg = WM_APP + 80; // "Launching ..." of a slow start (launch_watch.hpp); lParam = new std::wstring
+static ui::Osd launchHint;
 static void animTargets(float& x, float& w, float& y) {
     auto chip = tabRect(tab);
     x = (float)chip.left;
@@ -630,6 +633,10 @@ static bool createWindow(const wchar_t* config) {
     oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
     return true;
 }
+// Called from the launch worker thread: only posts, the card is made on this module's UI thread.
+static void launchProgress(const std::wstring& text) {
+    if (window) PostMessageW(window, LaunchHintMsg, 0, (LPARAM) new std::wstring(text));
+}
 static bool launchNotice(const std::wstring& text) {
     return ui::notice(host.config, nullptr, text, tr::pick(L"OK", L"ОК")), true;
 }
@@ -637,6 +644,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     if (!compatibleHost()) return FALSE;
     host = *h;
     launchFailureNotice = launchNotice;
+    launchProgressNotice = launchProgress;
     fallbackFrame.configure(host);
     maxResults = number(h->config, L"launcher", L"maxResults", 9, 3, 15);
     updateHotkeyLabel();
@@ -746,6 +754,8 @@ extern "C" __declspec(dllexport) BOOL Filter(MSG* message) {
 extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     cancelFileRequests();
+    launchProgressNotice = nullptr;
+    launchHint.destroy();
     stopWatch();
     fallbackGroups.destroy();
     fallbackNotice.destroy();

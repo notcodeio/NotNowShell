@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Arraste uma
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Qualquer ícone pode virar uma ilha própria: player, microfone, carga dos dispositivos, prateleira de arquivos, botão dos ícones ocultos.
 No hidden icons	Nenhum ícone oculto
 Hidden tray icons (arrows, Enter, Esc)	Ícones ocultos da bandeja (setas, Enter, Esc)
+Launching 	Iniciando 
+Drive not available: 	Unidade indisponível: 
+Did not start in time: 	Não iniciou a tempo: 

@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	將元件�
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何圖示都可以單獨取出成為一個島：播放器、麥克風、裝置電量、檔案架、隱藏圖示按鈕。
 No hidden icons	沒有隱藏的圖示
 Hidden tray icons (arrows, Enter, Esc)	隱藏的系統匣圖示（方向鍵、Enter、Esc）
+Launching 	正在啟動 
+Drive not available: 	磁碟機無法使用：
+Did not start in time: 	未能及時啟動：

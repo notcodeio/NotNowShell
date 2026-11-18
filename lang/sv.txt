@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Dra en del 
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Valfri ikon kan lyftas ut som en egen ö: spelare, mikrofon, enheters laddning, filhylla, knappen för dolda ikoner.
 No hidden icons	Inga dolda ikoner
 Hidden tray icons (arrows, Enter, Esc)	Dolda systemfältsikoner (piltar, Enter, Esc)
+Launching 	Startar 
+Drive not available: 	Enheten är inte tillgänglig: 
+Did not start in time: 	Startade inte i tid: 

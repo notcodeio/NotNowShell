@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Faites glis
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Chaque icône peut devenir un îlot à part : lecteur, micro, charge des appareils, étagère à fichiers, bouton des icônes masquées.
 No hidden icons	Aucune icône masquée
 Hidden tray icons (arrows, Enter, Esc)	Icônes masquées de la zone de notification (flèches, Entrée, Échap)
+Launching 	Lancement de 
+Drive not available: 	Lecteur inaccessible : 
+Did not start in time: 	Pas démarré à temps : 

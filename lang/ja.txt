@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	パーツ�
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	どのアイコンも独立したアイランドとして取り出せます: プレーヤー、マイク、デバイスの充電、ファイル棚、非表示アイコンのボタン。
 No hidden icons	非表示のアイコンはありません
 Hidden tray icons (arrows, Enter, Esc)	非表示のトレイアイコン（矢印、Enter、Esc）
+Launching 	起動中: 
+Drive not available: 	ドライブにアクセスできません: 
+Did not start in time: 	時間内に起動しませんでした: 

@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	将部件�
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何图标都可以单独拿出来成为一个岛：播放器、麦克风、设备电量、文件架、隐藏图标按钮。
 No hidden icons	没有隐藏的图标
 Hidden tray icons (arrows, Enter, Esc)	隐藏的托盘图标（方向键、Enter、Esc）
+Launching 	正在启动 
+Drive not available: 	驱动器不可用：
+Did not start in time: 	未能及时启动：

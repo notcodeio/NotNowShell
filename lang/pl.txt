@@ -1390,3 +1390,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Przeciągni
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Każdą ikonę można wyjąć jako osobną wyspę: odtwarzacz, mikrofon, bateria urządzeń, półka na pliki, przycisk ukrytych ikon.
 No hidden icons	Brak ukrytych ikon
 Hidden tray icons (arrows, Enter, Esc)	Ukryte ikony zasobnika (strzałki, Enter, Esc)
+Launching 	Uruchamiam 
+Drive not available: 	Dysk niedostępny: 
+Did not start in time: 	Nie uruchomiono na czas: 

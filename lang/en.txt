@@ -1389,3 +1389,6 @@ Drag a part anywhere along the bar: it stays where you let go of it.	Drag a part
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.
 No hidden icons	No hidden icons
 Hidden tray icons (arrows, Enter, Esc)	Hidden tray icons (arrows, Enter, Esc)
+Launching 	Launching 
+Drive not available: 	Drive not available: 
+Did not start in time: 	Did not start in time: 
