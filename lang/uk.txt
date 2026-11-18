@@ -1388,3 +1388,5 @@ Wireless devices: nothing to charge	Бездротові пристрої: за�
 Player: nothing is playing	Плеєр: нічого не грає
 Drag a part anywhere along the bar: it stays where you let go of it.	Перетягніть частину в будь-яке місце панелі: вона залишиться там, де ви її відпустите.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Будь-яку піктограму можна винести окремим острівцем: плеєр, мікрофон, заряд пристроїв, полицю, кнопку прихованих піктограм.
+No hidden icons	Прихованих значків немає
+Hidden tray icons (arrows, Enter, Esc)	Приховані значки трея (стрілки, Enter, Esc)

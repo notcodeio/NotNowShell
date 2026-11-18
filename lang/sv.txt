@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	Trådlösa enheter: inget att ladda
 Player: nothing is playing	Spelare: inget spelas
 Drag a part anywhere along the bar: it stays where you let go of it.	Dra en del vart som helst i fältet: den blir kvar där du släpper den.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Valfri ikon kan lyftas ut som en egen ö: spelare, mikrofon, enheters laddning, filhylla, knappen för dolda ikoner.
+No hidden icons	Inga dolda ikoner
+Hidden tray icons (arrows, Enter, Esc)	Dolda systemfältsikoner (piltar, Enter, Esc)

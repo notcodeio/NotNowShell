@@ -1388,3 +1388,5 @@ Wireless devices: nothing to charge	Kablosuz cihazlar: şarj edilecek bir şey y
 Player: nothing is playing	Oynatıcı: hiçbir şey çalmıyor
 Drag a part anywhere along the bar: it stays where you let go of it.	Bir parçayı çubuğun herhangi bir yerine sürükleyin: bıraktığınız yerde kalır.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Her simge ayrı bir ada olarak çıkarılabilir: oynatıcı, mikrofon, cihaz şarjı, dosya rafı, gizli simgeler düğmesi.
+No hidden icons	Gizli simge yok
+Hidden tray icons (arrows, Enter, Esc)	Gizli tepsi simgeleri (oklar, Enter, Esc)

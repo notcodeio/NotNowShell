@@ -1388,3 +1388,5 @@ Wireless devices: nothing to charge	Vezeték nélküli eszközök: nincs mit tö
 Player: nothing is playing	Lejátszó: nem szól semmi
 Drag a part anywhere along the bar: it stays where you let go of it.	Húzzon egy részt a sáv bármely pontjára: ott marad, ahol elengedi.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Bármelyik ikon önálló szigetként kivehető: lejátszó, mikrofon, eszközök töltöttsége, fájlpolc, a rejtett ikonok gombja.
+No hidden icons	Nincsenek rejtett ikonok
+Hidden tray icons (arrows, Enter, Esc)	Rejtett tálcaikonok (nyilak, Enter, Esc)

@@ -440,6 +440,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 toggleMic(true);
                 return 0;
             }
+            if (a == DrawerHotkeyId) {
+                drawerHotkey();
+                return 0;
+            }
             break;
         case MediaMsg:
             if (refreshIndicators()) {

@@ -96,6 +96,14 @@ try {
             & "$out\onboarding-tests.exe" "$out\NotNowOnboarding.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Learning centre tests failed' }
         } -Requires @("$out\onboarding-tests.exe","$out\NotNowOnboarding.exe","$out\NotNow.exe")
+        Invoke-TestStep 'Tray drawer keyboard test build failed' {
+            & $Compiler c++ @common tests/tray_drawer_keys.cpp -o "$out\tray-drawer-keys-tests.exe" -municode @libs -luxtheme -lwindowscodecs -luuid -loleaut32 -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -lsetupapi -lhid -lws2_32 -liphlpapi -loleacc -limm32
+            if ($LASTEXITCODE) { throw 'Tray drawer keyboard test build failed' }
+        } -Produces "$out\tray-drawer-keys-tests.exe"
+        Invoke-TestStep 'Tray drawer keyboard tests failed' {
+            & "$out\tray-drawer-keys-tests.exe"
+            if ($LASTEXITCODE) { throw 'Tray drawer keyboard tests failed' }
+        } -Requires @("$out\tray-drawer-keys-tests.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }

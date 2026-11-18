@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	ワイヤレスデバイス: 充電の必要
 Player: nothing is playing	プレーヤー: 再生中のものはありません
 Drag a part anywhere along the bar: it stays where you let go of it.	パーツをバーの好きな位置にドラッグすると、放した場所に留まります。
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	どのアイコンも独立したアイランドとして取り出せます: プレーヤー、マイク、デバイスの充電、ファイル棚、非表示アイコンのボタン。
+No hidden icons	非表示のアイコンはありません
+Hidden tray icons (arrows, Enter, Esc)	非表示のトレイアイコン（矢印、Enter、Esc）

@@ -1387,3 +1387,5 @@ Wireless devices: nothing to charge	Беспроводные устройств�
 Player: nothing is playing	Плеер: ничего не играет
 Drag a part anywhere along the bar: it stays where you let go of it.	Перетащите часть в любое место панели: она останется там, где вы её отпустите.
 Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Любой значок можно вынести отдельным островком: плеер, микрофон, заряд устройств, полку, кнопку скрытых значков.
+No hidden icons	Скрытых значков нет
+Hidden tray icons (arrows, Enter, Esc)	Скрытые значки трея (стрелки, Enter, Esc)

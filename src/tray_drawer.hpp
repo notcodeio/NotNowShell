@@ -35,7 +35,8 @@ static int drawerHit(int x, int y) {
 static bool drawerAnchored = false;
 static POINT drawerAnchorPt{};
 static bool overDrawerButton(POINT pt); // tray_satellite.hpp: the pointer is over the drawer button on the bar
-static void openDrawer() {
+static void focusDrawer(); // keyboard opening: the drawer takes the focus
+static void openDrawer(bool keyboard = false) {
     auto list = drawerIcons();
     if (!drawer || !tray || list.empty()) return;
     auto d = drawerMetrics((int)list.size());
@@ -81,12 +82,93 @@ static void openDrawer() {
     SetTimer(drawer, 1, 100, nullptr);
     InvalidateRect(tray, nullptr, FALSE);
     kick();
+    if (keyboard) {
+        HWND front = GetForegroundWindow();
+        drawerReturn = front == drawer || front == tray ? nullptr : front;
+        drawerKeys = true;
+        drawerSel = 0;
+        focusDrawer();
+    }
 }
 static void toggleDrawer() {
     if (drawerOpen)
         closeDrawer();
     else
         openDrawer();
+}
+// ---- Keyboard: the hotkey (`[keys] trayDrawer=`, Mod+B), arrows, Enter, Shift+F10 / menu key, Esc ----
+static void focusDrawer() {
+    if (!drawer) return;
+    SetForegroundWindow(drawer);
+    if (GetForegroundWindow() == drawer) return;
+    // The hook path of a Win chord gives no right to the foreground: borrow the input queue of the window in front for the moment.
+    HWND front = GetForegroundWindow();
+    DWORD mine = GetCurrentThreadId(), theirs = front ? GetWindowThreadProcessId(front, nullptr) : 0;
+    bool joined = theirs && theirs != mine && AttachThreadInput(mine, theirs, TRUE);
+    SetForegroundWindow(drawer);
+    if (joined) AttachThreadInput(mine, theirs, FALSE);
+}
+// Esc, and the hotkey again: the drawer closes and the window that was in front gets the focus back.
+static void leaveDrawerKeys() {
+    HWND back = drawerReturn;
+    drawerReturn = nullptr;
+    closeDrawer();
+    if (back && IsWindow(back) && !IsIconic(back)) SetForegroundWindow(back);
+}
+constexpr int DrawerHotkeyId = 201; // `[keys] trayDrawer=`, Mod+B: Win+B is Windows' own "focus the notification area"
+static ui::Osd drawerOsd;           // "No hidden icons"
+static void bindDrawerKey() {
+    unbind(tray, DrawerHotkeyId);
+    if (ini(host.config, L"keys", L"trayDrawer", L"Mod+B").empty()) return; // switched off on the Keys page
+    bind(tray, DrawerHotkeyId, host.config, L"trayDrawer", L"Mod+B", host.shell);
+}
+// The hotkey: opens the drawer for the keyboard (a second press closes it); an empty drawer says so.
+static void drawerHotkey() {
+    if (!tray || gameFront) return;
+    if (drawerOpen && drawerKeys) return leaveDrawerKeys();
+    if (drawerOpen) closeDrawer();
+    if (!drawer || drawerIcons().empty()) {
+        if (!gameFront)
+            drawerOsd.show(device, host.config, ui::icons::More, tr::pick(L"No hidden icons", L"Скрытых значков нет"), false);
+        return;
+    }
+    drawerAnchored = false;
+    openDrawer(true);
+}
+// Enter = left click, Shift+F10 / menu key = right click on the chosen icon. The pointer goes to the icon first: programs open their
+// menu or window where the pointer is.
+static void drawerPick(bool right) {
+    auto list = drawerIcons();
+    if (drawerSel < 0 || drawerSel >= (int)list.size()) return;
+    auto d = drawerMetrics((int)list.size());
+    POINT centre{(LONG)(d.margin + d.pad + (drawerSel % d.columns) * (float)cell + cell / 2.f),
+                 (LONG)(d.margin + d.pad + (drawerSel / d.columns) * (float)cell + cell / 2.f)};
+    ClientToScreen(drawer, &centre);
+    SetCursorPos(centre.x, centre.y);
+    Icon& icon = *list[drawerSel];
+    forward(icon, right ? WM_RBUTTONDOWN : WM_LBUTTONDOWN);
+    forward(icon, right ? WM_RBUTTONUP : WM_LBUTTONUP);
+    drawerReturn = nullptr; // the program that was asked takes the focus
+    closeDrawer();
+}
+static void drawerKey(UINT key) {
+    auto list = drawerIcons();
+    int n = (int)list.size();
+    if (!n) return;
+    int columns = drawerMetrics(n).columns, sel = std::clamp(drawerSel, 0, n - 1);
+    switch (key) {
+        case VK_LEFT: sel = sel == 0 ? n - 1 : sel - 1; break;
+        case VK_RIGHT: sel = sel == n - 1 ? 0 : sel + 1; break;
+        case VK_UP: sel = sel >= columns ? sel - columns : sel; break;
+        case VK_DOWN: sel = sel + columns < n ? sel + columns : sel; break;
+        case VK_HOME: sel = 0; break;
+        case VK_END: sel = n - 1; break;
+        case VK_TAB: sel = GetKeyState(VK_SHIFT) < 0 ? (sel == 0 ? n - 1 : sel - 1) : (sel == n - 1 ? 0 : sel + 1); break;
+    }
+    drawerSel = sel;
+    drawerHover = -1;
+    InvalidateRect(drawer, nullptr, FALSE);
+    kick();
 }
 // The style of the two animated surfaces: read from the INI once, again after EV_CONFIG, a system setting change or a new DPI
 // (Style::init is ~25 INI reads: per frame it was the biggest idle cost of the core).
@@ -142,6 +224,10 @@ static bool drawDrawer() {
         if (amount > .01f)
             render::fillRound(dc, backing, ui::radius::Base * s,
                               render::color(theme.fg, .12f * amount));
+        if (drawerKeys && (int)k == drawerSel) { // the keyboard's choice: an accent tint and the focus ring of the design system
+            render::fillRound(dc, backing, ui::radius::Base * s, canvas.accent(.30f));
+            ui::focusRing(canvas, backing, ui::radius::Button);
+        }
         ui::pressShade(canvas, backing, ui::radius::Button, held);
         if (auto bitmap = iconBitmap(dc, *list[k], size)) {
             float scale = (1.f + .12f * amount) * (1 - ui::press::Scale * held), half = size * scale / 2;
@@ -151,8 +237,9 @@ static bool drawDrawer() {
         }
     }
     // Caption: tooltip of the hovered icon, otherwise how to pin.
-    std::wstring hint = drawerHover >= 0 && drawerHover < (int)list.size() && !displayName(*list[drawerHover]).empty()
-                            ? displayName(*list[drawerHover])
+    int named = drawerKeys ? drawerSel : drawerHover;
+    std::wstring hint = named >= 0 && named < (int)list.size() && !displayName(*list[named]).empty()
+                            ? displayName(*list[named])
                             : tr::get(tr::DrawerHint);
     RECT box{(LONG)(card.left + pad + 2 * s), (LONG)(card.bottom - d.caption - pad / 2), (LONG)(card.right - pad),
              (LONG)(card.bottom - pad / 2)};
@@ -181,6 +268,7 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int index = drawerHit(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             if (index != drawerHover) {
                 drawerHover = index;
+                if (drawerKeys && index >= 0) drawerSel = index; // the choice follows the pointer: one highlight only
                 auto hovered = drawerIcons(); // programs expect a mouse move before the buttons, as on the panel
                 if (index >= 0 && index < (int)hovered.size()) callback(*hovered[index], WM_MOUSEMOVE);
                 kick();
@@ -224,6 +312,29 @@ static LRESULT CALLBACK drawerProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             return 0;
         }
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            if (!drawerOpen || !drawerKeys) break;
+            switch (a) {
+                case VK_ESCAPE: leaveDrawerKeys(); return 0;
+                case VK_RETURN:
+                case VK_SPACE: drawerPick(false); return 0;
+                case VK_APPS: drawerPick(true); return 0;
+                case VK_F10:
+                    if (GetKeyState(VK_SHIFT) < 0) { drawerPick(true); return 0; }
+                    break;
+                case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_HOME: case VK_END: case VK_TAB:
+                    drawerKey((UINT)a);
+                    return 0;
+            }
+            break;
+        case WM_ACTIVATE:
+            // Another window took the focus (a click elsewhere, Alt+Tab): the drawer goes, nothing is given back.
+            if (LOWORD(a) == WA_INACTIVE && drawerOpen && drawerKeys) {
+                drawerReturn = nullptr;
+                closeDrawer();
+            }
+            return 0;
         case WM_TIMER:
             if (a == 1 && drawerOpen) {
                 // A click anywhere else dismisses the drawer; the panel's own chevron handles its clicks.

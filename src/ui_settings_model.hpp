@@ -105,6 +105,7 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"files", L"Mod+E", Kind::Hotkey},
         {2, L"keys", L"terminal", L"Mod+Enter", Kind::Hotkey},
         {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
+        {2, L"keys", L"trayDrawer", L"Mod+B", Kind::Hotkey}, // the drawer of hidden tray icons from the keyboard (tray_drawer.hpp)
         {2, L"keys", L"micMute", L"Win+Alt+K", Kind::Hotkey}, // mic::DefaultHotkey: the microphone off and on (tray_mic.hpp)
         {2, L"keys", L"tile", L"Mod+T", Kind::Hotkey},
         {2, L"keys", L"float", L"Mod+F", Kind::Hotkey},

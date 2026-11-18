@@ -99,6 +99,8 @@ static void closeDrawer() {
     if (!drawer || !drawerOpen) return;
     drawerOpen = false;
     drawerHover = -1;
+    drawerKeys = false;
+    drawerSel = -1;
     if (tray) InvalidateRect(tray, nullptr, FALSE);
     kick();
 }
@@ -106,6 +108,8 @@ static void hideDrawerNow() {
     drawerOpen = false;
     drawerT = 0.f;
     drawerHover = -1;
+    drawerKeys = false;
+    drawerSel = -1;
     if (drawer) {
         KillTimer(drawer, 1);
         ShowWindow(drawer, SW_HIDE);
