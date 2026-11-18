@@ -144,8 +144,13 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
             int index = scrollFirst + item.id - NoticeBase;
             if (index >= (int)notices.size()) continue;
             const auto& n = notices[index];
-            auto card = D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3));
-            c.fill(card, ui::radius::Base, c.fg(.05f)); // a record, not a button: only its cross reacts
+            // A record with a program behind it (R62) reacts like a button: hover tint and press; one without is no button, only its cross reacts.
+            bool openable = !n.launch.empty();
+            auto rest = render::rect(item.box);
+            auto card = openable ? D2D1::RectF(box.left, box.top + px(3), box.right, box.bottom - px(3))
+                                 : D2D1::RectF(rest.left, rest.top + px(3), rest.right, rest.bottom - px(3));
+            c.fill(card, ui::radius::Base, c.fg(.05f + (openable ? (ui::alpha::Selection - .05f) * amount : 0.f)));
+            if (openable) ui::pressShade(c, card, ui::radius::Base, held);
             RECT appLine{(LONG)card.left + px(12), (LONG)card.top + px(8), (LONG)card.right - px(90), (LONG)card.top + px(26)};
             c.text(quick::prettyApp(n.app), appLine, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.9f));
             RECT age{(LONG)card.right - px(100), (LONG)card.top + px(8), (LONG)card.right - px(36), (LONG)card.top + px(26)};

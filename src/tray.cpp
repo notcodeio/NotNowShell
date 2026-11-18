@@ -8,6 +8,7 @@
 #include "recovery_journal.hpp"
 #include "config_transaction.hpp"
 #include "notify_history.hpp"
+#include "notice_app.hpp"
 #include "glyphs.hpp"
 #include "audio.hpp"
 #include "mic_worker.hpp"

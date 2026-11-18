@@ -11,6 +11,7 @@
 #include "audio.hpp"
 #include "quick_model.hpp"
 #include "notify_history.hpp"
+#include "notice_app.hpp"
 #include "night_light.hpp"
 #include "windows_mode.hpp"
 #include "radios.hpp"
@@ -510,6 +511,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    // A program asked for from this window (a click on a notification) is still being started: the process waits, so the start is not cut off
+    // and its error is not lost (launch_watch.hpp; at most a minute).
+    for (int waited = 0; launchwatch::workers() > 0 && waited < 600; ++waited) Sleep(100);
     // A monitor half way through its colour change (night light: preset, then gains) must not be left like that.
     for (int waited = 0; nightApplying && waited < 100; ++waited) Sleep(100);
     if (SUCCEEDED(com)) CoUninitialize();

@@ -122,7 +122,8 @@ static void recordNotice(const Icon& icon, const WireIcon& n) {
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
     auto line = quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, icon.exe,
-                                  std::wstring(n.infoTitle, wcsnlen(n.infoTitle, 64)), std::wstring(n.info, wcsnlen(n.info, 256)));
+                                  std::wstring(n.infoTitle, wcsnlen(n.infoTitle, 64)), std::wstring(n.info, wcsnlen(n.info, 256)),
+                                  noticeapp::forWindow(icon.owner)); // the program, so a click in the centre can open it (notice_app.hpp)
     quick::appendHistory(std::wstring(host.config) + L".notifications.log", line);
 }
 static void receiveNotice(const Icon& icon, const WireIcon& n) {
@@ -173,7 +174,8 @@ static void receiveToast(IncomingToast* in) {
     GetSystemTimeAsFileTime(&now);
     if (keepNoticeHistory())
         quick::appendHistory(std::wstring(host.config) + L".notifications.log",
-                         quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, toast->app, toast->title, toast->text));
+                         quick::formatLine(((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime, toast->app, toast->title, toast->text,
+                                             noticeapp::forAumid(toast->aumid)));
     if (quietNow() || notices.size() >= 32) return;
     QUERY_USER_NOTIFICATION_STATE state{};
     // A game in front: the toast waits in the queue (the newest few) and appears when the game leaves. Any other full-screen

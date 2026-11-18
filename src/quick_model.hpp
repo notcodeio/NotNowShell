@@ -57,11 +57,13 @@ inline std::vector<Cell> grid(int y, int m, int firstDay) {
 }
 } // namespace cal
 // ---- Notification history ------------------------------------------------------------------------------------------------
-// One line per notification in `<ini>.notifications.log`, UTF-8: "<FILETIME>\t<exe>\t<title>\t<text>". The tray appends,
-// the centre reads, clears and deletes. Tabs and line breaks inside the fields become spaces.
+// One line per notification in `<ini>.notifications.log`, UTF-8: "<FILETIME>\t<exe>\t<title>\t<text>[\t<launch>]". The tray appends,
+// the centre reads, clears and deletes. Tabs and line breaks inside the fields become spaces. `launch` (R62, notice_app.hpp) names
+// the program that sent it ("exe:<path>" or "aumid:<id>"); lines written before it, and notifications of a program that cannot be
+// named, end after the text and are read as having no launch.
 struct Entry {
     unsigned long long time = 0; // FILETIME (100 ns since 1601)
-    std::wstring app, title, text;
+    std::wstring app, title, text, launch;
     std::string raw; // the exact line, to delete one entry
 };
 inline std::string utf8(const std::wstring& text) {
@@ -84,8 +86,11 @@ inline std::wstring flat(const std::wstring& text, size_t limit) {
     if (out.size() > limit) out.resize(limit);
     return out;
 }
-inline std::string formatLine(unsigned long long time, const std::wstring& app, const std::wstring& title, const std::wstring& text) {
-    return std::to_string(time) + "\t" + utf8(flat(app, 64)) + "\t" + utf8(flat(title, 120)) + "\t" + utf8(flat(text, 400));
+inline std::string formatLine(unsigned long long time, const std::wstring& app, const std::wstring& title, const std::wstring& text,
+                              const std::wstring& launch = L"") {
+    auto line = std::to_string(time) + "\t" + utf8(flat(app, 64)) + "\t" + utf8(flat(title, 120)) + "\t" + utf8(flat(text, 400));
+    if (!launch.empty()) line += "\t" + utf8(flat(launch, 520));
+    return line;
 }
 inline bool parseLine(const std::string& line, Entry& entry) {
     size_t a = line.find('\t');
@@ -97,7 +102,9 @@ inline bool parseLine(const std::string& line, Entry& entry) {
     entry.time = std::strtoull(line.substr(0, a).c_str(), nullptr, 10);
     entry.app = wide(line.substr(a + 1, b - a - 1));
     entry.title = wide(line.substr(b + 1, c - b - 1));
-    entry.text = wide(line.substr(c + 1));
+    size_t d = line.find('\t', c + 1);
+    entry.text = wide(line.substr(c + 1, d == std::string::npos ? std::string::npos : d - c - 1));
+    entry.launch = d == std::string::npos ? L"" : wide(line.substr(d + 1));
     entry.raw = line;
     return true;
 }
