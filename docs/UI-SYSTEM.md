@@ -9,8 +9,8 @@
 
 | Группа | Значения |
 |---|---|
-| Радиусы обычной темы и стекла | Base/Card/Button/Field/Row/Chip — 8 |
-| Clarity без стекла | Base 10, Card 14, Button 8, Field 7, Row/Chip 6 |
+| Радиусы обычной темы | Base/Card/Button/Field/Row/Chip — 8 (`cornerRadius`) |
+| Liquid (clarity) | Base 14, Card 22, Button 12, Field 12, Row/Chip 10 (масштаб от `cornerRadius`) |
 | Независимые радиусы | Check 5, Window 8; радиус самой панели — panelRadius |
 | Отступы | Tiny 4, Small 8, Medium 12, Large 16 |
 | Базовые шрифты | Title/Text 14, Paragraph 13, Caption/Small 12, Label 11,5, Heading 15 |
@@ -224,8 +224,7 @@ liveWallpaper=below                ; below | off (пока работает Wall
 - Peek: углы панели видео — `radius::Card`, как у остальных окон (было 12).
 - Быстрые настройки: радиус полоски заряда умножался на масштаб дважды (`Canvas::fill` сам умножает на `s`).
 - Files: заголовок окна переводится («Файлы»).
-- Стекло светлой палитры: акриловая подложка ~90 % вместо ~70 % (`glass::Backdrop::tint`), иначе на тёмных обоях
-  лаунчер и меню становились мутно-серыми.
+- (Снято 18.11.2026 вместе с размытием: акриловой подложки больше нет.)
 
 - Лаунчер: подсказка `Win+Space` приведена к системному шрифту интерфейса `theme.face` и размеру `ui::font::Label * s`.
 - Терминал: имена вкладок отображают профили («PowerShell», «Command Prompt», «WSL»), кнопка списка профилей использует глиф Segoe Fluent ChevronDown (`\uE70D`) с безопасным fallback на `▾` при отсутствии иконочных шрифтов.

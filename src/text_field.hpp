@@ -1,7 +1,6 @@
 #pragma once
 // Model of a one-line text field: text, caret, selection and the editing commands, with no window or drawing code
-// (unit-tested). The glass launcher uses it instead of a native EDIT control, which cannot sit on a composition-only
-// window. Indices are UTF-16 code units; the caret never splits a surrogate pair. `anchor` is the fixed end of the
+// (unit-tested). The clipboard window draws its search box with it. Indices are UTF-16 code units; the caret never splits a surrogate pair. `anchor` is the fixed end of the
 // selection, `caret` the moving one (equal: no selection).
 #include <algorithm>
 #include <cwctype>

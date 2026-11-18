@@ -89,44 +89,12 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     std::vector<D2D1_RECT_F> plates;
     for (auto& r : l.islands) plates.push_back(render::rect(r));
     if (plates.empty()) plates.push_back(bar);
-    // Acrylic cannot be cut to a shape (a window region does not clip it): DWM rounds the blur window by a fixed 8 px (4 px, or square).
-    // With glass on, a radius up to 8 dp takes the nearest of those, so the card, its edge and the blur are one shape (13.11.2026, owner:
-    // capsule plates over a square-cornered blur looked wrong). A wider one, up to the full capsule (18.11.2026, owner), is followed by a
-    // stack of square blur windows (glass::Backdrop::capsule).
     auto plateRadiusOf = [&](const D2D1_RECT_F& plate) {
         float wanted = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
-        if (!glassOn) return wanted;
-        // Liquid: no capsule over the blur (owner, 18.11.2026: "not worth it if it costs speed"; its clear glass also shows the steps of
-        // the stacked blur). The other themes keep it (owner, same day: their frosted glass hides the steps): a wider corner gets a stack
-        // of blur windows (glass::Backdrop::capsule).
-        if (!glass::liquid && wanted > 8.f * s) return wanted;
-        return wanted < 2.f * s ? 0.f : wanted < 6.f * s ? 4.f * s : 8.f * s;
+        return wanted;
     };
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
-    if (glassOn) {
-        // Blur lives in companion windows under each plate; the bar window only adds tint, sheen and the lit rim.
-        RECT window{};
-        GetWindowRect(p->w, &window);
-        while (p->backdrops.size() < plates.size()) {
-            p->backdrops.push_back(std::make_unique<glass::Backdrop>());
-            p->backdropInputShapes.push_back(std::make_unique<PanelInputShape>());
-        }
-        HWND prev = p->w;
-        for (size_t i = 0; i < plates.size(); ++i) {
-            const auto& plate = plates[i];
-            float plateRadius = plateRadiusOf(plate);
-            RECT shape{window.left + (LONG)plate.left, window.top + (LONG)plate.top, window.left + (LONG)plate.right, window.top + (LONG)plate.bottom};
-            p->backdrops[i]->corner = plateRadius < 2.f * s ? 1 : plateRadius < 6.f * s ? 3 : 2;
-            p->backdrops[i]->capsule = plateRadius > 8.f * s ? plateRadius : 0.f;
-            p->backdrops[i]->place(prev, shape, t.bg);
-            if (p->backdrops[i]->window) prev = p->backdrops[i]->window;
-            glass::decorate(dc, plate, plateRadius, t.bg, s, .18f * panelOpacity / 88.f);
-        }
-        for (size_t i = plates.size(); i < p->backdrops.size(); ++i) {
-            p->backdrops[i]->hide();
-        }
-    } else {
-        p->hideBackdrops();
+    {
         for (auto& plate : plates) {
             float plateRadius = plateRadiusOf(plate);
             if (panelShadow > 0) // [appearance] panelShadow: a soft shadow under each plate, five widening rings (no effect objects)
@@ -136,6 +104,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     render::fillRound(dc, shade, plateRadius + grow, render::color(RGB(0, 0, 0), panelShadow / 100.f * .07f));
                 }
             render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));
+            if (liquidLook) glass::liquidLight(dc, plate, plateRadius, t.bg, s); // Liquid: light from above and the lit edge
         }
     }
     for (auto& plate : plates) { // the edge: the usual hairline, or [appearance] panelBorder (1-3 dp) in panelBorderColor / the accent
@@ -146,7 +115,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             float w = panelBorder * s;
             render::strokeRound(dc, D2D1::RectF(plate.left + w / 2, plate.top + w / 2, plate.right - w / 2, plate.bottom - w / 2), std::max(0.f, plateRadius - w / 2),
                                 render::color(ink), w);
-        } else if (!glassOn)
+        } else if (!liquidLook) // Liquid has its lit edge instead
             render::strokeRound(dc, D2D1::RectF(plate.left + .5f, plate.top + .5f, plate.right - .5f, plate.bottom - .5f), plateRadius,
                                 render::color(t.fg, .08f), 1.f);
     }
@@ -251,10 +220,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                          active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
-    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
+    // The carried icon is drawn last, over the neighbours it passes.
+    std::vector<size_t> taskOrder;
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i)
+        if (!(p->dragging && p->tasks[i] == p->dragWindow)) taskOrder.push_back(i);
+    for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i)
+        if (p->dragging && p->tasks[i] == p->dragWindow) taskOrder.push_back(i);
+    for (size_t i : taskOrder) {
         {
             auto gliding = p->taskShift.find(p->tasks[i]); // a button on its way to a new place
             float slide = gliding == p->taskShift.end() ? 0.f : gliding->second;
+            if (p->dragging && p->tasks[i] == p->dragWindow) slide = heldTaskSlide(p); // the carried one is under the pointer
             dc->SetTransform(D2D1::Matrix3x2F::Translation(vertical ? 0.f : slide, vertical ? slide : 0.f) * shiftOf(panel::Block::Tasks));
         }
         if (dividerButton(p, p->tasks[i])) { // between two groups of pins: a thin line across the strip (islands: the gap between plates is the divider)

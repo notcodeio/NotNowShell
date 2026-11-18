@@ -1426,7 +1426,6 @@ public:
     bool fontsLoaded = false;
     std::vector<std::wstring> fontNames;
     int group = -1, selected = 0, visibleRows = 9, top = 108, rowHeight = 50;
-    bool cardDrawn = false; // set by the host: its target is a glass flyout with the card already drawn (style.glass can change live, the launcher target cannot)
     float transition = 1;
     float unfolding = 1; // 0..1 while the rows under "More settings" come in (Open, one group; block L5)
     float travel = 1; // +1: the new page came from deeper in the tree (slides in from the right), -1: one level up (from the left)
@@ -1566,15 +1565,7 @@ public:
                 return hex;
             }
         }
-        if (glassRow(field)) // no key: the Liquid theme has the blur on, the others off (glass::setting)
-            return read(field.section, field.key, read(L"appearance", L"palette", L"aether") == L"clarity" ? L"1" : L"0");
         return read(field.section, field.key, field.fallback);
-    }
-    static bool glassRow(const Field& field) { return field.section == L"appearance" && field.key == L"glass"; }
-    // Why the blur switch is greyed (glass::available is false), said in its row instead of its name.
-    static std::wstring glassBlockedReason() {
-        return glass::highContrast() ? tr::pick(L"Blur: not available with high contrast", L"Размытие: недоступно при высокой контрастности")
-                                     : tr::pick(L"Blur: transparency effects are off in Windows (open)", L"Размытие: в Windows выключены эффекты прозрачности (открыть)");
     }
     // The settings window: open on section `first` (any section of WideOrder, else Appearance).
     void enterWide(int first = -1) {
@@ -1801,10 +1792,6 @@ public:
             if (activate) ruleActivate(field);
             ensureVisible();
             changed();
-            return;
-        }
-        if (glassRow(field) && !glass::available()) { // the switch is greyed: a click opens the Windows page that brings the blur back
-            if (activate && !glass::highContrast()) ShellExecuteW(nullptr, L"open", L"ms-settings:colors", nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
         auto current = value(field);
@@ -2103,7 +2090,6 @@ public:
                 UINT actions = a11y::Focus | a11y::Activate | a11y::SetValue;
                 auto detail = std::wstring(tr::get(tr::SmartPageHints));
                 if (field.section == L"windows" && field.key == L"layoutMemory") detail = tr::get(tr::LayoutMemoryHint);
-                if (glassRow(field) && !glass::available()) detail = glassBlockedReason();
                 if (field.kind == Kind::Toggle || field.kind == Kind::Indicator) {
                     role = ROLE_SYSTEM_CHECKBUTTON;
                     if (current == L"1") state |= STATE_SYSTEM_CHECKED;
@@ -2311,7 +2297,7 @@ public:
     void draw(ID2D1RenderTarget* rt, const RECT& client) {
         ui::Canvas canvas{rt, device->write, style};
         previewsPending = false;
-        if (!cardDrawn && !wide) rt->Clear(render::color(style.bg)); // glass launcher: it already drew the card
+        if (!wide) rt->Clear(render::color(style.bg));
         float shown = ui::ease(transition);
         rt->SetTransform(D2D1::Matrix3x2F::Translation((1 - shown) * style.px(ui::space::Small) * travel + originX, 0));
         rt->PushLayer(D2D1::LayerParameters(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
@@ -2432,9 +2418,7 @@ public:
             if (themeRow) label.left += (LONG)style.px(76);
             auto labelInk = field.kind != Kind::Action || themeRow ? canvas.fg()
                             : (field.section == L"@restore" || field.key == L"delete") ? render::color(style.danger) : canvas.accent();
-            bool glassBlocked = glassRow(field) && !glass::available(); // greyed, with the reason in place of the name
-            canvas.text(glassBlocked ? glassBlockedReason() : fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM,
-                        glassBlocked ? canvas.fg(ui::alpha::TextDim) : labelInk);
+            canvas.text(fieldName(field), label, ui::font::Text, DWRITE_FONT_WEIGHT_MEDIUM, labelInk);
             RECT detail{label.left, label.bottom, box.right - (LONG)style.px(ruleRow ? 144 : themeRow ? 110 : ui::space::Large), box.bottom};
             if (themeRow) {
                 drawThemeRow(canvas, rt, field, box, detail, index);
@@ -2460,9 +2444,7 @@ public:
                 int inset = field.kind == Kind::Indicator ? 92 : 14;
                 RECT toggle{box.right - (LONG)style.px(inset + 40), box.top + rowHeight / 2 - (LONG)style.px(10),
                             box.right - (LONG)style.px(inset), box.top + rowHeight / 2 + (LONG)style.px(10)};
-                ui::State toggleState = state;
-                toggleState.disabled = glassBlocked;
-                ui::toggle(canvas, render::rect(toggle), text == L"1" && !glassBlocked, toggleState);
+                ui::toggle(canvas, render::rect(toggle), text == L"1", state);
                 quiet = true;
                 if (field.kind == Kind::Indicator) {
                     RECT up{box.right - (LONG)style.px(88), box.top, box.right - (LONG)style.px(48), box.bottom};

@@ -41,7 +41,6 @@ static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
-static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static std::wstring configPath;
 static int dpi = 96, mode = 1; // 1 quick settings, 2 notification centre, 3 the player (--media)
 static bool closing = false, activated = false, anchored = false;
@@ -1437,7 +1436,7 @@ static float openVisibility() { return ui::popupVisible(openedAt, closingAt, clo
 static void applyGeometry() {
     float visible = openVisibility();
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
-    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, height, contentHeight, dpi), visible, !flyout.on);
+    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, height, contentHeight, dpi), visible, true);
 }
 static void place() { placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, panelWidth, dpi); }
 static void wake() {
@@ -2599,16 +2598,6 @@ static void drawCenter(ID2D1RenderTarget* rt, const RECT& r) {
     }
 }
 static void draw() {
-    if (flyout.on) { // glass: the card (tint, sheen, rim) is drawn by the flyout helper over the blurred backdrop
-        auto rt = flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s);
-        if (!rt) return;
-        RECT r;
-        GetClientRect(window, &r);
-        if (mode == 1) drawQuick(rt, r);
-        else drawCenter(rt, r);
-        flyout.end();
-        return;
-    }
     auto rt = target.begin(device, window);
     if (!rt) return;
     RECT r;
@@ -3479,8 +3468,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (b && !wcscmp((const wchar_t*)b, L"ImmersiveColorSet")) {
                 style.init(configPath.c_str(), dpi);
                 COLORREF edge = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-                if (!flyout.on) DwmSetWindowAttribute(w, 34, &edge, sizeof(edge));
-                else flyout.enable(w, style.bg); // the blur under the card takes the new background too (dark text on dark glass otherwise)
+                DwmSetWindowAttribute(w, 34, &edge, sizeof(edge));
                 if (mode == 1 && nowMs() - themeSwitchedAt > 3000) windowsLight = skin::appsUseLight();
                 InvalidateRect(w, nullptr, FALSE);
             }
@@ -3746,7 +3734,6 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             KillTimer(w, DataTimer);
             KillTimer(w, OutsideTimer);
             mediaService.stop();
-            flyout.detach();
             render::release(target.target);
             if (wlan::handle) wlan::api().close(wlan::handle, nullptr);
             PostQuitMessage(0);
@@ -3813,10 +3800,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
-    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
     MONITORINFO flyHome{sizeof(flyHome)}; // made on the monitor it will stand on: its scale is that monitor's, not the primary one's
     GetMonitorInfoW(flyMonitor, &flyHome);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), className,
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, className,
                              mode == 1 ? tr::pick(L"NotNow Shell — quick settings", L"NotNow Shell — быстрые настройки")
                              : mode == 3 ? tr::pick(L"NotNow Shell — now playing", L"NotNow Shell — сейчас играет")
                                        : tr::pick(L"NotNow Shell — notifications", L"NotNow Shell — уведомления"),
@@ -3827,7 +3813,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    if (glassOn) flyout.enable(window, style.bg);
     accessible.attach(window);
     panelWidth = mode == 1 ? px(360) : mode == 3 ? px(400) : px(380);
     if (mode == 1 && ui::font::Percent > 100) {
@@ -3839,7 +3824,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border)); // glass: no system line, the card draws its own edge
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
     SYSTEMTIME now;
     GetLocalTime(&now);
     calendarYear = now.wYear;

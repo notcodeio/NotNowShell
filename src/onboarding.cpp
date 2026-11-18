@@ -982,12 +982,8 @@ void activate(int id, int arg) {
                     writeConfigValue(config.c_str(), L"appearance", L"foreground", L"C6D0F5");
                     writeConfigValue(config.c_str(), L"appearance", L"accent", L"8CAAEE");
                     writeConfigValue(config.c_str(), L"appearance", L"muted", L"8B91AD");
-                    writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
                 } else {
                     writeConfigValue(config.c_str(), L"appearance", L"palette", opt.preset.c_str());
-                    if (opt.preset == L"clarity") { // Liquid is glass: its blur is on (glass=0 here left it flat, 18.11.2026)
-                        writeConfigValue(config.c_str(), L"appearance", L"glass", L"1");
-                    }
                 }
             } else {
                 const auto& pack = packs[opt.packIndex];

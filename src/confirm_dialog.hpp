@@ -139,8 +139,6 @@ inline void paint(HWND window, State& d) {
         GetClientRect(window, &client);
         ui::Canvas canvas{context, d.device->write, d.st};
         context->Clear(render::color(d.st.bg));
-        if (d.st.glass) // the same sheen and hairline as every glass card; the window stays opaque because its controls are native
-            glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * d.st.s, d.st.bg, d.st.s, 0.f);
         float s = d.st.s;
         int pad = (int)(ui::space::Large * s + .5f);
         canvas.text(d.spec->title, {pad, pad, client.right - pad, pad + d.titleHeight}, ui::font::Heading + 1,
@@ -345,8 +343,7 @@ inline bool ask(render::Device& device, const ui::Style& st, HWND owner, const S
     DWORD rounding = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &rounding, sizeof(rounding));
     COLORREF border = ui::blend(st.bg, st.fg, (int)(ui::alpha::Border * 100)); // the hairline every other window has
-    if (st.glass) glass::noBorder(window); // glass: the card draws its own edge (no second, brighter system line)
-    else DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     SetLayeredWindowAttributes(window, 0, ui::reducedMotion() ? 255 : 0, LWA_ALPHA);
     if (ui::reducedMotion()) d.open = 1.f;
     EnableWindow(owner, FALSE);

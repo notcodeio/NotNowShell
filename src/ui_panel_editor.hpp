@@ -1,6 +1,6 @@
 #pragma once
 // The card beside the panel while its bar is edited. Three tabs (owner, 5.11.2026):
-//   Look      - thickness, length, corners, opacity, distance from the edge, auto-hide, glass;
+//   Look      - thickness, length, corners, opacity, distance from the edge, auto-hide;
 //   Place and parts - the side of the screen, a chip per part of the bar (show or hide) and where a short panel sits;
 //   Functions - desktops, windows on the panel, tray and clock.
 // Reset / Cancel / Done stay under every tab. The card only shows and changes numbers: the panel owns the draft and
@@ -24,7 +24,6 @@ class PanelEditorCard {
         OptOpacity,      // 40..100 %
         OptMargin,       // 0..24 px from the screen edge
         OptAutoHide,     // 0 never, 1 when a window is maximized, 2 always
-        OptGlass,        // 0/1
         OptDesktops,     // 1..9
         OptWheel,        // the wheel over the panel switches desktops
         OptGroup,        // the windows of one program share a button
@@ -56,7 +55,6 @@ class PanelEditorCard {
     struct Values {
         int height = 44;           // 28..90 px
         std::wstring themeName;    // the colour theme picked on the Style tab (empty = the one in use)
-        bool liquid = false;       // the Liquid theme: with the blur on its bar is never rounder than 8 px
         bool content = false;      // the length follows the content
         int percent = 100;         // 30..100 % of the edge
         int align = 1;             // 0 start, 1 middle, 2 end
@@ -106,7 +104,7 @@ class PanelEditorCard {
             open_ = 0.f;
             SetLayeredWindowAttributes(window_, 0, 0, LWA_ALPHA);
             COLORREF border = blend(style_.bg, style_.fg, (int)(alpha::Border * 100));
-            if (style_.glass) glass::noBorder(window_); else DwmSetWindowAttribute(window_, 34, &border, sizeof(border));
+            DwmSetWindowAttribute(window_, 34, &border, sizeof(border));
         }
         SetWindowPos(window_, HWND_TOPMOST, rest_.left, rest_.top + offsetFor(open_), rest_.right - rest_.left, rest_.bottom - rest_.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -295,7 +293,6 @@ class PanelEditorCard {
             y += D(4);
             slider(SlRadius);
             slider(SlOpacity);
-            toggle(OptGlass);
             toggle(OptIslands);
             y += D(4);
             caption(tr::pick(L"Theme: ", L"Тема: ") + (values_.themeName.empty() ? std::wstring(L"—") : values_.themeName));
@@ -484,8 +481,6 @@ class PanelEditorCard {
             case SlHeight: return std::to_wstring(v.height) + L" px";
             case SlLength: return v.content ? tr::pick(L"Fits the content", L"По содержимому") : v.percent >= 100 ? tr::pick(L"Whole edge", L"Весь край") : std::to_wstring(v.percent) + L" %";
             case SlRadius:
-                // Liquid with the blur on is never rounder than 8 px (panel_draw.hpp, plateRadiusOf): the slider says so instead of "Capsule".
-                if (v.liquid && v.option[OptGlass] && v.radius > 8) return tr::pick(L"8 px with blur", L"8 px с размытием");
                 switch (radiusStep(v)) {
                     case 0: return tr::pick(L"Square", L"Прямые");
                     case 1: return tr::pick(L"Minimal", L"Минимальное");
@@ -521,7 +516,6 @@ class PanelEditorCard {
             case ToggleScreen: return tr::pick(L"Show the panel on this screen", L"Показывать панель на этом экране");
             case ToggleTray: return tr::pick(L"Tray icons on this screen", L"Значки программ на этом экране");
             case OptIslands: return tr::pick(L"Floating islands", L"Раздельные островки");
-            case OptGlass: return tr::pick(L"Glass (blur background)", L"Размытие фона (Акрил)");
             case OptWheel: return tr::pick(L"Wheel over the panel switches desktops", L"Колесо над панелью листает столы");
             case OptGroup: return tr::pick(L"Windows of one program share a button", L"Окна одной программы — одной кнопкой");
             case OptAllSpaces: return tr::pick(L"Windows of every desktop", L"Окна со всех рабочих столов");
@@ -594,7 +588,6 @@ class PanelEditorCard {
         if (!context) return;
         Canvas c{context, device_->write, style_};
         context->Clear(render::color(style_.bg));
-        if (style_.glass) glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * style_.s, style_.bg, style_.s, 0.f);
         c.text(tr::pick(L"Edit the panel", L"Редактор панели"), titleBox_, font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
         for (int i = 0; i < (int)ctls_.size(); ++i) {
             auto& t = ctls_[i];

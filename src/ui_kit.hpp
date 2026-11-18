@@ -4,7 +4,6 @@
 // so moving a window onto the kit does not change how it looks. Colours come from `[appearance]`.
 #include "motion.hpp"
 #include "render.hpp"
-#include "glass.hpp"
 #include "vsync.hpp"
 #include <commctrl.h>
 
@@ -12,26 +11,25 @@ namespace ui {
 // ---- Tokens ---------------------------------------------------------------------------------------------------
 // Sizes are in device-independent pixels at 96 dpi; multiply by Style::s (done once per window).
 namespace radius {
-// Every theme but clarity: ONE corner radius for every card, button, field, row, chip and popup (Windows 11 rounds
-// windows by 8 px too). Clarity grades them (cards 14, tiles 10, buttons 8, fields 7, rows and chips 6) unless glass is
-// on: the acrylic backdrop is cut by DWM with 8 px corners. Set once per module by `follow()` (Style::init calls it), so
-// these are per-DLL variables, not constants.
-inline float Base = glass::Radius, Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
+// Every theme but Liquid: ONE corner radius for every card, button, field, row, chip and popup (Windows 11 rounds
+// windows by 8 px too). Liquid (palette=clarity) has its large soft corners (useLiquid). Set once per module by `follow()`
+// (Style::init calls it), so these are per-DLL variables, not constants.
+constexpr float Unit = 8;             // the default `cornerRadius`: as Windows 11 rounds its windows
+inline float Base = Unit, Card = Base, Button = Base, Field = Base, Row = Base, Chip = Base;
 constexpr float Check = 5;            // a check box is 16 px: Base would make it a circle
-constexpr float Window = glass::Radius; // a frame hugging a top-level window: Windows 11 rounds those by 8 px
+constexpr float Window = Unit;        // a frame hugging a top-level window: Windows 11 rounds those by 8 px
 // `base`: `[appearance] cornerRadius` (0-16, 13.11.2026; 8 = as Windows 11 rounds windows). Clarity's grades scale with it.
-inline void use(bool graded, float base = glass::Radius) {
-    float k = base / glass::Radius;
+inline void use(bool graded, float base = Unit) {
+    float k = base / Unit;
     if (graded) {
         Base = 10 * k, Card = 14 * k, Button = 8 * k, Field = 7 * k, Row = 6 * k, Chip = 6 * k;
     } else
         Base = Card = Button = Field = Row = Chip = base;
 }
-// Liquid (clarity with glass on, owner 13.11.2026): the top-level windows keep the 8 px DWM cuts the blur with, but
-// everything drawn inside them (islands, tiles, tray cards, menu rows, fields) gets the large soft corners of Apple's
-// glass. `base` (`cornerRadius`, 8 by default) still scales them, so the look stays editable.
+// Liquid (owner 13.11.2026): the top-level windows keep Windows' 8 px, everything drawn inside them (islands, tiles, tray cards,
+// menu rows, fields) gets the large soft corners of Apple's glass. `base` (`cornerRadius`, 8 by default) still scales them.
 inline void useLiquid(float base) {
-    float k = base / glass::Radius;
+    float k = base / Unit;
     Base = 14 * k, Card = 22 * k, Button = 12 * k, Field = 12 * k, Row = 10 * k, Chip = 10 * k;
 }
 // The corners Windows gives our own top-level windows to match: none for square cards, small ones for 1-5 px.
@@ -103,12 +101,11 @@ inline bool clarity(const wchar_t* config) {
 // Sets the module's corner radii for the theme in `config`. Style::init calls it; a module that draws with the radii
 // before it builds a Style (the launcher list) calls it itself after reading its colours.
 inline void follow(const wchar_t* config) {
-    bool glassy = glass::active(config); // the acrylic backdrop is cut by DWM with 8 px corners: cards keep those
     float corner = (float)number(config, L"appearance", L"cornerRadius", 8, 0, 16);
-    if (glassy && clarity(config))
+    if (clarity(config))
         radius::useLiquid(corner);
     else
-        radius::use(clarity(config) && !glassy, glassy ? glass::Radius : corner);
+        radius::use(false, corner);
     motion::useSpeed(::ini(config, L"appearance", L"motionSpeed", L"normal"));
     font::use(number(config, L"appearance", L"textScale", 100, 85, 130));
     density::use(::ini(config, L"appearance", L"density", L"normal"));
@@ -158,7 +155,6 @@ struct Style {
     float s = 1.f;        // DPI scale
     int popupOpacity = 98; // percent, menus and drawers
     bool contrast = false; // Windows high contrast theme: system colours, near-opaque tints
-    bool glass = false;    // [appearance] glass=1 (experimental): translucent cards over a blurred backdrop (glass.hpp)
     bool clarity = false;  // palette=clarity: a selected row is filled with the accent, switches are green pills
     COLORREF onAccent = RGB(255, 255, 255); // text and glyphs on a solid accent fill
     COLORREF switchOn = 0, switchOff = 0;
@@ -192,7 +188,6 @@ struct Style {
             popupOpacity = 100;
         }
         textFloor = skin::readableShare(fg, bg, 0.f); // after the high contrast colours, which may replace both
-        glass = glass::active(config);
         clarity = ui::clarity(config);
         onAccent = skin::onAccent(accent);
         switchOn = skin::switchOn(bg);
@@ -209,10 +204,10 @@ struct Canvas {
     IDWriteFactory* write;
     const Style& st;
     // In high contrast every translucent tint (borders, hover, dim text) becomes nearly opaque.
-    // High contrast keeps text solid; glass lifts the mid alphas (secondary text) a little: its backdrop is lighter and busier than a flat card.
+    // High contrast keeps text solid.
     // Shares of .55 and up are secondary text: they never fall under the theme's readable floor (Style::textFloor).
     D2D1_COLOR_F fg(float a = 1.f) const {
-        float shown = st.contrast ? std::max(a, .85f) : st.glass && a >= .3f && a < .95f ? std::min(1.f, a + .15f) : a;
+        float shown = st.contrast ? std::max(a, .85f) : a;
         if (a >= .55f && a < 1.f) shown = std::max(shown, st.textFloor);
         return render::color(st.fg, shown);
     }

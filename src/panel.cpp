@@ -82,19 +82,6 @@ struct Panel {
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     RECT journaledWork{}; // the cut last written to the recovery journal
     PanelInputShape inputShape;
-    std::vector<std::unique_ptr<glass::Backdrop>> backdrops;
-    std::vector<std::unique_ptr<PanelInputShape>> backdropInputShapes;
-    void hideBackdrops() {
-        for (auto& b : backdrops) if (b) b->hide();
-    }
-    void destroyBackdrops() {
-        for (auto& b : backdrops) if (b) b->destroy();
-        backdrops.clear();
-        backdropInputShapes.clear();
-    }
-    ~Panel() {
-        destroyBackdrops();
-    }
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
     std::vector<RECT> taskRects;
@@ -104,6 +91,7 @@ struct Panel {
     HWND dragWindow = nullptr; // the icon under the pressed button; `dragging` once the pointer moved past the threshold
     POINT dragFrom{};
     bool dragging = false;
+    long dragGrab = 0, dragAt = 0; // a carried icon: where the pointer holds it (from the start of its slot) and where the pointer is, along the bar
     // Edit mode: a whole part of the bar (panel::Block) held by the pointer, or -1; `donePressed` while the button is held.
     int dragBlock = -1;
     int dragChip = -1; // edit mode: a tray widget chip held by the pointer (widgetOrder index), or -1
@@ -201,7 +189,7 @@ static HWND desktop = nullptr;
 static bool windowModule = true;
 // Settings cached from the INI at Start and on EV_CONFIG, never in input or paint handlers.
 static int panelHeight = 42, panelMargin = 8, panelRadius = 8, panelOpacity = 88;
-static bool glassOn = false; // [appearance] glass=1 (experimental): the bar blurs what lies behind it
+static bool liquidLook = false; // the Liquid theme: its plates get the drawn light and lit edge (glass.hpp)
 static WPARAM occupiedSpaces = 0;
 static panel::Edge edge = panel::Edge::Top;
 static std::vector<pins::Pin> pinList; // [panel] pinned=
@@ -341,7 +329,7 @@ static void loadSettings() {
     offMonitors = panel::parseOffMonitors(ini(host.config, L"appearance", L"panelOffMonitors", L""));
     trayScreen = trayscreen::normalized(ini(host.config, L"tray", L"monitor", L""));
     if (zonedBar) blockOrder = panel::zoneSorted(blockOrder, blockZone);
-    glassOn = glass::active(host.config);
+    liquidLook = glass::liquid(host.config);
     panelOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"panelOpacity", 88, 40, 100);
     ui::follow(host.config); // text size and density of this module (the bar draws with the kit tokens)
     fontFace = panelFontName(host.config); // [appearance] panelFont, else the font of every window
@@ -840,7 +828,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_CONFIG && editing) { // a colour theme was picked on the editor card, Windows switched light/dark, the wallpaper changed or another window wrote a setting: the bar recolours, the draft stays (it lives in the live values: no reload here)
         themeReloadGuard = false;
-        glass::liquid = glassOn && glass::liquidPalette(host.config); // the look of the glass follows the theme picked (the switch stays the draft's)
+        liquidLook = glass::liquid(host.config); // the drawn glass follows the theme picked on the card
         for (auto p : panels) {
             recolour(p);
             InvalidateRect(p->w, nullptr, FALSE);

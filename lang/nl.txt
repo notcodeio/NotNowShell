@@ -871,7 +871,6 @@ Fit content width	Passend op inhoudsbreedte
 Show the panel on this screen	Paneel op dit scherm weergeven
 Tray icons on this screen	Systeemvakpictogrammen op dit scherm
 Floating islands	Zwevende eilanden
-Glass (blur background)	Glas (achtergrond vervagen)
 The mouse wheel over the panel switches desktops	Muiswiel over het paneel wisselt van bureaublad
 Windows of one program share a button	Vensters van één programma delen een knop
 Windows of every desktop	Vensters van alle bureaubladen
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Stations om naar bestanden te zoeken (l
 Folders left out of the file search	Mappen uitgesloten van bestandszoekopdracht
 Folders to search inside files (empty = your user folder)	Mappen om in bestanden te zoeken (leeg = uw gebruikersmap)
 Refresh the program list, seconds	Programmalijst vernieuwen, seconden
-Blur behind the panel and menus	Vervaging achter het paneel en de menu's
-Blur: not available with high contrast	Vervaging: niet beschikbaar met hoog contrast
-Blur: transparency effects are off in Windows (open)	Vervaging: transparantie-effecten staan uit in Windows (openen)
-8 px with blur	8 px met vervaging
 Hide the panel	Het paneel verbergen
 Panel length	Paneellengte
 Panel length, % of the edge (for the percent mode)	Paneellengte, % van de rand (voor de percentagemodus)

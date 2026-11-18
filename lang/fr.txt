@@ -871,7 +871,6 @@ Fit content width	Ajuster à la largeur du contenu
 Show the panel on this screen	Afficher le panneau sur cet écran
 Tray icons on this screen	Icônes de la zone de notification sur cet écran
 Floating islands	Îlots flottants
-Glass (blur background)	Verre (flou d’arrière-plan)
 The mouse wheel over the panel switches desktops	La molette de la souris sur le panneau change de bureau
 Windows of one program share a button	Les fenêtres d’un même programme partagent un bouton
 Windows of every desktop	Fenêtres de tous les bureaux
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Lecteurs où rechercher des fichiers (v
 Folders left out of the file search	Dossiers exclus de la recherche de fichiers
 Folders to search inside files (empty = your user folder)	Dossiers où chercher dans le contenu des fichiers (vide = dossier utilisateur)
 Refresh the program list, seconds	Actualisation de la liste des programmes, secondes
-Blur behind the panel and menus	Flou derrière le panneau et les menus
-Blur: not available with high contrast	Flou : indisponible en contraste élevé
-Blur: transparency effects are off in Windows (open)	Flou : les effets de transparence sont désactivés dans Windows (ouvrir)
-8 px with blur	8 px avec flou
 Hide the panel	Masquer le panneau
 Panel length	Longueur du panneau
 Panel length, % of the edge (for the percent mode)	Longueur du panneau, % du bord (pour le mode pourcentage)

@@ -95,16 +95,26 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     return 0;
                 }
                 int threshold = MulDiv(5, p->dpi, 96);
+                bool vertical = panel::isVertical(edge);
+                auto from = std::find(p->tasks.begin(), p->tasks.end(), p->dragWindow);
                 if (!p->dragging && (abs(pt.x - p->dragFrom.x) > threshold || abs(pt.y - p->dragFrom.y) > threshold)) {
                     p->dragging = true;
                     p->press.up();
                     p->tip.hideNow();
                     SetTimer(w, 6, 15, nullptr);
+                    size_t index = (size_t)(from - p->tasks.begin());
+                    if (from != p->tasks.end() && index < p->taskRects.size()) // where the pointer holds the icon
+                        p->dragGrab = (vertical ? p->dragFrom.y - p->taskRects[index].top : p->dragFrom.x - p->taskRects[index].left);
+                    p->taskShift.erase(p->dragWindow); // it follows the pointer from now on
                 }
-                auto from = std::find(p->tasks.begin(), p->tasks.end(), p->dragWindow);
+                p->dragAt = vertical ? pt.y : pt.x;
+                if (p->dragging) InvalidateRect(w, nullptr, FALSE); // the icon moves with every mouse report
                 if (p->dragging && from != p->tasks.end() && !p->taskRects.empty() && !explorerButton(p, p->dragWindow)) {
-                    bool vertical = panel::isVertical(edge);
-                    long at = vertical ? pt.y : pt.x;
+                    // The slot is chosen by the middle of the carried icon, not by the pointer: it swaps when it covers half its neighbour.
+                    size_t index = (size_t)(from - p->tasks.begin());
+                    const RECT& own = p->taskRects[std::min(index, p->taskRects.size() - 1)];
+                    long half = vertical ? (own.bottom - own.top) / 2 : (own.right - own.left) / 2;
+                    long at = (vertical ? own.top : own.left) + (long)heldTaskSlide(p) + half;
                     size_t best = 0;
                     long bestDistance = LONG_MAX;
                     for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i) {
@@ -115,7 +125,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                             best = i;
                         }
                     }
-                    size_t index = from - p->tasks.begin();
                     if (best != index) {
                         rememberGesture(p);
                         p->tasks.erase(from);
@@ -123,6 +132,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         p->order = p->tasks;
                         p->customOrder = true;
                         updatePanelLayout(p);
+                        p->taskShift.erase(p->dragWindow); // the neighbours glide aside; the carried one stays under the pointer
                         InvalidateRect(w, nullptr, FALSE);
                     }
                 }
@@ -262,6 +272,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     logoTypingStart = logoText;
                     InvalidateRect(w, nullptr, FALSE);
                 }
+            }
+            if (p->dragWindow && p->dragging) { // let go: the carried icon glides from the pointer into its slot
+                if (float slide = heldTaskSlide(p); slide != 0.f && !ui::reducedMotion()) {
+                    p->taskShift[p->dragWindow] = slide;
+                    SetTimer(w, 6, 15, nullptr);
+                }
+                InvalidateRect(w, nullptr, FALSE);
             }
             p->dragWindow = nullptr;
             p->dragging = false;
@@ -680,7 +697,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             KillTimer(w, 5);
             KillTimer(w, 6);
             p->surface.detach();
-            p->destroyBackdrops();
             freeIcons(p);
             if (p->appbar || (!host.shell && !safemode::active())) { // also covers an ABM_NEW that finished after place() gave up waiting
                 APPBARDATA d{sizeof(d)};

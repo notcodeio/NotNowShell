@@ -193,7 +193,7 @@ int main() {
         check(languageGroup == 0, "the language choice lives in Appearance");
         // a theme bundle writes only keys the settings know, with values they accept
         auto bundle = preferences::themeBundle(L"clarity");
-        check(bundle.size() == 8, "clarity sets the bar, the popups, glass and the font");
+        check(bundle.size() == 7, "clarity sets the bar, the popups and the font (no glass key since the blur was removed)");
         for (auto& [key, value] : bundle) {
             bool known = false;
             for (auto& field : preferences::fields())

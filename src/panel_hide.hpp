@@ -69,7 +69,6 @@ static void finishSlide(Panel* p) {
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     if (p->concealed) {
         ShowWindow(p->w, SW_HIDE);
-        p->hideBackdrops();
     } else {
         RemovePropW(p->w, L"NotNow.Concealed");
         PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
@@ -107,7 +106,7 @@ static void stepSlide(Panel* p) {
     p->slide = p->slideMotion.value(now);
     auto r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
-    InvalidateRect(p->w, nullptr, FALSE); // the glass backdrop follows the bar when it is drawn
+    InvalidateRect(p->w, nullptr, FALSE);
 }
 // True when this thread's desktop is the one receiving input (true when that cannot be told).
 static bool onInputDesktop() {

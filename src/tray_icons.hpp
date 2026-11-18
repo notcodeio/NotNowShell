@@ -109,7 +109,6 @@ static void hideDrawerNow() {
     if (drawer) {
         KillTimer(drawer, 1);
         ShowWindow(drawer, SW_HIDE);
-        drawerGlass.hide();
     }
 }
 static void togglePin(Icon& icon) {

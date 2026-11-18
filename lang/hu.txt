@@ -871,7 +871,6 @@ Fit content width	Tartalom szélességéhez igazítás
 Show the panel on this screen	Panel megjelenítése ezen a képernyőn
 Tray icons on this screen	Tálcaikonok ezen a képernyőn
 Floating islands	Lebegő szigetek
-Glass (blur background)	Üveg (háttér elmosása)
 The mouse wheel over the panel switches desktops	Az egérgörgő a panel felett munkaterületet vált
 Windows of one program share a button	Egy program ablakai egy gombot kapnak
 Windows of every desktop	Minden munkaterület ablakai
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Meghajtók a fájlkereséshez (üres = 
 Folders left out of the file search	Fájlkeresésből kihagyott mappák
 Folders to search inside files (empty = your user folder)	Mappák a fájlokon belüli kereséshez (üres = felhasználói mappa)
 Refresh the program list, seconds	Programlista frissítése, másodperc
-Blur behind the panel and menus	Elmosás a panel és a menük alatt
-Blur: not available with high contrast	Elmosás: nagy kontrasztnál nem érhető el
-Blur: transparency effects are off in Windows (open)	Elmosás: az átlátszósági effektusok ki vannak kapcsolva a Windowsban (megnyitás)
-8 px with blur	8 px elmosással
 Hide the panel	Panel elrejtése
 Panel length	Panel hossza
 Panel length, % of the edge (for the percent mode)	Panel hossza, a szegély %-a (százalékos módban)

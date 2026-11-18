@@ -275,14 +275,6 @@ try {
             & "$out\session-tests.exe" $out
             if ($LASTEXITCODE) { throw 'Session tests failed' }
         } -Requires @("$out\session-tests.exe","$out\NotNowSession.exe")
-        Invoke-TestStep 'Glass test build failed' {
-            & $Compiler c++ @common tests/glass.cpp -o "$out\glass-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Glass test build failed' }
-        } -Produces "$out\glass-tests.exe"
-        Invoke-TestStep 'Glass tests failed' {
-            & "$out\glass-tests.exe" "$out\NotNow.exe"
-            if ($LASTEXITCODE) { throw 'Glass tests failed' }
-        } -Requires @("$out\glass-tests.exe","$out\NotNow.exe")
         Invoke-TestStep 'Panel auto-hide test build failed' {
             & $Compiler c++ @common tests/panel_autohide.cpp -o "$out\panel-autohide-tests.exe" -municode @libs
             if ($LASTEXITCODE) { throw 'Panel auto-hide test build failed' }

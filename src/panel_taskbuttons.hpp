@@ -379,10 +379,6 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
 static int panelInputRadius(const Panel* p, const RECT& bar) {
     int half=std::max(0L,std::min(bar.right-bar.left,bar.bottom-bar.top)/2);
     int round=p->direct ? std::min(half,MulDiv(panelRadius,p->dpi,96)) : 0;
-    // Glass rounds every plate as Windows rounds the blur under it (panel_draw: 0, 4 or 8 dp). The region must round the bar's ends
-    // the same, or it cuts the lit edge of the end plates while their blur shows past it (14.11.2026: dark corners on Liquid with
-    // a capsule radius).
-    if(glassOn && round>0 && round<=MulDiv(8,p->dpi,96)) round=round<MulDiv(2,p->dpi,96) ? 0 : round<MulDiv(6,p->dpi,96) ? MulDiv(4,p->dpi,96) : MulDiv(8,p->dpi,96); // wider than that the blur is stacked to follow it (glass::Backdrop::capsule)
     return round;
 }
 static long blockStart(const Panel* p, int b) {
@@ -413,6 +409,23 @@ static long heldTarget(const Panel* p) {
     long length = vertical ? r.bottom - r.top : r.right - r.left;
     long from = vertical ? p->layout.bar.top : p->layout.bar.left, to = vertical ? p->layout.bar.bottom : p->layout.bar.right;
     return std::clamp(p->pointerAxis - p->grabOffset, from, std::max(from, to - length));
+}
+// A window icon being carried follows the pointer (owner, 18.11.2026: it jumped from slot to slot and felt laggy): its offset from
+// its own slot along the bar, kept between the first and the last slot of the strip. The Explorer button keeps its slot (it is let go
+// off the strip to become an island).
+static float heldTaskSlide(Panel* p) {
+    if (!p->dragging || !p->dragWindow || explorerButton(p, p->dragWindow)) return 0.f;
+    auto it = std::find(p->tasks.begin(), p->tasks.end(), p->dragWindow);
+    size_t i = (size_t)(it - p->tasks.begin());
+    if (it == p->tasks.end() || i >= p->taskRects.size()) return 0.f;
+    bool vertical = panel::isVertical(edge);
+    auto startOf = [&](const RECT& r) { return vertical ? r.top : r.left; };
+    auto endOf = [&](const RECT& r) { return vertical ? r.bottom : r.right; };
+    long low = LONG_MAX, high = LONG_MIN; // the run of the strip (a button with the window's name is wider than the others)
+    for (const auto& r : p->taskRects) { low = std::min(low, startOf(r)); high = std::max(high, endOf(r)); }
+    long length = endOf(p->taskRects[i]) - startOf(p->taskRects[i]);
+    long wanted = std::clamp(p->dragAt - p->dragGrab, low, std::max(low, high - length));
+    return (float)(wanted - startOf(p->taskRects[i]));
 }
 static float heldDelta(const Panel* p) {
     if (p->dragBlock < 0 || !p->dragging) return 0.f;

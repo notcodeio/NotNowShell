@@ -871,7 +871,6 @@ Fit content width	Fit content width
 Show the panel on this screen	Show the panel on this screen
 Tray icons on this screen	Tray icons on this screen
 Floating islands	Floating islands
-Glass (blur background)	Glass (blur background)
 The mouse wheel over the panel switches desktops	The mouse wheel over the panel switches desktops
 Windows of one program share a button	Windows of one program share a button
 Windows of every desktop	Windows of every desktop
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Drives to search for files (empty = all
 Folders left out of the file search	Folders left out of the file search
 Folders to search inside files (empty = your user folder)	Folders to search inside files (empty = your user folder)
 Refresh the program list, seconds	Refresh the program list, seconds
-Blur behind the panel and menus	Blur behind the panel and menus
-Blur: not available with high contrast	Blur: not available with high contrast
-Blur: transparency effects are off in Windows (open)	Blur: transparency effects are off in Windows (open)
-8 px with blur	8 px with blur
 Hide the panel	Hide the panel
 Panel length	Panel length
 Panel length, % of the edge (for the percent mode)	Panel length, % of the edge (for the percent mode)

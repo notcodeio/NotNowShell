@@ -88,7 +88,7 @@ struct EditSnapshot {
 struct EditOptionKey { const wchar_t* section; const wchar_t* key; int fallback, low, high; };
 static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"appearance", L"panelOpacity", 88, 40, 100}, {L"appearance", L"panelMargin", 8, 0, 24},
-    {L"appearance", L"panelAutoHide", 0, 0, 2},    {L"appearance", L"glass", 0, 0, 1},
+    {L"appearance", L"panelAutoHide", 0, 0, 2},
     {L"windows", L"workspaces", 5, 1, 9},          {L"mouse", L"workspaceWheel", 1, 0, 1},
     {L"mouse", L"taskGroup", 1, 0, 1},             {L"mouse", L"taskAllSpaces", 0, 0, 1},
     {L"mouse", L"taskPreview", 1, 0, 1},           {L"mouse", L"taskMiddleClose", 0, 0, 1},
@@ -147,8 +147,6 @@ static void readEditOptions() {
         } else if (i == ui::PanelEditorCard::OptAutoHide) {
             auto text = ini(host.config, k.section, k.key, L"off");
             editOptions[i] = text == L"always" ? 2 : text == L"maximized" ? 1 : 0;
-        } else if (i == ui::PanelEditorCard::OptGlass) {
-            editOptions[i] = glass::setting(host.config); // no key: on in Liquid, off in the other themes
         } else
             editOptions[i] = number(host.config, k.section, k.key, k.fallback, k.low, k.high);
     }
@@ -162,7 +160,6 @@ static void applyEditOptions() {
     bool seconds = clockSeconds != (editOptions[C::OptClockSeconds] != 0);
     panelOpacity = ui::highContrast() ? 100 : editOptions[C::OptOpacity];
     panelMargin = editOptions[C::OptMargin];
-    glassOn = editOptions[C::OptGlass] != 0 && glass::available(); // Windows' transparency effects off or high contrast: the draft stays flat
     panelIslands = editOptions[C::OptIslands] != 0;
     spaces = editOptions[C::OptDesktops];
     wheelSwitch = editOptions[C::OptWheel] != 0;
@@ -207,7 +204,6 @@ static void applyEditOptions() {
             blockOrder.erase(std::find(blockOrder.begin(), blockOrder.end(), panel::Block::WShelf));
     }
     for (auto p : panels) {
-        if (!glassOn) p->hideBackdrops();
         if (regroup) refresh(p);
         if (seconds) SetTimer(p->w, 1, 1000, nullptr);
     }
@@ -713,7 +709,6 @@ static ui::PanelEditorCard::Values editorValues() {
     v.hidden = partsHidden | (std::find(blockOrder.begin(),blockOrder.end(),panel::Block::Title)==blockOrder.end() ? 1u<<(int)panel::Block::Title : 0u); // a part that is not on the bar reads as hidden
     std::copy(std::begin(editOptions), std::end(editOptions), v.option);
     if (editThemeNow >= 0 && editThemeNow < (int)editThemes.size()) v.themeName = editThemes[editThemeNow].name;
-    v.liquid = glass::liquidPalette(host.config); // the theme chips write the palette at once, so the INI is the one on screen
     for (int i = 0; i < ui::PanelEditorCard::PartCount && i < panel::BlockCount; ++i) v.parts[i] = partName((panel::Block)i);
     return v;
 }

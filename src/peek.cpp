@@ -58,7 +58,6 @@ static render::Device device;
 static render::HwndTarget target;
 static render::BitmapOwner pictureOwner;
 static ID2D1Bitmap* picture = nullptr;
-static glass::Flyout flyout;
 static flyouts::Placement placement;
 static flyouts::Shown frameShown;
 static vsync::Pump frames;
@@ -109,7 +108,7 @@ static void startClose() {
 }
 static void applyGeometry() {
     float visible = openVisibility();
-    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, !flyout.on);
+    frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, panelHeight, panelHeight, dpi), visible, true);
 }
 static UINT closeKey = VK_SPACE; // the key of `[keys] peek` closes the window too (when it is a plain key)
 static std::wstring defaultAppName(const std::wstring& path) {
@@ -1218,13 +1217,6 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
 static void draw() {
     RECT r;
     GetClientRect(window, &r);
-    if (flyout.on) {
-        auto rt = flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s);
-        if (!rt) return;
-        drawContent(rt, r);
-        flyout.end();
-        return;
-    }
     auto rt = target.begin(device, window);
     if (!rt) return;
     ui::Canvas c{rt, device.write, style};
@@ -1720,7 +1712,6 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_DESTROY:
             player.close();
             frames.stop();
-            flyout.detach();
             render::release(picture);
             render::release(target.target);
             PostQuitMessage(0);
@@ -1962,11 +1953,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
-    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
     // Made on the monitor of the file manager, so the window's scale is that monitor's and not the primary one's.
     MONITORINFO home{sizeof(home)};
     GetMonitorInfoW(MonitorFromWindow(explorerWindow ? explorerWindow : GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &home);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), PeekClass,
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, PeekClass,
                              tr::pick(L"NotNow Shell — preview", L"NotNow Shell — предпросмотр"), WS_POPUP | WS_THICKFRAME, home.rcMonitor.left, home.rcMonitor.top, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -1974,7 +1964,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    if (glassOn) flyout.enable(window, style.bg);
     panelWidth = px(700);
     panelHeight = px(540);
     {
@@ -1988,7 +1977,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
     // in the middle of the monitor the file manager is on
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromWindow(explorerWindow ? explorerWindow : GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &mi);

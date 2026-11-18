@@ -871,7 +871,6 @@ Fit content width	Adatta alla larghezza del contenuto
 Show the panel on this screen	Mostra il pannello su questo schermo
 Tray icons on this screen	Icone di notifica su questo schermo
 Floating islands	Isole mobili
-Glass (blur background)	Vetro (sfoca sfondo)
 The mouse wheel over the panel switches desktops	La rotellina del mouse sul pannello cambia desktop
 Windows of one program share a button	Le finestre dello stesso programma condividono un pulsante
 Windows of every desktop	Finestre di tutti i desktop
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Unità in cui cercare file (vuoto = tut
 Folders left out of the file search	Cartelle escluse dalla ricerca file
 Folders to search inside files (empty = your user folder)	Cartelle per la ricerca nei file (vuoto = cartella utente)
 Refresh the program list, seconds	Aggiorna elenco programmi, secondi
-Blur behind the panel and menus	Sfocatura dietro il pannello e i menu
-Blur: not available with high contrast	Sfocatura: non disponibile con contrasto elevato
-Blur: transparency effects are off in Windows (open)	Sfocatura: gli effetti di trasparenza sono disattivati in Windows (apri)
-8 px with blur	8 px con sfocatura
 Hide the panel	Nascondi il pannello
 Panel length	Lunghezza del pannello
 Panel length, % of the edge (for the percent mode)	Lunghezza del pannello, % del bordo (per la modalità percentuale)

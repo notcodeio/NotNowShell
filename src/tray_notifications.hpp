@@ -27,7 +27,6 @@ static void finishNotice() { // the card has left: the window goes, the next car
     noticeVisible = false;
     noticeOut = 0.f;
     ShowWindow(balloon, SW_HIDE);
-    balloonGlass.hide();
     if (!notices.empty()) notices.erase(notices.begin());
     balloonAccessSync();
     showNotice();
@@ -111,7 +110,6 @@ static void cancelNotices(const Icon& icon) {
         noticeLeaving = false;
         KillTimer(balloon, 1);
         ShowWindow(balloon, SW_HIDE);
-        balloonGlass.hide();
         callback(source, NIN_BALLOONHIDE);
     }
     showNotice();
@@ -379,23 +377,10 @@ static bool drawBalloon() {
                                          D2D1::IdentityMatrix(), visible),
                   nullptr);
     auto stage = [&](float from) { return ui::ease(std::clamp((shown - from) / (1.f - from), 0.f, 1.f)) * (1.f - out); };
-    if (glassOn) {
-        // The blur is a window of its own under this one (glass.hpp); it follows the card once it is mostly there and goes when it is mostly gone.
-        if (visible > .6f) {
-            RECT frame{};
-            GetWindowRect(balloon, &frame);
-            LONG dx = (LONG)lroundf(slide);
-            balloonGlass.place(balloon, RECT{frame.left + (LONG)card.left + dx, frame.top + (LONG)card.top, frame.left + (LONG)card.right + dx, frame.top + (LONG)card.bottom},
-                               theme.bg);
-        } else
-            balloonGlass.hide();
-        glass::decorate(dc, card, glass::Radius * s, theme.bg, s, .22f);
-    } else {
     // No shadow under the card (owner, 23.10.2026): a flat card with a hairline edge, like the menus.
     render::fillRound(dc, card, radius, render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
-    }
     if (cardHoverAmt > .01f) render::fillRound(dc, card, radius, render::color(theme.fg, .045f * cardHoverAmt)); // the pointer rests on it: it waits
     if (cardPressAmt > .001f) render::fillRound(dc, card, radius, render::color(RGB(0, 0, 0), motion::pressDark(cardPressAmt)));
     float bar = 20 * s * stage(.1f); // the accent bar grows from its middle

@@ -871,7 +871,6 @@ Fit content width	Podle šířky obsahu
 Show the panel on this screen	Zobrazit panel na této obrazovce
 Tray icons on this screen	Ikony oznamovací oblasti na této obrazovce
 Floating islands	Samostatné ostrůvky
-Glass (blur background)	Sklo (rozostření pozadí)
 The mouse wheel over the panel switches desktops	Kolečko myši nad panelem přepíná plochy
 Windows of one program share a button	Okna jednoho programu sdílejí jedno tlačítko
 Windows of every desktop	Okna ze všech ploch
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Jednotky pro hledání souborů (prázd
 Folders left out of the file search	Složky vynechané z hledání souborů
 Folders to search inside files (empty = your user folder)	Složky pro hledání v souborech (prázdné = vaše složka uživatele)
 Refresh the program list, seconds	Obnovovat seznam programů, sekundy
-Blur behind the panel and menus	Rozostření pod panelem a nabídkami
-Blur: not available with high contrast	Rozostření: nedostupné při vysokém kontrastu
-Blur: transparency effects are off in Windows (open)	Rozostření: efekty průhlednosti jsou ve Windows vypnuté (otevřít)
-8 px with blur	8 px s rozostřením
 Hide the panel	Skrývat panel
 Panel length	Délka panelu
 Panel length, % of the edge (for the percent mode)	Délka panelu, % hrany (pro procentuální režim)

@@ -142,11 +142,11 @@ template <class Check> void runThemePackTests(Check check) {
     };
     const auto* a2 = byTwo(L"a");
     check(a2 && a2->problem.empty() && a2->format == 2 && a2->value(L"appearance", L"background") == L"101010" && a2->value(L"appearance", L"accent") == L"FF8800" &&
-              a2->value(L"appearance", L"font") == L"Consolas" && a2->value(L"appearance", L"glass") == L"1" && a2->value(L"appearance", L"panelPosition") == L"bottom" &&
+              a2->value(L"appearance", L"font") == L"Consolas" && a2->value(L"appearance", L"glass").empty() && a2->value(L"appearance", L"panelPosition") == L"bottom" &&
               a2->value(L"appearance", L"panelHeight") == L"40" && a2->value(L"clock", L"seconds") == L"1" && a2->value(L"launcher", L"width") == L"700" &&
               a2->value(L"windows", L"activeBorder") == L"0" && a2->value(L"windows", L"gap") == L"20" && a2->value(L"wallpapers", L"fit") == L"fit" &&
               a2->value(L"appearance", L"palette") == L"custom",
-          "a format 2 pack sets the same INI keys from its own sections");
+          "a format 2 pack sets the same INI keys from its own sections (an old [surfaces] glass is skipped, the pack still applies)");
     check(a2 && a2->value(L"appearance", L"panelOrder") == L"clock,tray", "format 2 keeps the tray widgets out of the order too");
     check(a2 && a2->version == L"1.2" && a2->license == L"CC BY 4.0" && a2->tags.size() == 2 && a2->tags[0] == L"dark" && a2->tags[1] == L"glass",
           "version, licence and tags (lower case, no repeats) are read from [theme]");
