@@ -1802,6 +1802,7 @@ public:
             auto order = tile ? read(L"quick", L"tiles", QuickTilesAll) : read(L"tray", L"indicators", L"layout,network,sound,battery");
             order = activate ? toggleIndicator(order, field.key) : moveIndicator(order, field.key, direction);
             queue(tile ? L"quick" : L"tray", tile ? L"tiles" : L"indicators", order);
+            if (!tile && !read(L"tray", L"widgetOrder", L"").empty()) queue(L"tray", L"widgetOrder", L""); // the order of the list is the wanted one now
             auto reordered = entries();
             for (size_t index = 0; index < reordered.size(); ++index)
                 if (reordered[index]->key == field.key) selected = (int)index;

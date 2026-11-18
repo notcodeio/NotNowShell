@@ -33,6 +33,7 @@ static std::vector<std::wstring> droppedPaths(IDataObject* data) {
 }
 struct ShelfDropTarget final : IDropTarget {
     LONG refs = 1;
+    HWND owner = nullptr; // the shelf island's window (owner, 18.11.2026: the pulled-out shelf takes files too); null = the tray row
     bool files = false;
     int lit = -1;           // the slot lit while a drag is over it
     ULONGLONG openedAt = 0; // when the shelf was last asked to keep its card open
@@ -51,21 +52,32 @@ struct ShelfDropTarget final : IDropTarget {
         if (!n) delete this;
         return n;
     }
+    // The slot of the shelf under the drag: in the tray row its slot, on the island 0 (the whole island is the icon).
+    int slotOf(POINTL at) {
+        if (!owner) return shelfSlotAt(at);
+        auto s = satelliteOf(owner);
+        return s && s->kind == Indicator::Shelf ? 0 : -1;
+    }
+    POINT anchorOf(int slot) { return owner ? satelliteAnchor(owner) : flyoutPoint(slotStart(slot) + slotLength(slot) / 2); }
     void light(int slot) {
         if (slot == lit) return;
         lit = slot;
-        hover = slot;
+        if (owner) {
+            if (auto s = satelliteOf(owner)) s->hot = slot >= 0;
+            InvalidateRect(owner, nullptr, FALSE);
+        } else
+            hover = slot;
         tip.hideNow();
         kick();
     }
     void over(POINTL at, DWORD* effect) {
-        int slot = files ? shelfSlotAt(at) : -1;
+        int slot = files ? slotOf(at) : -1;
         *effect = slot >= 0 ? DROPEFFECT_COPY : DROPEFFECT_NONE;
         light(slot);
         if (slot >= 0 && GetTickCount64() - openedAt > 300) { // the card hangs beside the icon while the drag stays over it
             openedAt = GetTickCount64();
             if (HWND shelf = shelfWindow()) {
-                POINT anchor = flyoutPoint(slotStart(slot) + slotLength(slot) / 2);
+                POINT anchor = anchorOf(slot);
                 PostMessageW(shelf, WM_APP + 2, (WPARAM)anchor.x, (LPARAM)anchor.y);
             }
         }
@@ -83,14 +95,15 @@ struct ShelfDropTarget final : IDropTarget {
     }
     HRESULT STDMETHODCALLTYPE DragLeave() override {
         light(-1);
-        hover = -1;
+        if (!owner) hover = -1;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Drop(IDataObject* data, DWORD, POINTL at, DWORD* effect) override {
         *effect = DROPEFFECT_NONE;
-        bool onIcon = files && shelfSlotAt(at) >= 0;
+        int slot = files ? slotOf(at) : -1;
+        bool onIcon = slot >= 0;
         light(-1);
-        hover = -1;
+        if (!owner) hover = -1;
         if (!onIcon) return S_OK;
         auto paths = droppedPaths(data);
         HWND shelf = shelfWindow();
@@ -103,7 +116,7 @@ struct ShelfDropTarget final : IDropTarget {
         DWORD written = 0;
         WriteFile(h, text.data(), (DWORD)(text.size() * sizeof(wchar_t)), &written, nullptr);
         CloseHandle(h);
-        POINT anchor = flyoutPoint(slotStart(shelfSlotAt(at)) + slotLength(shelfSlotAt(at)) / 2);
+        POINT anchor = anchorOf(slot);
         PostMessageW(shelf, WM_APP + 3, 0, 0);
         PostMessageW(shelf, WM_APP + 2, (WPARAM)anchor.x, (LPARAM)anchor.y);
         *effect = DROPEFFECT_COPY;
@@ -124,6 +137,18 @@ static void startShelfDrop() {
     wchar_t note[96];
     swprintf(note, 96, L"Tray: shelf drop target ole=%08lX register=%08lX", (unsigned long)ole, (unsigned long)drop);
     startupLog(host, note);
+}
+// The shelf island's window takes files as the tray row's icon does (called from placeSatellites / dropSatellite, on the tray thread).
+static bool dropReady() { return oleReady && dropRegistered; }
+static void dropTargetOn(HWND window) {
+    if (!oleReady || !window) return;
+    auto* target = new ShelfDropTarget;
+    target->owner = window;
+    RegisterDragDrop(window, target);
+    target->Release();
+}
+static void dropTargetOff(HWND window) {
+    if (oleReady && window) RevokeDragDrop(window);
 }
 static void stopShelfDrop() {
     if (dropRegistered && tray) RevokeDragDrop(tray);

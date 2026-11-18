@@ -124,6 +124,11 @@ static void readEditOptions() {
             if (name == widgetNames[k] && !widgetDetached(name)) widgetOrder.push_back(name);
     for (int k = pseudoWidgetFirst; k < widgetNameCount; ++k)
         if (pseudoWidgetOn(widgetNames[k]) && !widgetDetached(widgetNames[k])) widgetOrder.push_back(widgetNames[k]);
+    auto chipOrder = traylayout::parse(ini(host.config, L"tray", L"widgetOrder", L"")); // the order dragged earlier, all the chips in it (the tray sorts by it too)
+    if (!chipOrder.empty())
+        std::stable_sort(widgetOrder.begin(), widgetOrder.end(), [&](const std::wstring& a, const std::wstring& b) {
+            return (size_t)(std::find(chipOrder.begin(), chipOrder.end(), a) - chipOrder.begin()) < (size_t)(std::find(chipOrder.begin(), chipOrder.end(), b) - chipOrder.begin());
+        });
     for (int i = 0; i < ui::PanelEditorCard::OptionCount; ++i) {
         const auto& k = editOptionKeys[i];
         if (isWidgetOption(i)) {
@@ -529,7 +534,7 @@ static bool finishEditing() {
                 for(auto w:widgetNames) known|=name==w;
                 if(!known) names.push_back(name);
             }
-            ok=tx.write(L"tray",L"indicators",traylayout::join(names));
+            ok=tx.write(L"tray",L"indicators",traylayout::join(names)) && tx.write(L"tray",L"widgetOrder",traylayout::join(widgetOrder));
         }
     }
     for(int i=0; ok && i<ui::PanelEditorCard::OptionCount; ++i) {
