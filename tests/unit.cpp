@@ -1530,6 +1530,32 @@ int main() {
         auto bytes = serialize({multi, text(6, L"second", 8)});
         check(parse(bytes.substr(0, bytes.size() - 4)).size() == 1 && parse("garbage").empty(), "a torn last record is dropped");
         check(preview(multi) == L"line one line two \xD83D\xDE00" && nextId(both) == 7, "preview is one line, ids grow");
+        // R53: formatting (RTF/HTML) of a text is kept next to the history; the record only carries which kinds there are
+        Entry rich = text(20, L"bold text", 30);
+        rich.formats = FormatRtf | FormatHtml;
+        Entry onlyHtml = text(21, L"table", 31);
+        onlyHtml.formats = FormatHtml;
+        auto richBytes = serialize({rich, onlyHtml, text(22, L"plain", 32)});
+        check(richBytes.compare(0, 11, "AUI-CLIP 2\n") == 0, "the history file is written as version 2");
+        auto richBack = parse(richBytes);
+        check(richBack.size() == 3 && richBack[0].formats == (FormatRtf | FormatHtml) && richBack[1].formats == FormatHtml && richBack[2].formats == 0 &&
+                  richBack[0].text == L"bold text",
+              "formatting flags survive the history file");
+        std::string oldFile = "AUI-CLIP 1\n7 t 0 100 1 3\nabc\n8 t 1 200 1 2\nxy\n";
+        auto oldRead = parse(oldFile);
+        check(oldRead.size() == 2 && oldRead[0].text == L"abc" && oldRead[0].formats == 0 && oldRead[1].pinned && oldRead[1].text == L"xy",
+              "a version 1 history (before formatting) is read without errors");
+        check(parse("AUI-CLIP 2\n7 t 0 100 1 3\nabc\n").empty(), "a version 2 record without its formatting field is damaged, not guessed");
+        auto odd = parse("AUI-CLIP 2\n9 t 0 100 1 1 255\nz\n10 i 0 100 1 3 3\n5x5\n");
+        check(odd.size() == 2 && odd[0].formats == (FormatRtf | FormatHtml) && odd[1].formats == 0, "unknown format bits are dropped and an image has no formatting");
+        std::vector<Entry> again;
+        push(again, rich);
+        Entry copiedAgain = text(23, L"bold text", 40);
+        copiedAgain.formats = FormatHtml;
+        push(again, copiedAgain);
+        check(again.size() == 1 && again[0].id == 20 && again[0].formats == FormatHtml && again[0].time == 40,
+              "the same text copied again keeps its entry and takes the new formatting");
+        check(view(again, L"bold").size() == 1 && preview(again[0]) == L"bold text", "search and the list use the plain text");
         auto cleared = both;
         togglePin(cleared, 6);
         check(clearUnpinned(cleared).size() == 1 && cleared.size() == 1 && cleared[0].id == 6, "clear keeps pinned entries");
