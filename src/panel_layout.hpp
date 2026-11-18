@@ -127,6 +127,7 @@ struct Metrics {
     int titleWidth = 220; // dp: the window title part (`[appearance] panelTitleWidth`, 120..400)
     int logoWidth = 138;  // dp: the logo part along a horizontal bar (the panel measures its mark and word; 138 = the old fixed field)
     int clockWidth = 72;  // dp: the clock part along a horizontal bar (the panel measures its lines; [clock] dateFormat)
+    int clockHeight = 40; // dp: the clock part along a vertical bar (the time and the date are stacked; the panel counts the lines)
 };
 // "llccrrr": one letter per part in the order of the Block enum (l, c, r). Returns false when the text is not a zone list.
 // A part the text does not reach keeps the place it has in the classic bar.
@@ -302,7 +303,7 @@ inline Layout computeLegacy(const Metrics& m) {
             case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
             case Block::Mode: return v ? modeAcross : cell;
             case Block::Tray: return m.tray;
-            case Block::Clock: return v ? clockHeightVertical(m.dpi) : scale(m.clockWidth, m.dpi);
+            case Block::Clock: return v ? scale(m.clockHeight, m.dpi) : scale(m.clockWidth, m.dpi);
             case Block::Title: return scale(m.titleWidth, m.dpi); // the name of the window in front; longer names are cut with an ellipsis
             case Block::Tasks: break;
             case Block::Files: return cell;
@@ -583,7 +584,7 @@ inline Layout compute(const Metrics& m) {
         sizes[(int)Block::Spaces] = spaceCount ? spaceCount*spaceCell+(spaceCount-1)*small : 0;
         sizes[(int)Block::Tasks] = taskCount ? taskCount*taskCell : 0;
         sizes[(int)Block::Mode] = v ? scale(24, m.dpi) : spaceCell;
-        sizes[(int)Block::Clock] = v ? scale(40,m.dpi) : scale(m.clockWidth,m.dpi);
+        sizes[(int)Block::Clock] = v ? scale(m.clockHeight,m.dpi) : scale(m.clockWidth,m.dpi);
         sizes[(int)Block::Tray] = std::max(0,m.tray);
         sizes[(int)Block::Title] = title;
         for (int k = 0; k < WidgetSlots; ++k)
