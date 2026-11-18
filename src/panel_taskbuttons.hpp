@@ -367,6 +367,10 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         float timeWidth = ui::measure(device.write, clockSeconds ? L"00:00:00" : clock12 ? L"00:00 PM" : L"00:00", fontFace, ui::font::scaled(14.f)) * 1.08f;
         m.clockWidth = std::clamp((int)std::ceil(std::max(dateWidth, timeWidth) + 18.f), 72, 220);
     }
+    if (m.vertical) { // stacked lines: 19 over 45 (a line more for AM / PM or seconds), the date as day over month
+        int timeLines = (clockSeconds || clock12) ? 3 : 2;
+        m.clockHeight = 14 + timeLines * 17 + (clockDateShown ? 2 * 14 + 4 : 0); // a 12 pt line is about 17 dp, a 10 pt one 14 dp, 14 dp of pill padding
+    }
     std::copy(std::begin(blockZone), std::end(blockZone), std::begin(m.zone));
     std::copy(std::begin(blockPad), std::end(blockPad), std::begin(m.pad));
     m.lengthContent = lengthContent;

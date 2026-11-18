@@ -29,6 +29,19 @@ static std::wstring clockDateShort(const SYSTEMTIME& now) {
     swprintf(text, 16, L"%02d.%02d", now.wDay, now.wMonth);
     return text;
 }
+// A narrow vertical bar has no room for "19:45" in a line: the time is stacked (19 over 45, a 12-hour AM / PM and the seconds
+// get a line each) and the date is day over month, so nothing is cut to "19...".
+static std::wstring clockTimeStacked(const SYSTEMTIME& now) {
+    auto text = clockTime(now);
+    for (auto& c : text)
+        if (c == L':' || c == L' ') c = L'\n';
+    return text;
+}
+static std::wstring clockDateStacked(const SYSTEMTIME& now) {
+    wchar_t text[16];
+    swprintf(text, 16, L"%02d\n%02d", now.wDay, now.wMonth);
+    return text;
+}
 // The user's logo picture as a bitmap of this device context (rebuilt when the file or the context changes); null = the diamond.
 static ID2D1Bitmap* logoBitmapFor(Panel* p, ID2D1DeviceContext* dc) {
     auto file = logoIconFile();
@@ -432,16 +445,24 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     }
     float clockH = (float)(clockPill.bottom - clockPill.top);
     // Seconds on a narrow vertical bar: a smaller time so "12:34:56" fits the column.
-    float timeSize = vertical ? (clockSeconds ? 10.f : 12.f) : 13.f;
+    float timeSize = vertical ? 12.f : 13.f;
+    auto shownTime = [&] { return vertical ? clockTimeStacked(now) : clockTime(now); };
     if (clockDateShown) {
-        RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * .54f)};
-        RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * .46f), clockPill.right, clockPill.bottom};
-        render::text(dc, write, clockTime(now), upper, face, ui::font::scaled(timeSize) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        // Vertical: the time lines and the two date lines share the pill by their line count (the pill is made tall enough by the panel).
+        float share = .54f;
+        if (vertical) {
+            auto stacked = shownTime();
+            int timeLines = 1 + (int)std::count(stacked.begin(), stacked.end(), L'\n');
+            share = timeLines / (timeLines + 2.f * .8f);
+        }
+        RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * (vertical ? share : .54f))};
+        RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * (vertical ? share : .46f)), clockPill.right, clockPill.bottom};
+        render::text(dc, write, shownTime(), upper, face, ui::font::scaled(timeSize) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
-        render::text(dc, write, vertical ? clockDateShort(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
+        render::text(dc, write, vertical ? clockDateStacked(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                      DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else // the time alone, centred in the pill and a little larger
-        render::text(dc, write, clockTime(now), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+        render::text(dc, write, shownTime(), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
                      partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
