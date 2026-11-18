@@ -23,7 +23,6 @@ static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
-static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static audio::Endpoint output;
 static audio::Sessions sessions;
 static std::wstring configPath;
@@ -335,7 +334,7 @@ static void applyGeometry() {
     float visible = openVisibility();
     int height = (int)lroundf(heightShown);
     int goal = goalHeight();
-    frameShown.apply(window, flyouts::frame(placement, visible, px(360), height, std::max(goal, height), dpi), visible, !flyout.on);
+    frameShown.apply(window, flyouts::frame(placement, visible, px(360), height, std::max(goal, height), dpi), visible, true);
 }
 // Eases every animated value toward its target; returns true while something is still moving.
 static bool stepAnimations(float dt) {
@@ -567,14 +566,14 @@ static void drawRow(ID2D1RenderTarget* rt, int row, int width, float s) {
                 DWRITE_FONT_WEIGHT_MEDIUM, canvas.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
 }
 static bool draw() {
-    ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s) : target.begin(device, window);
+    ID2D1RenderTarget* rt = target.begin(device, window);
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
     float s = scale();
     ui::Canvas canvas{rt, device.write, style};
-    if (!flyout.on) rt->Clear(render::color(style.bg));
-    if (!flyout.on) ui::card(canvas, render::rect(r));
+    rt->Clear(render::color(style.bg));
+    ui::card(canvas, render::rect(r));
     auto footer = footerRect(r.right);
     // Rows are clipped to the area above the "Input" section while the window is still growing.
     int inputTop = sectionTop();
@@ -620,8 +619,7 @@ static bool draw() {
     ui::pressShade(canvas, ui::pressedBox(render::rect(link), linkHeld, s), ui::radius::Base, linkHeld);
     canvas.text(hiddenApps() ? footerText() : std::wstring(tr::get(tr::MixerSettings)), link, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM,
                 canvas.accent(lerp(ui::alpha::TextDim, 1.f, linkHover)), DWRITE_TEXT_ALIGNMENT_CENTER);
-    if (flyout.on) flyout.end();
-    else target.end();
+    target.end();
     return true;
 }
 static void place() { placement = flyouts::placeNow(configPath.c_str(), hasAnchor, POINT{anchorX, anchorY}, px(360), dpi); }
@@ -1001,14 +999,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
-    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
     // The window is made on the monitor it will stand on: its scale (GetDpiForWindow) is that monitor's, not the primary one's.
     POINT where{anchorX, anchorY};
     if (!hasAnchor) GetCursorPos(&where);
     flyMonitor = MonitorFromPoint(where, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO home{sizeof(home)};
     GetMonitorInfoW(flyMonitor, &home);
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName, tr::get(tr::MixerTitle),
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName, tr::get(tr::MixerTitle),
                              WS_POPUP, home.rcMonitor.left, home.rcMonitor.top, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -1016,11 +1013,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    if (glassOn) flyout.enable(window, style.bg);
     DWORD corner = 2; // DWMWCP_ROUND
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    if (!glassOn) DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border)); // glass: the card draws its own edge
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     // Show the frame first (just the master row); sessions and icons are filled in a moment later.
     heightShown = (float)px(mixer::windowHeight(0, maxShown()));
     place();
@@ -1043,7 +1039,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     micWorker.stop();
     while (iconJobs.load() > 0) Sleep(5); // pool jobs post to the window
     for (auto& entry : icons) render::release(entry.second.bitmap);
-    flyout.detach();
     render::release(target.target);
     device.reset();
     if (SUCCEEDED(com)) CoUninitialize();

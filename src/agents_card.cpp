@@ -34,7 +34,6 @@ static HWND window = nullptr;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
-static glass::Flyout flyout;
 static flyouts::Placement placement;
 static flyouts::Shown frameShown;
 static vsync::Pump frames;
@@ -821,7 +820,7 @@ static float openVisibility() { return ui::popupVisible(openedAt, closingAt, clo
 static void applyGeometry() {
     float visible = openVisibility();
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
-    frameShown.apply(window, flyouts::frame(placement, visible, cardWidth, height, contentHeight, dpi), visible, !flyout.on);
+    frameShown.apply(window, flyouts::frame(placement, visible, cardWidth, height, contentHeight, dpi), visible, true);
 }
 static void startClose() {
     if (closing) return;
@@ -840,13 +839,6 @@ static void drawContent(ID2D1RenderTarget* rt) {
 static void draw() {
     RECT r;
     GetClientRect(window, &r);
-    if (flyout.on) {
-        auto rt = flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s);
-        if (!rt) return;
-        drawContent(rt);
-        flyout.end();
-        return;
-    }
     auto rt = target.begin(device, window);
     if (!rt) return;
     ui::Canvas c{rt, device.write, style};
@@ -1133,7 +1125,6 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             frames.stop();
             tip.destroy();
             KillTimer(w, DataTimer);
-            flyout.detach();
             render::release(target.target);
             PostQuitMessage(0);
             return 0;
@@ -1178,8 +1169,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.lpszClassName = L"NotNow.AgentsCard";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&wc);
-    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready();
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName,
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName,
                              tr::pick(L"NotNow Shell — AI agents", L"NotNow Shell — ИИ-агенты"), WS_POPUP, 0, 0, 100, 100, nullptr, nullptr, instance, nullptr);
     if (!window) {
         if (SUCCEEDED(com)) CoUninitialize();
@@ -1188,12 +1178,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
     if (!device.write) device.factories(); // text is measured before the first frame
-    if (glassOn) flyout.enable(window, style.bg);
     cardWidth = px(CardW);
     DWORD corner = ui::radius::windowCorners();
     DwmSetWindowAttribute(window, 33, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    if (!glassOn) DwmSetWindowAttribute(window, 34, &border, sizeof(border));
+    DwmSetWindowAttribute(window, 34, &border, sizeof(border));
     load();
     // Nothing connected and nothing running: the card is where an agent gets connected.
     if (pageArg == L"connections") page = Page::Connections;

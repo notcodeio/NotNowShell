@@ -8,7 +8,7 @@
 // [windows] [wallpaper], names in v2Keys() below; docs/THEMES.md. Format 1 (no format=, the shipped packs) uses the INI's own names:
 //   [theme]       name=, author=, description=, name.ru=, description.ru=, version=, tags=, license=, requires=  (shown in the gallery)
 //   [appearance]  palette= background= foreground= accent= muted= font= panelOpacity= popupOpacity= panelHeight= panelMargin=
-//                 panelRadius= panelPosition= glass= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
+//                 panelRadius= panelPosition= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
 //                 panelZones= panelTitleWidth= panelTitleColor= panelIslands= panelLogoText= panelLogoPos= panelLogoIcon= panelLogoImage=<file>
 //                 settingsOpacity= danger= warning= monoFont=
 //   [clock]       seconds= date= color=        [launcher] width= iconShape= iconRadius=
@@ -69,7 +69,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"palette"},      {L"appearance", L"background"},   {L"appearance", L"foreground"}, {L"appearance", L"accent"},
         {L"appearance", L"muted"},        {L"appearance", L"font"},         {L"appearance", L"panelOpacity"}, {L"appearance", L"popupOpacity"},
         {L"appearance", L"panelHeight"},  {L"appearance", L"panelMargin"},  {L"appearance", L"panelRadius"}, {L"appearance", L"panelPosition"},
-        {L"appearance", L"glass"},        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
+        {L"appearance", L"danger"},       {L"appearance", L"warning"},      {L"appearance", L"monoFont"},
         {L"appearance", L"panelOrder"},   {L"appearance", L"panelHidden"},  {L"appearance", L"panelZones"},   {L"appearance", L"panelTitleWidth"}, {L"appearance", L"panelTitleColor"}, {L"appearance", L"panelLength"},
         {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"appearance", L"panelIslands"}, {L"appearance", L"panelLogoText"},
         {L"appearance", L"panelLogoPos"}, {L"appearance", L"settingsOpacity"}, {L"clock", L"seconds"},    {L"clock", L"date"},
@@ -99,7 +99,7 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"colors", L"foreground", L"appearance", L"foreground"},     {L"colors", L"accent", L"appearance", L"accent"},
         {L"colors", L"muted", L"appearance", L"muted"},               {L"colors", L"danger", L"appearance", L"danger"},
         {L"colors", L"warning", L"appearance", L"warning"},           {L"fonts", L"ui", L"appearance", L"font"},
-        {L"fonts", L"mono", L"appearance", L"monoFont"},              {L"surfaces", L"glass", L"appearance", L"glass"},
+        {L"fonts", L"mono", L"appearance", L"monoFont"},
         {L"surfaces", L"popupOpacity", L"appearance", L"popupOpacity"}, {L"surfaces", L"settingsOpacity", L"appearance", L"settingsOpacity"},
         {L"surfaces", L"radius", L"appearance", L"cornerRadius"},     {L"colors", L"accentFrom", L"appearance", L"accentFrom"},
         {L"motion", L"speed", L"appearance", L"motionSpeed"},

@@ -871,7 +871,6 @@ Fit content width	Dopasuj do szerokości zawartości
 Show the panel on this screen	Pokaż panel na tym ekranie
 Tray icons on this screen	Ikony zasobnika na tym ekranie
 Floating islands	Wyspy swobodne
-Glass (blur background)	Szkło (rozmycie tła)
 The mouse wheel over the panel switches desktops	Kółko myszy nad panelem przełącza pulpity
 Windows of one program share a button	Okna jednego programu dzielą przycisk
 Windows of every desktop	Okna ze wszystkich pulpitów
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Dyski do wyszukiwania plików (puste = 
 Folders left out of the file search	Foldery wykluczone z wyszukiwania
 Folders to search inside files (empty = your user folder)	Foldery do wyszukiwania w plikach (puste = folder użytkownika)
 Refresh the program list, seconds	Odświeżanie listy programów, sekundy
-Blur behind the panel and menus	Rozmycie pod panelem i menu
-Blur: not available with high contrast	Rozmycie: niedostępne przy dużym kontraście
-Blur: transparency effects are off in Windows (open)	Rozmycie: efekty przezroczystości są wyłączone w Windows (otwórz)
-8 px with blur	8 px z rozmyciem
 Hide the panel	Ukrywaj panel
 Panel length	Długość panelu
 Panel length, % of the edge (for the percent mode)	Długość panelu, % krawędzi (dla trybu procentowego)

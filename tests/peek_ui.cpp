@@ -78,7 +78,6 @@ int wmain(int argc, wchar_t** argv) {
     writeFile(directory + L"\\b.txt", "beta\n");
     writeFile(directory + L"\\c.txt", "gamma\n");
     auto ini = std::wstring(temp) + L"peek-test-" + std::to_wstring(GetCurrentProcessId()) + L".ini"; // not inside the folder that is browsed
-    WritePrivateProfileStringW(L"appearance", L"glass", L"0", ini.c_str());
     deskName = L"NotNow.PeekTest." + std::to_wstring(GetCurrentProcessId());
     auto desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     check(desk && SetThreadDesktop(desk), "private desktop");

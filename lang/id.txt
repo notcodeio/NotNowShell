@@ -871,7 +871,6 @@ Fit content width	Sesuaikan lebar konten
 Show the panel on this screen	Tampilkan panel di layar ini
 Tray icons on this screen	Ikon tray di layar ini
 Floating islands	Pulau mengambang
-Glass (blur background)	Kaca (buramkan latar belakang)
 The mouse wheel over the panel switches desktops	Roda mouse di atas panel mengganti desktop
 Windows of one program share a button	Jendela dari satu program berbagi satu tombol
 Windows of every desktop	Jendela dari setiap desktop
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Drive untuk mencari file (kosong = semu
 Folders left out of the file search	Folder yang tidak disertakan dalam pencarian file
 Folders to search inside files (empty = your user folder)	Folder untuk mencari isi file (kosong = folder pengguna Anda)
 Refresh the program list, seconds	Segarkan daftar program, detik
-Blur behind the panel and menus	Buram di balik panel dan menu
-Blur: not available with high contrast	Buram: tidak tersedia dengan kontras tinggi
-Blur: transparency effects are off in Windows (open)	Buram: efek transparansi nonaktif di Windows (buka)
-8 px with blur	8 px dengan buram
 Hide the panel	Sembunyikan panel
 Panel length	Panjang panel
 Panel length, % of the edge (for the percent mode)	Panjang panel, % dari tepi (untuk mode persen)

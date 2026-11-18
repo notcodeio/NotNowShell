@@ -1,38 +1,6 @@
 #pragma once
-// Part of launcher.cpp: Direct2D drawing of glass search field, chip row, results list and keys
-// ---- the search box of the glass launcher (textfield::Field drawn with Direct2D/DirectWrite) --------------------------
-// Same place the native EDIT occupies (see WM_SIZE).
-static RECT fieldRect() {
-    RECT r;
-    GetClientRect(window, &r);
-    int h = MulDiv(30, dpi, 96), left = MulDiv(52, dpi, 96);
-    return {left, (headerHeight() - h) / 2, r.right - MulDiv(124, dpi, 96), (headerHeight() - h) / 2 + h};
-}
-static IDWriteTextLayout* fieldLayout(float s, float height) {
-    IDWriteTextFormat* format = nullptr;
-    IDWriteTextLayout* layout = nullptr;
-    if (!device.write || FAILED(device.write->CreateTextFormat(fontFace.c_str(), nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-                                                               DWRITE_FONT_STRETCH_NORMAL, 18.f * s, L"", &format)))
-        return nullptr;
-    format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-    format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-    device.write->CreateTextLayout(field.text.c_str(), (UINT32)field.text.size(), format, 100000.f, height, &layout);
-    render::release(format);
-    return layout;
-}
+// Part of launcher.cpp: Direct2D drawing of the chip row, results list and keys
 // Caret position in UTF-16 units for a point in client coordinates.
-static size_t fieldPositionAt(int x, int y) {
-    RECT fr = fieldRect();
-    float s = dpi / 96.f;
-    auto layout = fieldLayout(s, (float)(fr.bottom - fr.top));
-    if (!layout) return field.caret;
-    BOOL trailing = FALSE, inside = FALSE;
-    DWRITE_HIT_TEST_METRICS m{};
-    layout->HitTestPoint((float)(x - fr.left) + fieldScroll, (float)(y - fr.top), &trailing, &inside, &m);
-    render::release(layout);
-    size_t at = m.textPosition + (trailing ? m.length : 0);
-    return std::min(at, field.text.size());
-}
 static float textWidth(const std::wstring& text, float size, DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL) {
     IDWriteTextFormat* format = nullptr;
     IDWriteTextLayout* layout = nullptr;
@@ -65,14 +33,6 @@ static float centredBaseline(float size, DWRITE_FONT_WEIGHT weight, float height
     render::release(format);
     return baseline;
 }
-// The search hint that fits the box: the full sentence, a shorter one, then a word; an ellipsis only as the last resort.
-static std::wstring placeholderFor(float room, float size) {
-    std::wstring options[] = {tr::get(tr::SearchPlaceholder), tr::pick(L"Search apps and files", L"Найти программу или файл"),
-                              tr::pick(L"Search apps", L"Найти программу"), tr::pick(L"Search", L"Поиск")};
-    for (auto& option : options)
-        if (textWidth(option, size) <= room) return option;
-    return options[3];
-}
 // The key hints are "key — action" pieces joined by " · ": when the line is too long whole pieces go from the end, never half of one.
 static std::wstring hintFor(const std::wstring& full, float room, float size) {
     if (textWidth(full, size) <= room) return full;
@@ -92,63 +52,15 @@ static std::wstring hintFor(const std::wstring& full, float room, float size) {
     }
     return parts[0];
 }
-static void drawField(ID2D1RenderTarget* rt, float s) {
-    if (!glassOn || !fieldVisible) return;
-    RECT fr = fieldRect();
-    float width = (float)(fr.right - fr.left), height = (float)(fr.bottom - fr.top);
-    auto layout = fieldLayout(s, height);
-    if (!layout) return;
-    float caretX = 0, caretY = 0;
-    DWRITE_HIT_TEST_METRICS caret{};
-    layout->HitTestTextPosition((UINT32)field.caret, FALSE, &caretX, &caretY, &caret);
-    DWRITE_TEXT_METRICS total{};
-    layout->GetMetrics(&total);
-    float pad = 2 * s;
-    if (total.widthIncludingTrailingWhitespace <= width - pad) fieldScroll = 0;
-    else {
-        if (caretX - fieldScroll > width - pad) fieldScroll = caretX - (width - pad);
-        if (caretX - fieldScroll < 0) fieldScroll = caretX;
-        fieldScroll = std::clamp(fieldScroll, 0.f, std::max(0.f, total.widthIncludingTrailingWhitespace - (width - pad)));
-    }
-    rt->PushAxisAlignedClip(D2D1::RectF((float)fr.left, (float)fr.top, (float)fr.right, (float)fr.bottom), D2D1_ANTIALIAS_MODE_ALIASED);
-    float ox = fr.left - fieldScroll, oy = (float)fr.top;
-    if (field.hasSelection()) {
-        UINT32 count = 0;
-        layout->HitTestTextRange((UINT32)field.begin(), (UINT32)(field.end() - field.begin()), 0, 0, nullptr, 0, &count);
-        std::vector<DWRITE_HIT_TEST_METRICS> boxes(count);
-        if (count && SUCCEEDED(layout->HitTestTextRange((UINT32)field.begin(), (UINT32)(field.end() - field.begin()), 0, 0, boxes.data(), count, &count)))
-            for (auto& b : boxes)
-                render::fillRound(rt, D2D1::RectF(ox + b.left, oy + b.top, ox + b.left + b.width, oy + b.top + b.height), 3 * s,
-                                  render::color(theme.accent, .38f));
-    }
-    if (field.text.empty()) {
-        // the hint starts a little right of the caret, which blinks at the very left of the empty box
-        RECT hint = fr;
-        hint.left += (LONG)std::lround(5 * s);
-        render::text(rt, device.write, placeholderFor(width - pad - 5 * s, ui::font::scaled(18) * s), hint, fontFace.c_str(), ui::font::scaled(18) * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(theme.fg, soft(.45f)));
-    } else {
-        ID2D1SolidColorBrush* ink = nullptr;
-        rt->CreateSolidColorBrush(render::color(theme.fg), &ink);
-        if (ink) rt->DrawTextLayout(D2D1::Point2F(ox, oy), layout, ink, D2D1_DRAW_TEXT_OPTIONS_NONE);
-        render::release(ink);
-    }
-    bool blinkOn = ((GetTickCount64() - fieldInput) / 530) % 2 == 0;
-    if (blinkOn && GetFocus() == window && !field.hasSelection()) {
-        float h = caret.height > 0 ? caret.height : 22 * s, y = caret.height > 0 ? caretY : (height - h) / 2;
-        render::fillRound(rt, D2D1::RectF(ox + caretX, oy + y, ox + caretX + std::max(1.5f, 1.5f * s), oy + y + h), 0, render::color(theme.fg));
-    }
-    rt->PopAxisAlignedClip();
-    render::release(layout);
-}
 static bool drawDirect() {
-    ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, glassOpacity, theme.bg, dpi / 96.f) : target.begin(device, window);
+    ID2D1RenderTarget* rt = target.begin(device, window);
     if (!rt) return false;
     RECT r;
     GetClientRect(window, &r);
     float s = dpi / 96.f;
     auto face = fontFace.c_str();
     auto write = device.write;
-    if (!flyout.on) rt->Clear(render::color(theme.bg));
+    rt->Clear(render::color(theme.bg));
     // Search glyph left of the edit box, divider under the header.
     ID2D1SolidColorBrush* muted = nullptr;
     rt->CreateSolidColorBrush(render::color(theme.fg, .55f), &muted);
@@ -158,7 +70,6 @@ static bool drawDirect() {
         rt->DrawLine(D2D1::Point2F(cx + 5 * s, cy + 5 * s), D2D1::Point2F(cx + 10 * s, cy + 10 * s), muted, 1.8f * s);
     }
     render::release(muted);
-    drawField(rt, s);
     RECT badge{r.right - (LONG)(110 * s), (LONG)(20 * s), r.right - (LONG)(20 * s), headerHeight() - (LONG)(20 * s)};
     render::fillRound(rt, render::rect(badge), ui::radius::Chip * s, render::color(theme.fg, .06f));
     render::text(rt, write, hotkeyLabel, badge, face, ui::font::Label * s,
@@ -315,7 +226,7 @@ static bool drawDirect() {
     endTarget();
     return true;
 }
-// The launcher's own keys (category, close, run, result menu, refresh, selection): shared by the native EDIT and the glass search box.
+// The launcher's own keys (category, close, run, result menu, refresh, selection): from the native EDIT.
 static bool launcherKey(UINT a) {
     bool ctrl = GetKeyState(VK_CONTROL) < 0;
     if (renameTab >= 0) {

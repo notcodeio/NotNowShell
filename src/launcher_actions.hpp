@@ -227,9 +227,6 @@ static void drawName(ID2D1RenderTarget* rt, const std::wstring& name, const std:
     render::release(layout);
     render::release(format);
 }
-// Secondary text gets a little more ink on glass: the backdrop behind it is lighter and busier than a flat card.
-static float soft(float alpha) { return flyout.on ? std::min(1.f, alpha + .2f) : alpha; }
-static void endTarget() {
-    if (flyout.on) flyout.end();
-    else target.end();
-}
+// Secondary text ink (glass used to make it a little stronger).
+static float soft(float alpha) { return alpha; }
+static void endTarget() { target.end(); }

@@ -66,7 +66,6 @@ struct Menu {
     int parentRow = -1, returnRow = -1, hoverRow = -1;
     POINT lastOnParentRow{-1, -1}; // screen: where the pointer last was on the parent row that opened this submenu (the safe triangle starts there)
     a11y::Bridge accessible;
-    glass::Backdrop backdrop; // blur behind the card while Style::glass is on
 };
 inline bool selectable(const MenuItem& item) { return !item.separator && !item.disabled && !item.info; }
 inline void accessibilitySync(Menu& menu) {
@@ -125,20 +124,8 @@ inline void paint(Menu& m) {
     dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), nullptr, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
                                          D2D1::IdentityMatrix(), shown),
                   nullptr);
-    if (m.st.glass) {
-        // The blur is a window of its own under this one (glass.hpp); it appears once the card is mostly visible and goes at once on close.
-        if (shown > .5f && !m.closing) {
-            RECT frame{};
-            GetWindowRect(m.window, &frame);
-            m.backdrop.place(m.window, RECT{frame.left + m.card.left, frame.top + m.card.top, frame.left + m.card.right, frame.top + m.card.bottom},
-                             m.st.bg);
-        } else
-            m.backdrop.hide();
-        glass::decorate(dc, card, glass::Radius * s, m.st.bg, s, .22f);
-    } else {
-        c.fill(card, radius::Card, render::color(m.st.bg, skin::cardAlpha(m.st.popupOpacity)));
-        c.stroke(card, radius::Card, c.fg(alpha::Border));
-    }
+    c.fill(card, radius::Card, render::color(m.st.bg, skin::cardAlpha(m.st.popupOpacity)));
+    c.stroke(card, radius::Card, c.fg(alpha::Border));
     float iconSize = 18 * s, pad = space::Medium * s;
     bool scrolls = m.maxScroll > 0;
     if (scrolls) dc->PushAxisAlignedClip(D2D1::RectF(card.left, (float)m.viewTop, card.right, (float)m.viewBottom), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -577,7 +564,6 @@ inline int run(render::Device& device, const Style& st, HWND owner, const std::v
     m.accessible.detach();
     m.surface.detach();
     SetWindowLongPtrW(m.window, GWLP_USERDATA, 0);
-    m.backdrop.destroy();
     DestroyWindow(m.window);
     if (closeAll) *closeAll = m.closeAll;
     return m.result;

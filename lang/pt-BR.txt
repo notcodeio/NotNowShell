@@ -871,7 +871,6 @@ Fit content width	Ajustar à largura do conteúdo
 Show the panel on this screen	Mostrar o painel nesta tela
 Tray icons on this screen	Ícones da bandeja nesta tela
 Floating islands	Ilhas flutuantes
-Glass (blur background)	Vidro (desfocar fundo)
 The mouse wheel over the panel switches desktops	A roda do mouse sobre o painel troca de área de trabalho
 Windows of one program share a button	Janelas do mesmo programa compartilham um botão
 Windows of every desktop	Janelas de todas as áreas de trabalho
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Unidades para pesquisar arquivos (vazio
 Folders left out of the file search	Pastas fora da pesquisa de arquivos
 Folders to search inside files (empty = your user folder)	Pastas para pesquisar dentro dos arquivos (vazio = sua pasta de usuário)
 Refresh the program list, seconds	Atualizar lista de programas, segundos
-Blur behind the panel and menus	Desfoque atrás do painel e dos menus
-Blur: not available with high contrast	Desfoque: indisponível com alto contraste
-Blur: transparency effects are off in Windows (open)	Desfoque: os efeitos de transparência estão desativados no Windows (abrir)
-8 px with blur	8 px com desfoque
 Hide the panel	Ocultar o painel
 Panel length	Comprimento do painel
 Panel length, % of the edge (for the percent mode)	Comprimento do painel, % da borda (para modo de porcentagem)

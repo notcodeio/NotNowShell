@@ -18,7 +18,6 @@ static HWND window;
 static ui::Style style;
 static render::Device device;
 static render::HwndTarget target;
-static glass::Flyout flyout; // [appearance] glass=1 (experimental): translucent card over a blurred backdrop
 static std::wstring configPath, notice;
 static int dpi = 96, mode = 1; // 1 network, 2 power; --sound hands over to the mixer
 static int pending = 0;        // action waiting for confirmation (power commands, Wi-Fi disconnect)
@@ -381,7 +380,7 @@ static float openVisibility() { return ui::popupVisible(openedAt, closingAt, clo
 static void applyGeometry() {
     float visible = openVisibility();
     int height = heightShown > 0 ? (int)lroundf(heightShown) : contentHeight;
-    frameShown.apply(window, flyouts::frame(placement, visible, px(340), height, std::max(contentHeight, height), dpi), visible, !flyout.on);
+    frameShown.apply(window, flyouts::frame(placement, visible, px(340), height, std::max(contentHeight, height), dpi), visible, true);
 }
 static void place() { placement = flyouts::placeNow(configPath.c_str(), anchored, POINT{anchorX, anchorY}, px(340), dpi); }
 static void wake() {
@@ -508,13 +507,13 @@ static void padlock(const ui::Canvas& c, float cx, float cy, D2D1_COLOR_F ink) {
     }
 }
 static void draw() {
-    ID2D1RenderTarget* rt = flyout.on ? (ID2D1RenderTarget*)flyout.begin(device, window, std::clamp(openVisibility(), 0.f, 1.f), style.bg, style.s) : target.begin(device, window);
+    ID2D1RenderTarget* rt = target.begin(device, window);
     if (!rt) return;
     RECT r;
     GetClientRect(window, &r);
     ui::Canvas c{rt, device.write, style};
-    if (!flyout.on) rt->Clear(render::color(style.bg));
-    if (!flyout.on) ui::card(c, render::rect(r));
+    rt->Clear(render::color(style.bg));
+    ui::card(c, render::rect(r));
     float s = style.s;
     RECT title{px(16), 0, r.right - px(16), px(52)};
     c.text(tr::get(mode == 1 ? tr::CtlNetworkCard : tr::CtlPowerCard), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the one header of every tray popup (mixer, network, power, quick settings)
@@ -623,8 +622,7 @@ static void draw() {
         RECT line{px(16), top, r.right - px(16), top + px(20)};
         c.text(notice, line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.danger));
     }
-    if (flyout.on) flyout.end();
-    else target.end();
+    target.end();
 }
 // Eases the highlight and the open/close slide; the pump stops once everything has settled.
 static void step() {
@@ -745,7 +743,6 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             tip.destroy();
             frames.stop();
             KillTimer(w, DataTimer);
-            flyout.detach();
             render::release(target.target);
             wlan::closeClient();
             PostQuitMessage(0);
@@ -806,8 +803,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1)); // the program's own icon in the title bar, taskbar and Alt+Tab
     RegisterClassW(&wc);
-    bool glassOn = glass::Flyout::want(configPath.c_str()) && device.ready(); // glass: composition window, no layered alpha
-    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), wc.lpszClassName,
+    window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName,
                              tr::get(mode == 1 ? tr::CtlNetworkTitle : tr::CtlPowerTitle), WS_POPUP, 0, 0, 100, 100, nullptr,
                              nullptr, instance, nullptr);
     if (!window) {
@@ -816,11 +812,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     dpi = GetDpiForWindow(window);
     style.init(configPath.c_str(), dpi);
-    if (glassOn) flyout.enable(window, style.bg);
     DWORD corner = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     COLORREF border = ui::blend(style.bg, style.fg, (int)(ui::alpha::Border * 100));
-    if (!glassOn) DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border)); // glass: the card draws its own edge
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     refreshData();
     if (mode == 1) scanWifi(); // fresh results arrive within a few seconds; the data timer picks them up
     layout(px(340));

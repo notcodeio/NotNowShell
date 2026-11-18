@@ -475,11 +475,9 @@ void applyTheme(int index) {
         const wchar_t* values[] = {L"181B24", L"C6D0F5", L"8CAAEE", L"8B91AD"};
         writeConfigValue(config.c_str(), L"appearance", L"palette", L"aether");
         for (int i = 0; i < 4; ++i) writeConfigValue(config.c_str(), L"appearance", keys[i], values[i]);
-        writeConfigValue(config.c_str(), L"appearance", L"glass", L"0");
     } else {
         const wchar_t* names[] = {L"", L"light", L"material", L"clarity"};
         writeConfigValue(config.c_str(), L"appearance", L"palette", names[index]);
-        if (index == 3) writeConfigValue(config.c_str(), L"appearance", L"glass", L"1"); // Liquid is glass: its blur is on
     }
     theme = index;
     notifyCore();

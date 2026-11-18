@@ -31,7 +31,7 @@ requires=0.9                     ; optional: the oldest NotNow that understands 
 
 [colors]    palette background foreground accent muted danger warning accentFrom=theme|wallpaper ; wallpaper: any palette, the accent takes the wallpaper hue
 [fonts]     ui mono panel                    ; panel: the font of the panel and the tray on it (empty = ui)
-[surfaces]  glass popupOpacity settingsOpacity radius=8   ; radius 0-16: corners of cards, buttons, menus and our windows (0 square)
+[surfaces]  popupOpacity settingsOpacity radius=8   ; radius 0-16: corners of cards, buttons, menus and our windows (0 square)
 [panel]     position height margin radius opacity length lengthPercent align order hidden zones islands
             titleWidth titleColor logoText logoPos logoIcon logoImage=logo.png clockSeconds clockDate clockColor clock12Hour
             spaces=numbers|dots|pills|labels  spaceLabels=W,C,一   ; how the desktops look on the bar; labels: up to 2 characters each
@@ -45,7 +45,7 @@ requires=0.9                     ; optional: the oldest NotNow that understands 
 [motion]    speed=calm|normal|snappy           ; every animation and the tiling glide (x1.35 / x1 / x0.7); "no animations" stays the user's
 ```
 A theme's wallpaper is one whole: when a pack names any picture, the desktops it gives no picture lose the user's own one, so nothing hides the theme's wallpaper (the wallpaper lock keeps all of them). All pictures of one pack together may be at most 256 MB. "Create your own theme" with the wallpaper ticked copies the picture of every desktop that has its own (`wallpaper-3.jpg`).
-Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored.
+Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored. The blur key `glass` ([appearance] / [surfaces]) is gone since 18.11.2026: a pack that still names it is applied without it.
 
 `logoImage` names a picture inside the pack: applying sets `panelLogoIcon=1` and `panelLogoImage=<that file>`, and the panel shows it instead of the diamond. The user's own `panel-logo.png` is never overwritten: picking or removing a picture in Edit panel drops the theme's logo again.
 
@@ -75,7 +75,6 @@ panelMargin=8                    ; 0-24
 panelRadius=8                    ; 0-32
 panelOrder=logo,spaces,tasks,mode,tray,clock ; the order of the parts of the panel (any order of these six names, each once); set by Edit panel (right click on the panel). A theme that does not name it leaves the user's order alone
 panelPosition=top                ; top | bottom | left | right
-glass=0                          ; 0 | 1: blur behind the panel and menus, any theme (Windows 11, transparency effects on); Liquid looks clear, others frosted
 danger=EB5C5C                    ; the red of power buttons, errors and a low battery
 warning=FAC24D                   ; the amber of safe mode
 monoFont=Cascadia Mono           ; the code font (empty = automatic); an installed font name

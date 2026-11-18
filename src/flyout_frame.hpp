@@ -65,7 +65,7 @@ inline Placement placeNow(const wchar_t* config, bool anchored, POINT anchor, in
 // What was last given to Windows, so an unchanged frame costs nothing.
 struct Shown {
     int x = INT_MIN, y = INT_MIN, h = -1, alpha = -1;
-    // `layered`: the window fades with SetLayeredWindowAttributes (a glass flyout fades with a layer opacity instead).
+    // `layered`: the window fades with SetLayeredWindowAttributes.
     void apply(HWND window, const RECT& r, float visible, bool layered) {
         int height = r.bottom - r.top;
         if (r.left != x || r.top != y || height != h) {

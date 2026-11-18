@@ -6,7 +6,6 @@
 #include "tray_layout.hpp"
 #include "taskbar.hpp"
 #include "recovery_journal.hpp"
-#include "glass.hpp"
 #include "config_transaction.hpp"
 #include "notify_history.hpp"
 #include "glyphs.hpp"
@@ -112,8 +111,6 @@ static bool collapse = false;
 static std::vector<std::wstring> pinned, order;
 static std::map<std::wstring, std::wstring> names; // icon key -> user chosen name
 static int popupOpacity = 98;                     // notification and drawer card, percent
-static bool glassOn = false;                      // [appearance] glass=1 (experimental): drawer and notification blur what lies behind them
-static glass::Backdrop drawerGlass, balloonGlass;
 static HWND drawer = nullptr;
 static render::Surface drawerSurface;
 static bool drawerOpen = false;
@@ -161,8 +158,6 @@ static void loadLayout() {
     pinned = traylayout::parse(ini(host.config, L"tray", L"pinned", L""));
     order = traylayout::parse(ini(host.config, L"tray", L"order", L""));
     popupOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"popupOpacity", 98, 80, 100);
-    glassOn = glass::active(host.config);
-    if (!glassOn) drawerGlass.hide(), balloonGlass.hide();
     // [trayNames] holds "exe#id=Custom name" lines.
     names.clear();
     std::vector<wchar_t> section(32768);
@@ -457,8 +452,6 @@ extern "C" __declspec(dllexport) void Stop() {
         editorClass = false;
         animRunning = false;
         pump.stop();
-        drawerGlass.destroy();
-        balloonGlass.destroy();
         if (drawer) DestroyWindow(drawer);
         drawer = nullptr;
         balloonAccess.detach();

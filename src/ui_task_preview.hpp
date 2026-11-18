@@ -209,7 +209,7 @@ class TaskPreview {
         rect = {x, y, x + width, y + height};
         rest_ = rect;
         COLORREF border = blend(style_.bg, style_.fg, (int)(alpha::Border * 100));
-        if (style_.glass) glass::noBorder(window_); else DwmSetWindowAttribute(window_, 34, &border, sizeof(border));
+        DwmSetWindowAttribute(window_, 34, &border, sizeof(border));
         SetWindowPos(window_, HWND_TOPMOST, x, y + (int)popupOffsetFor(open_), width, height, SWP_NOACTIVATE | (IsWindowVisible(window_) ? 0 : SWP_SHOWWINDOW));
         InvalidateRect(window_, nullptr, FALSE);
         wake();
@@ -248,7 +248,6 @@ class TaskPreview {
         if (!context) return;
         Canvas c{context, device_->write, style_};
         context->Clear(render::color(style_.bg));
-        if (style_.glass) glass::decorate(context, D2D1::RectF(0, 0, (float)client.right, (float)client.bottom), glass::Radius * style_.s, style_.bg, style_.s, 0.f);
         float s = style_.s;
         for (int i = 0; i < (int)tiles_.size() && i < (int)items_.size(); ++i) {
             auto& t = tiles_[i];

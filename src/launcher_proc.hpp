@@ -142,9 +142,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         return 0;
     }
     switch (m) {
-        case WM_WINDOWPOSCHANGED: // the caret blinks only while the launcher is on screen (it ticked 4 times a second hidden, 7.11.2026)
-            if (glassOn && (((WINDOWPOS*)b)->flags & SWP_SHOWWINDOW)) SetTimer(w, CaretTimer, 265, nullptr);
-            break; // DefWindowProc still sends WM_SIZE/WM_MOVE
         case WM_HOTKEY:
             if (a == 2) openSettings();
             else if (a == 3) openFlyout(L"NotNowQuick.exe", L"--quick", FlyoutQuick);
@@ -165,20 +162,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back
             applyNightLight();
             return 0;
-        case WM_KEYDOWN:
-        case WM_SYSKEYDOWN:
-            if (glassOn && fieldVisible && (fieldKey((UINT)a) || launcherKey((UINT)a))) return 0;
-            break;
-        case WM_CHAR:
-            if (glassOn && fieldVisible) {
-                fieldChar((wchar_t)a);
-                return 0;
-            }
-            break;
-        case WM_SETFOCUS:
-        case WM_KILLFOCUS:
-            if (glassOn) fieldTouched(false);
-            break;
         case WM_ACTIVATE:
             if (LOWORD(a) != WA_INACTIVE) {
                 if (IsWindowVisible(w) && !wantShown) { wantShown = true; animKick(); }
@@ -189,15 +172,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             GetClientRect(w, &client);
             auto power = powerRect(client);
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-            if (glassOn && fieldDragging) { // dragging out a selection in the search box
-                field.moveTo(fieldPositionAt(p.x, p.y), true);
-                fieldTouched(false);
-                return 0;
-            }
-            if (glassOn && fieldVisible) {
-                RECT fr = fieldRect();
-                if (PtInRect(&fr, p)) SetCursor(LoadCursorW(nullptr, IDC_IBEAM));
-            }
             bool over = PtInRect(&power, p) != 0, gear = false, plus = false, term = false;
             {
                 auto g = gearRect(client), pl = plusRect(client), t = terminalRect(client);
@@ -264,11 +238,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (animRunning) animStep();
             return 0;
         case WM_TIMER:
-            if (a == CaretTimer) { // blinking caret of the glass search box
-                if (!glassOn || !IsWindowVisible(w)) KillTimer(w, CaretTimer); // a hidden launcher: started again when it shows
-                else if (fieldVisible) InvalidateRect(w, nullptr, FALSE);
-                return 0;
-            }
             if (a == CopiedTimer) {
                 KillTimer(w, CopiedTimer);
                 copiedFlash = false;
@@ -288,23 +257,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_ERASEBKGND: return 1;
         case WM_LBUTTONDOWN:
             footerTip.hideNow(); // a click opens a menu or a tab: the name card must not sit over it
-            if (glassOn && fieldVisible) { // caret by click, a drag selects, a double click takes the word
-                POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
-                RECT fr = fieldRect();
-                if (PtInRect(&fr, p)) {
-                    ULONGLONG now = GetTickCount64();
-                    bool twice = fieldClickAt && now - fieldClickAt <= GetDoubleClickTime() && abs(p.x - fieldClickPoint.x) < 5 && abs(p.y - fieldClickPoint.y) < 5;
-                    fieldClickAt = twice ? 0 : now;
-                    fieldClickPoint = p;
-                    size_t at = fieldPositionAt(p.x, p.y);
-                    if (twice) field.selectWordAt(at);
-                    else field.moveTo(at, GetKeyState(VK_SHIFT) < 0);
-                    fieldDragging = !twice;
-                    SetCapture(w);
-                    fieldTouched(false);
-                    return 0;
-                }
-            }
             { // the element under the pointer is held until the button comes up (the actions below run on release)
                 POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
                 RECT client;
@@ -394,12 +346,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             POINT click{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             RECT client;
             GetClientRect(w, &client);
-            if (glassOn && (fieldDragging || GetCapture() == w)) { // end of a drag in the search box
-                bool inField = fieldDragging;
-                fieldDragging = false;
-                if (GetCapture() == w) ReleaseCapture();
-                if (inField) return 0;
-            }
             auto power = powerRect(client);
             if (PtInRect(&power, click)) {
                 powerMenu(power);
@@ -448,5 +394,4 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
     return DefWindowProcW(w, m, a, b);
 }
-// The launcher window and everything bound to it. Glass or not is a property of the window itself (a composition window
-// cannot become a layered one), so a change of [appearance] glass tears this down and builds it again (rebuildWindow).
+// The launcher window and everything bound to it.

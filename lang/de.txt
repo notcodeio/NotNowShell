@@ -871,7 +871,6 @@ Fit content width	An Inhaltsbreite anpassen
 Show the panel on this screen	Leiste auf diesem Bildschirm anzeigen
 Tray icons on this screen	Infobereichssymbole auf diesem Bildschirm
 Floating islands	Schwebende Inseln
-Glass (blur background)	Glas (Hintergrund weichzeichnen)
 The mouse wheel over the panel switches desktops	Mausrad über der Leiste wechselt Desktops
 Windows of one program share a button	Fenster desselben Programms teilen sich eine Schaltfläche
 Windows of every desktop	Fenster aller Desktops
@@ -936,10 +935,6 @@ Drives to search for files (empty = all)	Laufwerke für Dateisuche (leer = alle)
 Folders left out of the file search	Von der Dateisuche ausgeschlossene Ordner
 Folders to search inside files (empty = your user folder)	Ordner für Textsuche in Dateien (leer = Benutzerordner)
 Refresh the program list, seconds	Programmliste aktualisieren, Sekunden
-Blur behind the panel and menus	Unschärfe hinter Leiste und Menüs
-Blur: not available with high contrast	Unschärfe: mit hohem Kontrast nicht verfügbar
-Blur: transparency effects are off in Windows (open)	Unschärfe: Transparenzeffekte sind in Windows aus (öffnen)
-8 px with blur	8 px mit Unschärfe
 Hide the panel	Leiste ausblenden
 Panel length	Leistenlänge
 Panel length, % of the edge (for the percent mode)	Leistenlänge, % des Bildschirmrands (für Prozentmodus)

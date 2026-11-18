@@ -24,7 +24,7 @@ struct Field {
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
 inline constexpr int FilesGroup = 9; // quick preview
-inline constexpr int ExperimentalGroup = 10; // unfinished features: glass blur, saved layouts (ordinary fields of this group)
+inline constexpr int ExperimentalGroup = 10; // unfinished features: saved layouts (ordinary fields of this group)
 inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
 inline constexpr int WallpapersGroup = 14; // a sub-page of Appearance (wallpaper per desktop), not on the root list
@@ -74,7 +74,6 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
         {0, L"appearance", L"accentFrom", L"theme", Kind::Choice, 0, 0, {L"theme", L"wallpaper"}}, // the accent from the wallpaper with any palette (skin::wallpaperAccent)
-        {0, L"appearance", L"glass", L"0", Kind::Toggle}, // the blur, for every theme (18.11.2026); no key = on in Liquid only (glass::setting, shown so by the page)
         {0, L"appearance", L"cornerRadius", L"8", Kind::Number, 0, 16}, // corners of cards, buttons, menus and our windows (ui::radius::use)
         // ---- Windows and tiling (tiling and gap stay the first two rows: tests/integration.cpp walks to the gap)
         {1, L"windows", L"tiling", L"1", Kind::Toggle},
@@ -386,13 +385,13 @@ inline TilingPreset tilingPreset(const std::wstring& value) {
     return {10, 320, 200};
 }
 // Keys a theme sets besides its colours when it is picked in the settings (the user can change each one afterwards).
-// `clarity` is a thin menu bar along the top edge, flat (glass would force 8 px corners on every card) and Segoe UI Variable.
+// `clarity` (Liquid) is a floating bar along the top edge with the drawn glass edge, Segoe UI Variable.
 inline std::vector<std::pair<std::wstring, std::wstring>> themeBundle(const std::wstring& palette) {
     if (palette != L"clarity") return {};
-    // Liquid (owner, 12.11.2026: "more glass"): a floating see-through bar and blurred popups. Glass needs Windows 11 with
-    // "Transparency effects"; without it the same values give a flat, slightly see-through look.
+    // Liquid (owner, 12.11.2026: "more glass"): a floating see-through bar. Without the blur (removed 18.11.2026) the bar and the
+    // popups are denser (78 / 94 %, were 64 / 88 over the blur), so text reads over any wallpaper.
     return {{L"panelPosition", L"top"}, {L"panelHeight", L"32"}, {L"panelMargin", L"6"}, {L"panelRadius", L"8"},
-            {L"panelOpacity", L"64"}, {L"popupOpacity", L"88"}, {L"glass", L"1"}, {L"font", L"Segoe UI Variable Text"}};
+            {L"panelOpacity", L"78"}, {L"popupOpacity", L"94"}, {L"font", L"Segoe UI Variable Text"}};
 }
 inline std::vector<std::wstring> indicators(const std::wstring& text) {
     std::vector<std::wstring> values;

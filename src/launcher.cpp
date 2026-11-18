@@ -18,8 +18,6 @@
 #include "file_index_client.hpp"
 #include "launcher_query.hpp"
 #include "launcher_smart.hpp"
-#include "glass.hpp"
-#include "text_field.hpp"
 #include "night_light.hpp"
 #include <atomic>
 #include <cmath>
@@ -48,35 +46,13 @@ enum Category { CatAll, CatApps, CatGames, CatFiles, CatCustom };
 static Host host;
 static HWND window, edit;
 static WNDPROC oldEdit;
-// [appearance] glass=1 (experimental): a translucent window over a blurred backdrop. A native EDIT cannot sit on a
-// composition-only window, so then the search box is `field`, drawn and edited by the launcher itself (`edit` stays null).
-static bool glassOn = false;
-static textfield::Field field;
-static glass::Flyout flyout;
-static float glassOpacity = 1.f, fieldScroll = 0.f;
-static bool fieldDragging = false, fieldVisible = true;
-static ULONGLONG fieldInput = 0, fieldClickAt = 0;
-static POINT fieldClickPoint{};
-static wchar_t pendingHigh = 0; // first half of a surrogate pair typed as two WM_CHAR
-static constexpr UINT_PTR CaretTimer = 9;
-static std::wstring queryText() { return glassOn ? field.text : title(edit); }
-static bool queryEmpty() { return glassOn ? field.text.empty() : GetWindowTextLengthW(edit) == 0; }
+static std::wstring queryText() { return title(edit); }
+static bool queryEmpty() { return GetWindowTextLengthW(edit) == 0; }
 static void setQuery(const std::wstring& text, bool select = false) {
-    if (glassOn) {
-        field.setText(text);
-        if (select) field.selectAll();
-        fieldScroll = 0;
-        fieldInput = GetTickCount64();
-        return;
-    }
     SetWindowTextW(edit, text.c_str());
     if (select) SendMessageW(edit, EM_SETSEL, 0, -1);
 }
-static void focusQuery() { SetFocus(glassOn ? window : edit); }
-static void showQuery(bool visible) {
-    if (glassOn) fieldVisible = visible;
-    else ShowWindow(edit, visible ? SW_SHOW : SW_HIDE);
-}
+static void focusQuery() { SetFocus(edit); }
 static Theme theme;
 static bool clarityLook = false; // palette=clarity: solid accent selection bar (themeChanged)
 // After every theme.init: the list draws with the kit radii before any ui::Style of this module exists.
@@ -438,11 +414,7 @@ static void applyWindowAnim() {
     // The same opacity everywhere, settings included: the slider lives on that page and must show its effect there
     // (the range stops at 85 %, so text stays readable over the windows behind).
     int opacity = launcherOpacity;
-    if (flyout.on) { // glass: no layered alpha, the frame fades with a layer opacity
-        glassOpacity = e * opacity / 100.f;
-        InvalidateRect(window, nullptr, FALSE);
-    } else
-        SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
+    SetLayeredWindowAttributes(window, 0, (BYTE)(255 * e * opacity / 100.f + .5f), LWA_ALPHA);
     SetWindowPos(window, nullptr, baseX, baseY + (int)lroundf(ui::popupOffset(e, dpi / 96.f)), 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -627,13 +599,12 @@ static void fitHeight() {
 #include "launcher_proc.hpp"
 static bool createWindow(const wchar_t* config) {
     auto instance = GetModuleHandleW(nullptr);
-    glassOn = glass::Flyout::want(config) && device.ready(); // glass: composition window with its own search box
-    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | (glassOn ? WS_EX_NOREDIRECTIONBITMAP : WS_EX_LAYERED), L"NotNow.Launcher", L"NotNow Shell Launcher",
+    window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED, L"NotNow.Launcher", L"NotNow Shell Launcher",
                              WS_POPUP | WS_CLIPCHILDREN, 0, 0, 680, 480, nullptr, nullptr, instance, nullptr);
     if (!window) return false;
     loadTabs();
     pump.start(window, FrameMsg);
-    if (!glassOn) SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
+    SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
     // Windows 11 rounds the corners and draws a soft shadow; earlier versions ignore these attributes.
     DWORD corner = ui::radius::windowCorners(); // as round as the cards inside ([appearance] cornerRadius)
     DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
@@ -650,65 +621,14 @@ static bool createWindow(const wchar_t* config) {
     launcherOpacity = ui::highContrast() ? 100 : number(host.config, L"appearance", L"settingsOpacity", 100, 85, 100);
     loadIconShape();
     loadWebSearch();
-    if (glassOn) {
-        flyout.enable(window, theme.bg);
-        glassOpacity = 0.f;
-        SetTimer(window, CaretTimer, 265, nullptr);
-    }
     COLORREF border = RGB((GetRValue(theme.bg) * 4 + GetRValue(theme.fg)) / 5, (GetGValue(theme.bg) * 4 + GetGValue(theme.fg)) / 5,
                           (GetBValue(theme.bg) * 4 + GetBValue(theme.fg)) / 5);
-    if (!glassOn) DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border)); // glass: the card draws its own edge
+    DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &border, sizeof(border));
     startupLog(host, L"Launcher: creating edit");
-    edit = nullptr;
-    if (!glassOn) {
-        edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1, instance, nullptr);
-        SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
-        oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
-    }
+    edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 22, 24, 596, 30, window, (HMENU)1, instance, nullptr);
+    SendMessageW(edit, WM_SETFONT, (WPARAM)theme.font, TRUE);
+    oldEdit = (WNDPROC)SetWindowLongPtrW(edit, GWLP_WNDPROC, (LONG_PTR)editProc);
     return true;
-}
-static void destroyWindow() {
-    cancelFileRequests();
-    unbindAll(window);
-    if (glassOn) KillTimer(window, CaretTimer);
-    flyout.detach();
-    flyout.on = false;
-    glassOn = false;
-    target.drop();
-    pump.stop();
-    animRunning = false;
-    DestroyWindow(window);
-    window = nullptr;
-    edit = nullptr;
-}
-// [appearance] glass changed while the launcher lives: same state, new window. The query, the open settings page and the
-// visible/hidden state carry over.
-static void rebuildWindow() {
-    bool visible = IsWindowVisible(window) && wantShown;
-    auto query = queryText();
-    RECT where;
-    GetWindowRect(window, &where);
-    destroyWindow();
-    field.clear();
-    if (!createWindow(host.config)) return;
-    bindKeys(window, host.config, host.shell);
-    shown = 0;
-    if (visible) {
-        SetWindowPos(window, HWND_TOPMOST, where.left, where.top, where.right - where.left, where.bottom - where.top, SWP_NOACTIVATE);
-        baseX = where.left;
-        baseY = where.top;
-        wantShown = true;
-        shown = 1; // no fade-in again: the user is looking at it
-        setQuery(query);
-        applyWindowAnim();
-        ShowWindow(window, SW_SHOWNA);
-        SetForegroundWindow(window);
-        focusQuery();
-        animKick();
-    } else {
-        wantShown = false;
-        showQuery(true);
-    }
 }
 static bool launchNotice(const std::wstring& text) {
     return ui::notice(host.config, nullptr, text, tr::pick(L"OK", L"ОК")), true;
@@ -768,7 +688,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         openSettings(b > 0 && b <= 12 ? (int)b - 1 : -1); // the learning window opens the page of its section
     else if (m == EV_CONFIG) {
         cancelFileRequests();
-        if ((glass::Flyout::want(host.config) && device.ready()) != glassOn) rebuildWindow(); // glass toggled in the preferences: the window kind changes
         fallbackGroups.destroy();
         fallbackFrame.configure(host);
         stopStore();
@@ -844,11 +763,6 @@ extern "C" __declspec(dllexport) void Stop() {
         releaseIconBitmaps();
         icons.clear();
     }
-    if (glassOn) KillTimer(window, CaretTimer);
-    flyout.detach();
-    flyout.on = false;
-    glassOn = false;
-    field.clear();
     target.drop();
     pump.stop();
     DestroyWindow(window);
