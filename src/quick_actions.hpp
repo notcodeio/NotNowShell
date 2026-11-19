@@ -411,7 +411,7 @@ static void openPage(int next) {
     relayout();
 }
 static void activate(int id) {
-    if (id >= PhoneIntro && id < PhoneIntro + 60) { // the Phone page
+    if (isPhoneId(id)) { // the Phone page and its programs
         activatePhone(id);
         relayout();
         return;
@@ -557,7 +557,7 @@ static void activate(int id) {
             openPage(PagePhone);
             return;
         case PageBack:
-            openPage(PageQuick);
+            openPage(page == PagePhoneApps ? PagePhone : PageQuick);
             return;
         case TileBluetoothMore:
             openPage(PageBluetooth);

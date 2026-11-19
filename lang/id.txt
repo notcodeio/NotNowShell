@@ -1424,3 +1424,6 @@ Receive files from a phone	Terima file dari ponsel
 Scan with the phone's camera	Pindai dengan kamera ponsel
 Stop sharing	Hentikan berbagi
 To the phone	Ke ponsel
+Programs on the phone	Program di ponsel
+Choose	Pilih
+Tick the programs the phone can start. The phone shows only these.	Centang program yang boleh dijalankan ponsel. Ponsel hanya menampilkan program ini.

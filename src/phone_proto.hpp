@@ -42,6 +42,8 @@ enum : uint8_t {
     Launch = 27,     // name of a program from the launcher
     AppsRequest = 28,
     Apps = 29,       // u32 count, names
+    AppIconRequest = 33, // name of a program of Apps
+    AppIcon = 34,    // name, png bytes (empty when the program has no icon)
     FileBegin = 30,  // name, u64 size
     FileData = 31,   // bytes
     FileEnd = 32,    // u8 ok

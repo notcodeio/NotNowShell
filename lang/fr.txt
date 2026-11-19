@@ -1424,3 +1424,6 @@ Receive files from a phone	Recevoir des fichiers d'un téléphone
 Scan with the phone's camera	Scannez avec la caméra du téléphone
 Stop sharing	Arrêter le partage
 To the phone	Vers le téléphone
+Programs on the phone	Programmes sur le téléphone
+Choose	Choisir
+Tick the programs the phone can start. The phone shows only these.	Cochez les programmes que le téléphone peut lancer. Le téléphone ne montre que ceux-là.

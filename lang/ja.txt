@@ -1424,3 +1424,6 @@ Receive files from a phone	スマートフォンからファイルを受け取�
 Scan with the phone's camera	スマートフォンのカメラで読み取ってください
 Stop sharing	共有を停止
 To the phone	スマートフォンへ
+Programs on the phone	スマートフォンのプログラム
+Choose	選択
+Tick the programs the phone can start. The phone shows only these.	スマートフォンから起動できるプログラムにチェックを入れてください。スマートフォンにはこれらだけが表示されます。

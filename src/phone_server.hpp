@@ -146,6 +146,7 @@ struct Actions {
     virtual bool openUrl(const std::string& url) = 0;
     virtual bool launch(const std::string& name) = 0;
     virtual std::vector<std::string> apps() = 0;
+    virtual std::string appIcon(const std::string&) { return {}; } // a small PNG of the program's icon ("" = none)
     virtual bool fileOpen(const std::string& safeName, uint64_t size) = 0;
     virtual bool fileWrite(const std::string& bytes) = 0;
     virtual void fileClose(bool ok) = 0;
@@ -619,6 +620,16 @@ private:
             w.u32((uint32_t)std::min<size_t>(apps.size(), 200));
             for (size_t i = 0; i < apps.size() && i < 200; ++i) w.bytes(apps[i].substr(0, 100));
             return link.send(Apps, w.out);
+        }
+        case AppIconRequest: {
+            auto name = r.bytes(200);
+            if (!r.ok()) return false;
+            auto png = actions_.appIcon(name);
+            if (png.size() > (64u << 10)) png.clear();
+            Writer w;
+            w.bytes(name);
+            w.bytes(png);
+            return link.send(AppIcon, w.out);
         }
         case FileBegin: {
             auto name = safeFileName(r.bytes(1000));

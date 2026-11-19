@@ -657,6 +657,11 @@ public final class MainActivity extends Activity {
         recentView.setText(recent.length() > 0 ? S.t("Recent:\n", "Последние:\n") + recent : "");
         computerName.setText(prefs.pcName().isEmpty() ? "—" : prefs.pcName());
         notifyState.setText(notificationAccess() ? S.t("Notification access: allowed", "Доступ к уведомлениям: разрешён") : S.t("Notification access: not allowed yet (Android asks you in its settings)", "Доступ к уведомлениям: не разрешён (Android спросит в своих настройках)"));
+        if (LinkService.iconsVersion != shownIcons) { // icons arrive after the list: the open list picks them up
+            shownIcons = LinkService.iconsVersion;
+            if (appsDialog != null && appsDialog.isShowing())
+                for (java.util.Map.Entry<String, ImageView> e : appIconViews.entrySet()) setAppIcon(e.getValue(), e.getKey());
+        }
         if (LinkService.appsVersion != shownApps) {
             shownApps = LinkService.appsVersion;
             showApps();
@@ -666,24 +671,54 @@ public final class MainActivity extends Activity {
     private void showApps() {
         final List<String> names = new ArrayList<String>(LinkService.apps);
         if (names.isEmpty()) {
-            Toast.makeText(this, S.t("No programs found on the computer", "На компьютере не нашлось программ"), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, S.t("No programs chosen: tick them on the computer (NotNow → Phone → Programs on the phone)", "Программы не выбраны: отметьте их на компьютере (NotNow → Телефон → Программы на телефоне)"), Toast.LENGTH_LONG).show();
             return;
         }
         LinearLayout list = column();
         final Dialog[] box = new Dialog[1];
+        appIconViews.clear();
         for (final String name : names) {
-            View r = listRow(R.drawable.ic_apps, name, null, v -> {
+            LinearLayout r = row();
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(px(12), px(10), px(12), px(10));
+            r.setBackground(rounded(CARD2, 14));
+            r.setLayoutParams(wide(0, 0, 0, 6));
+            ImageView ic = new ImageView(this);
+            ic.setLayoutParams(new LinearLayout.LayoutParams(px(36), px(36)));
+            setAppIcon(ic, name);
+            appIconViews.put(name, ic);
+            r.addView(ic);
+            TextView t = text(name, 15, TEXT, false);
+            t.setPadding(px(14), 0, px(4), 0);
+            r.addView(t);
+            r.setOnClickListener(v -> {
                 box[0].dismiss();
                 LinkService.send(Link.LAUNCH, new Link.Writer().str(name).toBytes());
             });
-            ((LinearLayout.LayoutParams) r.getLayoutParams()).setMargins(0, 0, 0, px(6));
             list.addView(r);
         }
+        appsDialog = null;
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
         sv.addView(list);
         box[0] = sheet(S.t("Start on the computer", "Запустить на компьютере"), null, sv, null, null, S.t("Close", "Закрыть"));
-        box[0].getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int) (getResources().getDisplayMetrics().heightPixels * 0.75f));
+        if (names.size() > 6) box[0].getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int) (getResources().getDisplayMetrics().heightPixels * 0.75f));
+        appsDialog = box[0];
+    }
+    private Dialog appsDialog;
+    private final java.util.Map<String, ImageView> appIconViews = new java.util.HashMap<String, ImageView>();
+    private int shownIcons = 0;
+    /** The program's own icon when it has arrived from the computer, else a plain one. */
+    private void setAppIcon(ImageView v, String name) {
+        java.io.File f = LinkService.iconFile(name);
+        android.graphics.Bitmap bmp = f != null && f.exists() ? android.graphics.BitmapFactory.decodeFile(f.getPath()) : null;
+        if (bmp != null) {
+            v.clearColorFilter();
+            v.setImageBitmap(bmp);
+        } else {
+            v.setImageResource(R.drawable.ic_apps);
+            v.setColorFilter(ACCENT, PorterDuff.Mode.SRC_IN);
+        }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {

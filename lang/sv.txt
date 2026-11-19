@@ -1424,3 +1424,6 @@ Receive files from a phone	Ta emot filer från en telefon
 Scan with the phone's camera	Skanna med telefonens kamera
 Stop sharing	Sluta dela
 To the phone	Till telefonen
+Programs on the phone	Program på telefonen
+Choose	Välj
+Tick the programs the phone can start. The phone shows only these.	Markera de program som telefonen får starta. Telefonen visar bara dessa.

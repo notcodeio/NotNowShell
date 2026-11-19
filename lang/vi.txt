@@ -1424,3 +1424,6 @@ Receive files from a phone	Nhận tệp từ điện thoại
 Scan with the phone's camera	Quét bằng camera điện thoại
 Stop sharing	Dừng chia sẻ
 To the phone	Tới điện thoại
+Programs on the phone	Chương trình trên điện thoại
+Choose	Chọn
+Tick the programs the phone can start. The phone shows only these.	Đánh dấu các chương trình mà điện thoại được phép mở. Điện thoại chỉ hiển thị các chương trình này.

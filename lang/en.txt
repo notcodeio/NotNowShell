@@ -1424,3 +1424,6 @@ Receive files from a phone	Receive files from a phone
 Scan with the phone's camera	Scan with the phone's camera
 Stop sharing	Stop sharing
 To the phone	To the phone
+Programs on the phone	Programs on the phone
+Choose	Choose
+Tick the programs the phone can start. The phone shows only these.	Tick the programs the phone can start. The phone shows only these.
