@@ -45,6 +45,11 @@ public final class Link {
             CLICK = 22, SCROLL = 23, TYPE_TEXT = 24, TYPE_KEY = 25, OPEN_URL = 26, LAUNCH = 27, APPS_REQUEST = 28, APPS = 29, FILE_BEGIN = 30,
             FILE_DATA = 31, FILE_END = 32, INFO = 40;
 
+    /** Where the link writes what it does (the phone app shows it; null on a desktop). */
+    public interface Logger { void log(String line); }
+    public static volatile Logger logger;
+    static void trace(String line) { Logger l = logger; if (l != null) l.log(line); }
+
     /** What the owner of the link wants to hear. Called on the reading thread. */
     public interface Listener {
         void onPairNumber(String number); // pairing only: show it, ask "same number?"
@@ -219,6 +224,7 @@ public final class Link {
         byte[] myPublic = publicBytes((ECPublicKey) kp.getPublic());
         byte[] hello = new Writer().u8(HELLO).u8(VERSION).raw(me.id).str(me.name).raw(myPublic).u8(pairing ? MODE_PAIR : MODE_NORMAL).toBytes();
         writeFrame(hello);
+        trace("hello sent");
         byte[] welcome = readFrame();
         Reader r = new Reader(welcome, 0);
         if (r.u8() != WELCOME || r.u8() != VERSION) throw new IOException("not a NotNow PC");
@@ -227,6 +233,7 @@ public final class Link {
         byte[] pcPublic = r.raw(65);
         int status = r.u8();
         if (!r.ok()) throw new IOException("bad welcome");
+        trace("welcome from " + pcName + ", status " + status);
         if (status == STATUS_UNKNOWN) throw new IOException(pairing ? "pairing is not open on the PC" : "unknown phone");
         if (status != STATUS_OK) throw new IOException("busy");
         KeyAgreement ka = KeyAgreement.getInstance("ECDH");
@@ -239,6 +246,7 @@ public final class Link {
         receiveKey = hmac(ikm, "notnow s2c".getBytes(StandardCharsets.US_ASCII));
         secret = hmac(ikm, "notnow secret".getBytes(StandardCharsets.US_ASCII));
         pairingNumberValue = pairing ? pairingNumber(sha256(concat(myPublic, pcPublic))) : null;
+        trace("keys ready" + (pairing ? ", number " + pairingNumberValue : ""));
     }
     private String pairingNumberValue;
     public String pairingNumber() { return pairingNumberValue; }
@@ -270,7 +278,9 @@ public final class Link {
         try {
             send(same ? PAIR_CONFIRM : PAIR_DENIED);
             pairConfirmedByPhone = same;
-        } catch (IOException ignored) {
+            trace("sent: " + (same ? "same" : "different"));
+        } catch (Exception e) {
+            trace("could not send the answer: " + e);
         }
     }
 
@@ -292,6 +302,7 @@ public final class Link {
                 if (c[0] <= lastReceived || plain.length == 0) throw new IOException("replay");
                 lastReceived = c[0];
                 int type = plain[0] & 0xFF;
+                if (type != PING) trace("got message " + type);
                 if (type == READY) {
                     if (!sentReady) { send(READY); sentReady = true; }
                     if (!ready) { ready = true; }
@@ -306,6 +317,7 @@ public final class Link {
             }
         } catch (Exception e) {
             reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            trace("connection ended: " + e.getClass().getSimpleName() + " " + e.getMessage());
         }
         close();
         listener.onClosed(reason);

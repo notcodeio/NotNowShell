@@ -1416,3 +1416,4 @@ Received files	Empfangene Dateien
 Phone app (APK)	Telefon-App (APK)
 The phone app file was not found next to NotNow Shell.	Die Datei der Telefon-App wurde neben NotNow Shell nicht gefunden.
 NotNow Shell — phone	NotNow Shell – Telefon
+Now confirm on the phone…	Jetzt am Telefon bestätigen …

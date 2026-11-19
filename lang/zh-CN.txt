@@ -1416,3 +1416,4 @@ Received files	已接收的文件
 Phone app (APK)	手机应用 (APK)
 The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁边找不到手机应用文件。
 NotNow Shell — phone	NotNow Shell – 手机
+Now confirm on the phone…	现在请在手机上确认…

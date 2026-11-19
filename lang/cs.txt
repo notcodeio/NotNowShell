@@ -1417,3 +1417,4 @@ Received files	Přijaté soubory
 Phone app (APK)	Aplikace pro telefon (APK)
 The phone app file was not found next to NotNow Shell.	Soubor aplikace pro telefon nebyl vedle NotNow Shell nalezen.
 NotNow Shell — phone	NotNow Shell – telefon
+Now confirm on the phone…	Nyní potvrďte v telefonu…

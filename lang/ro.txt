@@ -1416,3 +1416,4 @@ Received files	Fișiere primite
 Phone app (APK)	Aplicația pentru telefon (APK)
 The phone app file was not found next to NotNow Shell.	Fișierul aplicației pentru telefon nu a fost găsit lângă NotNow Shell.
 NotNow Shell — phone	NotNow Shell – telefon
+Now confirm on the phone…	Acum confirmați pe telefon…

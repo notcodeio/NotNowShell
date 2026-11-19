@@ -1416,3 +1416,4 @@ Received files	Mottagna filer
 Phone app (APK)	Telefonappen (APK)
 The phone app file was not found next to NotNow Shell.	Telefonappens fil hittades inte bredvid NotNow Shell.
 NotNow Shell — phone	NotNow Shell – telefon
+Now confirm on the phone…	Bekräfta nu på telefonen…

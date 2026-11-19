@@ -1417,3 +1417,4 @@ Received files	Alınan dosyalar
 Phone app (APK)	Telefon uygulaması (APK)
 The phone app file was not found next to NotNow Shell.	Telefon uygulaması dosyası NotNow Shell’in yanında bulunamadı.
 NotNow Shell — phone	NotNow Shell – telefon
+Now confirm on the phone…	Şimdi telefonda onaylayın…

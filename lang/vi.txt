@@ -1416,3 +1416,4 @@ Received files	Tệp đã nhận
 Phone app (APK)	Ứng dụng điện thoại (APK)
 The phone app file was not found next to NotNow Shell.	Không tìm thấy tệp ứng dụng điện thoại cạnh NotNow Shell.
 NotNow Shell — phone	NotNow Shell – điện thoại
+Now confirm on the phone…	Bây giờ hãy xác nhận trên điện thoại…

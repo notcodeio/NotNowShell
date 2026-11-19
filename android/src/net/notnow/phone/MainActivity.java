@@ -39,7 +39,8 @@ public final class MainActivity extends Activity {
 
     private Prefs prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView status, problem, numberView, transferView, notifyState;
+    private TextView status, problem, numberView, transferView, notifyState, waitView, logView;
+    private LinearLayout answersRow;
     private LinearLayout findCard, pairCard, pairedCard, remote, found;
     private EditText hostField;
     private Button findButton;
@@ -169,7 +170,12 @@ public final class MainActivity extends Activity {
         LinearLayout answers = row();
         answers.addView(small(S.t("Same", "Совпадает"), v -> LinkService.answerPairing(true)));
         answers.addView(small(S.t("Different", "Не совпадает"), v -> LinkService.answerPairing(false)));
+        answersRow = answers;
         pairCard.addView(answers);
+        waitView = label(S.t("Now confirm on the computer…", "Теперь подтвердите на компьютере…"), 15, MUTED, false);
+        waitView.setGravity(Gravity.CENTER);
+        waitView.setVisibility(View.GONE);
+        pairCard.addView(waitView);
         page.addView(pairCard);
 
         pairedCard = card();
@@ -255,6 +261,11 @@ public final class MainActivity extends Activity {
         options.addView(button(S.t("Allow reading notifications", "Разрешить чтение уведомлений"), false, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
         options.addView(toggle(S.t("Connect after the phone restarts", "Подключаться после перезагрузки телефона"), prefs.autoStart(), "auto"));
         page.addView(options);
+        logView = label("", 11, MUTED, false);
+        logView.setTextIsSelectable(true);
+        logView.setTypeface(Typeface.MONOSPACE);
+        logView.setPadding(0, (int) dp(14), 0, 0);
+        page.addView(logView);
         page.addView(label(S.t("Everything stays between your phone and your computer on the same network, encrypted. Nothing goes to the internet.", "Всё остаётся между вашим телефоном и компьютером в одной сети и шифруется. В интернет ничего не уходит."), 13, MUTED, false));
 
         handler.post(poll);
@@ -342,6 +353,9 @@ public final class MainActivity extends Activity {
         pairCard.setVisibility(pairing ? View.VISIBLE : View.GONE);
         pairedCard.setVisibility(paired && !pairing ? View.VISIBLE : View.GONE);
         remote.setVisibility(s == LinkService.Status.CONNECTED ? View.VISIBLE : View.GONE);
+        answersRow.setVisibility(LinkService.answered ? View.GONE : View.VISIBLE);
+        waitView.setVisibility(LinkService.answered ? View.VISIBLE : View.GONE);
+        logView.setText(S.t("Log:\n", "Журнал:\n") + Diag.text());
         if (pairing) {
             String n = LinkService.pairNumber;
             numberView.setText(n.length() == 6 ? n.substring(0, 3) + " " + n.substring(3) : n);

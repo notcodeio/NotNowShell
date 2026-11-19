@@ -154,6 +154,7 @@ struct Actions {
     virtual void pairEnded(bool paired, const std::string& deviceName) = 0;
     virtual void connected(const std::string& deviceId, const std::string& deviceName, bool yes) = 0;
     virtual void phoneInfo(const std::string& deviceId, int battery, bool charging) = 0;
+    virtual void log(const std::string&) {} // a line for the diagnostic log (pairing steps, refused connections)
 };
 
 class Server {
@@ -400,9 +401,15 @@ private:
         SOCKET s = link.s;
         FrameReader& fr = link.reader;
         std::string hello;
-        if (readFrame(s, fr, hello, 5000) != 1) return false;
+        if (readFrame(s, fr, hello, 5000) != 1) {
+            actions_.log("connection: no hello within 5 s");
+            return false;
+        }
         Reader r(hello);
-        if (r.u8() != Hello || r.u8() != Version) return false;
+        if (r.u8() != Hello || r.u8() != Version) {
+            actions_.log("connection: not a NotNow hello");
+            return false;
+        }
         std::string deviceId = r.raw(IdSize), deviceName = r.bytes(100), clientPublic = r.raw(PublicKeySize);
         uint8_t mode = r.u8();
         if (!r.ok() || r.left() != 0 || deviceName.empty() || (mode != ModeNormal && mode != ModePair)) return false;
@@ -437,10 +444,16 @@ private:
         }
         if (!link.send(Ready, "")) return false;
         std::string frameIn;
-        if (readFrame(s, fr, frameIn, 5000) != 1) return false;
+        if (readFrame(s, fr, frameIn, 5000) != 1) {
+            actions_.log("connection: the phone did not answer Ready within 5 s");
+            return false;
+        }
         uint64_t counter = 0;
         std::string plain;
-        if (!link.in.open(frameIn, counter, plain) || counter <= link.lastReceived || plain.empty() || (uint8_t)plain[0] != Ready) return false;
+        if (!link.in.open(frameIn, counter, plain) || counter <= link.lastReceived || plain.empty() || (uint8_t)plain[0] != Ready) {
+            actions_.log("connection: the phone's first message is wrong (the keys differ?)");
+            return false;
+        }
         link.lastReceived = counter;
         return true;
     }
@@ -453,6 +466,7 @@ private:
             pcAnswer_ = 0;
         }
         actions_.pairNumber(name, number);
+        actions_.log("pairing: number shown for " + name + ", waiting for both answers");
         int phone = 0;
         auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(120);
         bool sentConfirm = false;
@@ -475,19 +489,26 @@ private:
                     pairingUntil_ = {};
                 }
                 store_.add({id, name, secret});
+                actions_.log("pairing: done, the phone is remembered");
                 actions_.pairEnded(true, name);
                 return true;
             }
             std::string f;
             int got = readFrame(link.s, fr, f, 250);
-            if (got < 0) break;
+            if (got < 0) {
+                actions_.log("pairing: the phone closed the connection");
+                break;
+            }
             if (got == 1) {
                 uint64_t counter = 0;
                 std::string plain;
-                if (!link.in.open(f, counter, plain) || counter <= link.lastReceived || plain.empty()) break;
+                if (!link.in.open(f, counter, plain) || counter <= link.lastReceived || plain.empty()) {
+                    actions_.log("pairing: a message from the phone cannot be read (the keys differ?)");
+                    break;
+                }
                 link.lastReceived = counter;
-                if ((uint8_t)plain[0] == PairConfirm) phone = 1;
-                else if ((uint8_t)plain[0] == PairDenied) phone = 2;
+                if ((uint8_t)plain[0] == PairConfirm) phone = 1, actions_.log("pairing: the phone said same");
+                else if ((uint8_t)plain[0] == PairDenied) phone = 2, actions_.log("pairing: the phone said different");
             }
         }
         {
@@ -495,6 +516,7 @@ private:
             pairWait_ = false;
             pcAnswer_ = 0;
         }
+        actions_.log("pairing: not finished (the PC said " + std::string(pcAnswer_ == 1 ? "same" : pcAnswer_ == 2 ? "different" : "nothing") + ")");
         link.send(PairDenied, "");
         actions_.pairEnded(false, name);
         return false;
