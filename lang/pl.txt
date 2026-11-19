@@ -1418,3 +1418,4 @@ Phone app (APK)	Aplikacja na telefon (APK)
 The phone app file was not found next to NotNow Shell.	Nie znaleziono pliku aplikacji na telefon obok NotNow Shell.
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Teraz potwierdź na telefonie…
+Sharing	Udostępnianie

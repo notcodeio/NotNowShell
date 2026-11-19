@@ -5,11 +5,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -22,8 +21,9 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -32,74 +32,149 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The one screen: the computer (find, pair, forget), the remote (touchpad, media, keyboard, programs, links), files and the options. */
+/**
+ * The one screen. Not connected: find the computer and compare the number. Connected: three tabs under a header that shows who we are
+ * connected to: Remote (touchpad, media, keyboard, programs), Send (files, clipboard, links) and More (options, forget, log).
+ */
 public final class MainActivity extends Activity {
-    private static final int BG = 0xFF14161C, CARD = 0xFF1E2128, TEXT = 0xFFE8EAF0, MUTED = 0xFF9AA0AE, ACCENT = 0xFF8AA4F0, ON_ACCENT = 0xFF10131A, GOOD = 0xFF7BD88F;
+    private static final int BG = 0xFF0E1015, CARD = 0xFF1A1D25, CARD2 = 0xFF222733, LINE = 0xFF262B36, TEXT = 0xFFE8EAF0, MUTED = 0xFF8E95A6,
+            ACCENT = 0xFF8AA4F0, ON_ACCENT = 0xFF10131A, GOOD = 0xFF7BD88F, WARN = 0xFFE8B86B, BAD = 0xFFEB8C8C;
     private static final int PICK_FILES = 7;
 
     private Prefs prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView status, problem, numberView, transferView, notifyState, waitView, logView;
-    private LinearLayout answersRow;
-    private LinearLayout findCard, pairCard, pairedCard, remote, found;
+    private TextView title, pillText, problem, numberView, waitView, transferView, notifyState, logView, computerName, recentView, offlineView;
+    private View pillDot, tabBar;
+    private ScrollView connectPage, pairPage, remotePage, sendPage, morePage;
+    private LinearLayout found, answersRow, tabs[] = new LinearLayout[3];
+    private TextView tabLabels[] = new TextView[3];
+    private ImageView tabIcons[] = new ImageView[3];
     private EditText hostField;
-    private Button findButton;
-    private int shownApps = 0;
+    private TextView findButton;
+    private int tab = 0, shownApps = 0;
     private boolean searching = false;
 
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
+    private int px(float v) { return (int) dp(v); }
 
-    private TextView label(String text, float size, int color, boolean bold) {
+    // ---- small building blocks ----
+    private GradientDrawable rounded(int color, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radius));
+        return g;
+    }
+    private TextView text(String s, float size, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(text);
+        t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
-    private LinearLayout card() {
+    private ImageView icon(int res, float size, int color) {
+        ImageView v = new ImageView(this);
+        v.setImageResource(res);
+        v.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        v.setLayoutParams(new LinearLayout.LayoutParams(px(size), px(size)));
+        return v;
+    }
+    private LinearLayout column() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        int p = (int) dp(14);
-        l.setPadding(p, p, p, p);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(CARD);
-        g.setCornerRadius(dp(14));
-        l.setBackground(g);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, (int) dp(12));
-        l.setLayoutParams(lp);
         return l;
     }
-    private Button button(String text, boolean primary, View.OnClickListener click) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextColor(primary ? ON_ACCENT : TEXT);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(primary ? ACCENT : 0xFF2B2F39);
-        g.setCornerRadius(dp(10));
-        b.setBackground(g);
+    private LinearLayout card() {
+        LinearLayout l = column();
+        l.setPadding(px(14), px(14), px(14), px(14));
+        l.setBackground(rounded(CARD, 16));
+        l.setLayoutParams(wide(0, 0, 0, 10));
+        return l;
+    }
+    private LinearLayout.LayoutParams wide(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(px(l), px(t), px(r), px(b));
+        return lp;
+    }
+    private ScrollView page(LinearLayout inner) {
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        s.setVerticalScrollBarEnabled(false);
+        inner.setPadding(px(16), px(8), px(16), px(16));
+        s.addView(inner, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        s.setVisibility(View.GONE);
+        return s;
+    }
+    private TextView bigButton(String label, boolean primary, View.OnClickListener click) {
+        TextView b = text(label, 15, primary ? ON_ACCENT : TEXT, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(primary ? ACCENT : CARD2, 16));
         b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(46));
-        lp.setMargins(0, (int) dp(6), 0, 0);
-        b.setLayoutParams(lp);
+        b.setLayoutParams(wide(0, 6, 0, 4));
+        b.setMinHeight(px(52));
         return b;
+    }
+    /** A round-cornered square with an icon, for the media rows; `weight` buttons share a row. */
+    private View iconButton(int res, boolean main, View.OnClickListener click) {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(rounded(main ? ACCENT : CARD2, 14));
+        ImageView i = icon(res, 24, main ? ON_ACCENT : 0xFFC9D1E6);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(24), px(24), Gravity.CENTER);
+        f.addView(i, lp);
+        f.setOnClickListener(click);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, px(50), 1f);
+        rp.setMargins(px(3), px(3), px(3), px(3));
+        f.setLayoutParams(rp);
+        return f;
     }
     private LinearLayout row() {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        r.setLayoutParams(lp);
+        r.setLayoutParams(wide(0, 0, 0, 0));
         return r;
     }
-    private Button small(String text, View.OnClickListener click) {
-        Button b = button(text, false, click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) dp(46), 1f);
-        lp.setMargins((int) dp(3), (int) dp(6), (int) dp(3), 0);
-        b.setLayoutParams(lp);
-        b.setPadding(0, 0, 0, 0);
-        return b;
+    /** A tile with an icon over a label (the remote's grid). */
+    private View tile(int res, String label, View.OnClickListener click) {
+        LinearLayout t = column();
+        t.setPadding(px(12), px(12), px(12), px(12));
+        t.setBackground(rounded(CARD, 14));
+        t.addView(icon(res, 22, ACCENT));
+        TextView l = text(label, 13, TEXT, false);
+        l.setPadding(0, px(6), 0, 0);
+        t.addView(l);
+        t.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(px(3), px(3), px(3), px(3));
+        t.setLayoutParams(lp);
+        return t;
+    }
+    /** A card row: icon, title, a line under it, a chevron. */
+    private View listRow(int res, String head, String sub, View.OnClickListener click) {
+        LinearLayout r = row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(px(14), px(12), px(12), px(12));
+        r.setBackground(rounded(CARD, 16));
+        r.setLayoutParams(wide(0, 0, 0, 10));
+        r.addView(icon(res, 22, ACCENT));
+        LinearLayout words = column();
+        words.setPadding(px(12), 0, px(8), 0);
+        words.addView(text(head, 15, TEXT, false));
+        if (sub != null) words.addView(text(sub, 12, MUTED, false));
+        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        r.addView(words, wp);
+        r.addView(icon(R.drawable.ic_chevron, 20, 0xFF5B6273));
+        r.setOnClickListener(click);
+        return r;
+    }
+    private Switch toggle(String label, boolean on, final String key) {
+        Switch s = new Switch(this);
+        s.setText(label);
+        s.setTextColor(TEXT);
+        s.setTextSize(15);
+        s.setChecked(on);
+        s.setPadding(0, px(10), 0, px(10));
+        s.setOnCheckedChangeListener((v, checked) -> prefs.set(key, checked));
+        return s;
     }
     private EditText field(String hint) {
         EditText e = new EditText(this);
@@ -109,166 +184,279 @@ public final class MainActivity extends Activity {
         e.setSingleLine(true);
         return e;
     }
-    private Switch toggle(String text, boolean on, final String key) {
-        Switch s = new Switch(this);
-        s.setText(text);
-        s.setTextColor(TEXT);
-        s.setChecked(on);
-        s.setPadding(0, (int) dp(8), 0, (int) dp(8));
-        s.setOnCheckedChangeListener((v, checked) -> prefs.set(key, checked));
-        return s;
-    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1);
         LinkService.start(this);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(BG);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(16);
-        page.setPadding(pad, pad + (int) dp(24), pad, pad);
-        scroll.addView(page);
-        setContentView(scroll);
+        LinearLayout root = column();
+        root.setBackgroundColor(BG);
+        setContentView(root);
 
-        page.addView(label("NotNow", 26, TEXT, true));
-        status = label("", 15, MUTED, false);
-        status.setPadding(0, 0, 0, (int) dp(14));
-        page.addView(status);
+        // ---- header: title and the state pill ----
+        LinearLayout header = row();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(px(20), px(36), px(16), px(6));
+        title = text("NotNow", 22, TEXT, true);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout pill = row();
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(px(10), px(5), px(12), px(5));
+        pill.setBackground(rounded(0xFF1D222C, 99));
+        pillDot = new View(this);
+        pillDot.setLayoutParams(new LinearLayout.LayoutParams(px(8), px(8)));
+        pill.addView(pillDot);
+        pillText = text("", 12, MUTED, false);
+        pillText.setPadding(px(7), 0, 0, 0);
+        pill.addView(pillText);
+        header.addView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(header);
 
-        // ---- the computer ----
-        findCard = card();
-        findCard.addView(label(S.t("Connect to a computer", "Подключение к компьютеру"), 17, TEXT, true));
-        findCard.addView(label(S.t("On the PC open NotNow → Phone → Connect a phone. Then tap the button below.", "На компьютере откройте NotNow → Телефон → Подключить телефон. Затем нажмите кнопку ниже."), 14, MUTED, false));
-        findButton = button(S.t("Find computer", "Найти компьютер"), true, v -> find());
-        findCard.addView(findButton);
-        found = new LinearLayout(this);
-        found.setOrientation(LinearLayout.VERTICAL);
-        findCard.addView(found);
-        hostField = field(S.t("or the PC's address, e.g. 192.168.1.20", "или адрес компьютера, например 192.168.1.20"));
+        FrameLayout content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        buildConnect(content);
+        buildPair(content);
+        buildRemote(content);
+        buildSend(content);
+        buildMore(content);
+        buildTabs(root);
+        handler.post(poll);
+    }
+
+    // ---- not connected: find the computer ----
+    private void buildConnect(FrameLayout content) {
+        LinearLayout p = column();
+        LinearLayout hero = card();
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(px(16), px(22), px(16), px(20));
+        LinearLayout pair = row();
+        pair.setGravity(Gravity.CENTER);
+        pair.addView(icon(R.drawable.ic_phone, 40, ACCENT));
+        View dots = text("• • •", 18, 0xFF5B6273, false);
+        ((TextView) dots).setPadding(px(14), 0, px(14), 0);
+        pair.addView(dots);
+        pair.addView(icon(R.drawable.ic_desktop, 40, ACCENT));
+        hero.addView(pair, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView h = text(S.t("Connect to your computer", "Свяжите с компьютером"), 18, TEXT, true);
+        h.setGravity(Gravity.CENTER);
+        h.setPadding(0, px(14), 0, px(4));
+        hero.addView(h);
+        TextView steps = text(S.t("1. On the computer open NotNow → Phone → Connect a phone.\n2. Tap the button below and choose your computer.\n3. Compare the number on both screens.",
+                "1. На компьютере откройте NotNow → Телефон → Подключить.\n2. Нажмите кнопку ниже и выберите свой компьютер.\n3. Сравните число на обоих экранах."), 13, MUTED, false);
+        steps.setLineSpacing(0, 1.15f);
+        hero.addView(steps);
+        p.addView(hero);
+        findButton = bigButton(S.t("Find computer", "Найти компьютер"), true, v -> find());
+        p.addView(findButton);
+        found = column();
+        p.addView(found);
+        LinearLayout manual = card();
+        manual.addView(text(S.t("Or type the computer's address", "Или введите адрес компьютера"), 13, MUTED, false));
+        hostField = field("192.168.1.20");
         hostField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        findCard.addView(hostField);
-        findCard.addView(button(S.t("Connect by address", "Подключиться по адресу"), false, v -> {
+        manual.addView(hostField);
+        manual.addView(bigButton(S.t("Connect by address", "Подключиться по адресу"), false, v -> {
             String host = hostField.getText().toString().trim();
             if (host.isEmpty()) { Toast.makeText(this, S.t("Type the address first", "Сначала введите адрес"), Toast.LENGTH_SHORT).show(); return; }
             LinkService.pairWith(host, Link.TCP_PORT);
         }));
-        problem = label("", 14, 0xFFEB8C8C, false);
-        findCard.addView(problem);
-        page.addView(findCard);
+        p.addView(manual);
+        problem = text("", 13, BAD, false);
+        p.addView(problem);
+        logView = text("", 11, MUTED, false);
+        logView.setTextIsSelectable(true);
+        logView.setTypeface(Typeface.MONOSPACE);
+        logView.setPadding(0, px(14), 0, 0);
+        p.addView(logView);
+        connectPage = page(p);
+        content.addView(connectPage);
+    }
 
-        pairCard = card();
-        pairCard.addView(label(S.t("Is this the same number as on the computer?", "Это то же число, что на компьютере?"), 16, TEXT, true));
-        numberView = label("", 40, TEXT, true);
+    // ---- pairing: the number ----
+    private void buildPair(FrameLayout content) {
+        LinearLayout p = column();
+        LinearLayout c = card();
+        c.setPadding(px(16), px(22), px(16), px(18));
+        TextView q = text(S.t("Is this the same number as on the computer?", "Это то же число, что на компьютере?"), 16, TEXT, true);
+        q.setGravity(Gravity.CENTER);
+        c.addView(q);
+        numberView = text("", 44, TEXT, true);
         numberView.setGravity(Gravity.CENTER);
-        numberView.setPadding(0, (int) dp(10), 0, (int) dp(6));
-        pairCard.addView(numberView);
-        LinearLayout answers = row();
-        answers.addView(small(S.t("Same", "Совпадает"), v -> LinkService.answerPairing(true)));
-        answers.addView(small(S.t("Different", "Не совпадает"), v -> LinkService.answerPairing(false)));
-        answersRow = answers;
-        pairCard.addView(answers);
-        waitView = label(S.t("Now confirm on the computer…", "Теперь подтвердите на компьютере…"), 15, MUTED, false);
+        numberView.setLetterSpacing(0.08f);
+        numberView.setPadding(0, px(16), 0, px(16));
+        c.addView(numberView);
+        answersRow = row();
+        TextView same = bigButton(S.t("Same", "Совпадает"), true, v -> LinkService.answerPairing(true));
+        TextView diff = bigButton(S.t("Different", "Не совпадает"), false, v -> LinkService.answerPairing(false));
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f), l2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        l1.setMargins(0, px(6), px(5), 0);
+        l2.setMargins(px(5), px(6), 0, 0);
+        same.setLayoutParams(l1);
+        diff.setLayoutParams(l2);
+        answersRow.addView(same);
+        answersRow.addView(diff);
+        c.addView(answersRow);
+        waitView = text(S.t("Now confirm on the computer…", "Теперь подтвердите на компьютере…"), 15, MUTED, false);
         waitView.setGravity(Gravity.CENTER);
         waitView.setVisibility(View.GONE);
-        pairCard.addView(waitView);
-        page.addView(pairCard);
+        c.addView(waitView);
+        p.addView(c);
+        TextView hint = text(S.t("If the numbers differ, tap “Different”: someone else may be on the network.", "Если числа разные, нажмите «Не совпадает»: в сети может быть кто-то лишний."), 12, MUTED, false);
+        hint.setGravity(Gravity.CENTER);
+        p.addView(hint);
+        pairPage = page(p);
+        content.addView(pairPage);
+    }
 
-        pairedCard = card();
-        pairedCard.addView(button(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> new AlertDialog.Builder(this)
-                .setMessage(S.t("Forget this computer? You will have to pair again.", "Забыть этот компьютер? Придётся подключать заново."))
-                .setPositiveButton(S.t("Forget", "Забыть"), (d, w) -> LinkService.forget()).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
-        page.addView(pairedCard);
-
-        // ---- the remote ----
-        remote = card();
-        remote.addView(label(S.t("Remote", "Пульт"), 17, TEXT, true));
-        TouchPad pad2 = new TouchPad(this);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(190));
-        tp.setMargins(0, (int) dp(8), 0, (int) dp(6));
-        remote.addView(pad2, tp);
+    // ---- tab 1: remote ----
+    private void buildRemote(FrameLayout content) {
+        LinearLayout p = column();
+        offlineView = text("", 13, WARN, false);
+        offlineView.setPadding(px(4), 0, 0, px(8));
+        p.addView(offlineView);
+        TouchPad pad = new TouchPad(this);
+        LinearLayout.LayoutParams tp = wide(0, 0, 0, 8);
+        tp.height = px(200);
+        p.addView(pad, tp);
         LinearLayout media = row();
-        media.addView(small("⏮", v -> key("prev")));
-        media.addView(small("⏯", v -> key("playpause")));
-        media.addView(small("⏭", v -> key("next")));
-        media.addView(small("🔉", v -> key("voldown")));
-        media.addView(small("🔇", v -> key("mute")));
-        media.addView(small("🔊", v -> key("volup")));
-        remote.addView(media);
-        LinearLayout keys = row();
-        keys.addView(small("⏎", v -> typeKey("enter")));
-        keys.addView(small("⌫", v -> typeKey("backspace")));
-        keys.addView(small("Esc", v -> typeKey("esc")));
-        keys.addView(small("Tab", v -> typeKey("tab")));
-        keys.addView(small("←", v -> typeKey("left")));
-        keys.addView(small("↑", v -> typeKey("up")));
-        keys.addView(small("↓", v -> typeKey("down")));
-        keys.addView(small("→", v -> typeKey("right")));
-        remote.addView(keys);
-        final EditText typed = field(S.t("Type on the computer", "Печатать на компьютере"));
-        remote.addView(typed);
-        remote.addView(button(S.t("Type", "Напечатать"), false, v -> {
-            String t = typed.getText().toString();
-            if (t.isEmpty()) { Toast.makeText(this, S.t("Type something first", "Сначала введите текст"), Toast.LENGTH_SHORT).show(); return; }
-            if (LinkService.send(Link.TYPE_TEXT, new Link.Writer().str(t).toBytes())) typed.setText("");
-        }));
-        final EditText url = field(S.t("Link to open on the computer", "Ссылка, чтобы открыть на компьютере"));
-        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        remote.addView(url);
-        remote.addView(button(S.t("Open on the computer", "Открыть на компьютере"), false, v -> {
-            String u = url.getText().toString().trim();
-            if (u.isEmpty()) { Toast.makeText(this, S.t("Paste a link first", "Сначала вставьте ссылку"), Toast.LENGTH_SHORT).show(); return; }
-            if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
-            if (LinkService.send(Link.OPEN_URL, new Link.Writer().str(u).toBytes())) url.setText("");
-        }));
-        remote.addView(button(S.t("Programs on the computer", "Программы на компьютере"), false, v -> LinkService.requestApps()));
-        LinearLayout power = row();
-        power.addView(small(S.t("Lock", "Блокировка"), v -> key("lock")));
-        power.addView(small(S.t("Sleep", "Сон"), v -> new AlertDialog.Builder(this)
+        media.addView(iconButton(R.drawable.ic_prev, false, v -> key("prev")));
+        media.addView(iconButton(R.drawable.ic_play, true, v -> key("playpause")));
+        media.addView(iconButton(R.drawable.ic_next, false, v -> key("next")));
+        p.addView(media);
+        LinearLayout vol = row();
+        vol.addView(iconButton(R.drawable.ic_vol_down, false, v -> key("voldown")));
+        vol.addView(iconButton(R.drawable.ic_vol_off, false, v -> key("mute")));
+        vol.addView(iconButton(R.drawable.ic_vol_up, false, v -> key("volup")));
+        p.addView(vol);
+        LinearLayout r1 = row();
+        r1.setPadding(0, px(6), 0, 0);
+        r1.addView(tile(R.drawable.ic_keyboard, S.t("Keyboard", "Клавиатура"), v -> keyboardDialog()));
+        r1.addView(tile(R.drawable.ic_apps, S.t("Programs", "Программы"), v -> LinkService.requestApps()));
+        p.addView(r1);
+        LinearLayout r2 = row();
+        r2.addView(tile(R.drawable.ic_link, S.t("Link", "Ссылка"), v -> linkDialog()));
+        r2.addView(tile(R.drawable.ic_lock, S.t("Lock", "Блокировка"), v -> key("lock")));
+        p.addView(r2);
+        LinearLayout r3 = row();
+        r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> new AlertDialog.Builder(this)
                 .setMessage(S.t("Put the computer to sleep?", "Перевести компьютер в сон?"))
                 .setPositiveButton(S.t("Sleep", "Сон"), (d, w) -> key("sleep")).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
-        remote.addView(power);
-        page.addView(remote);
+        View spacer = new View(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        r3.addView(spacer);
+        p.addView(r3);
+        remotePage = page(p);
+        content.addView(remotePage);
+    }
 
-        // ---- files and clipboard ----
-        LinearLayout share = card();
-        share.addView(label(S.t("Send to the computer", "Отправить на компьютер"), 17, TEXT, true));
-        share.addView(button(S.t("Send files", "Отправить файлы"), false, v -> {
-            if (!LinkService.connected()) { Toast.makeText(this, S.t("Not connected to the computer", "Нет связи с компьютером"), Toast.LENGTH_SHORT).show(); return; }
+    // ---- tab 2: send ----
+    private void buildSend(FrameLayout content) {
+        LinearLayout p = column();
+        LinearLayout drop = card();
+        drop.setGravity(Gravity.CENTER_HORIZONTAL);
+        drop.setPadding(px(16), px(24), px(16), px(22));
+        GradientDrawable dash = rounded(CARD, 16);
+        dash.setStroke(px(1), 0xFF3A4050, dp(6), dp(5));
+        drop.setBackground(dash);
+        drop.addView(icon(R.drawable.ic_upload, 34, ACCENT));
+        TextView dh = text(S.t("Choose files", "Выбрать файлы"), 17, TEXT, true);
+        dh.setPadding(0, px(8), 0, px(2));
+        drop.addView(dh);
+        TextView dd = text(S.t("They arrive in Downloads on the computer", "Придут в «Загрузки» на компьютере"), 12, MUTED, false);
+        dd.setGravity(Gravity.CENTER);
+        drop.addView(dd);
+        drop.setOnClickListener(v -> {
+            if (!LinkService.connected()) { offline(); return; }
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
             i.setType("*/*");
             i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             startActivityForResult(i, PICK_FILES);
-        }));
-        share.addView(button(S.t("Send the phone's clipboard", "Отправить буфер обмена телефона"), false, v -> sendClipboard(true)));
-        transferView = label("", 14, MUTED, false);
-        share.addView(transferView);
-        share.addView(label(S.t("You can also use Share → NotNow in any app: a link opens on the computer, text goes to its clipboard, files go to Downloads.", "Ещё можно нажать «Поделиться → NotNow» в любом приложении: ссылка откроется на компьютере, текст попадёт в его буфер обмена, файлы — в Загрузки."), 13, MUTED, false));
-        page.addView(share);
+        });
+        p.addView(drop);
+        p.addView(listRow(R.drawable.ic_clipboard, S.t("Clipboard", "Буфер обмена"), S.t("Send the phone's text to the computer", "Отправить текст телефона на компьютер"), v -> sendClipboard(true)));
+        p.addView(listRow(R.drawable.ic_link, S.t("Open a link on the computer", "Открыть ссылку на компьютере"), S.t("Paste an address", "Вставьте адрес"), v -> linkDialog()));
+        transferView = text("", 13, MUTED, false);
+        transferView.setPadding(px(4), 0, 0, px(4));
+        p.addView(transferView);
+        recentView = text("", 12, MUTED, false);
+        recentView.setPadding(px(4), px(4), 0, 0);
+        p.addView(recentView);
+        TextView share = text(S.t("You can also tap Share → NotNow in any app: a link opens on the computer, text goes to its clipboard, files go to Downloads.", "Ещё можно нажать «Поделиться → NotNow» в любом приложении: ссылка откроется на компьютере, текст попадёт в его буфер обмена, файлы — в «Загрузки»."), 12, MUTED, false);
+        share.setPadding(px(4), px(14), px(4), 0);
+        p.addView(share);
+        sendPage = page(p);
+        content.addView(sendPage);
+    }
 
-        // ---- options ----
-        LinearLayout options = card();
-        options.addView(label(S.t("Options", "Настройки"), 17, TEXT, true));
-        options.addView(toggle(S.t("Shared clipboard (the computer's text arrives here; yours is sent when you open the app)", "Общий буфер обмена (текст компьютера приходит сюда; ваш отправляется, когда вы открываете приложение)"), prefs.shareClipboard(), "clip"));
-        options.addView(toggle(S.t("Show phone notifications on the computer", "Показывать уведомления телефона на компьютере"), prefs.mirrorNotifications(), "notify"));
-        notifyState = label("", 13, MUTED, false);
-        options.addView(notifyState);
-        options.addView(button(S.t("Allow reading notifications", "Разрешить чтение уведомлений"), false, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
-        options.addView(toggle(S.t("Connect after the phone restarts", "Подключаться после перезагрузки телефона"), prefs.autoStart(), "auto"));
-        page.addView(options);
-        logView = label("", 11, MUTED, false);
-        logView.setTextIsSelectable(true);
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setPadding(0, (int) dp(14), 0, 0);
-        page.addView(logView);
-        page.addView(label(S.t("Everything stays between your phone and your computer on the same network, encrypted. Nothing goes to the internet.", "Всё остаётся между вашим телефоном и компьютером в одной сети и шифруется. В интернет ничего не уходит."), 13, MUTED, false));
+    // ---- tab 3: more ----
+    private void buildMore(FrameLayout content) {
+        LinearLayout p = column();
+        LinearLayout comp = card();
+        LinearLayout compRow = row();
+        compRow.setGravity(Gravity.CENTER_VERTICAL);
+        compRow.addView(icon(R.drawable.ic_desktop, 26, ACCENT));
+        LinearLayout words = column();
+        words.setPadding(px(12), 0, 0, 0);
+        computerName = text("", 16, TEXT, true);
+        words.addView(computerName);
+        words.addView(text(S.t("Paired computer", "Подключённый компьютер"), 12, MUTED, false));
+        compRow.addView(words);
+        comp.addView(compRow);
+        comp.addView(bigButton(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> new AlertDialog.Builder(this)
+                .setMessage(S.t("Forget this computer? You will have to pair again.", "Забыть этот компьютер? Придётся подключать заново."))
+                .setPositiveButton(S.t("Forget", "Забыть"), (d, w) -> LinkService.forget()).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
+        p.addView(comp);
+        LinearLayout opts = card();
+        opts.addView(toggle(S.t("Shared clipboard", "Общий буфер обмена"), prefs.shareClipboard(), "clip"));
+        opts.addView(text(S.t("The computer's text arrives here; yours is sent when you open the app.", "Текст компьютера приходит сюда; ваш отправляется, когда вы открываете приложение."), 12, MUTED, false));
+        opts.addView(toggle(S.t("Phone notifications on the computer", "Уведомления телефона на компьютере"), prefs.mirrorNotifications(), "notify"));
+        notifyState = text("", 12, MUTED, false);
+        opts.addView(notifyState);
+        opts.addView(bigButton(S.t("Allow reading notifications", "Разрешить чтение уведомлений"), false, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        opts.addView(toggle(S.t("Connect after the phone restarts", "Подключаться после перезагрузки телефона"), prefs.autoStart(), "auto"));
+        p.addView(opts);
+        TextView safe = text(S.t("Everything stays between your phone and your computer on the same network, encrypted. Nothing goes to the internet.", "Всё остаётся между вашим телефоном и компьютером в одной сети и шифруется. В интернет ничего не уходит."), 12, MUTED, false);
+        safe.setPadding(px(4), 0, px(4), px(10));
+        p.addView(safe);
+        TextView log = text("", 11, MUTED, false);
+        log.setTextIsSelectable(true);
+        log.setTypeface(Typeface.MONOSPACE);
+        moreLog = log;
+        p.addView(log);
+        morePage = page(p);
+        content.addView(morePage);
+    }
+    private TextView moreLog;
 
-        handler.post(poll);
+    // ---- the tab bar ----
+    private void buildTabs(LinearLayout root) {
+        LinearLayout bar = row();
+        bar.setBackgroundColor(0xFF12151B);
+        bar.setPadding(px(8), px(8), px(8), px(10));
+        int[] icons = {R.drawable.ic_mouse, R.drawable.ic_send, R.drawable.ic_settings};
+        String[] names = {S.t("Remote", "Пульт"), S.t("Send", "Отправить"), S.t("More", "Ещё")};
+        for (int i = 0; i < 3; ++i) {
+            final int index = i;
+            LinearLayout t = column();
+            t.setGravity(Gravity.CENTER_HORIZONTAL);
+            t.setPadding(0, px(6), 0, px(2));
+            tabIcons[i] = icon(icons[i], 24, MUTED);
+            t.addView(tabIcons[i]);
+            tabLabels[i] = text(names[i], 11, MUTED, false);
+            tabLabels[i].setPadding(0, px(2), 0, 0);
+            t.addView(tabLabels[i]);
+            t.setOnClickListener(v -> { tab = index; refresh(); });
+            tabs[i] = t;
+            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        tabBar = bar;
+        root.addView(bar);
     }
 
     private final Runnable poll = new Runnable() {
@@ -288,9 +476,53 @@ public final class MainActivity extends Activity {
         if (hasFocus && prefs.shareClipboard() && LinkService.connected()) sendClipboard(false);
     }
 
+    // ---- actions ----
     private void key(String name) { if (!LinkService.send(Link.KEY, new Link.Writer().str(name).toBytes())) offline(); }
     private void typeKey(String name) { if (!LinkService.send(Link.TYPE_KEY, new Link.Writer().str(name).toBytes())) offline(); }
     private void offline() { Toast.makeText(this, S.t("Not connected to the computer", "Нет связи с компьютером"), Toast.LENGTH_SHORT).show(); }
+
+    private void keyboardDialog() {
+        LinearLayout l = column();
+        l.setPadding(px(20), px(12), px(20), 0);
+        final EditText typed = field(S.t("Type on the computer", "Печатать на компьютере"));
+        l.addView(typed);
+        LinearLayout keys1 = row(), keys2 = row();
+        String[][] first = {{"⏎", "enter"}, {"⌫", "backspace"}, {"Esc", "esc"}, {"Tab", "tab"}};
+        String[][] second = {{"←", "left"}, {"↑", "up"}, {"↓", "down"}, {"→", "right"}};
+        for (final String[] k : first) keys1.addView(smallKey(k[0], k[1]));
+        for (final String[] k : second) keys2.addView(smallKey(k[0], k[1]));
+        l.addView(keys1);
+        l.addView(keys2);
+        new AlertDialog.Builder(this).setTitle(S.t("Keyboard", "Клавиатура")).setView(l)
+                .setPositiveButton(S.t("Type", "Напечатать"), (d, w) -> {
+                    String t = typed.getText().toString();
+                    if (!t.isEmpty() && !LinkService.send(Link.TYPE_TEXT, new Link.Writer().str(t).toBytes())) offline();
+                }).setNegativeButton(S.t("Close", "Закрыть"), null).show();
+    }
+    private View smallKey(String label, final String name) {
+        TextView b = text(label, 15, TEXT, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(0xFF3A4050, 10));
+        b.setOnClickListener(v -> typeKey(name));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(44), 1f);
+        lp.setMargins(px(3), px(6), px(3), 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+    private void linkDialog() {
+        LinearLayout l = column();
+        l.setPadding(px(20), px(12), px(20), 0);
+        final EditText url = field("https://");
+        url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        l.addView(url);
+        new AlertDialog.Builder(this).setTitle(S.t("Open on the computer", "Открыть на компьютере")).setView(l)
+                .setPositiveButton(S.t("Open", "Открыть"), (d, w) -> {
+                    String u = url.getText().toString().trim();
+                    if (u.isEmpty()) return;
+                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+                    if (!LinkService.send(Link.OPEN_URL, new Link.Writer().str(u).toBytes())) offline();
+                }).setNegativeButton(S.t("Cancel", "Отмена"), null).show();
+    }
 
     private void sendClipboard(boolean announce) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
@@ -322,11 +554,13 @@ public final class MainActivity extends Activity {
                 findButton.setText(S.t("Find computer", "Найти компьютер"));
                 found.removeAllViews();
                 if (list.isEmpty()) {
-                    found.addView(label(S.t("No computer found. Check that both are on the same Wi-Fi and the PC shows “Connect a phone”, or type its address.", "Компьютер не найден. Проверьте, что оба в одной Wi-Fi сети и на ПК открыто «Подключить телефон», или введите его адрес."), 14, MUTED, false));
+                    TextView none = text(S.t("No computer found. Check that both are on the same Wi-Fi and the PC shows “Connect a phone”, or type its address below.", "Компьютер не найден. Проверьте, что оба в одной Wi-Fi сети и на ПК открыто «Подключить телефон», или введите его адрес ниже."), 13, MUTED, false);
+                    none.setPadding(px(4), px(4), px(4), px(10));
+                    found.addView(none);
                     return;
                 }
                 for (final String[] f : list)
-                    found.addView(button(f[2] + "  (" + f[0] + ")", true, v -> LinkService.pairWith(f[0], Integer.parseInt(f[1]))));
+                    found.addView(listRow(R.drawable.ic_desktop, f[2], f[0], v -> LinkService.pairWith(f[0], Integer.parseInt(f[1]))));
             });
         }, "notnow-find").start();
     }
@@ -336,34 +570,56 @@ public final class MainActivity extends Activity {
         return enabled != null && enabled.contains(getPackageName());
     }
 
+    private void setPill(String label, int color) {
+        pillText.setText(label);
+        pillDot.setBackground(rounded(color, 8));
+    }
+
     private void refresh() {
         LinkService.Status s = LinkService.status;
         boolean paired = prefs.paired();
-        String text;
-        switch (s) {
-            case CONNECTED: text = S.t("Connected to ", "Подключено к ") + LinkService.pcName; status.setTextColor(GOOD); break;
-            case PAIRING: text = S.t("Pairing…", "Подключение…"); status.setTextColor(MUTED); break;
-            case SEARCHING: text = S.t("Looking for ", "Поиск компьютера ") + prefs.pcName() + "…"; status.setTextColor(MUTED); break;
-            case CONNECTING: text = S.t("Connecting…", "Соединение…"); status.setTextColor(MUTED); break;
-            default: text = paired ? S.t("Waiting for the computer", "Ожидание компьютера") : S.t("No computer yet", "Компьютер ещё не подключён"); status.setTextColor(MUTED);
-        }
-        status.setText(text);
         boolean pairing = s == LinkService.Status.PAIRING && !LinkService.pairNumber.isEmpty();
-        findCard.setVisibility(!paired && !pairing ? View.VISIBLE : View.GONE);
-        pairCard.setVisibility(pairing ? View.VISIBLE : View.GONE);
-        pairedCard.setVisibility(paired && !pairing ? View.VISIBLE : View.GONE);
-        remote.setVisibility(s == LinkService.Status.CONNECTED ? View.VISIBLE : View.GONE);
-        answersRow.setVisibility(LinkService.answered ? View.GONE : View.VISIBLE);
-        waitView.setVisibility(LinkService.answered ? View.VISIBLE : View.GONE);
-        logView.setText(S.t("Log:\n", "Журнал:\n") + Diag.text());
+        boolean connected = s == LinkService.Status.CONNECTED;
+        // the header
+        if (connected) setPill(LinkService.pcName, GOOD);
+        else if (pairing || s == LinkService.Status.PAIRING) setPill(S.t("Pairing…", "Подключение…"), WARN);
+        else if (paired) setPill(s == LinkService.Status.SEARCHING ? S.t("Searching…", "Поиск…") : S.t("Waiting", "Ожидание"), WARN);
+        else setPill(S.t("Not connected", "Не подключено"), 0xFF6E7585);
+        // which page
+        boolean showTabs = paired && !pairing;
+        tabBar.setVisibility(showTabs ? View.VISIBLE : View.GONE);
+        connectPage.setVisibility(!paired && !pairing ? View.VISIBLE : View.GONE);
+        pairPage.setVisibility(pairing ? View.VISIBLE : View.GONE);
+        remotePage.setVisibility(showTabs && tab == 0 ? View.VISIBLE : View.GONE);
+        sendPage.setVisibility(showTabs && tab == 1 ? View.VISIBLE : View.GONE);
+        morePage.setVisibility(showTabs && tab == 2 ? View.VISIBLE : View.GONE);
+        title.setText(!showTabs ? "NotNow" : tab == 0 ? S.t("Remote", "Пульт") : tab == 1 ? S.t("Send", "Отправить") : S.t("More", "Ещё"));
+        for (int i = 0; i < 3; ++i) {
+            int c = tab == i ? ACCENT : MUTED;
+            tabIcons[i].setColorFilter(c, PorterDuff.Mode.SRC_IN);
+            tabLabels[i].setTextColor(c);
+        }
+        // the number
         if (pairing) {
             String n = LinkService.pairNumber;
             numberView.setText(n.length() == 6 ? n.substring(0, 3) + " " + n.substring(3) : n);
         }
+        answersRow.setVisibility(LinkService.answered ? View.GONE : View.VISIBLE);
+        waitView.setVisibility(LinkService.answered ? View.VISIBLE : View.GONE);
+        // texts
         String p = LinkService.problem;
         problem.setText(p == null ? "" : p);
+        offlineView.setText(connected ? "" : S.t("No connection with the computer: the app is looking for it.", "Нет связи с компьютером: приложение ищет его."));
+        offlineView.setVisibility(connected ? View.GONE : View.VISIBLE);
         transferView.setText(LinkService.transfer);
+        StringBuilder recent = new StringBuilder();
+        for (String line : LinkService.recent) recent.append(line).append('\n');
+        recentView.setText(recent.length() > 0 ? S.t("Recent:\n", "Последние:\n") + recent : "");
+        computerName.setText(prefs.pcName().isEmpty() ? "—" : prefs.pcName());
         notifyState.setText(notificationAccess() ? S.t("Notification access: allowed", "Доступ к уведомлениям: разрешён") : S.t("Notification access: not allowed yet (Android asks you in its settings)", "Доступ к уведомлениям: не разрешён (Android спросит в своих настройках)"));
+        String logText = S.t("Log:\n", "Журнал:\n") + Diag.text();
+        logView.setText(logText);
+        moreLog.setText(logText);
         if (LinkService.appsVersion != shownApps) {
             shownApps = LinkService.appsVersion;
             showApps();

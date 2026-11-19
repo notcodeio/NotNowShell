@@ -13,7 +13,7 @@ import android.view.View;
  */
 final class TouchPad extends View {
     private static final float SPEED = 1.8f;
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), ink = new Paint(Paint.ANTI_ALIAS_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float lastX, lastY, downX, downY, accX, accY, scrollAcc;
     private long downTime, lastSent;
     private boolean moved;
@@ -21,16 +21,20 @@ final class TouchPad extends View {
 
     TouchPad(Context c) {
         super(c);
-        fill.setColor(0xFF1E2128);
+        fill.setColor(0xFF1A1D25);
+        edge.setColor(0xFF262B36);
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(2);
         ink.setColor(0xFF6E7585);
         ink.setTextAlign(Paint.Align.CENTER);
         ink.setTextSize(14 * c.getResources().getDisplayMetrics().scaledDensity);
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        float r = 12 * getResources().getDisplayMetrics().density;
+        float r = 18 * getResources().getDisplayMetrics().density;
         canvas.drawRoundRect(new RectF(0, 0, getWidth(), getHeight()), r, r, fill);
-        canvas.drawText(S.t("Touchpad", "Тачпад"), getWidth() / 2f, getHeight() / 2f, ink);
+        canvas.drawRoundRect(new RectF(1, 1, getWidth() - 1, getHeight() - 1), r, r, edge);
+        canvas.drawText(S.t("Slide a finger here", "Проведите пальцем"), getWidth() / 2f, getHeight() / 2f, ink);
     }
 
     private float cx(MotionEvent e) { float s = 0; for (int i = 0; i < e.getPointerCount(); ++i) s += e.getX(i); return s / e.getPointerCount(); }

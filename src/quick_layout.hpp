@@ -76,6 +76,7 @@ static std::map<int, RECT> lastBox;
 static std::map<int, D2D1_POINT_2F> slide; // pixels a tile is still away from its slot
 static void layoutDisplay();
 static void layoutBluetooth();
+static void layoutPhone();
 // A page taller than the work area of its monitor is cut to it and scrolls (wheel, keys) under the fixed header.
 static void finishPage(int fullHeight) {
     MONITORINFO mi{sizeof(mi)};
@@ -90,7 +91,11 @@ static void finishPage(int fullHeight) {
             if (item.id != PageBack) OffsetRect(&item.box, 0, -pageScroll);
 }
 static void layoutQuick() {
-    if (page != PageDisplay && page != PageBluetooth) pageScrollMax = pageScroll = 0;
+    if (page != PageDisplay && page != PageBluetooth && page != PagePhone) pageScrollMax = pageScroll = 0;
+    if (page == PagePhone) {
+        layoutPhone();
+        return;
+    }
     if (page == PageDisplay) {
         layoutDisplay();
         return;
@@ -337,6 +342,7 @@ static int groupOf(const Item& item) {
     int id = item.id;
     if (mode == 1 && page == PageDisplay) return displayGroupOf(id);
     if (mode == 1 && page == PageBluetooth) return id == PageBack ? 0 : isBtDevice(id) || id == BtEmpty ? 1 : 2;
+    if (mode == 1 && page == PagePhone) return id == PageBack ? 0 : id < PhoneHeading || id == PhoneHeading ? 1 : 2;
     if (mode == 1) {
         if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
         if (id == BrightnessSlider || (id >= DeviceBase && id < DeviceBase + MaxDevices)) return 1;

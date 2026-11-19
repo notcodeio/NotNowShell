@@ -393,6 +393,11 @@ static void openPage(int next) {
     press.up();
     std::fill(appear.begin(), appear.end(), ui::reducedMotion() ? 1.f : 0.f);
     appearClock = 0.f;
+    if (page == PagePhone) {
+        quickphone::refresh();
+        SetTimer(window, PhoneTimer, 700, nullptr);
+    } else
+        KillTimer(window, PhoneTimer);
     if (page == PageDisplay) startMonitors();
     else if (page == PageBluetooth) { // the worker starts with the first visit and reads again on every later one
         btService.start(window, BtReady);
@@ -406,6 +411,11 @@ static void openPage(int next) {
     relayout();
 }
 static void activate(int id) {
+    if (id >= PhoneIntro && id < PhoneIntro + 60) { // the Phone page
+        activatePhone(id);
+        relayout();
+        return;
+    }
     if (isScreenOption(id)) {
         chooseScreenOption(id);
         return;
@@ -531,16 +541,6 @@ static void activate(int id) {
             launchNow(window, L"ms-settings:");
             startClose();
             return;
-        case TilePhone: {
-            // The phone link window (NotNowPhone.exe): "Turn on" when the link is off, the pairing open when nobody is connected yet.
-            wchar_t self[MAX_PATH * 2]{};
-            GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
-            std::wstring folder = self;
-            folder.resize(folder.find_last_of(L"\\/") + 1);
-            auto arguments = std::wstring(L"--show ") + (phoneOnline() == 0 ? L"--pair " : L"") + L"--config \"" + configPath + L"\"";
-            launchNow(window, folder + L"NotNowPhone.exe", arguments.c_str());
-            break;
-        }
         case TileTheme: {
             // Windows' dark/light mode for apps and the system (windows_mode.hpp writes and announces it on a worker thread);
             // NotNow themes that follow Windows (material, clarity) recolour themselves from that announcement.
@@ -552,6 +552,9 @@ static void activate(int id) {
         }
         case TileDisplay:
             openPage(PageDisplay);
+            return;
+        case TilePhone:
+            openPage(PagePhone);
             return;
         case PageBack:
             openPage(PageQuick);

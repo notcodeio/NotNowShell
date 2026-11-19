@@ -41,6 +41,7 @@
 #include "quick_common.hpp"
 #include "quick_system.hpp"
 #include "quick_layout.hpp"
+#include "quick_phone.hpp"
 #include "quick_settings.hpp"
 #include "quick_center.hpp"
 #include "quick_actions.hpp"
@@ -179,6 +180,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 closeOnOutsidePress();
             } else if (a == DataTimer && !closing && dragging == 0) {
                 onData();
+            } else if (a == PhoneTimer) {
+                if (page == PagePhone && quickphone::refresh()) relayout();
             }
             return 0;
         case WM_MOUSEMOVE: {
@@ -400,7 +403,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     configPath += L"\\notnow.ini";
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool nightOnly = false, nightHold = false;
+    bool nightOnly = false, nightHold = false, pairOnStart = false;
     if (args) {
         for (int i = 1; i < argc; ++i) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
@@ -409,6 +412,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 anchorY = _wtoi(args[++i]);
                 anchored = true;
             } else if (!wcscmp(args[i], L"--quick")) mode = 1;
+            else if (!wcscmp(args[i], L"--phone")) mode = 1, page = PagePhone; // the quick settings, on the Phone page
+            else if (!wcscmp(args[i], L"--pair")) pairOnStart = true;
             else if (!wcscmp(args[i], L"--center")) mode = 2;
             else if (!wcscmp(args[i], L"--media")) mode = 3;
             else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: starts or stops the helper below
@@ -493,6 +498,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!file.empty()) deviceList = battery::readMemory(file);
     }
     if (mode == 2) readNotices();
+    if (mode == 1 && page == PagePhone) { // opened straight on the Phone page (--phone): the state is read, and kept fresh while it is up
+        quickphone::refresh();
+        if (pairOnStart && quickphone::now.serving && quickphone::now.phones.empty() && quickphone::now.pairNumber.empty()) quickphone::command(quickphone::CmdPairOpen);
+        quickphone::refresh();
+        SetTimer(window, PhoneTimer, 700, nullptr);
+    }
     relayout();
     // Quick settings open at full height (fade and shift only); the other cards still grow from their header.
     heightShown = ui::reducedMotion() || mode == 1 ? (float)contentHeight : (float)std::min(contentHeight, px(72 + 34));

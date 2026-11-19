@@ -39,6 +39,11 @@ public final class LinkService extends Service {
     static volatile List<String> apps = Collections.emptyList();
     static volatile int appsVersion = 0;
     static volatile String lastClipboard = "";
+    static final List<String> recent = new java.util.concurrent.CopyOnWriteArrayList<String>(); // the last files: "✓ name" / "✗ name"
+    private static void remember(String line) {
+        recent.add(0, line);
+        while (recent.size() > 5) recent.remove(5);
+    }
     static volatile boolean answered = false; // the user pressed "same" on the phone, the PC's answer is awaited
     private static LinkService current;
 
@@ -368,10 +373,12 @@ public final class LinkService extends Service {
             }
             sendNow(Link.FILE_END, new byte[] {1});
             for (int i = 0; i < 100 && fileAnswer < 0; ++i) Thread.sleep(100);
+            remember((fileAnswer == 1 ? "✓ " : "✗ ") + name);
             transfer = fileAnswer == 1 ? S.t("Sent: ", "Отправлено: ") + name
                      : S.t("The computer did not take ", "Компьютер не принял ") + name + (fileAnswer < 0 ? "" : S.t(" (receiving is off or no room)", " (приём выключен или нет места)"));
         } catch (Exception e) {
             transfer = S.t("Not sent: ", "Не отправлено: ") + name;
+            remember("✗ " + name);
         } finally {
             try { if (in != null) in.close(); } catch (IOException ignored) { }
         }
