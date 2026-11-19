@@ -195,6 +195,7 @@ inline const std::vector<Field>& fields() {
         {ExperimentalGroup, L"clipboard", L"limit", L"50", Kind::Number, 5, 500},
         {ExperimentalGroup, L"clipboard", L"days", L"30", Kind::Number, 0, 3650},
         {ExperimentalGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"clipboard", L"encrypt", L"1", Kind::Toggle},
         {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
         // ---- Files
         {ExperimentalGroup, L"peek", L"enabled", L"0", Kind::Toggle},

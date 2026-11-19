@@ -304,7 +304,6 @@ On-screen keyboard	屏幕键盘
 Type with the mouse or a touch screen.	用鼠标或触摸屏输入。
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	带英文和俄文布局的小键盘停留在屏幕上，不会抢走你正在输入的程序的焦点。可从快速设置中打开，拖到任意位置，并通过边缘调整大小。
 Paste something you copied a while ago.	粘贴你之前复制的内容。
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	你复制的所有内容都会被记住，可打开列表，选择较早的文本或图片并粘贴。从密码管理器复制的密码绝不会被保存。默认情况下，历史记录仅保存在内存中，退出后即消失；你可以让它保存在磁盘上，或将其关闭。
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow 保存历史记录，并通过其快捷键打开（“按键”页）。
 Keep the history on the disk after you quit.	退出后在磁盘上保留历史记录。
 How many entries are kept.	保留的条目数量。
@@ -1280,7 +1279,6 @@ No rules yet. A rule tells NotNow what to do with the windows of one program: fl
 The Windows taskbar is hidden; the NotNow panel replaces it	Windows 任务栏被隐藏，由 NotNow 面板取代
 Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	推荐。快捷键更短：Win + 空格打开搜索，而不是切换输入布局。
 Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概览键，每个桌面会显示为一个面板，里面是其窗口的图标，包括其他桌面上隐藏的窗口。单击窗口可直接切换过去，或将其拖到另一个面板以移动。Esc 关闭概览。
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	一张小卡片，放着常用开关：Wi-Fi、蓝牙、夜间模式、勿扰和屏幕键盘。通知中心保留最近的通知。
 Settings → Laboratory	设置 → 实验室
 Clipboard history (turn it on in Laboratory)	剪贴板历史（在实验室中开启）
 No news for a while	已有一段时间没有动静
@@ -1493,3 +1491,15 @@ Current password	当前密码
 New password	新密码
 Selected: 	已选：
 Deleted: 	已删除：
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	一张小卡片，放着常用开关：Wi-Fi、蓝牙、夜间模式、勿扰和屏幕键盘。通知中心保留最近的通知。“专注”磁贴会打开一个转轮，用来设置分钟数的计时器；计时进行时，面板会在时钟下方显示剩余分钟数。
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	你复制的所有内容都会被记住，可打开列表，选择较早的文本或图片并粘贴。从密码管理器复制的密码绝不会被保存。默认情况下，历史记录仅保存在内存中，退出后即消失；你可以让它保存在磁盘上，或将其关闭。标签页把列表分为文本、链接、图片、文件和已固定项。已保存的历史记录会为你的 Windows 账户加密。
+Encrypt the saved clipboard history for this Windows account	为此 Windows 账户加密已保存的剪贴板历史记录
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	按 Tab 或 Ctrl+1…6 切换标签页：全部、文本、链接、图片、文件、已固定。
+Press the Focus tile, turn the wheels to the time you need and press Start.	点按“专注”磁贴，把转轮转到所需时间，然后按“开始”。
+Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	点按箭头按钮，从浏览器导出的文件（CSV）导入密码。之后把该文件移到回收站：它以明文包含所有密码。
+Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	点按条目上的钥匙图标可复制其密码：20 秒后它会从剪贴板消失，且不会保存进历史记录。
+The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	文件架有第二个标签页“保险箱”。它把登录名和密码锁在你自己设置的主密码之后。文件只保存在这台电脑上，且只能从你的 Windows 账户打开；忘记主密码则数据无法恢复。可通过面板上的图标打开文件架（在面板编辑器中开启：小组件、工具）。
+The safe locks itself after three idle minutes and when the shelf closes.	保险箱会在闲置三分钟后以及文件架关闭时自动锁定。
+The saved history is readable only from your Windows account.	已保存的历史记录只能从你的 Windows 账户读取。
+Tick the squares at the left of the entries, then press Delete to remove several at once.	勾选条目左侧的方框，然后按“删除”即可一次删除多项。
+Your passwords behind one master password.	你的密码，只需一个主密码。

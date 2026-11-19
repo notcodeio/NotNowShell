@@ -201,6 +201,24 @@ inline void draw(const ui::Canvas& c, const RECT& card, Art kind) {
             }
             sc.line(236, 70, 248, 70, c.accent(), 2.f);
             break;
+        case Art::Safe: { // the safe card: a lock over the master-password field, an entry list beside it with one ticked
+            sc.window(10, 10, 100, 124, false, 2);
+            ui::shadow(c, sc.r(125, 12, 335, 120), 8);
+            sc.box(125, 12, 335, 120, 8, c.st.bg);
+            sc.outline(125, 12, 335, 120, 8, c.fg(ui::alpha::Border));
+            for (int i = 0; i < 3; ++i) {
+                float y = 22 + i * 34;
+                if (i == 0) sc.accentBox(133, y, 319, 30, 6, .2f);
+                else sc.box(133, y, 319, 30, 6, sc.tint(10));
+                if (i == 0) sc.accentBox(139, y + 5, 20, 20, 5, 1.f);
+                else sc.box(139, y + 5, 20, 20, 5, sc.tint(28));
+                sc.box(168, y + 8, 90 + i * 16, 4.5f, 2.25f, sc.tint(i == 0 ? 55 : 34));
+                sc.box(168, y + 17, 60, 3.5f, 1.75f, sc.tint(24));
+            }
+            sc.accentBox(46, 56, 28, 32, 7, .9f);
+            sc.outline(51, 44, 18, 18, 9, c.accent(.9f), 2.f);
+            break;
+        }
         case Art::Welcome:
             sc.window(10, 10, 270, 96);
             sc.window(290, 10, 180, 45, false, 1);

@@ -10,7 +10,7 @@
 namespace onboarding {
 // Pages: 0 = welcome, 1 = what's new, 2.. = the sections below (in the order of the list).
 constexpr int WelcomePage = 0, NewsPage = 1, FirstSection = 2;
-enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Keyboard, Snip, Clipboard, Welcome, News };
+enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Keyboard, Snip, Clipboard, Welcome, News, Safe };
 struct Key {
     const wchar_t *en, *ru;       // what the key does
     const wchar_t *key, *fallback; // [keys] name and its default, as the settings page has them
@@ -145,9 +145,9 @@ inline const std::vector<Section>& sections() {
         {L"quick", 1, 4, L"\uE9E9", Art::Quick,
          {L"Quick settings", L"Быстрые настройки"},
          {L"Wi-Fi, sound, night light and notifications at hand.", L"Wi-Fi, звук, ночной свет и уведомления под рукой."},
-         {L"A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.",
-          L"Небольшая карточка с переключателями, которые нужны часто: Wi-Fi, Bluetooth, ночной свет, «Не беспокоить» и экранная клавиатура. Центр уведомлений хранит последние уведомления."},
-         {},
+         {L"A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.",
+          L"Небольшая карточка с переключателями, которые нужны часто: Wi-Fi, Bluetooth, ночной свет, «Не беспокоить» и экранная клавиатура. Центр уведомлений хранит последние уведомления. Плитка «Фокус» открывает колесо, на котором задаётся таймер фокуса в минутах; пока он идёт, панель показывает под часами, сколько минут осталось."},
+         {{L"Press the Focus tile, turn the wheels to the time you need and press Start.", L"Нажмите плитку «Фокус», прокрутите колёса до нужного времени и нажмите «Начать»."}},
          {{L"Open quick settings", L"Открыть быстрые настройки", L"quick", L"Mod+A"},
           {L"Open the notification center", L"Открыть центр уведомлений", L"center", L"Mod+N"}},
          {{L"notifications", L"systemToasts", L"Notifications of programs appear as a card near the panel.", L"Уведомления программ появляются карточкой у панели."}, {L"notifications", L"hideSystem", L"The standard Windows banner is not shown.", L"Стандартный баннер Windows не показывается."}, {L"media", L"mode", L"A player card with the track that is playing.", L"Карточка плеера с играющим треком."}}},
@@ -174,11 +174,23 @@ inline const std::vector<Section>& sections() {
         {L"clipboard", 2, 10, L"", Art::Clipboard,
          {L"Clipboard", L"Буфер обмена"},
          {L"Paste something you copied a while ago.", L"Вставьте то, что копировали некоторое время назад."},
-         {L"Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.",
-          L"Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить."},
-         {},
+         {L"Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.",
+          L"Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить. Вкладки раскладывают список на текст, ссылки, картинки, файлы и закреплённое. Сохранённая история зашифрована под вашу учётную запись Windows."},
+         {{L"Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.", L"Нажмите Tab или Ctrl+1…6, чтобы переключать вкладки: Все, Текст, Ссылки, Картинки, Файлы, Закреплённые."}},
          {{L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
-         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
+         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"encrypt", L"The saved history is readable only from your Windows account.", L"Сохранённая история читается только из вашей учётной записи Windows."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}},
+        // The shelf window's second tab (R57): passwords behind a master password. No key and no setting of its own.
+        {L"safe", 2, 10, L"", Art::Safe,
+         {L"Safe", L"Сейф"},
+         {L"Your passwords behind one master password.", L"Ваши пароли за одним мастер-паролем."},
+         {L"The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).",
+          L"У полки для файлов есть вторая вкладка, «Сейф». В нём хранятся логины и пароли, запертые мастер-паролем, который вы придумываете сами. Файл лежит только на этом компьютере и открывается только из вашей учётной записи Windows; если забудете мастер-пароль, данные не восстановить. Полка открывается по значку на панели (включается в редакторе панели: Виджеты, Инструменты)."},
+         {{L"Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.", L"Нажмите кнопку со стрелкой, чтобы перенести пароли из файла, который выгружает браузер (CSV). Потом уберите этот файл в корзину: в нём все пароли открытым текстом."},
+          {L"Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.", L"Нажмите значок ключа у записи, чтобы скопировать пароль: он уйдёт из буфера через 20 секунд и не попадёт в историю."},
+          {L"Tick the squares at the left of the entries, then press Delete to remove several at once.", L"Отметьте квадратики слева от записей и нажмите «Удалить», чтобы убрать сразу несколько."},
+          {L"The safe locks itself after three idle minutes and when the shelf closes.", L"Сейф запирается сам через три минуты бездействия и когда полка закрывается."}},
+         {},
+         {}}};
     return all;
 }
 // What a page can switch on for the user: tiling, NotNow's screenshot keys, the clipboard history. Null for every other page.

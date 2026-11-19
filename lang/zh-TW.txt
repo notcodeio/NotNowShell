@@ -304,7 +304,6 @@ On-screen keyboard	螢幕小鍵盤
 Type with the mouse or a touch screen.	使用滑鼠或觸控螢幕輸入。
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	附英文和俄文配置的小型鍵盤會留在螢幕上，且不會搶走您正在輸入之程式的焦點。可從快速設定開啟、拖曳到任何位置，並拖曳邊緣調整大小。
 Paste something you copied a while ago.	貼上先前複製的內容。
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	您複製的所有內容都會被記住，因此可以開啟清單，選擇較早的文字或圖片並貼上。從密碼管理員複製的密碼絕不會保留。依預設，歷程記錄只存在記憶體中，結束後即消失；您可以讓它保留在磁碟上，或將它關閉。
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow 會保存歷程記錄，並以其快速鍵開啟 (「按鍵」頁面)。
 Keep the history on the disk after you quit.	結束後將歷程記錄保留在磁碟上。
 How many entries are kept.	保留的項目數量。
@@ -1280,7 +1279,6 @@ No rules yet. A rule tells NotNow what to do with the windows of one program: fl
 The Windows taskbar is hidden; the NotNow panel replaces it	Windows 工作列已隱藏，由 NotNow 面板取代
 Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	建議。快速鍵較短：Win + 空白鍵開啟搜尋，而不是切換輸入配置。
 Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概覽鍵，每個桌面會顯示為一個面板，裡面是其視窗的圖示，包括其他桌面上隱藏的視窗。按一下視窗即可直接切換過去，或將它拖到另一個面板以移動。Esc 關閉概覽。
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	一張小卡片，放著常用開關：Wi-Fi、藍牙、夜間模式、勿擾和螢幕小鍵盤。通知中心保留最近的通知。
 Settings → Laboratory	設定 → 實驗室
 Clipboard history (turn it on in Laboratory)	剪貼簿歷程（在實驗室中開啟）
 No news for a while	已有一段時間沒有動靜
@@ -1493,3 +1491,15 @@ Current password	目前密碼
 New password	新密碼
 Selected: 	已選：
 Deleted: 	已刪除：
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	一張小卡片，放著常用開關：Wi-Fi、藍牙、夜間模式、勿擾和螢幕小鍵盤。通知中心保留最近的通知。「專注」圖磚會開啟一個轉輪，用來設定以分鐘計的計時器；計時進行時，面板會在時鐘下方顯示剩餘分鐘數。
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	您複製的所有內容都會被記住，因此可以開啟清單，選擇較早的文字或圖片並貼上。從密碼管理員複製的密碼絕不會保留。依預設，歷程記錄只存在記憶體中，結束後即消失；您可以讓它保留在磁碟上，或將它關閉。分頁會把清單分成文字、連結、圖片、檔案和已釘選項目。已儲存的歷程記錄會為你的 Windows 帳戶加密。
+Encrypt the saved clipboard history for this Windows account	為此 Windows 帳戶加密已儲存的剪貼簿歷程記錄
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	按 Tab 或 Ctrl+1…6 切換分頁：全部、文字、連結、圖片、檔案、已釘選。
+Press the Focus tile, turn the wheels to the time you need and press Start.	點按「專注」圖磚，把轉輪轉到所需時間，然後按「開始」。
+Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	點按箭頭按鈕，從瀏覽器匯出的檔案（CSV）匯入密碼。之後把該檔案移到資源回收筒：它以明文包含所有密碼。
+Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	點按項目上的鑰匙圖示可複製其密碼：20 秒後它會從剪貼簿消失，且不會存入歷程記錄。
+The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	檔案架有第二個分頁「保險箱」。它把登入名稱和密碼鎖在你自己設定的主密碼之後。檔案只存放在這台電腦上，且只能從你的 Windows 帳戶開啟；忘記主密碼則資料無法復原。可透過面板上的圖示開啟檔案架（在面板編輯器中開啟：小工具、工具）。
+The safe locks itself after three idle minutes and when the shelf closes.	保險箱會在閒置三分鐘後以及檔案架關閉時自動鎖定。
+The saved history is readable only from your Windows account.	已儲存的歷程記錄只能從你的 Windows 帳戶讀取。
+Tick the squares at the left of the entries, then press Delete to remove several at once.	勾選項目左側的方框，然後按「刪除」即可一次刪除多項。
+Your passwords behind one master password.	你的密碼，只需一個主密碼。
