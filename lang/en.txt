@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Notifications pause until it ends.
 h	h
 min	min
 Focus 	Focus 
+Could not save the safe.	Could not save the safe.
+Wrong master password.	Wrong master password.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	The safe file cannot be opened: it is damaged or belongs to another Windows user.
+Use at least 8 characters.	Use at least 8 characters.
+The two passwords differ.	The two passwords differ.
+Fill in a name or a password.	Fill in a name or a password.
+Untitled	Untitled
+Deleted.	Deleted.
+This entry has no password.	This entry has no password.
+This entry has no login.	This entry has no login.
+The clipboard is busy. Try again.	The clipboard is busy. Try again.
+Password copied. It leaves the clipboard in 20 s.	Password copied. It leaves the clipboard in 20 s.
+Login copied.	Login copied.
+Passwords exported by a browser (CSV)	Passwords exported by a browser (CSV)
+The file is empty or cannot be read.	The file is empty or cannot be read.
+This is not a passwords file: no password column.	This is not a passwords file: no password column.
+Added: 	Added: 
+, skipped: 	, skipped: 
+The file is in the Recycle Bin. Empty it to remove it for good.	The file is in the Recycle Bin. Empty it to remove it for good.
+Could not move the file.	Could not move the file.
+ entry	 entry
+ entries	 entries
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.
+The safe is locked	The safe is locked
+Master password	Master password
+Repeat it	Repeat it
+Create the safe	Create the safe
+No passwords yet	No passwords yet
+Add one with +, or import	Add one with +, or import
+the file your browser exports.	the file your browser exports.
+The file you imported holds the passwords in the clear.	The file you imported holds the passwords in the clear.
+To the Recycle Bin	To the Recycle Bin
+Sure?	Sure?
+Delete	Delete
+Make the safe	Make the safe
+Locked	Locked
+Open · 	Open · 
+Safe	Safe
+Name	Name
+Login	Login
+Password	Password
+Address	Address
+Note	Note

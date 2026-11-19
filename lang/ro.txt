@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Notificările sunt întrerupte până la sfâ
 h	h
 min	min
 Focus 	Focalizare 
+Could not save the safe.	Seiful nu a putut fi salvat.
+Wrong master password.	Parolă principală greșită.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Fișierul seifului nu poate fi deschis: este deteriorat sau aparține altui utilizator Windows.
+Use at least 8 characters.	Folosiți cel puțin 8 caractere.
+The two passwords differ.	Cele două parole nu coincid.
+Fill in a name or a password.	Completați un nume sau o parolă.
+Untitled	Fără titlu
+Deleted.	Șters.
+This entry has no password.	Această intrare nu are parolă.
+This entry has no login.	Această intrare nu are nume de utilizator.
+The clipboard is busy. Try again.	Clipboardul este ocupat. Încercați din nou.
+Password copied. It leaves the clipboard in 20 s.	Parola a fost copiată. Dispare din clipboard în 20 s.
+Login copied.	Numele de utilizator a fost copiat.
+Passwords exported by a browser (CSV)	Parole exportate de un browser (CSV)
+The file is empty or cannot be read.	Fișierul este gol sau nu poate fi citit.
+This is not a passwords file: no password column.	Nu este un fișier de parole: lipsește coloana cu parola.
+Added: 	Adăugate: 
+, skipped: 	, omise: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Fișierul este în Coșul de reciclare. Goliți-l pentru a-l șterge definitiv.
+Could not move the file.	Fișierul nu a putut fi mutat.
+ entry	 intrare
+ entries	 intrări
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Alegeți o parolă principală: cu ea se blochează tot ce e în seif. Dacă o uitați, datele nu pot fi recuperate.
+The safe is locked	Seiful este blocat
+Master password	Parolă principală
+Repeat it	Repetați-o
+Create the safe	Creează seiful
+No passwords yet	Încă nu există parole
+Add one with +, or import	Adăugați cu + sau importați
+the file your browser exports.	fișierul exportat de browser.
+The file you imported holds the passwords in the clear.	Fișierul importat conține parolele în text simplu.
+To the Recycle Bin	În Coșul de reciclare
+Sure?	Sigur?
+Delete	Ștergere
+Make the safe	Creați seiful
+Locked	Blocat
+Open · 	Deschis · 
+Safe	Seif
+Name	Nume
+Login	Utilizator
+Password	Parolă
+Address	Adresă
+Note	Notă

@@ -1444,3 +1444,46 @@ Notifications pause until it ends.	Az értesítések a végéig szünetelnek.
 h	óra
 min	perc
 Focus 	Fókusz 
+Could not save the safe.	A széf mentése nem sikerült.
+Wrong master password.	Hibás mesterjelszó.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	A széf fájlja nem nyitható meg: sérült, vagy másik Windows-felhasználóé.
+Use at least 8 characters.	Legalább 8 karakter kell.
+The two passwords differ.	A két jelszó nem egyezik.
+Fill in a name or a password.	Adjon meg nevet vagy jelszót.
+Untitled	Névtelen
+Deleted.	Törölve.
+This entry has no password.	A bejegyzésnek nincs jelszava.
+This entry has no login.	A bejegyzésnek nincs felhasználóneve.
+The clipboard is busy. Try again.	A vágólap foglalt. Próbálja újra.
+Password copied. It leaves the clipboard in 20 s.	A jelszó másolva. 20 mp múlva eltűnik a vágólapról.
+Login copied.	A felhasználónév másolva.
+Passwords exported by a browser (CSV)	Böngészőből exportált jelszavak (CSV)
+The file is empty or cannot be read.	A fájl üres vagy nem olvasható.
+This is not a passwords file: no password column.	Ez nem jelszófájl: nincs jelszóoszlop.
+Added: 	Hozzáadva: 
+, skipped: 	, kihagyva: 
+The file is in the Recycle Bin. Empty it to remove it for good.	A fájl a Lomtárban van. Ürítse ki a végleges törléshez.
+Could not move the file.	A fájl áthelyezése nem sikerült.
+ entry	 bejegyzés
+ entries	 bejegyzés
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Adjon meg egy mesterjelszót: ezzel záródik le minden a széfben. Ha elfelejti, az adatok nem állíthatók vissza.
+The safe is locked	A széf zárolva van
+Master password	Mesterjelszó
+Repeat it	Ismételje meg
+Create the safe	Széf létrehozása
+No passwords yet	Még nincs jelszó
+Add one with +, or import	Adjon hozzá a + gombbal, vagy importálja
+the file your browser exports.	a böngésző exportfájlját.
+The file you imported holds the passwords in the clear.	Az importált fájl a jelszavakat egyszerű szövegként tartalmazza.
+To the Recycle Bin	Lomtárba
+Sure?	Biztos?
+Delete	Törlés
+Make the safe	Hozza létre a széfet
+Locked	Zárolva
+Open · 	Nyitva · 
+Safe	Széf
+Name	Név
+Login	Felhasználónév
+Password	Jelszó
+Address	Cím
+Note	Megjegyzés

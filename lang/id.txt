@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Notifikasi dijeda sampai selesai.
 h	j
 min	mnt
 Focus 	Fokus 
+Could not save the safe.	Brankas tidak dapat disimpan.
+Wrong master password.	Kata sandi utama salah.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	File brankas tidak dapat dibuka: rusak atau milik pengguna Windows lain.
+Use at least 8 characters.	Gunakan minimal 8 karakter.
+The two passwords differ.	Kedua kata sandi berbeda.
+Fill in a name or a password.	Isi nama atau kata sandi.
+Untitled	Tanpa judul
+Deleted.	Dihapus.
+This entry has no password.	Entri ini tidak punya kata sandi.
+This entry has no login.	Entri ini tidak punya nama pengguna.
+The clipboard is busy. Try again.	Papan klip sedang sibuk. Coba lagi.
+Password copied. It leaves the clipboard in 20 s.	Kata sandi disalin. Akan hilang dari papan klip dalam 20 dtk.
+Login copied.	Nama pengguna disalin.
+Passwords exported by a browser (CSV)	Kata sandi yang diekspor browser (CSV)
+The file is empty or cannot be read.	File kosong atau tidak dapat dibaca.
+This is not a passwords file: no password column.	Ini bukan file kata sandi: tidak ada kolom kata sandi.
+Added: 	Ditambahkan: 
+, skipped: 	, dilewati: 
+The file is in the Recycle Bin. Empty it to remove it for good.	File ada di Recycle Bin. Kosongkan untuk menghapusnya permanen.
+Could not move the file.	File tidak dapat dipindahkan.
+ entry	 entri
+ entries	 entri
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Buat kata sandi utama: semua isi brankas dikunci dengannya. Jika lupa, data tidak dapat dipulihkan.
+The safe is locked	Brankas terkunci
+Master password	Kata sandi utama
+Repeat it	Ulangi
+Create the safe	Buat brankas
+No passwords yet	Belum ada kata sandi
+Add one with +, or import	Tambahkan dengan + atau impor
+the file your browser exports.	file ekspor dari browser Anda.
+The file you imported holds the passwords in the clear.	File yang diimpor berisi kata sandi dalam teks biasa.
+To the Recycle Bin	Ke Recycle Bin
+Sure?	Yakin?
+Delete	Hapus
+Make the safe	Buat brankas
+Locked	Terkunci
+Open · 	Terbuka · 
+Safe	Brankas
+Name	Nama
+Login	Nama pengguna
+Password	Kata sandi
+Address	Alamat
+Note	Catatan

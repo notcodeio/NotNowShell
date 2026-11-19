@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Le notifiche restano in pausa fino alla fine.
 h	h
 min	min
 Focus 	Focus 
+Could not save the safe.	Impossibile salvare la cassaforte.
+Wrong master password.	Password principale errata.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Il file della cassaforte non si apre: è danneggiato o appartiene a un altro utente di Windows.
+Use at least 8 characters.	Usa almeno 8 caratteri.
+The two passwords differ.	Le due password non coincidono.
+Fill in a name or a password.	Inserisci un nome o una password.
+Untitled	Senza titolo
+Deleted.	Eliminato.
+This entry has no password.	Questa voce non ha una password.
+This entry has no login.	Questa voce non ha un nome utente.
+The clipboard is busy. Try again.	Gli appunti sono occupati. Riprova.
+Password copied. It leaves the clipboard in 20 s.	Password copiata. Lascia gli appunti tra 20 s.
+Login copied.	Nome utente copiato.
+Passwords exported by a browser (CSV)	Password esportate da un browser (CSV)
+The file is empty or cannot be read.	Il file è vuoto o non leggibile.
+This is not a passwords file: no password column.	Non è un file di password: manca la colonna password.
+Added: 	Aggiunti: 
+, skipped: 	, saltati: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Il file è nel Cestino. Svuotalo per eliminarlo definitivamente.
+Could not move the file.	Impossibile spostare il file.
+ entry	 voce
+ entries	 voci
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Scegli una password principale: blocca tutto nella cassaforte. Se la dimentichi, i dati non si recuperano.
+The safe is locked	La cassaforte è bloccata
+Master password	Password principale
+Repeat it	Ripetila
+Create the safe	Crea la cassaforte
+No passwords yet	Ancora nessuna password
+Add one with +, or import	Aggiungi con + oppure importa
+the file your browser exports.	il file esportato dal browser.
+The file you imported holds the passwords in the clear.	Il file importato contiene le password in chiaro.
+To the Recycle Bin	Nel Cestino
+Sure?	Sicuro?
+Delete	Elimina
+Make the safe	Crea la cassaforte
+Locked	Bloccata
+Open · 	Aperta · 
+Safe	Cassaforte
+Name	Nome
+Login	Nome utente
+Password	Password
+Address	Indirizzo
+Note	Nota

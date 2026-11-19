@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Thông báo tạm dừng cho đến khi kết
 h	giờ
 min	phút
 Focus 	Tập trung 
+Could not save the safe.	Không thể lưu két sắt.
+Wrong master password.	Mật khẩu chính không đúng.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Không mở được tệp két sắt: tệp bị hỏng hoặc thuộc về người dùng Windows khác.
+Use at least 8 characters.	Dùng ít nhất 8 ký tự.
+The two passwords differ.	Hai mật khẩu không khớp.
+Fill in a name or a password.	Hãy nhập tên hoặc mật khẩu.
+Untitled	Chưa đặt tên
+Deleted.	Đã xóa.
+This entry has no password.	Mục này không có mật khẩu.
+This entry has no login.	Mục này không có tên đăng nhập.
+The clipboard is busy. Try again.	Bộ nhớ tạm đang bận. Hãy thử lại.
+Password copied. It leaves the clipboard in 20 s.	Đã sao chép mật khẩu. Sẽ rời bộ nhớ tạm sau 20 giây.
+Login copied.	Đã sao chép tên đăng nhập.
+Passwords exported by a browser (CSV)	Mật khẩu do trình duyệt xuất ra (CSV)
+The file is empty or cannot be read.	Tệp trống hoặc không đọc được.
+This is not a passwords file: no password column.	Đây không phải tệp mật khẩu: không có cột mật khẩu.
+Added: 	Đã thêm: 
+, skipped: 	, bỏ qua: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Tệp đang ở Thùng rác. Hãy dọn thùng rác để xóa hẳn.
+Could not move the file.	Không thể di chuyển tệp.
+ entry	 mục
+ entries	 mục
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Hãy tạo mật khẩu chính: mọi thứ trong két sắt được khóa bằng nó. Nếu quên, dữ liệu không thể khôi phục.
+The safe is locked	Két sắt đã khóa
+Master password	Mật khẩu chính
+Repeat it	Nhập lại
+Create the safe	Tạo két sắt
+No passwords yet	Chưa có mật khẩu
+Add one with +, or import	Thêm bằng + hoặc nhập
+the file your browser exports.	tệp xuất từ trình duyệt.
+The file you imported holds the passwords in the clear.	Tệp đã nhập chứa mật khẩu dưới dạng văn bản thường.
+To the Recycle Bin	Vào Thùng rác
+Sure?	Chắc chắn?
+Delete	Xóa
+Make the safe	Tạo két sắt
+Locked	Đã khóa
+Open · 	Đang mở · 
+Safe	Két sắt
+Name	Tên
+Login	Tên đăng nhập
+Password	Mật khẩu
+Address	Địa chỉ
+Note	Ghi chú

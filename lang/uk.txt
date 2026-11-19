@@ -1444,3 +1444,46 @@ Notifications pause until it ends.	Сповіщення призупинено �
 h	год
 min	хв
 Focus 	Фокус 
+Could not save the safe.	Не вдалося зберегти сейф.
+Wrong master password.	Неправильний майстер-пароль.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Файл сейфа не відкривається: він пошкоджений або створений іншим користувачем Windows.
+Use at least 8 characters.	Потрібно не менше 8 символів.
+The two passwords differ.	Паролі не збігаються.
+Fill in a name or a password.	Заповніть назву або пароль.
+Untitled	Без назви
+Deleted.	Видалено.
+This entry has no password.	У запису немає пароля.
+This entry has no login.	У запису немає логіна.
+The clipboard is busy. Try again.	Буфер зайнятий. Спробуйте ще раз.
+Password copied. It leaves the clipboard in 20 s.	Пароль скопійовано. З буфера він зникне за 20 с.
+Login copied.	Логін скопійовано.
+Passwords exported by a browser (CSV)	Паролі, вивантажені браузером (CSV)
+The file is empty or cannot be read.	Файл порожній або не читається.
+This is not a passwords file: no password column.	Це не файл паролів: немає стовпця з паролем.
+Added: 	Додано: 
+, skipped: 	, пропущено: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Файл у кошику. Очистьте кошик, щоб видалити його остаточно.
+Could not move the file.	Не вдалося перемістити файл.
+ entry	 запис
+ entries	 записів
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Придумайте майстер-пароль: ним замикається все в сейфі. Якщо забудете його, дані не відновити.
+The safe is locked	Сейф закрито
+Master password	Майстер-пароль
+Repeat it	Повторіть його
+Create the safe	Створити сейф
+No passwords yet	Паролів поки немає
+Add one with +, or import	Додайте через + або перенесіть
+the file your browser exports.	файл, вивантажений браузером.
+The file you imported holds the passwords in the clear.	У файлі, який ви перенесли, паролі відкритим текстом.
+To the Recycle Bin	У кошик
+Sure?	Точно?
+Delete	Видалити
+Make the safe	Створіть сейф
+Locked	Закрито
+Open · 	Відкрито · 
+Safe	Сейф
+Name	Назва
+Login	Логін
+Password	Пароль
+Address	Адреса
+Note	Нотатка
