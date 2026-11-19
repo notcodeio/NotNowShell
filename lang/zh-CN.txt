@@ -1428,3 +1428,18 @@ Programs on the phone	手机上的程序
 Choose	选择
 Tick the programs the phone can start. The phone shows only these.	勾选手机可以启动的程序。手机上只会显示这些程序。
 Sent to the phone: 	已发送到手机：
+Links	链接
+Images	图片
+Nothing here yet	这里还没有内容
+Copied text appears here.	复制的文本会显示在这里。
+Copied links appear here.	复制的链接会显示在这里。
+Copied pictures appear here.	复制的图片会显示在这里。
+Copied files appear here.	复制的文件会显示在这里。
+Pin an entry and it stays here.	固定一个条目，它就会留在这里。
+Hours	小时
+Minutes	分钟
+Choose how long.	选择时长。
+Notifications pause until it ends.	通知将暂停至结束。
+h	小时
+min	分钟
+Focus 	专注 

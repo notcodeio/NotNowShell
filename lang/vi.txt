@@ -1428,3 +1428,18 @@ Programs on the phone	Chương trình trên điện thoại
 Choose	Chọn
 Tick the programs the phone can start. The phone shows only these.	Đánh dấu các chương trình mà điện thoại được phép mở. Điện thoại chỉ hiển thị các chương trình này.
 Sent to the phone: 	Đã gửi tới điện thoại: 
+Links	Liên kết
+Images	Hình ảnh
+Nothing here yet	Chưa có gì ở đây
+Copied text appears here.	Văn bản đã sao chép sẽ xuất hiện ở đây.
+Copied links appear here.	Liên kết đã sao chép sẽ xuất hiện ở đây.
+Copied pictures appear here.	Hình ảnh đã sao chép sẽ xuất hiện ở đây.
+Copied files appear here.	Tệp đã sao chép sẽ xuất hiện ở đây.
+Pin an entry and it stays here.	Ghim một mục và nó sẽ ở lại đây.
+Hours	Giờ
+Minutes	Phút
+Choose how long.	Chọn thời lượng.
+Notifications pause until it ends.	Thông báo tạm dừng cho đến khi kết thúc.
+h	giờ
+min	phút
+Focus 	Tập trung 

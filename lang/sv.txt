@@ -1428,3 +1428,18 @@ Programs on the phone	Program på telefonen
 Choose	Välj
 Tick the programs the phone can start. The phone shows only these.	Markera de program som telefonen får starta. Telefonen visar bara dessa.
 Sent to the phone: 	Skickat till telefonen: 
+Links	Länkar
+Images	Bilder
+Nothing here yet	Inget här än
+Copied text appears here.	Kopierad text visas här.
+Copied links appear here.	Kopierade länkar visas här.
+Copied pictures appear here.	Kopierade bilder visas här.
+Copied files appear here.	Kopierade filer visas här.
+Pin an entry and it stays here.	Fäst en post så blir den kvar här.
+Hours	Timmar
+Minutes	Minuter
+Choose how long.	Välj hur länge.
+Notifications pause until it ends.	Aviseringar pausas tills det är slut.
+h	tim
+min	min
+Focus 	Fokus 

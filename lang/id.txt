@@ -1428,3 +1428,18 @@ Programs on the phone	Program di ponsel
 Choose	Pilih
 Tick the programs the phone can start. The phone shows only these.	Centang program yang boleh dijalankan ponsel. Ponsel hanya menampilkan program ini.
 Sent to the phone: 	Terkirim ke ponsel: 
+Links	Tautan
+Images	Gambar
+Nothing here yet	Belum ada apa pun di sini
+Copied text appears here.	Teks yang disalin muncul di sini.
+Copied links appear here.	Tautan yang disalin muncul di sini.
+Copied pictures appear here.	Gambar yang disalin muncul di sini.
+Copied files appear here.	File yang disalin muncul di sini.
+Pin an entry and it stays here.	Sematkan entri dan entri itu akan tetap di sini.
+Hours	Jam
+Minutes	Menit
+Choose how long.	Pilih durasi.
+Notifications pause until it ends.	Notifikasi dijeda sampai selesai.
+h	j
+min	mnt
+Focus 	Fokus 

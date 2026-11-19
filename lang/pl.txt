@@ -1429,3 +1429,18 @@ Programs on the phone	Programy na telefonie
 Choose	Wybierz
 Tick the programs the phone can start. The phone shows only these.	Zaznacz programy, które telefon może uruchamiać. Telefon pokaże tylko je.
 Sent to the phone: 	Wysłano na telefon: 
+Links	Linki
+Images	Obrazy
+Nothing here yet	Na razie pusto
+Copied text appears here.	Skopiowany tekst pojawi się tutaj.
+Copied links appear here.	Skopiowane linki pojawią się tutaj.
+Copied pictures appear here.	Skopiowane obrazy pojawią się tutaj.
+Copied files appear here.	Skopiowane pliki pojawią się tutaj.
+Pin an entry and it stays here.	Przypnij wpis, a zostanie tutaj.
+Hours	Godziny
+Minutes	Minuty
+Choose how long.	Wybierz czas trwania.
+Notifications pause until it ends.	Powiadomienia są wstrzymane do końca.
+h	godz.
+min	min
+Focus 	Skupienie 

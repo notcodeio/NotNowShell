@@ -1429,3 +1429,18 @@ Programs on the phone	Programy v telefonu
 Choose	Vybrat
 Tick the programs the phone can start. The phone shows only these.	Zaškrtněte programy, které může telefon spouštět. Telefon zobrazí jen je.
 Sent to the phone: 	Odesláno do telefonu: 
+Links	Odkazy
+Images	Obrázky
+Nothing here yet	Zatím tu nic není
+Copied text appears here.	Zkopírovaný text se zobrazí tady.
+Copied links appear here.	Zkopírované odkazy se zobrazí tady.
+Copied pictures appear here.	Zkopírované obrázky se zobrazí tady.
+Copied files appear here.	Zkopírované soubory se zobrazí tady.
+Pin an entry and it stays here.	Připněte položku a zůstane tady.
+Hours	Hodiny
+Minutes	Minuty
+Choose how long.	Vyberte délku.
+Notifications pause until it ends.	Oznámení jsou pozastavena do konce.
+h	h
+min	min
+Focus 	Soustředění 

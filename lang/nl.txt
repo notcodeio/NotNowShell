@@ -1428,3 +1428,18 @@ Programs on the phone	Programma's op de telefoon
 Choose	Kiezen
 Tick the programs the phone can start. The phone shows only these.	Vink de programma's aan die de telefoon mag starten. De telefoon toont alleen deze.
 Sent to the phone: 	Naar de telefoon verzonden: 
+Links	Links
+Images	Afbeeldingen
+Nothing here yet	Nog niets hier
+Copied text appears here.	Gekopieerde tekst verschijnt hier.
+Copied links appear here.	Gekopieerde links verschijnen hier.
+Copied pictures appear here.	Gekopieerde afbeeldingen verschijnen hier.
+Copied files appear here.	Gekopieerde bestanden verschijnen hier.
+Pin an entry and it stays here.	Maak een item vast en het blijft hier.
+Hours	Uren
+Minutes	Minuten
+Choose how long.	Kies de duur.
+Notifications pause until it ends.	Meldingen worden onderbroken tot het einde.
+h	uur
+min	min
+Focus 	Focus 

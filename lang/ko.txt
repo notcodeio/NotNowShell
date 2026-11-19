@@ -1428,3 +1428,18 @@ Programs on the phone	휴대폰의 프로그램
 Choose	선택
 Tick the programs the phone can start. The phone shows only these.	휴대폰에서 실행할 수 있는 프로그램을 선택하세요. 휴대폰에는 이 프로그램만 표시됩니다.
 Sent to the phone: 	휴대폰으로 보냄: 
+Links	링크
+Images	이미지
+Nothing here yet	아직 아무것도 없습니다
+Copied text appears here.	복사한 텍스트가 여기에 표시됩니다.
+Copied links appear here.	복사한 링크가 여기에 표시됩니다.
+Copied pictures appear here.	복사한 이미지가 여기에 표시됩니다.
+Copied files appear here.	복사한 파일이 여기에 표시됩니다.
+Pin an entry and it stays here.	항목을 고정하면 여기에 남아 있습니다.
+Hours	시간
+Minutes	분
+Choose how long.	길이를 선택하세요.
+Notifications pause until it ends.	알림은 끝날 때까지 일시 중지됩니다.
+h	시간
+min	분
+Focus 	집중 지원 
