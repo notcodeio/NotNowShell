@@ -365,7 +365,9 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
         float dateWidth = clockDateShown && GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &today, clockPicture.c_str(), date, 64, nullptr)
                               ? ui::measure(device.write, date, fontFace, ui::font::scaled(11.f)) : 0.f;
         float timeWidth = ui::measure(device.write, clockSeconds ? L"00:00:00" : clock12 ? L"00:00 PM" : L"00:00", fontFace, ui::font::scaled(14.f)) * 1.08f;
-        m.clockWidth = std::clamp((int)std::ceil(std::max(dateWidth, timeWidth) + 18.f), 72, 220);
+        // While a Focus session runs its line ("Focus 88 min", measured wide) takes the date's place under the time.
+        float focusWidth = p->focusShown > 0 ? ui::measure(device.write, focusLine(88), fontFace, ui::font::scaled(11.f)) : 0.f;
+        m.clockWidth = std::clamp((int)std::ceil(std::max({dateWidth, timeWidth, focusWidth}) + 18.f), 72, 220);
     }
     if (m.vertical) { // stacked lines: 19 over 45 (a line more for AM / PM or seconds), the date as day over month
         int timeLines = (clockSeconds || clock12) ? 3 : 2;

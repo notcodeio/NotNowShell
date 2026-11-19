@@ -84,13 +84,17 @@ static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
 static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
 static bool phoneInert(int id); // the Phone page (below, with its ids)
+// The Focus page (quick_focus.hpp): the hours wheel, the minutes wheel, a line of words, the Start button.
+enum { FocusWheelHours = 1900, FocusWheelMinutes, FocusStart, FocusNote };
+static bool isFocusId(int id) { return id >= FocusWheelHours && id <= FocusNote; }
+static bool isFocusWheel(int id) { return id == FocusWheelHours || id == FocusWheelMinutes; }
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
 static bool inert(int id) {
-    return isScreenCard(id) || id == NightCard || id == ConfirmCard || id == FilterHint || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id) || phoneInert(id);
+    return isScreenCard(id) || id == NightCard || id == ConfirmCard || id == FilterHint || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id) || phoneInert(id) || id == FocusNote;
 }
 // The window shows one page at a time: the quick settings, the Display page (monitors, night light, colour filter) a tile opens,
 // or the Bluetooth page (paired devices) the arrow of the Bluetooth tile opens.
-enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2, PagePhone = 3, PagePhoneApps = 4 };
+enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2, PagePhone = 3, PagePhoneApps = 4, PageFocus = 5 };
 // The Phone page (quick_phone.hpp): its rows and buttons.
 enum { PhoneIntro = 900, PhoneEnable, PhonePairCard, PhoneSame, PhoneNotSame, PhoneHint, PhoneStop, PhonePair, PhoneHeading, PhoneFolder, PhoneApk, PhoneQr, PhoneShareClose, PhoneSendFile, PhoneReceive, PhoneWebHeading, PhonePrograms, PhoneAppsIntro, PhoneAppsSearch, PhoneAppsEmpty,
        PhoneToggle = 920 /* + 0..2 */, PhoneRow = 930 /* + 0..5 */, PhoneForget = 940 /* + 0..5 */, PhoneAppRow = 1000 /* + the index of a program (up to 800) */ };

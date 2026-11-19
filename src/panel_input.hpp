@@ -488,6 +488,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 5) {
                 SetTimer(w, 5, 2000, nullptr);
                 if (!gameFront) keepWorkArea(p);
+                if (int minutes = focusMinutesNow(); minutes != p->focusShown) { // a Focus session started, ran a minute down or ended
+                    bool widthChanges = (minutes > 0) != (p->focusShown > 0);
+                    p->focusShown = minutes;
+                    if (widthChanges) updatePanelLayout(p); // the clock is as wide as its longer line
+                    InvalidateRect(w, nullptr, FALSE);
+                }
                 return 0;
             }
             KillTimer(w, 1);

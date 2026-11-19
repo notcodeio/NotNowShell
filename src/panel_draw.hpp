@@ -447,7 +447,10 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
     // Seconds on a narrow vertical bar: a smaller time so "12:34:56" fits the column.
     float timeSize = vertical ? 12.f : 13.f;
     auto shownTime = [&] { return vertical ? clockTimeStacked(now) : clockTime(now); };
-    if (clockDateShown) {
+    // A Focus session is running: on a horizontal bar its minutes left take the date's line (accent colour), on a vertical one the time turns accent.
+    bool focusLine_ = p->focusShown > 0 && !vertical;
+    auto timeInk = [&] { return p->focusShown > 0 && vertical ? render::color(t.accent, 1.f) : partInk(t, clockColor, 1.f); };
+    if (clockDateShown || focusLine_) {
         // Vertical: the time lines and the two date lines share the pill by their line count (the pill is made tall enough by the panel).
         float share = .54f;
         if (vertical) {
@@ -458,12 +461,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         RECT upper{clockPill.left, clockPill.top, clockPill.right, clockPill.top + (LONG)(clockH * (vertical ? share : .54f))};
         RECT lower{clockPill.left, clockPill.top + (LONG)(clockH * (vertical ? share : .46f)), clockPill.right, clockPill.bottom};
         render::text(dc, write, shownTime(), upper, face, ui::font::scaled(timeSize) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
-        render::text(dc, write, vertical ? clockDateStacked(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
+                     timeInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        if (focusLine_)
+            render::text(dc, write, focusLine(p->focusShown), lower, face, ui::font::scaled(11.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.accent, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        else render::text(dc, write, vertical ? clockDateStacked(now) : clockDate(now), lower, face, ui::font::scaled(vertical ? 10.f : 11.f) * s,
                      DWRITE_FONT_WEIGHT_NORMAL, render::color(t.fg, .6f + .25f * p->clockAmount), DWRITE_TEXT_ALIGNMENT_CENTER);
     } else // the time alone, centred in the pill and a little larger
         render::text(dc, write, shownTime(), clockPill, face, ui::font::scaled(timeSize + 1.f) * s, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                     partInk(t, clockColor, 1.f), DWRITE_TEXT_ALIGNMENT_CENTER);
+                     timeInk(), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
     if (editingOn(p) && p->dragging) { // the thirds of the bar while a part is carried: let go in one of them and it joins that zone
