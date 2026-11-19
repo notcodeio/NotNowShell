@@ -28,6 +28,7 @@
 #include "../src/notice_app.hpp"
 #include "../src/night_light.hpp"
 #include "../src/clip_model.hpp"
+#include "../src/clip_seal.hpp"
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
 #include "media_tests.hpp"
@@ -1544,6 +1545,46 @@ int main() {
         auto shownList = view(found, L"HELLO");
         check(shownList.size() == 2 && found[shownList[0]].id == 1, "search is case-blind and lists pinned first");
         check(view(found, L"hello wor").size() == 1 && view(found, L"").size() == 3 && view(found, L"zzz").empty(), "search needs every word");
+        {   // sealing of the history on disk (R55)
+            std::string history = serialize({text(1, L"secret password: hunter2", 5)});
+            auto sealed = seal(history);
+            check(isSealed(sealed) && sealed.find("hunter2") == std::string::npos, "a sealed history does not hold the text in the clear");
+            check(unseal(sealed) == history && parse(unseal(sealed)).size() == 1, "a sealed history opens to the same bytes");
+            check(unseal(history) == history && !isSealed(history), "an older plain history is read as it is");
+            check(seal(history, false) == history && seal("") == "", "sealing off or empty leaves the bytes alone");
+            auto damaged = sealed;
+            damaged[damaged.size() / 2] ^= 0x55;
+            check(unseal(damaged).empty() && unseal(std::string(sealMagic(), SealMagicSize) + "junk").empty(), "a damaged sealed file reads as empty, not as garbage");
+            check(!isSealed(std::string(sealMagic(), SealMagicSize)), "the magic alone is not a sealed file");
+        }
+        {   // tabs (R54): All / Text / Links / Images / Files / Pinned
+            std::vector<Entry> mixed;
+            push(mixed, text(1, L"just words", 1));
+            push(mixed, text(2, L"https://example.com", 2));
+            push(mixed, text(3, L"C:/dev/x.exe", 3));
+            push(mixed, text(4, L"me@example.com", 4));
+            Entry pic;
+            pic.id = 5;
+            pic.type = Type::Image;
+            pic.text = L"4x4";
+            push(mixed, pic);
+            Entry files;
+            files.id = 6;
+            files.type = Type::Files;
+            files.text = L"C:\\a.txt\nC:\\b.txt";
+            files.count = 2;
+            push(mixed, files);
+            togglePin(mixed, 2);
+            check(view(mixed, L"", Tab::All).size() == 6, "the All tab lists everything");
+            check(view(mixed, L"", Tab::Text).size() == 3, "the Text tab holds plain text, paths and mail, not links");
+            auto links = view(mixed, L"", Tab::Links);
+            check(links.size() == 1 && mixed[links[0]].id == 2, "the Links tab holds links only");
+            check(view(mixed, L"", Tab::Images).size() == 1 && view(mixed, L"", Tab::Files).size() == 1, "images and files have a tab each");
+            auto pinnedOnly = view(mixed, L"", Tab::Pinned);
+            check(pinnedOnly.size() == 1 && mixed[pinnedOnly[0]].id == 2, "the Pinned tab holds pinned entries, whatever their type");
+            check(view(mixed, L"example", Tab::Text).size() == 1 && view(mixed, L"example", Tab::Links).size() == 1 && view(mixed, L"zzz", Tab::Links).empty(),
+                  "search works inside a tab");
+        }
         auto kind = [&](const wchar_t* t) { return kindOf(text(1, t, 1)); };
         check(kind(L"https://example.com/a") == Kind::Link && kind(L"me@example.com") == Kind::Mail && kind(L"C:/dev/x.exe") == Kind::Path &&
                   kind(L"just words") == Kind::Text && kind(L"if (a) {\n  b = c;\n}") == Kind::Code,
