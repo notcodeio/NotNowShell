@@ -6,6 +6,7 @@
 #include "ui_icons.hpp"
 #include "vsync.hpp"
 #include "clip_model.hpp"
+#include "clip_seal.hpp"
 #include "quick_model.hpp"
 #include "text_field.hpp"
 #include "flyout_frame.hpp"
@@ -50,7 +51,14 @@ static unsigned long long fileTimeNow() {
     GetSystemTimeAsFileTime(&now);
     return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
 }
-static std::string readFile(const std::wstring& path) {
+// ---- Sealing: what the history keeps on disk is wrapped with DPAPI (R55) ------------------------------------------------
+// The store, the image files and the formatting files start with SealMagic and then hold a CryptProtectData blob: another
+// Windows user, or a copy of the files on another PC, cannot read them. A file without the magic is an older, plain one: it
+// is read as it is and sealed the next time it is written (the watcher seals what is there at its start). `[clipboard]
+// encrypt=0` writes plain files again (the history only in memory, persist=0, never reaches the disk anyway). A sealed file
+// that cannot be opened (another user, a damaged blob) reads as empty: a history that is gone, never a crash.
+static bool encryptSetting() { return GetPrivateProfileIntW(L"clipboard", L"encrypt", 1, configPath.c_str()) != 0; }
+static std::string readRaw(const std::wstring& path) {
     std::string bytes;
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return bytes;
@@ -64,12 +72,15 @@ static std::string readFile(const std::wstring& path) {
     CloseHandle(f);
     return bytes;
 }
+static std::string readFile(const std::wstring& path) { return clip::unseal(readRaw(path)); }
+// Writes through a temporary file, sealed (see above): the bytes on disk are never the plain history.
 static bool writeFileAtomic(const std::wstring& path, const void* data, size_t size) {
+    auto sealed = clip::seal(std::string((const char*)data, size), encryptSetting());
     auto temp = path + L".tmp";
     HANDLE f = CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD put = 0;
-    bool ok = WriteFile(f, data, (DWORD)size, &put, nullptr) && put == size;
+    bool ok = WriteFile(f, sealed.data(), (DWORD)sealed.size(), &put, nullptr) && put == sealed.size();
     CloseHandle(f);
     return ok && MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
@@ -148,6 +159,20 @@ static void save() {
     if (storeHandle != INVALID_HANDLE_VALUE) writeVolatile(storeHandle, bytes.data(), bytes.size());
 }
 static void load() { list = clip::parse(readFile(storePath())); }
+// At the start: a store, an image or a formatting file that an older build left plain is written again, sealed.
+static void sealWhatIsPlain() {
+    if (!encryptSetting()) return;
+    auto plain = [](const std::wstring& path) {
+        auto raw = readRaw(path);
+        return !raw.empty() && !clip::isSealed(raw);
+    };
+    for (auto& e : list) {
+        if (e.type == clip::Type::Image && plain(blobPath(e.id, BlobImage))) writeBlob(e.id, readFile(blobPath(e.id, BlobImage)), BlobImage);
+        if ((e.formats & clip::FormatRtf) && plain(blobPath(e.id, BlobRtf))) writeBlob(e.id, readFile(blobPath(e.id, BlobRtf)), BlobRtf);
+        if ((e.formats & clip::FormatHtml) && plain(blobPath(e.id, BlobHtml))) writeBlob(e.id, readFile(blobPath(e.id, BlobHtml)), BlobHtml);
+    }
+    if (plain(storePath())) save();
+}
 static void dropped(const std::vector<clip::Entry>& gone) {
     for (auto& e : gone) deleteBlob(e);
 }
@@ -349,8 +374,10 @@ static int run(DWORD parentId) {
     if (!hwnd) return 1;
     ownFormat = RegisterClipboardFormatW(L"NotNow.Clip.Own");
     memoryOnly = !persistSetting();
-    if (!memoryOnly) load();
-    else {
+    if (!memoryOnly) {
+        load();
+        sealWhatIsPlain();
+    } else {
         removeLeftovers();
         list.clear();
         save(); // the (empty) volatile store exists from the start, so the window never reads an old one
@@ -443,7 +470,13 @@ struct Row {
     std::wstring title;
 };
 static std::vector<Row> rows;
-constexpr int RowDip = 52, HeaderH = 30, TitleH = 52, SearchH = 34, FooterH = 44, MaxRows = 8;
+constexpr int RowDip = 52, HeaderH = 30, TitleH = 52, SearchH = 34, TabsH = 30, FooterH = 44, MaxRows = 8;
+// The tabs (All / Text / Links / Images / Files / Pinned). The pill under the current tab slides to the new one (tabLeft/tabRight ease
+// towards the tab's box); the list below fades and moves a few DIP in the direction of the change (listSwitchAt, listSwitchDir).
+static clip::Tab tab = clip::Tab::All;
+static float tabLeft = -1, tabRight = -1, tabHot[clip::TabCount]{}, tabDown[clip::TabCount]{};
+static int hoverTab = -1, pressTab = -1, listSwitchDir = 0;
+static double listSwitchAt = 0;
 static int rowH() { return ui::density::rows(RowDip); } // [appearance] density
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyGeometry() {
@@ -485,7 +518,7 @@ static void ensureVisible() {
 }
 static void relayout(bool keepSelection = true) {
     auto keep = keepSelection ? selectedId() : 0;
-    shown = clip::view(list, query.text);
+    shown = clip::view(list, query.text, tab);
     selected = -1;
     if (keepSelection && keep)
         for (size_t i = 0; i < shown.size(); ++i)
@@ -495,6 +528,7 @@ static void relayout(bool keepSelection = true) {
     int y = 0;
     bool anyPinned = false;
     for (auto i : shown) anyPinned |= list[i].pinned;
+    if (tab == clip::Tab::Pinned) anyPinned = false; // every row is pinned: no headers to tell them apart
     bool pinHeader = false, restHeader = false;
     for (size_t pos = 0; pos < shown.size(); ++pos) {
         const auto& e = list[shown[pos]];
@@ -512,7 +546,7 @@ static void relayout(bool keepSelection = true) {
         y += px(rowH());
     }
     listTotal = y;
-    listTop = px(TitleH + SearchH + 12);
+    listTop = px(TitleH + SearchH + 6 + TabsH + 8);
     listHeight = rows.empty() ? px(104) : std::min(y, px(rowH()) * MaxRows);
     contentHeight = listTop + listHeight + px(6) + px(FooterH);
     hot.resize(shown.size(), 0.f);
@@ -765,21 +799,104 @@ static void drawEntryRow(const ui::Canvas& c, const clip::Entry& e, const RECT& 
     } else if (e.pinned)
         icon(c, 0xE718, bx, cy, 15 * s, c.accent());
 }
+// ---- Tabs ---------------------------------------------------------------------------------------------------------------
+static std::wstring tabLabel(int i) {
+    switch (i) {
+        case 0: return tr::pick(L"All", L"Все");
+        case 1: return tr::pick(L"Text", L"Текст");
+        case 2: return tr::pick(L"Links", L"Ссылки");
+        case 3: return tr::pick(L"Images", L"Картинки");
+        case 4: return tr::pick(L"Files", L"Файлы");
+    }
+    return L""; // 5: Pinned is a pin glyph
+}
+static std::wstring tabEmptyHint() {
+    switch (tab) {
+        case clip::Tab::Text: return tr::pick(L"Copied text appears here.", L"Скопированный текст появится здесь.");
+        case clip::Tab::Links: return tr::pick(L"Copied links appear here.", L"Скопированные ссылки появятся здесь.");
+        case clip::Tab::Images: return tr::pick(L"Copied pictures appear here.", L"Скопированные картинки появятся здесь.");
+        case clip::Tab::Files: return tr::pick(L"Copied files appear here.", L"Скопированные файлы появятся здесь.");
+        case clip::Tab::Pinned: return tr::pick(L"Pin an entry and it stays here.", L"Закрепите запись, и она останется здесь.");
+        default: return L"";
+    }
+}
+// The boxes of the six tabs across the strip: each as wide as its word needs, all stretched to fill the strip.
+static void tabBoxes(RECT (&out)[clip::TabCount]) {
+    int left = px(12), right = panelWidth - px(12), top = px(TitleH + SearchH + 6), bottom = top + px(TabsH), gap = px(2);
+    float want[clip::TabCount], sum = 0;
+    for (int i = 0; i < clip::TabCount; ++i) {
+        want[i] = i == clip::TabCount - 1 ? (float)px(30) : (device.write ? ui::measure(device.write, tabLabel(i), style.face, ui::font::Caption * style.s) : (float)px(40)) + px(18);
+        sum += want[i];
+    }
+    float k = (right - left - gap * (clip::TabCount - 1)) / sum, x = (float)left;
+    for (int i = 0; i < clip::TabCount; ++i) {
+        out[i] = RECT{(LONG)lroundf(x), top, (LONG)lroundf(x + want[i] * k), bottom};
+        x += want[i] * k + gap;
+    }
+}
+static int hitTab(int x, int y) {
+    RECT box[clip::TabCount];
+    tabBoxes(box);
+    for (int i = 0; i < clip::TabCount; ++i)
+        if (x >= box[i].left && x < box[i].right && y >= box[i].top && y < box[i].bottom) return i;
+    return -1;
+}
+static void setTab(int i) {
+    i = (i + clip::TabCount) % clip::TabCount;
+    if (i == (int)tab) return;
+    listSwitchDir = i > (int)tab ? 1 : -1;
+    tab = (clip::Tab)i;
+    listSwitchAt = ui::reducedMotion() ? 0 : nowMs();
+    scrollY = 0;
+    relayout(false);
+}
+static void drawTabs(const ui::Canvas& c) {
+    RECT box[clip::TabCount];
+    tabBoxes(box);
+    float s = style.s;
+    int current = (int)tab;
+    if (tabLeft < 0) tabLeft = (float)box[current].left, tabRight = (float)box[current].right;
+    for (int i = 0; i < clip::TabCount; ++i) {
+        auto r = D2D1::RectF((float)box[i].left, (float)box[i].top, (float)box[i].right, (float)box[i].bottom);
+        if (i != current && tabHot[i] > .01f) c.fill(r, ui::radius::Base, c.fg(ui::alpha::Hover * tabHot[i]));
+    }
+    auto pill = D2D1::RectF(tabLeft, (float)box[0].top, tabRight, (float)box[0].bottom);
+    c.fill(pill, ui::radius::Base, c.fg(.14f));
+    if (tabDown[current] > .01f) ui::pressShade(c, ui::pressedBox(pill, tabDown[current], s), ui::radius::Base, tabDown[current]);
+    for (int i = 0; i < clip::TabCount; ++i) {
+        float amount = i == current ? 1.f : tabHot[i];
+        auto ink = c.fg(i == current ? .95f : .6f + .25f * amount);
+        if (i == clip::TabCount - 1)
+            icon(c, 0xE718, (box[i].left + box[i].right) / 2.f, (box[i].top + box[i].bottom) / 2.f, 14 * s, i == current ? c.accent() : ink);
+        else
+            c.text(tabLabel(i), box[i], ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+    }
+}
+// "Clear" empties the whole history (never a pinned entry), so it is offered on the All tab only: on another tab it would also
+// remove entries the tab does not show.
+static bool canClearNow() { return tab == clip::Tab::All && hasUnpinned(); }
 static void drawList(const ui::Canvas& c, ID2D1RenderTarget* rt, const RECT& client) {
     float s = style.s;
     (void)s;
+    // Switching tabs: the list fades in and comes a few DIP from the side the new tab lies on.
+    ui::FadeLayers switchLayer(rt);
+    if (listSwitchAt > 0) {
+        float t = std::clamp((float)((nowMs() - listSwitchAt) / 1000.0 / ui::time::Open), 0.f, 1.f), in = ui::ease(t);
+        if (in < .999f) switchLayer.row(in, listSwitchDir * (1.f - in) * px(8), 0);
+    }
     if (rows.empty()) {
         RECT area{px(16), listTop, client.right - px(16), listTop + listHeight};
-        bool none = list.empty();
+        bool none = list.empty(), tabOnly = !none && query.text.empty() && tab != clip::Tab::All;
         RECT headline{area.left, area.top + px(24), area.right, area.top + px(54)};
         RECT hint{area.left, area.top + px(52), area.right, area.top + px(80)};
         bool off = none && !enabledSetting(); // the history is off: say so instead of promising that copies appear here
         c.text(off ? tr::pick(L"Clipboard history is off", L"История буфера выключена")
-                   : none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано") : tr::pick(L"Nothing found", L"Ничего не найдено"),
+                   : none ? tr::pick(L"Nothing copied yet", L"Пока ничего не скопировано")
+                          : tabOnly ? tr::pick(L"Nothing here yet", L"Здесь пока пусто") : tr::pick(L"Nothing found", L"Ничего не найдено"),
                headline, ui::font::Title, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
-        if (none)
+        if (none || tabOnly)
             c.text(off ? tr::pick(L"Turn it on in Settings → Laboratory", L"Включите в «Настройки → Лаборатория»")
-                       : tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."),
+                       : tabOnly ? tabEmptyHint() : tr::pick(L"Text, files and images you copy appear here.", L"Текст, файлы и картинки появятся здесь."),
                    hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
         return;
     }
@@ -828,15 +945,16 @@ static void drawContent(ID2D1RenderTarget* rt, const RECT& r) {
     }
     float caretX = text.left + (query.text.empty() ? 0.f : ui::measure(c.write, query.text.substr(0, query.caret), style.face, ui::font::Paragraph * s));
     c.line(D2D1::Point2F(caretX, field.top + px(9)), D2D1::Point2F(caretX, field.bottom - px(9)), c.fg(.8f), 1.f * s);
+    drawTabs(c);
     drawList(c, rt, r);
     // footer
     float footerTop = (float)(listTop + listHeight + px(6));
     ui::divider(c, 0, (float)r.right, footerTop);
     RECT count{px(18), (LONG)footerTop, r.right / 2, (LONG)footerTop + px(FooterH)};
     if (adminNote) c.text(tr::pick(L"Admin window: press Ctrl+V", L"Окно от администратора: нажмите Ctrl+V"), RECT{count.left, count.top, r.right - px(130), count.bottom}, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, render::color(style.warning));
-    else c.text(countText(list.size()), count, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
+    else c.text(countText(tab == clip::Tab::All ? list.size() : shown.size()), count, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     RECT clear{r.right - px(18) - px(110), (LONG)footerTop, r.right - px(18), (LONG)footerTop + px(FooterH)};
-    bool canClear = hasUnpinned();
+    bool canClear = canClearNow();
     if (canClear && (buttonHot[3] > .01f || buttonDown[3] > .01f)) {
         // A soft pill behind the caption (same hover/press alphas as the kit buttons).
         float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (footerTop + footerTop + px(FooterH)) / 2;
@@ -871,6 +989,26 @@ static void step() {
     for (int id = 1; id < 5; ++id) {
         busy |= ui::approach(buttonHot[id], hoverButton == id ? 1.f : 0.f, dt, ui::time::Hover);
         busy |= ui::approach(buttonDown[id], pressButton == id ? 1.f : 0.f, dt, ui::time::Press);
+    }
+    for (int i = 0; i < clip::TabCount; ++i) {
+        busy |= ui::approach(tabHot[i], hoverTab == i ? 1.f : 0.f, dt, ui::time::Hover);
+        busy |= ui::approach(tabDown[i], pressTab == i ? 1.f : 0.f, dt, ui::time::Press);
+    }
+    {   // the pill slides to the current tab
+        RECT box[clip::TabCount];
+        tabBoxes(box);
+        float goalLeft = (float)box[(int)tab].left, goalRight = (float)box[(int)tab].right, k = 1.f - expf(-22.f * dt);
+        if (tabLeft < 0 || ui::reducedMotion()) tabLeft = goalLeft, tabRight = goalRight;
+        else {
+            tabLeft += (goalLeft - tabLeft) * k;
+            tabRight += (goalRight - tabRight) * k;
+        }
+        if (fabsf(tabLeft - goalLeft) < .5f && fabsf(tabRight - goalRight) < .5f) tabLeft = goalLeft, tabRight = goalRight;
+        else busy = true;
+    }
+    if (listSwitchAt > 0) {
+        if ((now - listSwitchAt) / 1000.0 >= ui::time::Open) listSwitchAt = 0;
+        else busy = true;
     }
     float goal = (float)contentHeight;
     heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
@@ -1061,7 +1199,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             paste((int)a, b == 1);
             return 0;
         case WM_APP + 10: // automation: the Clear button
-            if (hasUnpinned()) clearAll();
+            if (canClearNow()) clearAll();
+            return 0;
+        case WM_APP + 11: // automation: go to tab `a` (0 All, 1 Text, 2 Links, 3 Images, 4 Files, 5 Pinned)
+            if (a < (WPARAM)clip::TabCount) setTab((int)a);
             return 0;
         case WM_TIMER:
             if (a == AnimTimer) {
@@ -1076,6 +1217,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             int pos = hitRow(x, y), button = pos >= 0 ? hitButton(x, y, pos) : 0;
             auto clear = clearRect();
             if (x >= clear.left && x < clear.right && y >= clear.top && y < clear.bottom) button = 3;
+            if (int overTab = hitTab(x, y); overTab != hoverTab) {
+                hoverTab = overTab;
+                wake();
+            }
             if (pos != selected && pos >= 0) {
                 selected = pos;
                 wake();
@@ -1091,6 +1236,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
         case WM_MOUSELEAVE:
             hoverButton = 0;
             pressButton = 0;
+            hoverTab = pressTab = -1;
             wake();
             return 0;
         case WM_LBUTTONDOWN: {
@@ -1100,17 +1246,24 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (x >= clear.left && x < clear.right && y >= clear.top && y < clear.bottom) button = 3;
             else if (pos >= 0 && !button) button = 4;
             pressButton = button;
+            pressTab = hitTab(x, y);
             wake();
             return 0;
         }
         case WM_LBUTTONUP: {
             pressButton = 0;
             wake();
-            if (clearingAt > 0) return 0; // the list is on its way out
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b);
+            if (pressTab >= 0) { // a tab: it counts when the button comes up over the tab it went down on
+                int pressed = pressTab;
+                pressTab = -1;
+                if (clearingAt == 0 && hitTab(x, y) == pressed) setTab(pressed);
+                return 0;
+            }
+            if (clearingAt > 0) return 0; // the list is on its way out
             auto clear = clearRect();
             if (x >= clear.left && x < clear.right && y >= clear.top && y < clear.bottom) {
-                if (hasUnpinned()) clearAll();
+                if (canClearNow()) clearAll();
                 return 0;
             }
             int pos = hitRow(x, y);
@@ -1145,6 +1298,12 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                         startClose();
                     break;
                 case VK_RETURN: paste(selected); break;
+                case VK_TAB:
+                    if (clearingAt == 0) setTab((int)tab + (shift ? -1 : 1));
+                    break;
+                case '1': case '2': case '3': case '4': case '5': case '6':
+                    if (ctrl && clearingAt == 0) setTab((int)a - '1');
+                    break;
                 case VK_DOWN:
                 case VK_UP:
                     if (count) {

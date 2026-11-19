@@ -145,9 +145,23 @@ inline bool promote(std::vector<Entry>& list, unsigned long long id, unsigned lo
     list.insert(list.begin(), std::move(e));
     return true;
 }
+// The tabs of the window (R54). Text holds plain text, code, paths and mail addresses; links have a tab of their own.
+enum class Tab { All, Text, Links, Images, Files, Pinned };
+constexpr int TabCount = 6;
+inline bool inTab(const Entry& e, Tab tab) {
+    switch (tab) {
+        case Tab::All: return true;
+        case Tab::Pinned: return e.pinned;
+        case Tab::Images: return e.type == Type::Image;
+        case Tab::Files: return e.type == Type::Files;
+        case Tab::Links: return kindOf(e) == Kind::Link;
+        case Tab::Text: return e.type == Type::Text && kindOf(e) != Kind::Link;
+    }
+    return true;
+}
 // What the window lists: pinned entries first (in their order), then the rest, both newest first; `query` keeps entries
-// that contain every word of it (any case).
-inline std::vector<size_t> view(const std::vector<Entry>& list, const std::wstring& query) {
+// that contain every word of it (any case); `tab` keeps the entries that belong to that tab.
+inline std::vector<size_t> view(const std::vector<Entry>& list, const std::wstring& query, Tab tab = Tab::All) {
     std::vector<std::wstring> words;
     for (size_t p = 0; p < query.size();) {
         while (p < query.size() && iswspace(query[p])) ++p;
@@ -162,6 +176,7 @@ inline std::vector<size_t> view(const std::vector<Entry>& list, const std::wstri
     }
     std::vector<size_t> pinned, rest;
     for (size_t i = 0; i < list.size(); ++i) {
+        if (!inTab(list[i], tab)) continue;
         std::wstring low = list[i].text;
         std::transform(low.begin(), low.end(), low.begin(), towlower);
         bool all = true;
