@@ -1491,3 +1491,5 @@ Change master password	Change master password
 Change password	Change password
 Current password	Current password
 New password	New password
+Selected: 	Selected: 
+Deleted: 	Deleted: 

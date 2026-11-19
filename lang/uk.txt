@@ -1492,3 +1492,5 @@ Change master password	Зміна майстер-пароля
 Change password	Змінити пароль
 Current password	Поточний пароль
 New password	Новий пароль
+Selected: 	Вибрано: 
+Deleted: 	Видалено: 

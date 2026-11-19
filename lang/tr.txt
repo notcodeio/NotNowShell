@@ -1492,3 +1492,5 @@ Change master password	Ana parolayı değiştir
 Change password	Parolayı değiştir
 Current password	Geçerli parola
 New password	Yeni parola
+Selected: 	Seçilen: 
+Deleted: 	Silindi: 
