@@ -1424,3 +1424,6 @@ Receive files from a phone	接收手機檔案
 Scan with the phone's camera	用手機相機掃描
 Stop sharing	停止共用
 To the phone	傳到手機
+Programs on the phone	手機上的程式
+Choose	選擇
+Tick the programs the phone can start. The phone shows only these.	勾選手機可以啟動的程式。手機上只會顯示這些程式。

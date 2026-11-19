@@ -1425,3 +1425,6 @@ Receive files from a phone	Telefondan dosya al
 Scan with the phone's camera	Telefonun kamerasıyla tarayın
 Stop sharing	Paylaşımı durdur
 To the phone	Telefona
+Programs on the phone	Telefondaki programlar
+Choose	Seç
+Tick the programs the phone can start. The phone shows only these.	Telefonun başlatabileceği programları işaretleyin. Telefon yalnızca bunları gösterir.

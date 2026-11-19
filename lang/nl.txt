@@ -1424,3 +1424,6 @@ Receive files from a phone	Bestanden van een telefoon ontvangen
 Scan with the phone's camera	Scan met de camera van de telefoon
 Stop sharing	Delen stoppen
 To the phone	Naar de telefoon
+Programs on the phone	Programma's op de telefoon
+Choose	Kiezen
+Tick the programs the phone can start. The phone shows only these.	Vink de programma's aan die de telefoon mag starten. De telefoon toont alleen deze.

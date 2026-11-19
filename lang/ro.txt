@@ -1424,3 +1424,6 @@ Receive files from a phone	Primește fișiere de pe un telefon
 Scan with the phone's camera	Scanați cu camera telefonului
 Stop sharing	Oprește partajarea
 To the phone	Pe telefon
+Programs on the phone	Programe pe telefon
+Choose	Alege
+Tick the programs the phone can start. The phone shows only these.	Bifați programele pe care telefonul le poate porni. Telefonul le arată doar pe acestea.

@@ -1425,3 +1425,6 @@ Receive files from a phone	Přijmout soubory z telefonu
 Scan with the phone's camera	Naskenujte fotoaparátem telefonu
 Stop sharing	Ukončit sdílení
 To the phone	Do telefonu
+Programs on the phone	Programy v telefonu
+Choose	Vybrat
+Tick the programs the phone can start. The phone shows only these.	Zaškrtněte programy, které může telefon spouštět. Telefon zobrazí jen je.

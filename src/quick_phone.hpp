@@ -7,8 +7,10 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include "phone_client.hpp"
+#include "phone_programs.hpp"
 #include "qr_code.hpp"
 static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value); // quick_actions.hpp
+static void openPage(int next);                                                              // quick_actions.hpp
 namespace quickphone {
 using namespace phoneclient;
 struct Phone {
@@ -148,11 +150,59 @@ static std::vector<std::wstring> pickFiles() {
     if (initialized) CoUninitialize();
     return out;
 }
+// The programs page: every program that can be offered, the chosen ones first, each with a switch.
+static std::vector<std::wstring> appNames;
+static std::vector<char> appTicked;
+static void loadApps() {
+    appNames.clear();
+    appTicked.clear();
+    auto all = phoneprograms::candidates(configPath);
+    for (auto& name : phoneprograms::chosenNames(configPath))
+        for (auto& p : all)
+            if (!_wcsicmp(p.first.c_str(), name.c_str())) {
+                appNames.push_back(p.first);
+                appTicked.push_back(1);
+                break;
+            }
+    size_t chosen = appNames.size();
+    for (auto& p : all) {
+        bool have = false;
+        for (size_t i = 0; i < chosen; ++i)
+            if (!_wcsicmp(appNames[i].c_str(), p.first.c_str())) { have = true; break; }
+        if (!have && appNames.size() < 400) {
+            appNames.push_back(p.first);
+            appTicked.push_back(0);
+        }
+    }
+}
+static void saveApps() {
+    std::vector<std::wstring> chosen;
+    for (size_t i = 0; i < appNames.size(); ++i)
+        if (appTicked[i]) chosen.push_back(appNames[i]);
+    phoneprograms::saveChosen(configPath, chosen);
+}
 } // namespace quickphone
 
 constexpr int PhoneCellHeight = 48, PhoneQrCardHeight = 352;
 // Lays the page out: the header arrow, the QR card when a share is up, then (link off) the intro and the button, or (link on) the pairing card,
 // the phones, "Connect", what is shared; then the two QR buttons and the two buttons at the bottom.
+// The programs page: the arrow, a line of explanation, one row with a switch per program (the page scrolls).
+static void layoutPhoneApps() {
+    using namespace quickphone;
+    items.clear();
+    int w = panelWidth, y = px(52) + px(8), left = px(8), right = w - px(8);
+    items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
+    items.push_back({RECT{left, y, right, y + px(58)}, PhoneAppsIntro});
+    y += px(62);
+    for (size_t i = 0; i < appNames.size(); ++i) {
+        items.push_back({RECT{left, y, right, y + px(40)}, PhoneAppRow + (int)i});
+        y += px(40);
+    }
+    y += px(10);
+    finishPage(y);
+    hot.resize(items.size(), 0.f);
+    SetPropW(window, L"NotNow.Quick.Items", (HANDLE)(INT_PTR)items.size());
+}
 static void layoutPhone() {
     using namespace quickphone;
     items.clear();
@@ -199,7 +249,8 @@ static void layoutPhone() {
             items.push_back({RECT{left, y, right, y + px(PhoneCellHeight)}, PhoneToggle + k});
             y += px(PhoneCellHeight);
         }
-        y += px(10);
+        items.push_back({RECT{left, y, right, y + px(PhoneCellHeight)}, PhonePrograms}); // which programs the phone may start
+        y += px(PhoneCellHeight) + px(10);
     }
     // without any app on the phone: a QR code, the camera does the rest
     items.push_back({RECT{left + px(4), y, right, y + px(20)}, PhoneWebHeading});
@@ -346,6 +397,27 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
         ui::State st;
         st.hot = amount;
         ui::toggle(c, D2D1::RectF(box.right - px(54), box.top + px(12), box.right - px(14), box.top + px(36)), settingOn(toggleKeys[k]), st);
+    } else if (id == PhoneAppsIntro) {
+        paragraph(tr::pick(L"Tick the programs the phone can start. The phone shows only these.", L"Отметьте программы, которые телефон может запускать. На телефоне будут только они."),
+                  D2D1::RectF(box.left + px(8), box.top + px(4), box.right - px(8), box.bottom), .75f);
+    } else if (id >= PhoneAppRow && id < PhoneAppRow + 400) {
+        size_t index = (size_t)(id - PhoneAppRow);
+        if (index >= appNames.size()) return;
+        if (amount > .01f) c.fill(box, ui::radius::Card, c.fg(ui::alpha::Hover * amount));
+        ui::pressShade(c, box, ui::radius::Card, held);
+        RECT label{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right - px(64), (LONG)box.bottom};
+        c.text(appNames[index], label, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(appTicked[index] ? .95f : .75f));
+        ui::State st;
+        st.hot = amount;
+        ui::toggle(c, D2D1::RectF(box.right - px(54), box.top + px(8), box.right - px(14), box.top + px(32)), appTicked[index] != 0, st);
+    } else if (id == PhonePrograms) {
+        if (amount > .01f) c.fill(box, ui::radius::Card, c.fg(ui::alpha::Hover * amount));
+        ui::pressShade(c, box, ui::radius::Card, held);
+        phoneTile(c, D2D1::RectF(box.left + px(10), box.top + px(9), box.left + px(40), box.top + px(39)), 0xE71D, true);
+        RECT label{(LONG)box.left + px(52), (LONG)box.top, (LONG)box.right - px(100), (LONG)box.bottom};
+        c.text(tr::pick(L"Programs on the phone", L"Программы на телефоне"), label, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
+        RECT choose{(LONG)box.right - px(96), (LONG)box.top, (LONG)box.right - px(14), (LONG)box.bottom};
+        c.text(tr::pick(L"Choose", L"Выбрать"), choose, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent(), DWRITE_TEXT_ALIGNMENT_TRAILING);
     } else if (id == PhoneSendFile) {
         iconButton(0xE898, tr::pick(L"Send files to a phone", L"Отправить файлы на телефон"), ui::font::Caption, true);
     } else if (id == PhoneReceive) {
@@ -396,6 +468,15 @@ static void activatePhone(int id) {
     } else if (id == PhoneShareClose) {
         command(window, CmdShareClose);
         refresh();
+    } else if (id == PhonePrograms) {
+        loadApps();
+        openPage(PagePhoneApps); // the list of programs with a switch for each one the phone shows
+    } else if (id >= PhoneAppRow && id < PhoneAppRow + 400) {
+        size_t index = (size_t)(id - PhoneAppRow);
+        if (index < appNames.size()) {
+            appTicked[index] = !appTicked[index];
+            saveApps();
+        }
     } else if (id == PhoneFolder) {
         auto folder = filesFolder();
         if (!folder.empty()) launchNow(window, folder);

@@ -1424,3 +1424,6 @@ Receive files from a phone	Dateien von einem Telefon empfangen
 Scan with the phone's camera	Mit der Telefonkamera scannen
 Stop sharing	Freigabe beenden
 To the phone	Aufs Telefon
+Programs on the phone	Programme auf dem Telefon
+Choose	Auswählen
+Tick the programs the phone can start. The phone shows only these.	Markieren Sie die Programme, die das Telefon starten darf. Das Telefon zeigt nur diese.

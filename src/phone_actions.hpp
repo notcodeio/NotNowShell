@@ -8,10 +8,14 @@
 #include <powrprof.h>
 #include <shlobj.h>
 #include <algorithm>
+#include <shobjidl.h>
+#include <wincodec.h>
+#include "config_transaction.hpp"
 #include "phone_server.hpp"
 #include "quick_model.hpp"
 #include "notify_history.hpp"
 #include "phone_client.hpp"
+#include "phone_programs.hpp"
 
 namespace phone {
 
@@ -134,16 +138,104 @@ public:
     }
     bool launch(const std::string& name) override {
         auto wanted = wideOf(name);
-        for (auto& app : programs())
+        for (auto& app : phoneprograms::chosen(config_))
             if (app.first == wanted) {
                 if (fake("launch " + name)) return true;
                 return (INT_PTR)ShellExecuteW(nullptr, L"open", app.second.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
             }
-        return false; // only a name from programs() (the user's [applications] and the Start menu): a phone cannot start an arbitrary command
+        return false; // only a name of phoneprograms::chosen(): a phone cannot start an arbitrary command
     }
     std::vector<std::string> apps() override {
         std::vector<std::string> out;
-        for (auto& app : programs()) out.push_back(utf8Of(app.first));
+        for (auto& app : phoneprograms::chosen(config_)) out.push_back(utf8Of(app.first));
+        return out;
+    }
+    // The icon of a program of the list, 64x64 PNG as the shell draws it (the phone keeps it and asks only for the ones it has not got).
+    std::string appIcon(const std::string& name) override {
+        auto wanted = wideOf(name);
+        std::wstring target;
+        for (auto& app : phoneprograms::chosen(config_))
+            if (app.first == wanted) { target = app.second; break; }
+        if (target.empty()) return {};
+        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        auto png = iconPng(target);
+        if (SUCCEEDED(co)) CoUninitialize();
+        return png;
+    }
+    static std::string iconPng(std::wstring target) {
+        if (target.find(L':') == std::wstring::npos) { // a bare program name: found next to us or on PATH
+            wchar_t found[MAX_PATH];
+            if (SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, found, nullptr) == 0) return {};
+            target = found;
+        } else if (!(target.size() > 2 && target[1] == L':')) {
+            return {}; // an address (ms-settings:) has no file to take an icon from
+        }
+        IShellItemImageFactory* factory = nullptr;
+        if (FAILED(SHCreateItemFromParsingName(target.c_str(), nullptr, IID_PPV_ARGS(&factory))) || !factory) return {};
+        HBITMAP bitmap = nullptr;
+        SIZE size{64, 64};
+        HRESULT hr = factory->GetImage(size, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, &bitmap);
+        factory->Release();
+        if (FAILED(hr) || !bitmap) return {};
+        BITMAP info{};
+        GetObjectW(bitmap, sizeof info, &info);
+        int w = info.bmWidth, h = info.bmHeight;
+        std::vector<uint32_t> pixels;
+        if (w > 0 && h > 0 && w <= 256 && h <= 256) {
+            pixels.resize((size_t)w * h);
+            BITMAPINFO bi{};
+            bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+            bi.bmiHeader.biWidth = w;
+            bi.bmiHeader.biHeight = -h; // top-down
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            bi.bmiHeader.biCompression = BI_RGB;
+            HDC dc = GetDC(nullptr);
+            if (!GetDIBits(dc, bitmap, 0, (UINT)h, pixels.data(), &bi, DIB_RGB_COLORS)) pixels.clear();
+            ReleaseDC(nullptr, dc);
+        }
+        DeleteObject(bitmap);
+        if (pixels.empty()) return {};
+        // premultiplied colours (no channel above the alpha) are made straight, which is what PNG holds
+        bool premultiplied = true;
+        for (auto p : pixels) {
+            uint32_t a = p >> 24;
+            if (((p >> 16) & 255) > a || ((p >> 8) & 255) > a || (p & 255) > a) { premultiplied = false; break; }
+        }
+        if (premultiplied)
+            for (auto& p : pixels) {
+                uint32_t a = p >> 24;
+                if (a == 0 || a == 255) continue;
+                uint32_t r = std::min<uint32_t>(255, ((p >> 16) & 255) * 255 / a), g = std::min<uint32_t>(255, ((p >> 8) & 255) * 255 / a), b = std::min<uint32_t>(255, (p & 255) * 255 / a);
+                p = (a << 24) | (r << 16) | (g << 8) | b;
+            }
+        std::string out;
+        IWICImagingFactory* wic = nullptr;
+        IStream* stream = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) && SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, &stream))) {
+            IWICBitmapEncoder* encoder = nullptr;
+            IWICBitmapFrameEncode* frame = nullptr;
+            IPropertyBag2* bag = nullptr;
+            bool ok = SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) && SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+                      SUCCEEDED(encoder->CreateNewFrame(&frame, &bag)) && SUCCEEDED(frame->Initialize(bag)) && SUCCEEDED(frame->SetSize((UINT)w, (UINT)h));
+            WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+            ok = ok && SUCCEEDED(frame->SetPixelFormat(&format)) && SUCCEEDED(frame->WritePixels((UINT)h, (UINT)w * 4, (UINT)(pixels.size() * 4), (BYTE*)pixels.data())) &&
+                 SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
+            if (ok) {
+                HGLOBAL mem = nullptr;
+                STATSTG stat{};
+                if (SUCCEEDED(GetHGlobalFromStream(stream, &mem)) && SUCCEEDED(stream->Stat(&stat, STATFLAG_NONAME)))
+                    if (auto data = (const char*)GlobalLock(mem)) {
+                        out.assign(data, data + stat.cbSize.LowPart);
+                        GlobalUnlock(mem);
+                    }
+            }
+            if (bag) bag->Release();
+            if (frame) frame->Release();
+            if (encoder) encoder->Release();
+        }
+        if (stream) stream->Release();
+        if (wic) wic->Release();
         return out;
     }
     // ---- files from the phone: Downloads\<name>, written as .part and renamed when the whole file is in ----
@@ -263,77 +355,6 @@ private:
         in[0].ki.dwFlags = extended ? KEYEVENTF_EXTENDEDKEY : 0;
         in[1].ki.dwFlags = KEYEVENTF_KEYUP | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
         SendInput(2, in, sizeof(INPUT));
-    }
-    // Shortcuts of the Start menu (all users and this user): what is installed on the computer. The phone only ever sends a name from this
-    // list back, and the PC opens its own shortcut: nothing the phone types is run.
-    static void startMenuShortcuts(const std::wstring& folder, int depth, std::vector<std::pair<std::wstring, std::wstring>>& out) {
-        WIN32_FIND_DATAW f;
-        HANDLE h = FindFirstFileW((folder + L"\\*").c_str(), &f);
-        if (h == INVALID_HANDLE_VALUE) return;
-        do {
-            std::wstring name = f.cFileName;
-            if (name == L"." || name == L"..") continue;
-            std::wstring path = folder + L"\\" + name;
-            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-                if (depth < 4 && !(f.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) startMenuShortcuts(path, depth + 1, out);
-                continue;
-            }
-            if (name.size() < 5 || _wcsicmp(name.c_str() + name.size() - 4, L".lnk") != 0) continue;
-            std::wstring stem = name.substr(0, name.size() - 4);
-            std::wstring lower = stem;
-            for (auto& c : lower) c = (wchar_t)towlower(c);
-            if (lower.find(L"uninstall") != std::wstring::npos || lower.find(L"удалить") != std::wstring::npos || lower.find(L"удаление") != std::wstring::npos) continue;
-            out.push_back({stem, path});
-        } while (FindNextFileW(h, &f));
-        FindClose(h);
-    }
-    // The programs the phone may start: first the ones the user put into [applications], then the installed ones, a minute of memory.
-    std::vector<std::pair<std::wstring, std::wstring>> programs() {
-        std::lock_guard<std::mutex> l(programsLock_);
-        if (!programsCache_.empty() && GetTickCount64() - programsAt_ < 60000) return programsCache_;
-        auto out = configuredPrograms();
-        std::vector<std::pair<std::wstring, std::wstring>> installed;
-        for (const KNOWNFOLDERID* id : {&FOLDERID_CommonPrograms, &FOLDERID_Programs}) {
-            PWSTR folder = nullptr;
-            if (SUCCEEDED(SHGetKnownFolderPath(*id, 0, nullptr, &folder)) && folder) startMenuShortcuts(folder, 0, installed);
-            CoTaskMemFree(folder);
-        }
-        std::sort(installed.begin(), installed.end(), [](const auto& a, const auto& b) { return _wcsicmp(a.first.c_str(), b.first.c_str()) < 0; });
-        for (auto& p : installed) {
-            bool have = false;
-            for (auto& o : out)
-                if (_wcsicmp(o.first.c_str(), p.first.c_str()) == 0) { have = true; break; }
-            if (!have && out.size() < 200) out.push_back(p);
-        }
-        programsCache_ = out;
-        programsAt_ = GetTickCount64();
-        return out;
-    }
-    std::mutex programsLock_;
-    std::vector<std::pair<std::wstring, std::wstring>> programsCache_;
-    ULONGLONG programsAt_ = 0;
-    // A drive path must be a file; an address (`ms-settings:`) is taken as it is; a bare program name must be found next to us or on PATH.
-    static bool exists(const std::wstring& target) {
-        if (target.size() > 2 && target[1] == L':' && (target[2] == L'\\' || target[2] == L'/')) return GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES;
-        if (target.find(L':') != std::wstring::npos) return true;
-        wchar_t found[MAX_PATH];
-        return SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, found, nullptr) > 0;
-    }
-    std::vector<std::pair<std::wstring, std::wstring>> configuredPrograms() {
-        std::vector<std::pair<std::wstring, std::wstring>> out;
-        std::vector<wchar_t> entries(16384);
-        GetPrivateProfileSectionW(L"applications", entries.data(), (DWORD)entries.size(), config_.c_str());
-        for (auto p = entries.data(); *p; p += wcslen(p) + 1) {
-            std::wstring s = p;
-            auto pos = s.find(L'=');
-            if (pos == std::wstring::npos || pos == 0 || pos + 1 >= s.size()) continue;
-            auto name = s.substr(0, pos);
-            if (name == L"File Manager") continue; // that key is the file manager setting, not a program
-            auto target = s.substr(pos + 1);
-            if (!exists(target)) continue; // an entry of a program that is not there (old or removed) would only fail on the phone: the Start menu one takes its place
-            out.push_back({name, target});
-        }
-        return out;
     }
     std::wstring closeFileLocked(bool ok) { // returns the final path when the file was kept
         if (!file_) return {};

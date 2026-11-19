@@ -1425,3 +1425,6 @@ Receive files from a phone	Прийняти файли з телефона
 Scan with the phone's camera	Наведіть камеру телефона
 Stop sharing	Закрити доступ
 To the phone	На телефон
+Programs on the phone	Програми на телефоні
+Choose	Обрати
+Tick the programs the phone can start. The phone shows only these.	Позначте програми, які телефон може запускати. На телефоні будуть лише вони.

@@ -38,6 +38,13 @@ public final class LinkService extends Service {
     static volatile String pcName = "", pairNumber = "", problem = "", transfer = "";
     static volatile List<String> apps = Collections.emptyList();
     static volatile int appsVersion = 0;
+    static volatile int iconsVersion = 0; // grows when an icon of a program arrives
+    private static volatile java.io.File iconDir;
+    /** The saved icon of a program of the list (a PNG), or null. */
+    static java.io.File iconFile(String name) {
+        java.io.File d = iconDir;
+        return d == null ? null : new java.io.File(d, Integer.toHexString(name.hashCode()) + "_" + name.length() + ".png");
+    }
     static volatile String lastClipboard = "";
     static final List<String> recent = new java.util.concurrent.CopyOnWriteArrayList<String>(); // the last files: "✓ name" / "✗ name"
     private static void remember(String line) {
@@ -63,8 +70,14 @@ public final class LinkService extends Service {
 
     // ---- what the rest of the app calls ----
     static void start(Context c) {
+        iconFolder(c);
         Intent i = new Intent(c, LinkService.class);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+    static void iconFolder(Context c) {
+        java.io.File d = new java.io.File(c.getFilesDir(), "icons");
+        d.mkdirs();
+        iconDir = d;
     }
     static boolean connected() { return status == Status.CONNECTED && current != null && current.link != null; }
     /** Queues a message (safe from any thread, also the screen thread). False when there is no connection. */
@@ -326,6 +339,25 @@ public final class LinkService extends Service {
                 for (long i = 0; i < n && i < 200 && r.ok(); ++i) list.add(r.str(400));
                 apps = list;
                 appsVersion++;
+                for (String name : list) { // the icons the phone has not got yet
+                    java.io.File f = iconFile(name);
+                    if (f != null && !f.exists()) send(Link.APP_ICON_REQUEST, new Link.Writer().str(name).toBytes());
+                }
+                break;
+            }
+            case Link.APP_ICON: {
+                String name = r.str(400);
+                byte[] png = r.bytes(70000);
+                java.io.File f = iconFile(name);
+                if (r.ok() && f != null && png.length > 0) {
+                    try {
+                        java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                        o.write(png);
+                        o.close();
+                        iconsVersion++;
+                    } catch (java.io.IOException ignored) {
+                    }
+                }
                 break;
             }
             case Link.FILE_END:
