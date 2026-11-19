@@ -2,7 +2,10 @@ package net.notnow.phone;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
+import android.graphics.drawable.ColorDrawable;
+import android.view.Window;
+import android.view.WindowManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -44,32 +47,59 @@ public final class MainActivity extends Activity {
 
     private Prefs prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView title, pillText, problem, numberView, waitView, transferView, notifyState, logView, computerName, recentView, offlineView;
+    private TextView title, pillText, problem, numberView, waitView, transferView, notifyState, computerName, recentView, offlineView;
     private View pillDot, tabBar;
     private ScrollView connectPage, pairPage, remotePage, sendPage, morePage;
     private LinearLayout found, answersRow, tabs[] = new LinearLayout[3];
-    private TextView tabLabels[] = new TextView[3];
     private ImageView tabIcons[] = new ImageView[3];
     private EditText hostField;
     private TextView findButton;
     private int tab = 0, shownApps = 0;
     private boolean searching = false;
 
-    /** An AlertDialog builder whose box matches the app: a rounded dark card with a margin, and the accent colour on its buttons. */
-    private AlertDialog.Builder dlg() {
-        return new AlertDialog.Builder(this) {
-            @Override public AlertDialog create() {
-                final AlertDialog d = super.create();
-                d.setOnShowListener(x -> {
-                    d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(rounded(0xFF1E2128, 24), px(20)));
-                    for (int which : new int[] {android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE}) {
-                        Button b = d.getButton(which);
-                        if (b != null) b.setTextColor(ACCENT);
-                    }
-                });
-                return d;
-            }
-        };
+    /**
+     * The one kind of pop-up of the app: a rounded card in the same style as the pages (title, optional text, optional body view, buttons
+     * built like the page buttons). `yes` null = only a close button. The action runs after the dialog closes.
+     */
+    private Dialog sheet(String title, String message, View body, String yes, final Runnable onYes, String no) {
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(px(20), px(20), px(20), px(20));
+        LinearLayout c = column();
+        c.setPadding(px(18), px(20), px(18), px(12));
+        c.setBackground(rounded(CARD, 22));
+        c.addView(text(title, 18, TEXT, true));
+        if (message != null) {
+            TextView m = text(message, 14, MUTED, false);
+            m.setPadding(0, px(8), 0, 0);
+            c.addView(m);
+        }
+        if (body != null) {
+            LinearLayout.LayoutParams bp = wide(0, 10, 0, 0);
+            c.addView(body, bp);
+        }
+        LinearLayout buttons = row();
+        buttons.setPadding(0, px(8), 0, 0);
+        TextView close = bigButton(no, false, v -> d.dismiss());
+        close.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ((LinearLayout.LayoutParams) close.getLayoutParams()).setMargins(0, px(6), yes != null ? px(5) : 0, px(4));
+        buttons.addView(close);
+        if (yes != null) {
+            TextView ok = bigButton(yes, true, v -> { d.dismiss(); if (onYes != null) onYes.run(); });
+            LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            op.setMargins(px(5), px(6), 0, px(4));
+            ok.setLayoutParams(op);
+            buttons.addView(ok);
+        }
+        c.addView(buttons);
+        wrap.addView(c, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        d.setContentView(wrap);
+        d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+        d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        d.show();
+        return d;
     }
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
     private int px(float v) { return (int) dp(v); }
@@ -190,6 +220,8 @@ public final class MainActivity extends Activity {
         s.setTextSize(15);
         s.setChecked(on);
         s.setPadding(0, px(10), 0, px(10));
+        s.setThumbTintList(new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_checked}, {}}, new int[] {ACCENT, 0xFF8E95A6}));
+        s.setTrackTintList(new android.content.res.ColorStateList(new int[][] {{android.R.attr.state_checked}, {}}, new int[] {0x668AA4F0, 0xFF2A2F3B}));
         s.setOnCheckedChangeListener((v, checked) -> prefs.set(key, checked));
         return s;
     }
@@ -199,6 +231,10 @@ public final class MainActivity extends Activity {
         e.setHintTextColor(MUTED);
         e.setTextColor(TEXT);
         e.setSingleLine(true);
+        e.setTextSize(15);
+        e.setBackground(rounded(CARD2, 12));
+        e.setPadding(px(14), px(12), px(14), px(12));
+        e.setLayoutParams(wide(0, 8, 0, 4));
         return e;
     }
 
@@ -285,11 +321,6 @@ public final class MainActivity extends Activity {
         p.addView(manual);
         problem = text("", 13, BAD, false);
         p.addView(problem);
-        logView = text("", 11, MUTED, false);
-        logView.setTextIsSelectable(true);
-        logView.setTypeface(Typeface.MONOSPACE);
-        logView.setPadding(0, px(14), 0, 0);
-        p.addView(logView);
         connectPage = page(p);
         content.addView(connectPage);
     }
@@ -360,9 +391,8 @@ public final class MainActivity extends Activity {
         r2.addView(tile(R.drawable.ic_lock, S.t("Lock", "Блокировка"), v -> key("lock")));
         p.addView(r2);
         LinearLayout r3 = row();
-        r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> dlg()
-                .setMessage(S.t("Put the computer to sleep?", "Перевести компьютер в сон?"))
-                .setPositiveButton(S.t("Sleep", "Сон"), (d, w) -> key("sleep")).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
+        r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> sheet(S.t("Sleep", "Сон"), S.t("Put the computer to sleep?", "Перевести компьютер в сон?"), null,
+                S.t("Sleep", "Сон"), () -> key("sleep"), S.t("Cancel", "Отмена"))));
         View spacer = new View(this);
         spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         r3.addView(spacer);
@@ -426,9 +456,8 @@ public final class MainActivity extends Activity {
         words.addView(text(S.t("Paired computer", "Подключённый компьютер"), 12, MUTED, false));
         compRow.addView(words);
         comp.addView(compRow);
-        comp.addView(bigButton(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> dlg()
-                .setMessage(S.t("Forget this computer? You will have to pair again.", "Забыть этот компьютер? Придётся подключать заново."))
-                .setPositiveButton(S.t("Forget", "Забыть"), (d, w) -> LinkService.forget()).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
+        comp.addView(bigButton(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> sheet(S.t("Forget this computer", "Забыть этот компьютер"),
+                S.t("You will have to pair again.", "Придётся подключать заново."), null, S.t("Forget", "Забыть"), () -> LinkService.forget(), S.t("Cancel", "Отмена"))));
         p.addView(comp);
         LinearLayout opts = card();
         opts.addView(toggle(S.t("Shared clipboard", "Общий буфер обмена"), prefs.shareClipboard(), "clip"));
@@ -442,15 +471,9 @@ public final class MainActivity extends Activity {
         TextView safe = text(S.t("Everything stays between your phone and your computer on the same network, encrypted. Nothing goes to the internet.", "Всё остаётся между вашим телефоном и компьютером в одной сети и шифруется. В интернет ничего не уходит."), 12, MUTED, false);
         safe.setPadding(px(4), 0, px(4), px(10));
         p.addView(safe);
-        TextView log = text("", 11, MUTED, false);
-        log.setTextIsSelectable(true);
-        log.setTypeface(Typeface.MONOSPACE);
-        moreLog = log;
-        p.addView(log);
         morePage = page(p);
         content.addView(morePage);
     }
-    private TextView moreLog;
 
     // ---- the tab bar ----
     private void buildTabs(LinearLayout root) {
@@ -463,16 +486,16 @@ public final class MainActivity extends Activity {
             final int index = i;
             LinearLayout t = column();
             t.setGravity(Gravity.CENTER_HORIZONTAL);
-            t.setPadding(0, px(6), 0, px(2));
-            tabIcons[i] = icon(icons[i], 24, MUTED);
+            t.setPadding(0, px(8), 0, px(8));
+            t.setContentDescription(names[i]);
+            tabIcons[i] = icon(icons[i], 26, MUTED);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(px(26), px(26));
+            ip.gravity = Gravity.CENTER_HORIZONTAL;
+            tabIcons[i].setLayoutParams(ip);
             t.addView(tabIcons[i]);
-            tabLabels[i] = text(names[i], 11, MUTED, false);
-            tabLabels[i].setGravity(Gravity.CENTER_HORIZONTAL);
-            tabLabels[i].setPadding(0, px(2), 0, 0);
-            t.addView(tabLabels[i]);
             t.setOnClickListener(v -> { tab = index; refresh(); });
             tabs[i] = t;
-            bar.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            { LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); tl.setMargins(px(6), 0, px(6), 0); bar.addView(t, tl); }
         }
         tabBar = bar;
         root.addView(bar);
@@ -512,11 +535,10 @@ public final class MainActivity extends Activity {
         for (final String[] k : second) keys2.addView(smallKey(k[0], k[1]));
         l.addView(keys1);
         l.addView(keys2);
-        dlg().setTitle(S.t("Keyboard", "Клавиатура")).setView(l)
-                .setPositiveButton(S.t("Type", "Напечатать"), (d, w) -> {
-                    String t = typed.getText().toString();
-                    if (!t.isEmpty() && !LinkService.send(Link.TYPE_TEXT, new Link.Writer().str(t).toBytes())) offline();
-                }).setNegativeButton(S.t("Close", "Закрыть"), null).show();
+        sheet(S.t("Keyboard", "Клавиатура"), null, l, S.t("Type", "Напечатать"), () -> {
+            String t = typed.getText().toString();
+            if (!t.isEmpty() && !LinkService.send(Link.TYPE_TEXT, new Link.Writer().str(t).toBytes())) offline();
+        }, S.t("Close", "Закрыть"));
     }
     private View smallKey(String label, final String name) {
         TextView b = text(label, 15, TEXT, true);
@@ -534,13 +556,12 @@ public final class MainActivity extends Activity {
         final EditText url = field("https://");
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         l.addView(url);
-        dlg().setTitle(S.t("Open on the computer", "Открыть на компьютере")).setView(l)
-                .setPositiveButton(S.t("Open", "Открыть"), (d, w) -> {
-                    String u = url.getText().toString().trim();
-                    if (u.isEmpty()) return;
-                    if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
-                    if (!LinkService.send(Link.OPEN_URL, new Link.Writer().str(u).toBytes())) offline();
-                }).setNegativeButton(S.t("Cancel", "Отмена"), null).show();
+        sheet(S.t("Open on the computer", "Открыть на компьютере"), null, l, S.t("Open", "Открыть"), () -> {
+            String u = url.getText().toString().trim();
+            if (u.isEmpty()) return;
+            if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+            if (!LinkService.send(Link.OPEN_URL, new Link.Writer().str(u).toBytes())) offline();
+        }, S.t("Cancel", "Отмена"));
     }
 
     private void sendClipboard(boolean announce) {
@@ -616,7 +637,7 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < 3; ++i) {
             int c = tab == i ? ACCENT : MUTED;
             tabIcons[i].setColorFilter(c, PorterDuff.Mode.SRC_IN);
-            tabLabels[i].setTextColor(c);
+            tabs[i].setBackground(tab == i ? rounded(CARD2, 16) : null);
         }
         // the number
         if (pairing) {
@@ -636,9 +657,6 @@ public final class MainActivity extends Activity {
         recentView.setText(recent.length() > 0 ? S.t("Recent:\n", "Последние:\n") + recent : "");
         computerName.setText(prefs.pcName().isEmpty() ? "—" : prefs.pcName());
         notifyState.setText(notificationAccess() ? S.t("Notification access: allowed", "Доступ к уведомлениям: разрешён") : S.t("Notification access: not allowed yet (Android asks you in its settings)", "Доступ к уведомлениям: не разрешён (Android спросит в своих настройках)"));
-        String logText = S.t("Log:\n", "Журнал:\n") + Diag.text();
-        logView.setText(logText);
-        moreLog.setText(logText);
         if (LinkService.appsVersion != shownApps) {
             shownApps = LinkService.appsVersion;
             showApps();
@@ -651,8 +669,21 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, S.t("No programs are set up on the computer (add them in NotNow's launcher)", "На компьютере нет программ для запуска (добавьте их в запуске NotNow)"), Toast.LENGTH_LONG).show();
             return;
         }
-        dlg().setTitle(S.t("Start on the computer", "Запустить на компьютере"))
-                .setItems(names.toArray(new String[0]), (d, i) -> LinkService.send(Link.LAUNCH, new Link.Writer().str(names.get(i)).toBytes())).show();
+        LinearLayout list = column();
+        final Dialog[] box = new Dialog[1];
+        for (final String name : names) {
+            View r = listRow(R.drawable.ic_apps, name, null, v -> {
+                box[0].dismiss();
+                LinkService.send(Link.LAUNCH, new Link.Writer().str(name).toBytes());
+            });
+            ((LinearLayout.LayoutParams) r.getLayoutParams()).setMargins(0, 0, 0, px(6));
+            list.addView(r);
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(list);
+        box[0] = sheet(S.t("Start on the computer", "Запустить на компьютере"), null, sv, null, null, S.t("Close", "Закрыть"));
+        box[0].getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, (int) (getResources().getDisplayMetrics().heightPixels * 0.75f));
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
