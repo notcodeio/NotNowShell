@@ -19,6 +19,7 @@ static void step() {
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= press.step(dt, ui::reducedMotion());
+    busy |= quickfocus::step(dt); // the Focus page: the wheels ease to their rows
     appearClock += dt;
     for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another (bounded stagger), all done within the open time
         appear[g] = ui::reducedMotion() ? 1.f : motion::staggerProgress(appearClock / ui::time::Open, (int)g);
@@ -411,6 +412,10 @@ static void openPage(int next) {
     relayout();
 }
 static void activate(int id) {
+    if (isFocusId(id)) { // the Focus page: Start (Enter on a wheel starts too); the wheels themselves act through the pointer
+        if (id == FocusStart || isFocusWheel(id)) quickfocus::start();
+        return;
+    }
     if (isPhoneId(id)) { // the Phone page and its programs
         activatePhone(id);
         relayout();
@@ -492,8 +497,13 @@ static void activate(int id) {
             return;
         }
         case TileFocus:
-            writeSetting(L"quick", L"focusUntil", focusEnd() > (long long)time(nullptr) ? L"0" : std::to_wstring((long long)time(nullptr) + FocusMinutes * 60).c_str());
-            break;
+            if (focusEnd() > (long long)time(nullptr)) { // running: a press stops it
+                writeSetting(L"quick", L"focusUntil", L"0");
+                break;
+            }
+            quickfocus::open(); // not running: the wheels choose how long
+            openPage(PageFocus);
+            return;
         case TileKeys: {
             // Our own on-screen keyboard (NotNowKeys.exe, a second launch closes it or brings a minimized one back); the classic
             // osk.exe when the program is missing. The touch keyboard host (TabTip.exe) is no way out: it starts but shows nothing on a
@@ -692,7 +702,14 @@ static bool describeItem(const Item& item, std::wstring& name, std::wstring& val
             name = btNow.devices[index].name;
             value = bt::stateText(btNow.devices[index], tr::russian());
         } else if (id == BtAdd) name = tr::pick(L"Add device", L"Добавить устройство");
-        else return false;
+        else if (isFocusWheel(id)) {
+            name = id == FocusWheelHours ? tr::pick(L"Hours", L"Часы") : tr::pick(L"Minutes", L"Минуты");
+            value = std::to_wstring(quickfocus::valueOf(id - FocusWheelHours));
+            role = ROLE_SYSTEM_SLIDER;
+        } else if (id == FocusStart) {
+            name = tr::pick(L"Start", L"Начать");
+            if (quickfocus::totalMinutes() <= 0) state |= STATE_SYSTEM_UNAVAILABLE;
+        } else return false;
         return true;
     }
     if (mode == 3) {

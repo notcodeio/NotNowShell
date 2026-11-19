@@ -43,6 +43,7 @@
 #include "quick_layout.hpp"
 #include "quick_phone.hpp"
 #include "quick_settings.hpp"
+#include "quick_focus.hpp"
 #include "quick_center.hpp"
 #include "quick_actions.hpp"
 static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
@@ -202,6 +203,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 InvalidateRect(w, nullptr, FALSE);
                 return 0;
             }
+            if (dragging && isFocusWheel(dragging)) {
+                quickfocus::drag(y);
+                InvalidateRect(w, nullptr, FALSE);
+                return 0;
+            }
             if (dragging && pageSlider(dragging)) {
                 setPageSliderFromX(dragging, x);
                 InvalidateRect(w, nullptr, FALSE);
@@ -265,6 +271,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 if (id == VolumeSlider) setVolumeFromX(x);
                 else setBrightnessFromX(x);
                 InvalidateRect(w, nullptr, FALSE);
+            } else if (mode == 1 && isFocusWheel(id)) { // a wheel of the Focus page follows the pointer
+                dragging = id;
+                SetCapture(w);
+                quickfocus::press(id - FocusWheelHours, y, (items[index].box.top + items[index].box.bottom) / 2);
+                InvalidateRect(w, nullptr, FALSE);
             } else if (mode == 1 && pageSlider(id)) {
                 dragging = id;
                 SetCapture(w);
@@ -317,6 +328,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (dragging) {
+                if (isFocusWheel(dragging)) quickfocus::release();
                 dragging = 0;
                 ReleaseCapture();
                 InvalidateRect(w, nullptr, FALSE);
@@ -331,6 +343,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     scrollFirst = next;
                     relayout();
                 }
+            } else if (mode == 1 && page == PageFocus) { // the wheel under the pointer (the minutes by default) moves a row
+                int wheel = selected >= 0 && selected < (int)items.size() && isFocusWheel(items[selected].id) ? items[selected].id - FocusWheelHours : 1;
+                quickfocus::stepBy(wheel, -delta);
+                wake();
             } else if (mode == 1 && pageScrollMax > 0) {
                 int next = std::clamp(pageScroll - delta * px(48), 0, pageScrollMax);
                 if (next != pageScroll) {
@@ -351,7 +367,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 relayout();
             } else if (a == VK_ESCAPE && mode == 1 && page != PageQuick) openPage(PageQuick); // Esc on a page goes back first
             else if (a == VK_ESCAPE) startClose();
-            else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
+            else if ((a == VK_DOWN || a == VK_UP) && mode == 1 && page == PageFocus && selected >= 0 && selected < (int)items.size() && isFocusWheel(items[selected].id)) {
+                quickfocus::stepBy(items[selected].id - FocusWheelHours, a == VK_DOWN ? 1 : -1); // Up / Down turn the wheel the keyboard is on
+                keyed = true;
+                wake();
+            } else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
                 int count = (int)items.size(), step = a == VK_UP || (a == VK_TAB && GetKeyState(VK_SHIFT) < 0) ? count - 1 : 1;
                 selected = selected < 0 ? (step == 1 ? 0 : count - 1) : (selected + step) % count;
                 for (int guard = 0; guard < count && (inert(items[selected].id) || (isScreenSlider(items[selected].id) && !pageSlider(items[selected].id))); ++guard)
@@ -428,6 +448,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
                 anchored = true;
             } else if (!wcscmp(args[i], L"--quick")) mode = 1;
             else if (!wcscmp(args[i], L"--phone")) mode = 1, page = PagePhone; // the quick settings, on the Phone page
+            else if (!wcscmp(args[i], L"--focus")) mode = 1, page = PageFocus; // the quick settings, on the Focus page
             else if (!wcscmp(args[i], L"--pair")) pairOnStart = true;
             else if (!wcscmp(args[i], L"--center")) mode = 2;
             else if (!wcscmp(args[i], L"--media")) mode = 3;
@@ -513,6 +534,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!file.empty()) deviceList = battery::readMemory(file);
     }
     if (mode == 2) readNotices();
+    if (mode == 1 && page == PageFocus) quickfocus::open(); // opened straight on the Focus page (--focus)
     if (mode == 1 && page == PagePhone) { // opened straight on the Phone page (--phone): the state is read, and kept fresh while it is up
         quickphone::refresh();
         if (pairOnStart && quickphone::now.serving && quickphone::now.phones.empty() && quickphone::now.pairNumber.empty()) phoneclient::command(window, phoneclient::CmdPairOpen);

@@ -324,8 +324,10 @@ static void checkFocusEnd() {
     notice.title = tr::pick(L"Focus is over", L"Фокус закончился");
     notice.text = tr::pick(L"Notifications are back on.", L"Уведомления снова показываются.");
     if (keepNoticeHistory()) {
-        constexpr unsigned long long Epoch = 11644473600ull, FocusSeconds = 25 * 60; // 1601 -> 1970, the length of a session (quick.cpp)
-        unsigned long long from = (until - FocusSeconds + Epoch) * 10000000ull;
+        constexpr unsigned long long Epoch = 11644473600ull; // 1601 -> 1970
+        unsigned long long length = GetPrivateProfileIntW(L"quick", L"focusSeconds", 25 * 60, host.config); // the length of the session the Focus page started (quick_focus.hpp)
+        if (length == 0 || length > until) length = 25 * 60;
+        unsigned long long from = (until - length + Epoch) * 10000000ull;
         size_t missed = 0;
         for (auto& e : quick::parseAll(quick::readHistory(std::wstring(host.config) + L".notifications.log"), 150))
             if (e.time >= from) ++missed;

@@ -156,7 +156,14 @@ static std::wstring displayTileState() {
     if (filter) return tr::pick(L"Filter: ", L"Фильтр: ") + filterLabel(colorFilter);
     return tr::pick(L"Monitors, colour", L"Мониторы и цвет");
 }
-constexpr int FocusMinutes = 25;
+constexpr int FocusMinutes = 25; // what the Focus page offers the first time
+// The length chosen last time on the Focus page ([quick] focusMinutes); the tile and the wheels start from it.
+static int rememberedFocusMinutes() { return std::clamp((int)GetPrivateProfileIntW(L"quick", L"focusMinutes", FocusMinutes, configPath.c_str()), 1, 24 * 60 - 1); }
+static std::wstring focusLengthText(int minutes) {
+    if (minutes < 60) return std::to_wstring(minutes) + std::wstring(tr::pick(L" min", L" мин"));
+    if (minutes % 60 == 0) return std::to_wstring(minutes / 60) + std::wstring(tr::pick(L" h", L" ч"));
+    return std::to_wstring(minutes / 60) + std::wstring(tr::pick(L" h ", L" ч ")) + std::to_wstring(minutes % 60) + std::wstring(tr::pick(L" min", L" мин"));
+}
 static long long focusEnd() { return (long long)(unsigned)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, configPath.c_str()); }
 static TileInfo tileInfo(int id) {
     TileInfo t;
@@ -207,7 +214,7 @@ static TileInfo tileInfo(int id) {
             t.label = tr::pick(L"Focus", L"Фокус");
             long long left = focusEnd() - (long long)time(nullptr);
             t.on = left > 0;
-            t.state = t.on ? std::to_wstring((left + 59) / 60) + tr::pick(L" min left", L" мин осталось") : std::to_wstring(FocusMinutes) + tr::pick(L" min", L" мин");
+            t.state = t.on ? std::to_wstring((left + 59) / 60) + tr::pick(L" min left", L" мин осталось") : focusLengthText(rememberedFocusMinutes());
             break;
         }
         case TileKeys:
@@ -267,12 +274,13 @@ static void drawTile(const ui::Canvas& c, int id, const D2D1_RECT_F& slot, float
     c.text(t.state, state, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
            t.on && !style.clarity ? c.accent(.9f) : c.fg(t.available ? ui::alpha::TextDim : .3f));
 }
+static void drawFocusItem(const ui::Canvas& c, const Item& item, const D2D1_RECT_F& box, float held, float amount); // quick_focus.hpp
 static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     ui::Canvas c{rt, device.write, style};
     float s = style.s;
     bool displayPage = page != PageQuick; // a page with a back arrow in its header
     RECT title{displayPage ? px(52) : px(16), 0, r.right - px(16) - px(70), px(52)};
-    c.text(page == PagePhoneApps ? std::wstring(tr::pick(L"Programs on the phone", L"Программы на телефоне")) : page == PagePhone ? std::wstring(tr::pick(L"Phone", L"Телефон")) : page == PageBluetooth ? std::wstring(L"Bluetooth") : displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
+    c.text(page == PageFocus ? std::wstring(tr::pick(L"Focus", L"Фокус")) : page == PagePhoneApps ? std::wstring(tr::pick(L"Programs on the phone", L"Программы на телефоне")) : page == PagePhone ? std::wstring(tr::pick(L"Phone", L"Телефон")) : page == PageBluetooth ? std::wstring(L"Bluetooth") : displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
     if (batteryPercent >= 0 && !displayPage) {
         RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -539,6 +547,8 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
+        } else if (isFocusId(item.id)) {
+            drawFocusItem(c, item, box, held, amount);
         } else if (isPhoneId(item.id)) {
             drawPhoneItem(c, item, box, held, amount);
         } else if (isBtDevice(item.id)) {

@@ -104,6 +104,7 @@ struct Panel {
     std::map<HWND, long> taskPos;    // where each button stood at the last layout
     long blockPos[panel::BlockCount]{};
     bool blockPosKnown = false;
+    int focusShown = 0; // minutes of a Focus session the clock shows (0 = none): read every 2 s by pollFocus, never while painting
     std::wstring shownTitle; // the window title on the bar (Block::Title is a switch only: the name sits inside the button of the window in front)
     int titleTask = -1, titleExtra = 0; // the button of the window in front that carries the name, and how many pixels it is wider than a plain one
     long grabOffset = 0, pointerAxis = 0;
@@ -261,6 +262,12 @@ static void editorShow();
 static void editorSync();
 static std::wstring partName(panel::Block b);
 static std::wstring fontFace = L"Segoe UI";
+// A Focus session (quick settings, quick_focus.hpp) is running: its minutes left replace the date under the time. 0 = none.
+static int focusMinutesNow() {
+    long long left = (long long)(unsigned)GetPrivateProfileIntW(L"quick", L"focusUntil", 0, host.config) - (long long)time(nullptr);
+    return left > 0 ? (int)((left + 59) / 60) : 0;
+}
+static std::wstring focusLine(int minutes) { return std::wstring(tr::pick(L"Focus ", L"Фокус ")) + std::to_wstring(minutes) + std::wstring(tr::pick(L" min", L" мин")); }
 static std::wstring clockPicture = L"ddd d MMM"; // [clock] dateFormat: the date line of the clock (a Windows date picture)
 static int panelBorder = 0, panelShadow = 0;      // [appearance] panelBorder 0-3 dp (0 = the hairline), panelShadow 0-100
 static std::wstring panelBorderColor;              // [appearance] panelBorderColor, empty = the accent
