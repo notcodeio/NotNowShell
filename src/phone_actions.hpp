@@ -187,6 +187,17 @@ public:
             PostMessageW(window_, CardMessage, 1, (LPARAM) new std::wstring(leaf));
         }
     }
+    void log(const std::string& line) override {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        char stamp[32];
+        snprintf(stamp, sizeof stamp, "%02d:%02d:%02d ", t.wHour, t.wMinute, t.wSecond);
+        FILE* f = _wfopen((config_ + L".log").c_str(), L"ab");
+        if (f) {
+            fputs((std::string(stamp) + "Phone: " + line + "\n").c_str(), f);
+            fclose(f);
+        }
+    }
     // ---- the window ----
     void pairNumber(const std::string& deviceName, const std::string& number) override {
         {

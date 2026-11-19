@@ -39,6 +39,7 @@ public final class LinkService extends Service {
     static volatile List<String> apps = Collections.emptyList();
     static volatile int appsVersion = 0;
     static volatile String lastClipboard = "";
+    static volatile boolean answered = false; // the user pressed "same" on the phone, the PC's answer is awaited
     private static LinkService current;
 
     private Prefs prefs;
@@ -50,6 +51,9 @@ public final class LinkService extends Service {
     private volatile int pairPort;
     private volatile boolean pairRequested;
     private final ExecutorService files = Executors.newSingleThreadExecutor();
+    // Android forbids network calls on the screen thread (NetworkOnMainThreadException): every send from a button, the touchpad or a
+    // notification goes through this one thread, in order.
+    private final ExecutorService sender = Executors.newSingleThreadExecutor();
     private volatile int fileAnswer = -1;
 
     // ---- what the rest of the app calls ----
@@ -58,14 +62,35 @@ public final class LinkService extends Service {
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
     }
     static boolean connected() { return status == Status.CONNECTED && current != null && current.link != null; }
-    static boolean send(int type, byte[] payload) {
+    /** Queues a message (safe from any thread, also the screen thread). False when there is no connection. */
+    static boolean send(final int type, final byte[] payload) {
+        LinkService s = current;
+        final Link l = s == null ? null : s.link;
+        if (l == null || status != Status.CONNECTED) return false;
+        try {
+            s.sender.execute(new Runnable() {
+                public void run() {
+                    try {
+                        l.send(type, payload);
+                    } catch (Exception e) {
+                        l.close(); // the loop reconnects
+                    }
+                }
+            });
+        } catch (Exception e) {
+            return false;
+        }
+        return true;
+    }
+    /** Sends now and waits (for a background thread only): a file goes piece by piece so it is never all in the queue. */
+    private static boolean sendNow(int type, byte[] payload) {
         LinkService s = current;
         Link l = s == null ? null : s.link;
         if (l == null || status != Status.CONNECTED) return false;
         try {
             l.send(type, payload);
             return true;
-        } catch (IOException e) {
+        } catch (Exception e) {
             return false;
         }
     }
@@ -74,15 +99,19 @@ public final class LinkService extends Service {
         LinkService s = current;
         if (s == null) return;
         problem = "";
+        answered = false;
+        Diag.add("pairing with " + host + ":" + port);
         s.pairHost = host;
         s.pairPort = port;
         s.pairRequested = true;
         if (s.link != null) s.link.close();
     }
-    static void answerPairing(boolean same) {
-        LinkService s = current;
-        if (s != null && s.link != null) s.link.confirmPairing(same);
-        if (!same) pairNumber = "";
+    static void answerPairing(final boolean same) {
+        final LinkService s = current;
+        final Link l = s == null ? null : s.link;
+        if (l != null) s.sender.execute(new Runnable() { public void run() { l.confirmPairing(same); } });
+        if (same) answered = true;
+        else pairNumber = "";
     }
     static void forget() {
         LinkService s = current;
@@ -110,6 +139,8 @@ public final class LinkService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         current = this;
+        Link.logger = new Link.Logger() { public void log(String line) { Diag.add(line); } };
+        Diag.add("service started");
         prefs = new Prefs(this);
         running = true;
         runner = new Thread(new Runnable() { public void run() { loop(); } }, "notnow-runner");
@@ -126,6 +157,7 @@ public final class LinkService extends Service {
         running = false;
         if (link != null) link.close();
         files.shutdownNow();
+        sender.shutdownNow();
         if (current == this) current = null;
         status = Status.IDLE;
         super.onDestroy();
@@ -214,6 +246,7 @@ public final class LinkService extends Service {
             l = Link.open(pairHost, pairPort, prefs.identity(), null, 5000);
         } catch (Exception e) {
             problem = e.getMessage() == null ? S.t("Cannot connect", "Не удалось подключиться") : e.getMessage();
+            Diag.add("cannot connect: " + e);
             status = Status.IDLE;
             return;
         }
@@ -236,12 +269,15 @@ public final class LinkService extends Service {
                 if (pairing) prefs.savePairing(host, port, l.pcName, l.secret);
                 pcName = l.pcName;
                 pairNumber = "";
+                answered = false;
                 status = Status.CONNECTED;
+                Diag.add("connected to " + l.pcName);
                 refreshNotification();
                 sendInfo();
             }
             public void onMessage(int type, Link.Reader r) { handle(type, r); }
             public void onClosed(String reason) {
+                Diag.add("closed: " + reason);
                 if (pairing && status == Status.PAIRING) problem = reason;
                 done.countDown();
             }
@@ -319,18 +355,18 @@ public final class LinkService extends Service {
             if (!connected()) { transfer = S.t("Not connected", "Нет связи с компьютером"); return; }
             fileAnswer = -1;
             transfer = name + " 0%";
-            if (!send(Link.FILE_BEGIN, new Link.Writer().str(name).u64(size).toBytes())) throw new IOException("lost");
+            if (!sendNow(Link.FILE_BEGIN, new Link.Writer().str(name).u64(size).toBytes())) throw new IOException("lost");
             byte[] buffer = new byte[60000];
             long sent = 0;
             int n;
             while ((n = in.read(buffer)) > 0) {
                 Link.Writer w = new Link.Writer();
                 w.raw(java.util.Arrays.copyOf(buffer, n));
-                if (!send(Link.FILE_DATA, w.toBytes())) throw new IOException("lost");
+                if (!sendNow(Link.FILE_DATA, w.toBytes())) throw new IOException("lost");
                 sent += n;
                 transfer = name + " " + (size > 0 ? Math.min(99, (int) (sent * 100 / size)) : 0) + "%";
             }
-            send(Link.FILE_END, new byte[] {1});
+            sendNow(Link.FILE_END, new byte[] {1});
             for (int i = 0; i < 100 && fileAnswer < 0; ++i) Thread.sleep(100);
             transfer = fileAnswer == 1 ? S.t("Sent: ", "Отправлено: ") + name
                      : S.t("The computer did not take ", "Компьютер не принял ") + name + (fileAnswer < 0 ? "" : S.t(" (receiving is off or no room)", " (приём выключен или нет места)"));

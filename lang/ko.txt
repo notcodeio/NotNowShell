@@ -1416,3 +1416,4 @@ Received files	받은 파일
 Phone app (APK)	휴대폰 앱 (APK)
 The phone app file was not found next to NotNow Shell.	NotNow Shell 옆에서 휴대폰 앱 파일을 찾을 수 없습니다.
 NotNow Shell — phone	NotNow Shell – 휴대폰
+Now confirm on the phone…	이제 휴대폰에서 확인하세요…

@@ -263,10 +263,15 @@ int wmain() {
         }
         // ---- pairing refused ----
         {
+            {
+                std::lock_guard<std::mutex> l(fake.m); // the number of the new pairing, not the old one: answering earlier would be reset by the new round
+                fake.number.clear();
+                fake.pairEndedFlag = false;
+            }
             server.openPairing();
             Phone p;
             check(p.hello(port, ModePair, ""), "pairing again, another phone");
-            fake.wait([&] { return fake.pairName == "Test phone"; });
+            check(fake.wait([&] { return !fake.number.empty(); }), "the number of the new pairing is shown");
             server.answerPairing(false);
             std::string x;
             int t = p.hear(x);

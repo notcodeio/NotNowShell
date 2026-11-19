@@ -219,7 +219,7 @@ static render::HwndTarget target;
 static int dpi = 96;
 static std::vector<Phone> phones;
 static std::wstring pcName, pairName, pairNumber;
-static bool enabled = false, pairing = false;
+static bool enabled = false, pairing = false, answered = false; // answered: "same" was pressed on the PC, the phone's answer is awaited
 static std::vector<Area> areas;
 static int hover = None, pressed = None, contentHeight = 400;
 constexpr int Width = 420;
@@ -275,6 +275,7 @@ static void parseState(const std::wstring& text) {
             phones.push_back(ph);
         }
     }
+    if (pairNumber.empty()) answered = false;
 }
 static std::wstring apkPath() {
     wchar_t path[MAX_PATH];
@@ -363,8 +364,12 @@ static void paint(const ui::Canvas* c) {
                 c->text(spaced, {left, y + px(52), right, y + px(100)}, 34.f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
             }
             int half = (right - left - px(30)) / 2;
-            button(Same, {left + px(14), y + px(104), left + px(14) + half, y + px(138)}, tr::pick(L"Same", L"Совпадает"), ui::Kind::Primary);
-            button(NotSame, {right - px(14) - half, y + px(104), right - px(14), y + px(138)}, tr::pick(L"Different", L"Не совпадает"), ui::Kind::Normal);
+            if (answered) {
+                text(tr::pick(L"Now confirm on the phone…", L"Теперь подтвердите на телефоне…"), {left + px(14), y + px(104), right - px(14), y + px(138)}, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, .85f, DWRITE_TEXT_ALIGNMENT_CENTER);
+            } else {
+                button(Same, {left + px(14), y + px(104), left + px(14) + half, y + px(138)}, tr::pick(L"Same", L"Совпадает"), ui::Kind::Primary);
+                button(NotSame, {right - px(14) - half, y + px(104), right - px(14), y + px(138)}, tr::pick(L"Different", L"Не совпадает"), ui::Kind::Normal);
+            }
             y += px(164);
         } else if (pairing) {
             RECT card{left, y, right, y + px(112)};
@@ -470,11 +475,15 @@ static void act(int id) {
             command(CmdPairClose);
             pairing = false;
             break;
-        case Same: command(CmdPairAnswer, "1"); break;
+        case Same:
+            command(CmdPairAnswer, "1");
+            answered = true;
+            break;
         case NotSame:
             command(CmdPairAnswer, "0");
             pairNumber.clear();
             pairing = false;
+            answered = false;
             break;
         case ToggleClipboard: flip(L"clipboard", 1); break;
         case ToggleNotices: flip(L"notifications", 1); break;
