@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Verborgen systeemvakpictogrammen (pijlen,
 Launching 	Starten: 
 Drive not available: 	Schijf niet beschikbaar: 
 Did not start in time: 	Niet op tijd gestart: 
+Phone	Telefoon
+File received: 	Bestand ontvangen: 
+battery 	batterij 
+, charging	, wordt opgeladen
+Phone link is off	Telefoonkoppeling staat uit
+No phone is paired yet	Nog geen telefoon gekoppeld
+ paired	 gekoppeld
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Gedeeld klembord, bestanden en links, telefoonmeldingen en de pc bedienen vanaf uw Android-telefoon. Windows kan vragen om NotNow op het netwerk toe te staan: sta het toe op privénetwerken.
+Turn on phone link	Telefoonkoppeling inschakelen
+ wants to connect	 wil verbinden
+Is this the same number as on the phone?	Is dit hetzelfde getal als op de telefoon?
+Same	Zelfde
+Different	Anders
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Op de telefoon: open NotNow, tik op “Computer zoeken” en kies deze pc. Beide schermen tonen een getal.
+Forget	Vergeten
+Connect a phone	Telefoon koppelen
+Connect another phone	Nog een telefoon koppelen
+Shared clipboard	Gedeeld klembord
+Phone notifications	Telefoonmeldingen
+Receive files from the phone	Bestanden van de telefoon ontvangen
+Received files	Ontvangen bestanden
+Phone app (APK)	Telefoon-app (APK)
+The phone app file was not found next to NotNow Shell.	Het bestand van de telefoon-app is niet naast NotNow Shell gevonden.
+NotNow Shell — phone	NotNow Shell – telefoon

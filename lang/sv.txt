@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Dolda systemfältsikoner (piltar, Enter, 
 Launching 	Startar 
 Drive not available: 	Enheten är inte tillgänglig: 
 Did not start in time: 	Startade inte i tid: 
+Phone	Telefon
+File received: 	Fil mottagen: 
+battery 	batteri 
+, charging	, laddar
+Phone link is off	Telefonlänken är av
+No phone is paired yet	Ingen telefon är ihopkopplad än
+ paired	 ihopkopplade
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Delad urklippshistorik, filer och länkar, telefonaviseringar och styrning av datorn från din Android-telefon. Windows kan be om nätverkstillstånd för NotNow: tillåt det på privata nätverk.
+Turn on phone link	Slå på telefonlänken
+ wants to connect	 vill ansluta
+Is this the same number as on the phone?	Är det samma nummer som på telefonen?
+Same	Samma
+Different	Annorlunda
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	På telefonen: öppna NotNow, tryck på ”Hitta dator” och välj den här datorn. Båda skärmarna visar ett tal.
+Forget	Glöm
+Connect a phone	Anslut en telefon
+Connect another phone	Anslut en till telefon
+Shared clipboard	Delat urklipp
+Phone notifications	Telefonaviseringar
+Receive files from the phone	Ta emot filer från telefonen
+Received files	Mottagna filer
+Phone app (APK)	Telefonappen (APK)
+The phone app file was not found next to NotNow Shell.	Telefonappens fil hittades inte bredvid NotNow Shell.
+NotNow Shell — phone	NotNow Shell – telefon

@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Hidden tray icons (arrows, Enter, Esc)
 Launching 	Launching 
 Drive not available: 	Drive not available: 
 Did not start in time: 	Did not start in time: 
+Phone	Phone
+File received: 	File received: 
+battery 	battery 
+, charging	, charging
+Phone link is off	Phone link is off
+No phone is paired yet	No phone is paired yet
+ paired	 paired
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.
+Turn on phone link	Turn on phone link
+ wants to connect	 wants to connect
+Is this the same number as on the phone?	Is this the same number as on the phone?
+Same	Same
+Different	Different
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.
+Forget	Forget
+Connect a phone	Connect a phone
+Connect another phone	Connect another phone
+Shared clipboard	Shared clipboard
+Phone notifications	Phone notifications
+Receive files from the phone	Receive files from the phone
+Received files	Received files
+Phone app (APK)	Phone app (APK)
+The phone app file was not found next to NotNow Shell.	The phone app file was not found next to NotNow Shell.
+NotNow Shell — phone	NotNow Shell — phone

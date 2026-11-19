@@ -1393,3 +1393,27 @@ Hidden tray icons (arrows, Enter, Esc)	Rejtett tálcaikonok (nyilak, Enter, Esc)
 Launching 	Indítás: 
 Drive not available: 	A meghajtó nem érhető el: 
 Did not start in time: 	Nem indult el időben: 
+Phone	Telefon
+File received: 	Fájl érkezett: 
+battery 	akku 
+, charging	, töltődik
+Phone link is off	A telefonkapcsolat ki van kapcsolva
+No phone is paired yet	Még nincs párosított telefon
+ paired	 párosítva
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Közös vágólap, fájlok és hivatkozások, telefonos értesítések és a számítógép vezérlése Android-telefonról. A Windows engedélyt kérhet a NotNow hálózati használatához: engedélyezze privát hálózatokon.
+Turn on phone link	Telefonkapcsolat bekapcsolása
+ wants to connect	 csatlakozni szeretne
+Is this the same number as on the phone?	Ugyanez a szám látszik a telefonon is?
+Same	Egyezik
+Different	Nem egyezik
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	A telefonon: nyissa meg a NotNow-t, koppintson a „Számítógép keresése” elemre, és válassza ezt a gépet. Mindkét képernyőn megjelenik egy szám.
+Forget	Elfelejt
+Connect a phone	Telefon csatlakoztatása
+Connect another phone	Másik telefon csatlakoztatása
+Shared clipboard	Közös vágólap
+Phone notifications	Telefonos értesítések
+Receive files from the phone	Fájlok fogadása a telefonról
+Received files	Fogadott fájlok
+Phone app (APK)	Telefonos alkalmazás (APK)
+The phone app file was not found next to NotNow Shell.	A telefonos alkalmazás fájlja nem található a NotNow Shell mellett.
+NotNow Shell — phone	NotNow Shell – telefon

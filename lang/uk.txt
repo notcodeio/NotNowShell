@@ -1393,3 +1393,27 @@ Hidden tray icons (arrows, Enter, Esc)	Приховані значки трея 
 Launching 	Запускаю 
 Drive not available: 	Диск недоступний: 
 Did not start in time: 	Не запустилося вчасно: 
+Phone	Телефон
+File received: 	Отримано файл: 
+battery 	заряд 
+, charging	, заряджається
+Phone link is off	Зв'язок з телефоном вимкнено
+No phone is paired yet	Телефон ще не підключено
+ paired	 підключено
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Спільний буфер обміну, файли й посилання, сповіщення телефона та керування комп’ютером з Android-телефона. Windows може запитати дозвіл для NotNow у мережі: дозвольте для приватних мереж.
+Turn on phone link	Увімкнути зв'язок з телефоном
+ wants to connect	 хоче підключитися
+Is this the same number as on the phone?	Це те саме число, що на телефоні?
+Same	Збігається
+Different	Не збігається
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	На телефоні: відкрийте NotNow, натисніть «Знайти комп’ютер» і виберіть цей ПК. На обох екранах з’явиться число.
+Forget	Забути
+Connect a phone	Підключити телефон
+Connect another phone	Підключити ще телефон
+Shared clipboard	Спільний буфер обміну
+Phone notifications	Сповіщення з телефона
+Receive files from the phone	Приймати файли з телефона
+Received files	Прийняті файли
+Phone app (APK)	Застосунок для телефона (APK)
+The phone app file was not found next to NotNow Shell.	Файл застосунку для телефона не знайдено поруч із NotNow Shell.
+NotNow Shell — phone	NotNow Shell — телефон

@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	非表示のトレイアイコン（矢�
 Launching 	起動中: 
 Drive not available: 	ドライブにアクセスできません: 
 Did not start in time: 	時間内に起動しませんでした: 
+Phone	スマートフォン
+File received: 	ファイルを受信しました: 
+battery 	バッテリー 
+, charging	、充電中
+Phone link is off	スマートフォン連携はオフです
+No phone is paired yet	ペアリング済みのスマートフォンはまだありません
+ paired	 台ペアリング済み
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	共有クリップボード、ファイルとリンクの送信、スマートフォンの通知表示、Android スマートフォンからの PC 操作ができます。Windows が NotNow のネットワーク許可を求めることがあります。プライベート ネットワークで許可してください。
+Turn on phone link	スマートフォン連携をオンにする
+ wants to connect	 が接続を求めています
+Is this the same number as on the phone?	スマートフォンと同じ番号ですか？
+Same	同じ
+Different	違う
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	スマートフォンで NotNow を開き、「パソコンを探す」をタップして、この PC を選択します。両方の画面に番号が表示されます。
+Forget	削除
+Connect a phone	スマートフォンを接続
+Connect another phone	別のスマートフォンを接続
+Shared clipboard	共有クリップボード
+Phone notifications	スマートフォンの通知
+Receive files from the phone	スマートフォンからファイルを受信
+Received files	受信したファイル
+Phone app (APK)	スマートフォン アプリ (APK)
+The phone app file was not found next to NotNow Shell.	NotNow Shell と同じ場所にスマートフォン アプリのファイルが見つかりません。
+NotNow Shell — phone	NotNow Shell – スマートフォン

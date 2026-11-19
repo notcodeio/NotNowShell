@@ -1393,3 +1393,27 @@ Hidden tray icons (arrows, Enter, Esc)	Gizli tepsi simgeleri (oklar, Enter, Esc)
 Launching 	Başlatılıyor: 
 Drive not available: 	Sürücüye ulaşılamıyor: 
 Did not start in time: 	Zamanında başlamadı: 
+Phone	Telefon
+File received: 	Dosya alındı: 
+battery 	pil 
+, charging	, şarj oluyor
+Phone link is off	Telefon bağlantısı kapalı
+No phone is paired yet	Henüz eşleşmiş telefon yok
+ paired	 eşleşmiş
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Ortak pano, dosyalar ve bağlantılar, telefon bildirimleri ve Android telefonunuzdan bilgisayarı denetleme. Windows, NotNow için ağ izni isteyebilir: özel ağlarda izin verin.
+Turn on phone link	Telefon bağlantısını aç
+ wants to connect	 bağlanmak istiyor
+Is this the same number as on the phone?	Telefondaki sayıyla aynı mı?
+Same	Aynı
+Different	Farklı
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Telefonda: NotNow’u açın, “Bilgisayarı bul”a dokunun ve bu bilgisayarı seçin. İki ekranda da bir sayı görünecek.
+Forget	Unut
+Connect a phone	Telefon bağla
+Connect another phone	Başka telefon bağla
+Shared clipboard	Ortak pano
+Phone notifications	Telefon bildirimleri
+Receive files from the phone	Telefondan dosya al
+Received files	Alınan dosyalar
+Phone app (APK)	Telefon uygulaması (APK)
+The phone app file was not found next to NotNow Shell.	Telefon uygulaması dosyası NotNow Shell’in yanında bulunamadı.
+NotNow Shell — phone	NotNow Shell – telefon

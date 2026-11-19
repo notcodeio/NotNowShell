@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Biểu tượng khay ẩn (mũi tên, Ent
 Launching 	Đang chạy 
 Drive not available: 	Ổ đĩa không khả dụng: 
 Did not start in time: 	Không khởi chạy kịp lúc: 
+Phone	Điện thoại
+File received: 	Đã nhận tệp: 
+battery 	pin 
+, charging	, đang sạc
+Phone link is off	Liên kết điện thoại đang tắt
+No phone is paired yet	Chưa ghép nối điện thoại nào
+ paired	 đã ghép nối
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Bộ nhớ tạm dùng chung, tệp và liên kết, thông báo điện thoại và điều khiển máy tính từ điện thoại Android. Windows có thể hỏi quyền mạng cho NotNow: hãy cho phép trên mạng riêng tư.
+Turn on phone link	Bật liên kết điện thoại
+ wants to connect	 muốn kết nối
+Is this the same number as on the phone?	Số này có giống số trên điện thoại không?
+Same	Giống nhau
+Different	Khác nhau
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Trên điện thoại: mở NotNow, chạm “Tìm máy tính” và chọn máy tính này. Cả hai màn hình sẽ hiện một số.
+Forget	Quên
+Connect a phone	Kết nối điện thoại
+Connect another phone	Kết nối điện thoại khác
+Shared clipboard	Bộ nhớ tạm dùng chung
+Phone notifications	Thông báo điện thoại
+Receive files from the phone	Nhận tệp từ điện thoại
+Received files	Tệp đã nhận
+Phone app (APK)	Ứng dụng điện thoại (APK)
+The phone app file was not found next to NotNow Shell.	Không tìm thấy tệp ứng dụng điện thoại cạnh NotNow Shell.
+NotNow Shell — phone	NotNow Shell – điện thoại

@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	隱藏的系統匣圖示（方向鍵、En
 Launching 	正在啟動 
 Drive not available: 	磁碟機無法使用：
 Did not start in time: 	未能及時啟動：
+Phone	手機
+File received: 	已收到檔案：
+battery 	電量 
+, charging	，充電中
+Phone link is off	手機連線已關閉
+No phone is paired yet	尚未配對手機
+ paired	 台已配對
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	共用剪貼簿、傳送檔案與連結、檢視手機通知，並用 Android 手機控制電腦。Windows 可能會詢問是否允許 NotNow 使用網路：請在私人網路上允許。
+Turn on phone link	開啟手機連線
+ wants to connect	 想要連線
+Is this the same number as on the phone?	這個數字與手機上的相同嗎？
+Same	相同
+Different	不同
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	在手機上：開啟 NotNow，點選「尋找電腦」並選擇這台電腦。兩個螢幕上都會顯示一個數字。
+Forget	移除
+Connect a phone	連接手機
+Connect another phone	連接另一支手機
+Shared clipboard	共用剪貼簿
+Phone notifications	手機通知
+Receive files from the phone	接收手機傳來的檔案
+Received files	已接收的檔案
+Phone app (APK)	手機應用程式 (APK)
+The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁邊找不到手機應用程式檔案。
+NotNow Shell — phone	NotNow Shell – 手機

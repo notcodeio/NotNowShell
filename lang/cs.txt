@@ -1393,3 +1393,27 @@ Hidden tray icons (arrows, Enter, Esc)	Skryté ikony oznamovací oblasti (šipky
 Launching 	Spouštím 
 Drive not available: 	Disk není dostupný: 
 Did not start in time: 	Nespustilo se včas: 
+Phone	Telefon
+File received: 	Soubor přijat: 
+battery 	baterie 
+, charging	, nabíjí se
+Phone link is off	Propojení s telefonem je vypnuté
+No phone is paired yet	Zatím není spárován žádný telefon
+ paired	 spárováno
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Sdílená schránka, soubory a odkazy, oznámení z telefonu a ovládání počítače z telefonu s Androidem. Windows může požádat o povolení NotNow v síti: povolte je pro soukromé sítě.
+Turn on phone link	Zapnout propojení s telefonem
+ wants to connect	 se chce připojit
+Is this the same number as on the phone?	Je to stejné číslo jako v telefonu?
+Same	Shoduje se
+Different	Neshoduje se
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	V telefonu: otevřete NotNow, klepněte na „Najít počítač“ a vyberte tento počítač. Na obou obrazovkách se zobrazí číslo.
+Forget	Zapomenout
+Connect a phone	Připojit telefon
+Connect another phone	Připojit další telefon
+Shared clipboard	Sdílená schránka
+Phone notifications	Oznámení z telefonu
+Receive files from the phone	Přijímat soubory z telefonu
+Received files	Přijaté soubory
+Phone app (APK)	Aplikace pro telefon (APK)
+The phone app file was not found next to NotNow Shell.	Soubor aplikace pro telefon nebyl vedle NotNow Shell nalezen.
+NotNow Shell — phone	NotNow Shell – telefon
