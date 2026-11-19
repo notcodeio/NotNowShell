@@ -901,7 +901,6 @@ Privacy	Soukromí
 About	O aplikaci
 Laboratory (beta)	Laboratoř (beta)
 Advanced	Upřesnit
-Wallpaper per desktop	Tapeta pro každou plochu
 Window rules	Pravidla pro okna
 Background	Pozadí
 Muted text	Tlumený text
@@ -970,14 +969,10 @@ Floating console (show or hide)	Plovoucí konzole (zobrazit nebo skrýt)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Kolik oken se posouvá najednou (0 = žádné)
-Wallpaper (a picture for every desktop)	Tapeta (obrázek pro každou plochu)
-Wallpaper fit	Přizpůsobení tapety
-Next to a live-wallpaper program	Vedle programu pro animované tapety
 Live wallpaper behind windows	Animovaná tapeta pod okny
 Monospace font for code (empty = automatic)	Neproporcionální písmo pro kód (prázdné = automaticky)
 Text size, %	Velikost textu, %
 Change the Windows mode too (dark / light)	Měnit také režim Windows (tmavý / světlý)
-Themes keep my wallpaper	Motivy nemění moji tapetu
 Themes keep my panel	Motivy nemění můj panel
 Themes keep my fonts	Motivy nemění moje písma
 Row density	Hustota řádků
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Vytvořit zprávu (soubor zip na ploše)
 Theme name	Název motivu
 Author (optional)	Autor (volitelné)
 Description, one line (optional)	Popis, jeden řádek (volitelné)
-Put a copy of the current wallpaper into the theme	Vložit do motivu kopii aktuální tapety
 A theme with this name exists: replace it	Motiv s tímto názvem již existuje: nahradit jej
 A theme with this name exists: keep both (the new one gets a number)	Motiv s tímto názvem již existuje: ponechat oba (nový získá číslo)
 Save as a theme pack	Uložit jako balíček motivu
@@ -1033,9 +1027,7 @@ Edit the panel…	Upravit panel…
 Give the Win key back to Windows	Vrátit klávesu Win systému Windows
 Give Windows its dark/light mode back	Vrátit systému Windows jeho režim (tmavý/světlý)
 Do not start NotNow with Windows	Nespouštět NotNow se systémem Windows
-Own wallpaper for each desktop…	Vlastní tapeta pro každou plochu…
 Give everything back and exit (taskbar, Snap, Explorer)	Vrátit vše a ukončit (hlavní panel, Snap, Průzkumník)
-Wallpaper, desktop 	Tapeta, plocha 
 Leave as is	Ponechat beze změny
 Tiled	V rozvržení
 Floating	Plovoucí
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Vždy (zobrazí se u okraje nebo
 Never	Nikdy
 Slightly round	Mírně zaoblené
 As Windows draws them	Jak je vykresluje Windows
-Whole picture	Celý obrázek
-Stretch	Roztáhnout
-Centre	Na střed
-Fill (cropped)	Vyplnit (oříznuté)
 As they are	Původní
 Roomy	Prostorné
 Never pause it	Nikdy nepozastavovat
 Pause while windows cover the desktop	Pozastavit, když okna zakrývají plochu
-Hide mine while it runs	Skrýt moje, dokud běží
-Below its picture	Pod jeho obrázkem
 Looking at this computer…	Zjišťování informací o počítači…
 Collecting the report…	Vytváření zprávy…
 The report is on the desktop	Zpráva je uložena na ploše

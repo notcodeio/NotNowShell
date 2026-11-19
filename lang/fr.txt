@@ -901,7 +901,6 @@ Privacy	Confidentialité
 About	À propos
 Laboratory (beta)	Laboratoire (bêta)
 Advanced	Avancé
-Wallpaper per desktop	Fond d’écran par bureau
 Window rules	Règles des fenêtres
 Background	Arrière-plan
 Muted text	Texte estompé
@@ -970,14 +969,10 @@ Floating console (show or hide)	Console flottante (afficher ou masquer)
 Scratchpad 2	Bloc-notes 2
 Scratchpad 3	Bloc-notes 3
 How many windows glide at once (0 = none)	Nombre de fenêtres qui glissent simultanément (0 = aucune)
-Wallpaper (a picture for every desktop)	Fond d’écran (une image par bureau)
-Wallpaper fit	Ajustement du fond d’écran
-Next to a live-wallpaper program	Aux côtés d’un logiciel de fond d’écran animé
 Live wallpaper behind windows	Fond d’écran animé derrière les fenêtres
 Monospace font for code (empty = automatic)	Police à chasse fixe pour le code (vide = automatique)
 Text size, %	Taille du texte, %
 Change the Windows mode too (dark / light)	Changer aussi le mode Windows (sombre / clair)
-Themes keep my wallpaper	Les thèmes conservent mon fond d’écran
 Themes keep my panel	Les thèmes conservent mon panneau
 Themes keep my fonts	Les thèmes conservent mes polices
 Row density	Densité des lignes
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Générer un rapport (un zip sur le bureau
 Theme name	Nom du thème
 Author (optional)	Auteur (facultatif)
 Description, one line (optional)	Description, une ligne (facultatif)
-Put a copy of the current wallpaper into the theme	Inclure une copie du fond d’écran actuel dans le thème
 A theme with this name exists: replace it	Un thème portant ce nom existe déjà : le remplacer
 A theme with this name exists: keep both (the new one gets a number)	Un thème portant ce nom existe déjà : conserver les deux (le nouveau recevra un numéro)
 Save as a theme pack	Enregistrer comme pack de thèmes
@@ -1033,9 +1027,7 @@ Edit the panel…	Modifier le panneau…
 Give the Win key back to Windows	Restituer la touche Win à Windows
 Give Windows its dark/light mode back	Restituer le mode sombre/clair à Windows
 Do not start NotNow with Windows	Ne pas lancer NotNow avec Windows
-Own wallpaper for each desktop…	Fond d’écran propre à chaque bureau…
 Give everything back and exit (taskbar, Snap, Explorer)	Tout rétablir et quitter (barre des tâches, Snap, Explorateur)
-Wallpaper, desktop 	Fond d’écran, bureau 
 Leave as is	Laisser tel quel
 Tiled	En mosaïque
 Floating	Flottante
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Toujours (apparaît au bord ou e
 Never	Jamais
 Slightly round	Légèrement arrondi
 As Windows draws them	Comme Windows les affiche
-Whole picture	Image entière
-Stretch	Étirer
-Centre	Centrer
-Fill (cropped)	Remplir (rogné)
 As they are	Telles quelles
 Roomy	Spacieux
 Never pause it	Ne jamais suspendre
 Pause while windows cover the desktop	Suspendre lorsque des fenêtres couvrent le bureau
-Hide mine while it runs	Masquer le mien pendant son exécution
-Below its picture	Sous son image
 Looking at this computer…	Analyse de cet ordinateur…
 Collecting the report…	Génération du rapport…
 The report is on the desktop	Le rapport se trouve sur le bureau

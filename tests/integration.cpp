@@ -170,7 +170,7 @@ static DWORD WINAPI foreignWindow(void* value) {
 #include "tiling_memory_integration.hpp"
 #include "tiling_ribbon_integration.hpp"
 #include "tiling_groups_integration.hpp"
-#include "wallpaper_integration.hpp"
+#include "motion_integration.hpp"
 // The program a scratchpad starts in the tests: one window, like a terminal, that ends with its window (or after 90 s).
 static LRESULT CALLBACK scratchFixtureProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_DESTROY || (m == WM_TIMER && a == 1)) {
@@ -219,12 +219,8 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", config.c_str());
     WritePrivateProfileStringW(L"windows", L"floatClasses", L"", config.c_str());
     WritePrivateProfileStringW(L"windows", L"layout", L"master", config.c_str());
-    WritePrivateProfileStringW(L"wallpapers", nullptr, nullptr, config.c_str()); // left by an aborted run: the layer test starts without it
-    WritePrivateProfileStringW(L"windows", L"motion", L"off", config.c_str()); // checks below sample geometry right after commands; wallpaper_integration.hpp switches glides on for its own test
+    WritePrivateProfileStringW(L"windows", L"motion", L"off", config.c_str()); // checks below sample geometry right after commands
     WritePrivateProfileStringW(L"windows", L"tiling", L"1", config.c_str());
-    // The wallpaper crossfade (140 ms) lasts ~2 s in the cores started below: wallpaper_integration.hpp must catch a frame
-    // where both pictures are drawn, which a loaded machine (another suite running in parallel) skipped at full speed.
-    SetEnvironmentVariableW(L"NOTNOW_WALLPAPER_FADE_SPEED", L"0.07");
     original = GetThreadDesktop(GetCurrentThreadId());
     std::wstring name = L"NotNow.Tests." + std::to_wstring(GetCurrentProcessId());
     desk = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
@@ -326,7 +322,6 @@ int wmain(int argc, wchar_t** argv) {
     ShowWindow(windows[2], SW_SHOWNA); // its application shows it again: back in the layout as before
     check(until([&] { return IsWindowVisible(windows[2]) && GetPropW(windows[2], L"NotNow.Managed") && (UINT_PTR)GetPropW(windows[2], L"NotNow.Workspace") == 1; }),
           "the window its application shows again stays managed on this workspace");
-    wallpaperIntegration(host, config, root); // tests/wallpaper_integration.hpp
     motionIntegration(host, config, windows);
     SendMessageW(host, EV_COMMAND, ToggleFloat, (LPARAM)windows[0]);
     SetWindowPos(windows[0], nullptr, 200, 200, 420, 320, SWP_NOZORDER | SWP_NOACTIVATE);

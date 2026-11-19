@@ -6,7 +6,6 @@
         if (selected >= (int)rows.size()) return;
         const auto field = *rows[selected];
         if (field.section == L"@learning") { if (activate) command(host, ShowOnboarding); return; }
-        if (field.section == L"@wallpapers") { if (activate) selectGroup(WallpapersGroup); return; }
         if (field.section == L"@go") {
             if (activate) {
                 if (field.key == L"guide") command(host, ShowOnboarding);
@@ -231,19 +230,19 @@
             else return true;
         }
         if (group == RulesGroup && ruleListKey(key, ctrl)) return true;
-        if (key == VK_ESCAPE && wide && !(group == 0 && themeEditor) && !(group == RulesGroup && editor) && group != WallpapersGroup) {
+        if (key == VK_ESCAPE && wide && !(group == 0 && themeEditor) && !(group == RulesGroup && editor)) {
             PostMessageW(GetAncestor(window, GA_ROOT), WM_CLOSE, 0, 0); // the sections are always listed: nothing above, so Esc leaves the window (R39)
             return true;
         }
         if (key == VK_ESCAPE || key == VK_BACK) { back(); return true; }
         if (key == VK_TAB && wide) { // the next section of the list
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
-            selectGroup(WideOrder[(wideRow(group == WallpapersGroup ? 0 : group) + direction + WideCount) % WideCount]);
+            selectGroup(WideOrder[(wideRow(group) + direction + WideCount) % WideCount]);
             return true;
         }
         if (key == VK_TAB) {
             int direction = GetKeyState(VK_SHIFT) < 0 ? -1 : 1;
-            selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : RootCount - 1) : (rootRow(group == WallpapersGroup ? 0 : group) + direction + RootCount) % RootCount)); return true;
+            selectGroup(rootGroup(group < 0 ? (direction > 0 ? 0 : RootCount - 1) : (rootRow(group) + direction + RootCount) % RootCount)); return true;
         }
         if (key == VK_UP || key == VK_DOWN) {
             hover = -1; selected = (selected + (key == VK_DOWN ? 1 : count() - 1)) % count();
@@ -342,7 +341,6 @@
     void pointerLeave() { hover = -1; press.up(); changed(false); }
     LONG fieldIdentity(const Field& field) const {
         if (field.section == L"@learning") return 6001;
-        if (field.section == L"@wallpapers") return 6002; // without its own id the whole accessible view of Appearance was rejected
         if (field.section == L"@safe") return 6000;
         if (field.section == L"@restore") return 6006;
         if (field.section == L"@more") return 6007;
@@ -354,7 +352,7 @@
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;
             return 0;
         }
-        if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"wallpaper" ? 6303 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
+        if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
         if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
         if (field.section == L"@diag") {
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;

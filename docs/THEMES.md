@@ -1,6 +1,6 @@
 # Theme packs
 
-A theme pack is a folder of plain files. It changes colours, a few looks of the panel and the wallpaper, and nothing else: a theme never contains code and NotNow Shell never runs anything from it.
+A theme pack is a folder of plain files. It changes colours, a few looks of the panel and the windows, and nothing else: a theme never contains code and NotNow Shell never runs anything from it.
 
 ## Where packs live
 - Shipped with the program: `themes\` next to `NotNow.exe` (source: `config\themes\`).
@@ -13,7 +13,6 @@ themes\
   my-theme\
     theme.ini       the theme (required)
     preview.png     picture for the gallery (optional, at most 2 MB and 4096 px a side, shown at 160x90)
-    wall.jpg        the wallpaper named in theme.ini (optional; .jpg .png .bmp, at most 64 MB)
     logo.png        the panel logo named in theme.ini (optional; .png .jpg .bmp, at most 2 MB)
 ```
 A single `name.ini` file in `themes\` (colours only, no folder) also works.
@@ -41,16 +40,14 @@ requires=0.9                     ; optional: the oldest NotNow that understands 
 [launcher]  width iconShape iconRadius
 [windows]   corners inactiveOpacity gap border borderWidth
             borderColor=FF2D95 borderColor2=27C8FF borderAngle=45   ; frame of the window in front: own colour (empty = accent), a gradient, its direction (0 left to right, 90 top to bottom)
-[wallpaper] default=wall.jpg fit desktop1=one.jpg ... desktop9=nine.jpg
 [motion]    speed=calm|normal|snappy           ; every animation and the tiling glide (x1.35 / x1 / x0.7); "no animations" stays the user's
 ```
-A theme's wallpaper is one whole: when a pack names any picture, the desktops it gives no picture lose the user's own one, so nothing hides the theme's wallpaper (the wallpaper lock keeps all of them). All pictures of one pack together may be at most 256 MB. "Create your own theme" with the wallpaper ticked copies the picture of every desktop that has its own (`wallpaper-3.jpg`).
 Every name stands for one key of format 1 (`[panel] height` = `[appearance] panelHeight`, `[windows] border` = `[windows] activeBorder`, `[panel] clockSeconds` = `[clock] seconds`; the full table is `themepack::v2Keys()` in `src/theme_pack.hpp`) and is checked by the same rules. In a format 2 file the format 1 sections (`[appearance]`...) are ignored. The blur key `glass` ([appearance] / [surfaces]) is gone since 18.11.2026: a pack that still names it is applied without it.
 
 `logoImage` names a picture inside the pack: applying sets `panelLogoIcon=1` and `panelLogoImage=<that file>`, and the panel shows it instead of the diamond. The user's own `panel-logo.png` is never overwritten: picking or removing a picture in Edit panel drops the theme's logo again.
 
 ## Locks: what a theme leaves alone
-Under the theme list in Settings > Appearance: "Themes keep my wallpaper", "Themes keep my panel", "Themes keep my fonts" (`[appearance] themeKeepWallpaper`, `themeKeepPanel`, `themeKeepFont`; the user's own settings, never keys of a pack). With one on, applying a theme, "Default look" and "Go back" skip those keys: the wallpaper (`[wallpapers]`), every `panel...` key and the clock, `font` and `monoFont`. A theme still shows "✓ applied" when everything it is allowed to change matches.
+Under the theme list in Settings > Appearance: "Themes keep my panel", "Themes keep my fonts" (`[appearance] themeKeepPanel`, `themeKeepFont`; the user's own settings, never keys of a pack). With one on, applying a theme, "Default look" and "Go back" skip those keys: every `panel...` key and the clock, `font` and `monoFont`. A theme still shows "✓ applied" when everything it is allowed to change matches.
 
 ## theme.ini, format 1
 ```ini
@@ -100,13 +97,10 @@ gap=12                           ; 0-100: space between tiled windows
 activeBorder=1                   ; 0 | 1: the frame around the window in front (in the accent colour)
 borderWidth=2                    ; 1-4
 
-[wallpapers]
-default=wall.jpg                 ; a file inside this folder; no paths, no ..
-fit=fill                         ; fill | fit | stretch | center
 ```
 Readability: whatever the colours in a pack, text stays readable. When a theme is loaded, `foreground`, `muted`, `accent`, `danger` and `warning` are moved to at least 4.5:1 against `background` (the WCAG AA level for normal text), and secondary text drawn at 72 % of the text colour is made stronger if it would fall below that. Only the lightness changes; the hue and saturation of every colour stay, so a pack keeps its look. A muted grey that is meant to be barely visible will therefore come out a little lighter (on a dark background) or darker (on a light one) than written.
 
-A look (the `look-*` packs that ship) is a pack that sets colours, the panel and the windows together and keeps the user's wallpaper.
+A look (the `look-*` packs that ship) is a pack that sets colours, the panel and the windows together.
 
 What a theme never changes (owner, 12.11.2026): the text size and row density (`textScale`, `density`: the user's comfort, not a style; a pack that names them is applied without them), and the tray widgets the user pulled out onto the panel (`w-sound`, `w-quick`... in `panelOrder`). A pack's `panelOrder` is read without widgets and its `panelZones` without their letters (only the first seven: logo, spaces, tasks, mode, tray, clock, title). On applying, each widget of the user keeps its place next to the part it stood beside (before the part it preceded when the theme lacks the one it followed, else before the tray) and takes that part's zone; a theme still counts as the current one when only the widgets differ. "Create your own theme" does not write widgets either. Code: `themepack::forCurrent`, `mergePanelOrder`, `mergePanelZones`.
 Every key is optional. Only the keys above are read, each one is checked by the same rules as the Settings window; a value that does not pass makes the pack show "Cannot be applied" in the gallery and nothing from it is written. Text may be UTF-8 (with or without BOM), UTF-16 with BOM, or the ANSI code page; the file may be at most 64 KB. Lines starting with `;` or `#` are comments.
@@ -125,8 +119,10 @@ The mode Windows had is remembered the first time (when the switch is turned on,
 `src/theme_pack.hpp` (scan, parse, validate), `src/theme_preview.hpp` (thumbnails), the Themes page in `src/ui_settings_page.hpp`; tests: `tests/theme_pack_tests.hpp` (format and refusals) and the Themes block of `tests/settings_accessibility.hpp` (apply, undo, broken pack).
 
 ## Making a theme in the program
-Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit). Fill in a name (author and description are optional), tick "Put a copy of the current wallpaper into the theme" if you want the picture in the pack, and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other theme key that is not at its default, written in format 2 (text size and density never; the editor no longer lists them). With the logo picture on, the picture the panel shows is copied into the pack as `logo.<ext>`. The order of the panel parts (`panelOrder`, without the tray widgets) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
+Settings > Themes > "Create your own theme from the current look…" opens the editor: a small picture of a desktop at the top follows the colours below it, which are the Appearance fields themselves (so the whole shell restyles while you edit). Fill in a name (author and description are optional), and press "Save as a theme pack". The pack goes to your themes folder (`<name>\theme.ini` and `preview.png`, drawn by the program), and appears in the list at once. Only what makes the look different is written: the four colours (palette=custom) or the name of the built-in palette, plus every other theme key that is not at its default, written in format 2 (text size and density never; the editor no longer lists them). With the logo picture on, the picture the panel shows is copied into the pack as `logo.<ext>`. The order of the panel parts (`panelOrder`, without the tray widgets) goes in too when it is not the default. If a pack of the same name is already in your folder, Save does not write anything and shows two rows: "replace it" (the old folder is deleted first) or "keep both" (the new pack gets `-2`, `-3`...). Copy the folder to share it (or, later, upload it to the Steam Workshop).
 
 ## The shape of the panel (keys a theme may carry)
 `panelLength=full|content|percent` (with `panelLengthPercent=30-100`) makes the bar as long as the edge, as long as its parts need, or a share of the edge; `panelAlign=start|center|end` says where a shorter bar sits; `panelHidden=` lists the parts that are not shown (`logo,spaces,tasks,mode,tray,clock`); `panelRadius` goes up to 100 (above half the bar thickness the ends are fully round). The band along the edge stays reserved for the panel as before, so windows never go under the empty sides. Edit mode (right click on the panel > Edit panel) has the same controls in its right-click menu.
 `panelZones=` (seven letters `l`, `c` or `r`, one per part in the order logo, spaces, tasks, mode, tray, clock, title) puts each part in the left, middle or right zone of the bar. The left zone starts at the start of the bar, the right one ends at its end, the middle one sits in the middle; the window strip fills the space between its zone and the next. Absent = the classic single run. The part `title` (name of the window in front) is only on the bar when `panelOrder` lists it.
+
+NotNow Shell has no wallpapers of its own since 20.11.2026: a `[wallpapers]` / `[wallpaper]` section in a pack is ignored (old packs still load their colours).

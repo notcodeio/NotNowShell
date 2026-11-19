@@ -901,7 +901,6 @@ Privacy	Quyền riêng tư
 About	Giới thiệu
 Laboratory (beta)	Phòng thử nghiệm (beta)
 Advanced	Nâng cao
-Wallpaper per desktop	Hình nền cho từng màn hình nền
 Window rules	Quy tắc cửa sổ
 Background	Nền
 Muted text	Văn bản mờ
@@ -970,14 +969,10 @@ Floating console (show or hide)	Bảng điều khiển nổi (hiện hoặc ẩn
 Scratchpad 2	Bàn ghi tạm 2
 Scratchpad 3	Bàn ghi tạm 3
 How many windows glide at once (0 = none)	Số cửa sổ trượt cùng lúc (0 = không)
-Wallpaper (a picture for every desktop)	Hình nền (hình ảnh cho mọi màn hình nền)
-Wallpaper fit	Độ vừa hình nền
-Next to a live-wallpaper program	Bên cạnh chương trình hình nền động
 Live wallpaper behind windows	Hình nền động phía sau các cửa sổ
 Monospace font for code (empty = automatic)	Phông chữ đơn cách cho mã (trống = tự động)
 Text size, %	Cỡ chữ, %
 Change the Windows mode too (dark / light)	Đổi cả chế độ Windows (tối / sáng)
-Themes keep my wallpaper	Chủ đề giữ nguyên hình nền của tôi
 Themes keep my panel	Chủ đề giữ nguyên bảng điều khiển của tôi
 Themes keep my fonts	Chủ đề giữ nguyên phông chữ của tôi
 Row density	Mật độ hàng
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Thu thập báo cáo (tệp zip trên màn
 Theme name	Tên chủ đề
 Author (optional)	Tác giả (tùy chọn)
 Description, one line (optional)	Mô tả, một dòng (tùy chọn)
-Put a copy of the current wallpaper into the theme	Đưa một bản sao hình nền hiện tại vào chủ đề
 A theme with this name exists: replace it	Chủ đề có tên này đã tồn tại: thay thế nó
 A theme with this name exists: keep both (the new one gets a number)	Chủ đề có tên này đã tồn tại: giữ cả hai (chủ đề mới có thêm số)
 Save as a theme pack	Lưu dưới dạng gói chủ đề
@@ -1033,9 +1027,7 @@ Edit the panel…	Chỉnh sửa bảng điều khiển…
 Give the Win key back to Windows	Trả lại phím Win cho Windows
 Give Windows its dark/light mode back	Khôi phục lại chế độ tối/sáng của Windows
 Do not start NotNow with Windows	Không khởi động NotNow cùng Windows
-Own wallpaper for each desktop…	Hình nền riêng cho từng màn hình nền…
 Give everything back and exit (taskbar, Snap, Explorer)	Khôi phục tất cả và thoát (thanh tác vụ, Snap, Explorer)
-Wallpaper, desktop 	Hình nền, màn hình nền 
 Leave as is	Giữ nguyên
 Tiled	Đã sắp xếp
 Floating	Nổi
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Luôn luôn (hiển thị ở m�
 Never	Không bao giờ
 Slightly round	Hơi tròn
 As Windows draws them	Như cách Windows vẽ
-Whole picture	Toàn bộ hình ảnh
-Stretch	Kéo giãn
-Centre	Căn giữa
-Fill (cropped)	Lấp đầy (cắt bớt)
 As they are	Như ban đầu
 Roomy	Rộng
 Never pause it	Không bao giờ tạm dừng
 Pause while windows cover the desktop	Tạm dừng khi cửa sổ che khuất màn hình nền
-Hide mine while it runs	Ẩn hình nền của tôi khi đang chạy
-Below its picture	Bên dưới hình ảnh của nó
 Looking at this computer…	Đang kiểm tra máy tính này…
 Collecting the report…	Đang thu thập báo cáo…
 The report is on the desktop	Báo cáo đã ở trên màn hình nền

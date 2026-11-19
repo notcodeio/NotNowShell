@@ -27,7 +27,6 @@ inline constexpr int FilesGroup = 9; // quick preview
 inline constexpr int ExperimentalGroup = 10; // unfinished features: saved layouts (ordinary fields of this group)
 inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
-inline constexpr int WallpapersGroup = 14; // a sub-page of Appearance (wallpaper per desktop), not on the root list
 // Rows of a page follow this list. Order inside a page: what people change most first (4.11.2026 review).
 inline const std::vector<Field>& fields() {
     static const std::vector<Field> values = {
@@ -42,8 +41,7 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelIslands", L"0", Kind::Toggle}, // 1: the bar is drawn as floating plates (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelLogoImage", L"", Kind::Text}, // a theme's own logo picture (a file of the pack; with panelLogoIcon=1 it is shown instead of panel-logo.png)
-        {NoPage, L"appearance", L"themeKeepWallpaper", L"0", Kind::Toggle}, // the locks of the theme gallery: themes leave the user's wallpaper,
-        {NoPage, L"appearance", L"themeKeepPanel", L"0", Kind::Toggle},     // panel or fonts alone (theme_pack.hpp lockOf)
+        {NoPage, L"appearance", L"themeKeepPanel", L"0", Kind::Toggle}, // the locks of the theme gallery: themes leave the user's panel or fonts alone (theme_pack.hpp lockOf)
         {NoPage, L"appearance", L"themeKeepFont", L"0", Kind::Toggle},
         {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
         // The colours are edited in the theme editor (Themes > Create your own theme), which finds them here.
@@ -67,9 +65,6 @@ inline const std::vector<Field>& fields() {
         {0, L"appearance", L"font", L"Segoe UI", Kind::Font},
         {0, L"appearance", L"textScale", L"100", Kind::Number, 85, 130},
         {0, L"appearance", L"density", L"normal", Kind::Choice, 0, 0, {L"compact", L"normal", L"roomy"}},
-        {0, L"wallpapers", L"default", L"", Kind::Text},
-        {0, L"wallpapers", L"fit", L"fill", Kind::Choice, 0, 0, {L"fill", L"fit", L"stretch", L"center"}},
-        {0, L"wallpapers", L"liveWallpaper", L"below", Kind::Choice, 0, 0, {L"below", L"off"}},
         {0, L"wallpapers", L"livePause", L"auto", Kind::Choice, 0, 0, {L"auto", L"off"}},
         {0, L"appearance", L"popupOpacity", L"98", Kind::Number, 80, 100},
         {0, L"appearance", L"settingsOpacity", L"100", Kind::Number, 85, 100},
@@ -235,16 +230,6 @@ inline const std::vector<Field>& fields() {
         {AdvancedGroup, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
         {AdvancedGroup, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
         {AdvancedGroup, L"launcher", L"fileContentFolders", L"", Kind::Text},
-        // ---- Wallpaper per desktop (sub-page of Appearance; the page shows as many rows as there are desktops)
-        {WallpapersGroup, L"wallpapers", L"1", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"2", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"3", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"4", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"5", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"6", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"7", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"8", L"", Kind::Text},
-        {WallpapersGroup, L"wallpapers", L"9", L"", Kind::Text},
     };
     return values;
 }
@@ -290,7 +275,7 @@ inline bool secondary(const Field& field) {
     if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
     return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
                                                 L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
-           fieldIs(field, L"wallpapers", {L"fit", L"liveWallpaper", L"livePause"}) ||
+           fieldIs(field, L"wallpapers", {L"livePause"}) ||
            fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
            fieldIs(field, L"launcher", {L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||

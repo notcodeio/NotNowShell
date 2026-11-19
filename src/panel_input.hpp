@@ -510,7 +510,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             place(p);
             return 0;
-        case WM_DISPLAYCHANGE: wallpapers.displayChanged(); place(p); return 0;
+        case WM_DISPLAYCHANGE: place(p); return 0;
         case WM_WINDOWPOSCHANGED:
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};

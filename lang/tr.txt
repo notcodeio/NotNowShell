@@ -901,7 +901,6 @@ Privacy	Gizlilik
 About	Hakkında
 Laboratory (beta)	Laboratuvar (beta)
 Advanced	Gelişmiş
-Wallpaper per desktop	Masaüstü başına duvar kâğıdı
 Window rules	Pencere kuralları
 Background	Arka plan
 Muted text	Soluk metin
@@ -970,14 +969,10 @@ Floating console (show or hide)	Kayan konsol (göster veya gizle)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Aynı anda kaç pencerenin kayacağı (0 = hiçbiri)
-Wallpaper (a picture for every desktop)	Duvar kâğıdı (her masaüstü için bir resim)
-Wallpaper fit	Duvar kâğıdı sığdırma
-Next to a live-wallpaper program	Canlı duvar kâğıdı programının yanında
 Live wallpaper behind windows	Pencerelerin arkasında canlı duvar kâğıdı
 Monospace font for code (empty = automatic)	Kod için eşaralıklı yazı tipi (boş = otomatik)
 Text size, %	Metin boyutu, %
 Change the Windows mode too (dark / light)	Windows modunu da değiştir (koyu / açık)
-Themes keep my wallpaper	Temalar duvar kâğıdımı korur
 Themes keep my panel	Temalar panelimi korur
 Themes keep my fonts	Temalar yazı tiplerimi korur
 Row density	Satır yoğunluğu
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Rapor topla (masaüstünde bir zip)
 Theme name	Tema adı
 Author (optional)	Yazar (isteğe bağlı)
 Description, one line (optional)	Açıklama, tek satır (isteğe bağlı)
-Put a copy of the current wallpaper into the theme	Geçerli duvar kâğıdının bir kopyasını temaya ekle
 A theme with this name exists: replace it	Bu ada sahip bir tema var: değiştir
 A theme with this name exists: keep both (the new one gets a number)	Bu ada sahip bir tema var: ikisini de koru (yeni olan numara alır)
 Save as a theme pack	Tema paketi olarak kaydet
@@ -1033,9 +1027,7 @@ Edit the panel…	Paneli düzenle…
 Give the Win key back to Windows	Win tuşunu Windows'a geri ver
 Give Windows its dark/light mode back	Windows'un koyu/açık modunu geri yükle
 Do not start NotNow with Windows	NotNow'ı Windows ile başlatma
-Own wallpaper for each desktop…	Her masaüstü için ayrı duvar kâğıdı…
 Give everything back and exit (taskbar, Snap, Explorer)	Her şeyi geri ver ve çık (görev çubuğu, Snap, Explorer)
-Wallpaper, desktop 	Duvar kâğıdı, masaüstü 
 Leave as is	Olduğu gibi bırak
 Tiled	Döşenmiş
 Floating	Kayan
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Her zaman (kenarda veya Win bas�
 Never	Asla
 Slightly round	Hafif yuvarlak
 As Windows draws them	Windows'un çizdiği gibi
-Whole picture	Tüm resim
-Stretch	Uzat
-Centre	Ortala
-Fill (cropped)	Doldur (kırpılmış)
 As they are	Olduğu gibi
 Roomy	Ferah
 Never pause it	Asla duraklatma
 Pause while windows cover the desktop	Pencereler masaüstünü kaplarken duraklat
-Hide mine while it runs	Çalışırken benimkini gizle
-Below its picture	Resminin altında
 Looking at this computer…	Bu bilgisayar inceleniyor…
 Collecting the report…	Rapor toplanıyor…
 The report is on the desktop	Rapor masaüstünde

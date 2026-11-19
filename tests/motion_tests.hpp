@@ -1,7 +1,6 @@
 #pragma once
-// Unit checks for motion.hpp (popup curve, tiling glides) and wallpaper_model.hpp (picture choice, sizing, cache, crossfade).
+// Unit checks for motion.hpp (popup curve, tiling glides).
 #include "../src/motion.hpp"
-#include "../src/wallpaper_model.hpp"
 #include <cmath>
 
 template <class Check> void runMotionTests(Check check) {
@@ -164,72 +163,4 @@ template <class Check> void runMotionTests(Check check) {
     cost.add(1.0, 3);
     cost.add(3.0, 2);
     check(cost.frames == 2 && cost.moves == 5 && std::fabs(cost.averageMs() - 2.0) < 1e-9 && cost.worstMs == 3.0, "glide cost counters");
-
-    // ---- wallpapers
-    using namespace wallpaper;
-    check(parseFit(L"fit") == Fit::Fit && parseFit(L"stretch") == Fit::Stretch && parseFit(L"center") == Fit::Center &&
-              parseFit(L"fill") == Fit::Fill && parseFit(L"nonsense") == Fit::Fill,
-          "wallpaper fit modes");
-    std::vector<std::wstring> per(9);
-    per[1] = L"two.jpg";
-    check(pick(per, L"all.jpg", 1) == L"two.jpg" && pick(per, L"all.jpg", 0) == L"all.jpg" && pick(per, L"", 3).empty() &&
-              pick(per, L"all.jpg", 20) == L"all.jpg" && pick(per, L"all.jpg", -1) == L"all.jpg",
-          "a workspace takes its own wallpaper, else the default, else Windows' wallpaper");
-    Size monitor{2560, 1440};
-    auto big = decodeSize({7680, 4320}, monitor, Fit::Fill);
-    check(big.w == 2560 && big.h == 1440, "a large picture is shrunk to the monitor");
-    auto small4 = decodeSize({1280, 720}, monitor, Fit::Fill);
-    check(small4.w == 1280 && small4.h == 720, "a small picture is not enlarged when decoding");
-    auto tall = decodeSize({3000, 6000}, monitor, Fit::Fill);
-    check(tall.w == 2560 && tall.h == 5120, "fill decodes enough to cover both axes");
-    auto contain = decodeSize({3000, 6000}, monitor, Fit::Fit);
-    check(contain.w == 720 && contain.h == 1440, "fit decodes the whole picture inside the monitor");
-    check(decodeSize({0, 10}, monitor, Fit::Fill).w == 0, "an empty picture gives no size");
-    auto filled = place({2560, 5120}, monitor, Fit::Fill);
-    check(filled.w == 2560 && filled.h == 5120 && filled.x == 0 && filled.y == (1440 - 5120) / 2.f, "fill centres and crops the overhang");
-    auto fitted = place({720, 1440}, monitor, Fit::Fit);
-    check(fitted.h == 1440 && fitted.w == 720 && fitted.x == (2560 - 720) / 2.f, "fit centres the whole picture");
-    auto stretched = place({100, 100}, monitor, Fit::Stretch);
-    check(stretched.w == 2560 && stretched.h == 1440 && stretched.x == 0, "stretch covers the monitor");
-    auto centred = place({800, 600}, monitor, Fit::Center);
-    check(centred.w == 800 && centred.h == 600 && centred.x == 880, "center keeps the pixel size");
-    Lru lru(3);
-    check(lru.touch(L"a").empty() && lru.touch(L"b").empty() && lru.touch(L"c").empty() && lru.size() == 3, "cache holds three pictures");
-    auto dropped = lru.touch(L"d");
-    check(dropped.size() == 1 && dropped[0] == L"a" && !lru.has(L"a") && lru.has(L"d"), "the least recently used picture is dropped");
-    lru.touch(L"b");
-    dropped = lru.touch(L"e");
-    check(dropped.size() == 1 && dropped[0] == L"c" && lru.has(L"b"), "touching a picture keeps it");
-    lru.drop(L"b");
-    check(!lru.has(L"b") && lru.size() == 2, "a picture can be removed from the cache");
-    // crossfade
-    Fade fade;
-    check(!fade.moving() && fade.coverage() == 0.f, "no wallpaper at start");
-    fade.show(0);
-    check(fade.moving() && fade.coverage() == 0.f && fade.frontDraw() == 1.f, "first wallpaper fades in over Windows' wallpaper");
-    fade.step(WallpaperFade, false);
-    check(!fade.moving() && fade.coverage() == 1.f && fade.front == 0 && fade.back == -1, "the fade ends fully shown");
-    fade.show(1);
-    check(fade.back == 0 && fade.front == 1 && fade.coverage() == 1.f && fade.frontDraw() == 0.f, "switching crossfades two pictures");
-    fade.step(WallpaperFade / 2, false);
-    check(fade.frontDraw() > .5f && fade.frontDraw() < 1.f && fade.moving(), "the crossfade is partway");
-    fade.show(2); // interrupted after more than half: the new front covers the old front
-    check(fade.back == 1 && fade.front == 2 && fade.amount == 0.f, "an interrupted fade keeps the more visible picture below");
-    fade.step(1.f, false);
-    check(!fade.moving() && fade.back == -1 && fade.front == 2, "the interrupted fade completes");
-    fade.show(-1);
-    check(fade.back == 2 && fade.front == -1, "no wallpaper on the next workspace");
-    fade.step(WallpaperFade / 2, false);
-    check(fade.coverage() > 0.f && fade.coverage() < 1.f, "fading back to Windows' wallpaper lowers the coverage");
-    fade.step(1.f, false);
-    check(fade.coverage() == 0.f && !fade.moving(), "Windows' wallpaper shows again");
-    Fade slow;
-    slow.show(0);
-    slow.step(0.001f, true);
-    check(!slow.moving() && slow.coverage() == 1.f, "reduced motion switches wallpapers at once");
-    Fade same;
-    same.show(3);
-    same.step(1.f, false);
-    same.show(3);
-    check(!same.moving(), "showing the same picture again does nothing");
 }

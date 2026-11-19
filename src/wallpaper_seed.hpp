@@ -111,35 +111,10 @@ inline std::wstring engineImageOf(const std::wstring& exe) {
         if (!candidate.empty() && GetFileAttributesW((folder + candidate).c_str()) != INVALID_FILE_ATTRIBUTES) return folder + candidate;
     return L"";
 }
-// NotNow's own wallpaper of workspace `space` (0-based): `[wallpapers] <n>=`, else `default=` (a theme pack writes that one),
-// read like wallpaper_host.hpp readConfig does (trimmed, quotes dropped, %VARIABLES% expanded). Empty when none or missing.
-inline std::wstring ownPath(const wchar_t* config, int space) {
-    if (!config || !*config) return L"";
-    auto read = [&](const std::wstring& key) {
-        wchar_t buffer[MAX_PATH * 2]{};
-        GetPrivateProfileStringW(L"wallpapers", key.c_str(), L"", buffer, MAX_PATH * 2, config);
-        std::wstring value = buffer;
-        while (!value.empty() && iswspace(value.back())) value.pop_back();
-        while (!value.empty() && iswspace(value.front())) value.erase(value.begin());
-        if (value.size() >= 2 && value.front() == L'"' && value.back() == L'"') value = value.substr(1, value.size() - 2);
-        if (value.find(L'%') != std::wstring::npos) {
-            wchar_t out[MAX_PATH * 2];
-            DWORD n = ExpandEnvironmentStringsW(value.c_str(), out, MAX_PATH * 2);
-            if (n && n <= MAX_PATH * 2) value = out;
-        }
-        return value;
-    };
-    auto path = space >= 0 && space < 9 ? read(std::to_wstring(space + 1)) : L"";
-    if (path.empty()) path = read(L"default");
-    return !path.empty() && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES ? path : L"";
-}
-// What the desktop really shows: Wallpaper Engine's picture while it runs (it covers ours), else NotNow's own wallpaper of
-// the workspace on screen, else the Windows wallpaper.
-inline std::wstring currentPath(const wchar_t* config = nullptr, int space = 0) {
+// What the desktop really shows: Wallpaper Engine's picture while it runs (it covers Windows' own), else the Windows wallpaper.
+inline std::wstring currentPath() {
     auto engine = engineImage();
-    if (!engine.empty()) return engine;
-    auto own = ownPath(config, space);
-    return own.empty() ? windowsPath() : own;
+    return engine.empty() ? windowsPath() : engine;
 }
 inline std::wstring keyFor(const std::wstring& path) {
     if (path.empty()) return L"none";
@@ -175,15 +150,14 @@ inline skin::Seed decode(const std::wstring& path) {
     return seed;
 }
 // Brings the cache up to date; true when the hue the shell should use changed (a reload of the windows is due).
-// `config`/`space`: the INI and the workspace on screen, so NotNow's own per-workspace wallpaper counts (7.11.2026).
-// Decoded hues are remembered per picture for the life of the core: switching back to a workspace decodes nothing.
+// Decoded hues are remembered per picture for the life of the core: a picture seen before decodes nothing.
 inline std::map<std::wstring, skin::Seed>& decoded() {
     static std::map<std::wstring, skin::Seed> seeds;
     return seeds;
 }
-inline bool refresh(const wchar_t* config = nullptr, int space = 0) {
+inline bool refresh() {
     auto cache = skin::cachePath();
-    auto path = currentPath(config, space), key = keyFor(path);
+    auto path = currentPath(), key = keyFor(path);
     wchar_t stored[2048]{};
     GetPrivateProfileStringW(L"seed", L"key", L"", stored, 2048, cache.c_str());
     if (key == stored) return false;

@@ -115,8 +115,7 @@ private:
         if (section == L"@about") return aboutValue(key);
         if (section == L"@sys") return sysValue(key);
         if (section == L"@diag") return diagValue(key);
-        if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : key == L"wallpaper" ? std::wstring(editWallpaper ? L"1" : L"0") : std::wstring();
-        if (section == L"@wallpapers") return L"";
+        if (section == L"@edit") return key == L"name" ? editName : key == L"author" ? editAuthor : key == L"description" ? editDescription : std::wstring();
         if (section == L"@rules") return ruleSummary(key);
         if (section == L"@rule") return ruleValue(key);
         return ini(host.config, section.c_str(), key.c_str(), fallback.c_str());

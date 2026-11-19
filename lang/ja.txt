@@ -901,7 +901,6 @@ Privacy	プライバシー
 About	バージョン情報
 Laboratory (beta)	ラボ (ベータ版)
 Advanced	詳細設定
-Wallpaper per desktop	デスクトップごとの壁紙
 Window rules	ウィンドウ ルール
 Background	背景
 Muted text	控えめな文字
@@ -970,14 +969,10 @@ Floating console (show or hide)	フローティング コンソール (表示/�
 Scratchpad 2	スクラッチパッド 2
 Scratchpad 3	スクラッチパッド 3
 How many windows glide at once (0 = none)	同時にスライドするウィンドウ数 (0 = なし)
-Wallpaper (a picture for every desktop)	壁紙 (全デスクトップ共通の画像)
-Wallpaper fit	壁紙の配置
-Next to a live-wallpaper program	ライブ壁紙アプリとの連携
 Live wallpaper behind windows	ウィンドウの背後にライブ壁紙を表示
 Monospace font for code (empty = automatic)	コード用等幅フォント (空欄 = 自動)
 Text size, %	文字サイズ (%)
 Change the Windows mode too (dark / light)	Windows のモードも変更する (ダーク/ライト)
-Themes keep my wallpaper	テーマ変更時も現在の壁紙を維持
 Themes keep my panel	テーマ変更時も現在のパネル設定を維持
 Themes keep my fonts	テーマ変更時も現在のフォントを維持
 Row density	行の密度
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	レポートの作成 (デスクトップ�
 Theme name	テーマ名
 Author (optional)	作成者 (省略可能)
 Description, one line (optional)	説明 (1 行、省略可能)
-Put a copy of the current wallpaper into the theme	現在の壁紙のコピーをテーマに含める
 A theme with this name exists: replace it	同名のテーマが存在します: 上書きする
 A theme with this name exists: keep both (the new one gets a number)	同名のテーマが存在します: 両方保持 (新しい方に番号を追加)
 Save as a theme pack	テーマ パックとして保存
@@ -1033,9 +1027,7 @@ Edit the panel…	パネルを編集…
 Give the Win key back to Windows	Win キーの割り当てを Windows に戻す
 Give Windows its dark/light mode back	ダーク/ライト モードを Windows の設定に戻す
 Do not start NotNow with Windows	Windows 起動時に NotNow を開始しない
-Own wallpaper for each desktop…	デスクトップごとの壁紙を設定…
 Give everything back and exit (taskbar, Snap, Explorer)	すべて元に戻して終了 (タスクバー、スナップ、エクスプローラー)
-Wallpaper, desktop 	壁紙、デスクトップ 
 Leave as is	変更しない
 Tiled	タイル配置
 Floating	フローティング
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	常に (画面端に触れるか
 Never	表示しない
 Slightly round	わずかに丸く
 As Windows draws them	Windows 標準の描画
-Whole picture	画像全体を表示
-Stretch	画面に合わせて伸縮
-Centre	中央に配置
-Fill (cropped)	ページ幅に合わせて調整 (トリミング)
 As they are	元のサイズ
 Roomy	ゆったり
 Never pause it	一時停止しない
 Pause while windows cover the desktop	ウィンドウがデスクトップを覆っている間は一時停止
-Hide mine while it runs	動作中は自身の壁紙を非表示
-Below its picture	画像の下
 Looking at this computer…	この PC の構成を確認中…
 Collecting the report…	レポートを収集中…
 The report is on the desktop	レポートをデスクトップに保存しました

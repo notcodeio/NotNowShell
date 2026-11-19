@@ -8,7 +8,6 @@
     Field safeRow{AdvancedGroup, L"@safe", L"restart", L"", Kind::Action}; // "Restart in safe mode" (or leave it): last row of Advanced
     Field restoreRow{RestoreGroup, L"@restore", L"explorer", L"", Kind::Action}; // "Give everything back and exit": last row of "Give Windows back"
     Field learningRow{AboutGroup, L"@learning", L"open", L"", Kind::Action}; // "Show the guide", on the About page
-    Field wallpapersRow{0, L"@wallpapers", L"open", L"", Kind::Action}; // opens the sub-page WallpapersGroup
     // Rows of the shorter settings tree (block K, 11.11.2026): the pages behind "More", the folded part of a page, the
     // panel editor, and what "Give Windows back" offers.
     std::vector<Field> moreRows = [] {
@@ -162,11 +161,11 @@
     bool previewsPending = false;
     // ---- Theme editor (ThemesGroup with `themeEditor` on): the Appearance fields edited live (they write the INI, the shell restyles
     // at once), a mock-desktop card above the list that follows them, name/author/description and "Save as theme pack" (folder with
-    // theme.ini, preview.png and, on request, a copy of the current wallpaper in the user's themes folder).
-    bool themeEditor = false, editWallpaper = false;
+    // theme.ini and preview.png in the user's themes folder).
+    bool themeEditor = false;
     std::wstring editName, editAuthor, editDescription;
     Field editNameRow{ThemesGroup, L"@edit", L"name", L"", Kind::Text}, editAuthorRow{ThemesGroup, L"@edit", L"author", L"", Kind::Text},
-        editDescriptionRow{ThemesGroup, L"@edit", L"description", L"", Kind::Text}, editWallpaperRow{ThemesGroup, L"@edit", L"wallpaper", L"", Kind::Toggle},
+        editDescriptionRow{ThemesGroup, L"@edit", L"description", L"", Kind::Text},
         editSaveRow{ThemesGroup, L"@edit", L"save", L"", Kind::Action}, editCancelRow{ThemesGroup, L"@edit", L"cancel", L"", Kind::Action},
         editReplaceRow{ThemesGroup, L"@edit", L"replace", L"", Kind::Action}, editKeepRow{ThemesGroup, L"@edit", L"keep", L"", Kind::Action};
     bool themeConflict = false; // Save found a pack of the same name: the two rows below Save ask "replace" or "keep both"
@@ -174,13 +173,6 @@
         for (const auto& field : fields())
             if (field.section == L"appearance" && field.key == key) return &field;
         return nullptr;
-    }
-    std::wstring wallpaperSource() const {
-        auto path = read(L"wallpapers", L"default", L"");
-        if (path.empty()) return L"";
-        wchar_t expanded[MAX_PATH * 2]{};
-        if (!ExpandEnvironmentStringsW(path.c_str(), expanded, MAX_PATH * 2)) return L"";
-        return themepack::pictureName(expanded) && themepack::fileSizeAtMost(expanded, themepack::MaxWallpaperBytes) ? std::wstring(expanded) : std::wstring();
     }
     // The colours the card shows: the four of the INI for own colours, the ones in use for light / material / clarity.
     themepreview::Mock mockColours() const {
@@ -200,7 +192,6 @@
     void openThemeEditor() {
         themeEditor = true;
         editName.clear(); editAuthor.clear(); editDescription.clear();
-        editWallpaper = false;
         themeConflict = false;
         selected = scroll = 0;
         selection = scrollShown = 0;
@@ -218,11 +209,6 @@
         auto name = path(field.section, field.key);
         size_t limit = field.key == L"description" ? 160 : 60;
         themeConflict = false; // any edit asks the question again on the next Save
-        if (field.kind == Kind::Toggle) {
-            editWallpaper = value == L"1";
-            changed();
-            return;
-        }
         if (value.find_first_of(L"\r\n") != std::wstring::npos || value.size() > limit) {
             invalid[name] = true; // too long or a line break: shown in red, the text is not taken
             changed();
@@ -249,7 +235,7 @@
         if (length > 0) WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), out.data(), length, nullptr, nullptr);
         return out;
     }
-    // Writes <user themes>\<name>\theme.ini (+ preview.png, + wallpaper copy). Only what makes the look differ is written: the four colours
+    // Writes <user themes>\<name>\theme.ini (+ preview.png). Only what makes the look differ is written: the four colours
     // (palette=custom) or the built-in palette name, and every other look key that is not at its default.
     // `mode`: SaveAsk stops with a question when a pack of this name is already in the user's folder; SaveReplace removes that
     // folder first; SaveKeepBoth gives the new pack a number.
@@ -271,7 +257,7 @@
         if (!themepack::trim(editAuthor).empty()) ini += "author=" + utf8(themepack::trim(editAuthor)) + "\n";
         if (!themepack::trim(editDescription).empty()) ini += "description=" + utf8(themepack::trim(editDescription)) + "\n";
         std::vector<std::pair<std::wstring, std::string>> parts = {{L"colors", ""}, {L"fonts", ""},   {L"surfaces", ""}, {L"panel", ""},
-                                                                   {L"launcher", ""}, {L"windows", ""}, {L"wallpaper", ""}};
+                                                                   {L"launcher", ""}, {L"windows", ""}};
         auto put = [&](const std::wstring& section, const std::wstring& key, const std::wstring& value) {
             for (auto& [part, lines] : parts)
                 if (part == section) lines += utf8(key) + "=" + utf8(value) + "\n";
@@ -279,7 +265,7 @@
         put(L"colors", L"palette", builtIn ? palette : std::wstring(L"custom"));
         for (const auto& [section, key] : themepack::allowedKeys()) {
             std::wstring sectionName = section, keyName = key;
-            if (keyName == L"palette" || sectionName == L"wallpapers" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage") continue; // below
+            if (keyName == L"palette" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage") continue; // below
             const auto* field = themepack::fieldFor(section, key);
             const auto* v2 = themepack::v2Of(sectionName, keyName);
             if (!field || !v2) continue;
@@ -320,27 +306,6 @@
             changed();
             return;
         }
-        bool wallpaperCopied = false;
-        if (editWallpaper) {
-            auto source = wallpaperSource();
-            if (!source.empty()) {
-                auto target = folder / (L"wallpaper" + themepack::lower(std::filesystem::path(source).extension().wstring()));
-                if (CopyFileW(source.c_str(), target.c_str(), TRUE)) {
-                    wallpaperCopied = true;
-                    put(L"wallpaper", L"default", target.filename().wstring());
-                    auto fit = read(L"wallpapers", L"fit", L"fill");
-                    if (fit != L"fill") put(L"wallpaper", L"fit", fit);
-                }
-            }
-            for (int desktop = 1; desktop <= 9; ++desktop) { // the desktops with a picture of their own go in too (wallpaper-3.jpg)
-                auto key = std::to_wstring(desktop);
-                wchar_t own[MAX_PATH * 2]{};
-                if (!ExpandEnvironmentStringsW(read(L"wallpapers", key, L"").c_str(), own, MAX_PATH * 2) || !*own) continue;
-                if (!themepack::pictureName(own) || !themepack::fileSizeAtMost(own, themepack::MaxWallpaperBytes)) continue;
-                auto target = folder / (L"wallpaper-" + key + themepack::lower(std::filesystem::path(own).extension().wstring()));
-                if (CopyFileW(own, target.c_str(), TRUE)) put(L"wallpaper", L"desktop" + key, target.filename().wstring());
-            }
-        }
         if (read(L"appearance", L"panelLogoIcon", L"0") == L"1") { // the logo picture the panel shows goes into the pack as logo.<ext>
             auto source = logoicon::shownPath(host.config);
             auto target = folder / (L"logo" + themepack::lower(std::filesystem::path(source).extension().wstring()));
@@ -366,7 +331,7 @@
         reloadThemes();
         closeThemeEditor();
         notice = tr::pick(L"Theme saved: ", L"Тема сохранена: ") + folder.filename().wstring() +
-                 (preview ? L"" : tr::pick(L" (no preview picture)", L" (без картинки-превью)")) + (wallpaperCopied ? L"" : L"");
+                 (preview ? L"" : tr::pick(L" (no preview picture)", L" (без картинки-превью)"));
         for (size_t index = 0; index < packs.size(); ++index)
             if (packs[index].id == themepack::lower(folder.filename().wstring())) selected = (int)index + 1; // the first row is "Create"
         ensureVisible();
@@ -399,7 +364,7 @@
         themeRows.clear();
         themeRows.push_back({ThemesGroup, L"@themes", L"new", L"", Kind::Action});
         for (const auto& pack : packs) themeRows.push_back({ThemesGroup, L"@theme", pack.id, pack.shownName(tr::russian()), Kind::Action});
-        for (auto key : {L"themeKeepWallpaper", L"themeKeepPanel", L"themeKeepFont"}) // the locks: ordinary switches of the INI, shown in the gallery
+        for (auto key : {L"themeKeepPanel", L"themeKeepFont"}) // the locks: ordinary switches of the INI, shown in the gallery
             themeRows.push_back({ThemesGroup, L"appearance", key, L"0", Kind::Toggle});
         if (!lookBefore.empty()) themeRows.push_back({ThemesGroup, L"@themes", L"undo", L"", Kind::Action});
         themeRows.push_back({ThemesGroup, L"@themes", L"default", L"", Kind::Action});

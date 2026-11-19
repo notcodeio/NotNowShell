@@ -36,7 +36,7 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
     for (int language : {1, 2}) {
         tr::forced() = language; page.refresh();
         for (int group = 0; group <= preferences::MoreGroup; ++group) {
-            if (group == preferences::ThemesGroup || group == preferences::SnipGroup || group == preferences::FilesGroup || group == preferences::WallpapersGroup) continue; // no root rows: Snip and Files moved to the Laboratory // the gallery is the top of Appearance, not a root row any more
+            if (group == preferences::ThemesGroup || group == preferences::SnipGroup || group == preferences::FilesGroup || group == 14) continue; // 14 is a free id since the own wallpapers were removed (20.11.2026) // no root rows: Snip and Files moved to the Laboratory // the gallery is the top of Appearance, not a root row any more
             // ids follow the root order; the pages behind "More" are reached through its rows
             check(root->accDoDefaultAction(accessibleChild(1000 + preferences::rootRow(group))) == S_OK, "a root row opens its page");
             if (preferences::underMore(group))

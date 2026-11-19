@@ -1,11 +1,11 @@
 #pragma once
-// Theme packs: a theme is data only (colours, a few panel looks, one wallpaper), never code.
+// Theme packs: a theme is data only (colours and a few panel and window looks), never code.
 //   <themes folder>\<name>\theme.ini   the theme            (a folder = one pack)
 //   <themes folder>\<name>\preview.png optional picture shown in the gallery (at most 2 MB, 4096 px)
-//   <themes folder>\<name>\<picture>   the wallpaper named by `default=` and the logo named by `logoImage=` (files in this folder)
+//   <themes folder>\<name>\<picture>   the logo named by `logoImage=` (a file in this folder)
 //   <themes folder>\<name>.ini         a flat file with colours only (the first, plain form: config\themes\*.ini)
 // theme.ini, format 2 (`[theme] format=2`, what the program writes): sections [colors] [fonts] [surfaces] [panel] [launcher]
-// [windows] [wallpaper], names in v2Keys() below; docs/THEMES.md. Format 1 (no format=, the shipped packs) uses the INI's own names:
+// [windows], names in v2Keys() below; docs/THEMES.md. Format 1 (no format=, the shipped packs) uses the INI's own names:
 //   [theme]       name=, author=, description=, name.ru=, description.ru=, version=, tags=, license=, requires=  (shown in the gallery)
 //   [appearance]  palette= background= foreground= accent= muted= font= panelOpacity= popupOpacity= panelHeight= panelMargin=
 //                 panelRadius= panelPosition= panelOrder=logo,spaces,tasks,mode,tray,clock (any order of the six parts) panelHidden=<parts not shown> panelLength=full|content|percent panelLengthPercent= panelAlign=start|center|end
@@ -13,7 +13,6 @@
 //                 settingsOpacity= danger= warning= monoFont=
 //   [clock]       seconds= date= color=        [launcher] width= iconShape= iconRadius=
 //   [windows]     corners= inactiveOpacity= gap= activeBorder= borderWidth=
-//   [wallpapers]  default=<file name in the pack folder>  fit=fill|fit|stretch|center
 // Only the keys above are ever written to the user's INI, each one checked by the settings' own validator (preferences::valid);
 // anything else in the file is ignored. Folders searched: the one next to the program (shipped themes) and `themes` next to the
 // user's INI (%APPDATA%\NotNow\themes with --user-config); a user pack hides a shipped one with the same folder name.
@@ -50,9 +49,8 @@ struct Pack {
         return L"";
     }
 };
-inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024, MaxWallpaperBytes = 64u * 1024 * 1024,
+inline constexpr size_t MaxIniBytes = 64 * 1024, MaxPacks = 200, MaxPreviewBytes = 2 * 1024 * 1024,
                         MaxLogoBytes = 2 * 1024 * 1024;
-inline constexpr uintmax_t MaxPicturesBytes = 256ull * 1024 * 1024; // every wallpaper of one pack together
 inline std::wstring lower(std::wstring text) {
     for (auto& c : text) c = (wchar_t)towlower(c);
     return text;
@@ -74,9 +72,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"appearance", L"panelLengthPercent"}, {L"appearance", L"panelAlign"}, {L"appearance", L"panelIslands"}, {L"appearance", L"panelLogoText"},
         {L"appearance", L"panelLogoPos"}, {L"appearance", L"settingsOpacity"}, {L"clock", L"seconds"},    {L"clock", L"date"},
         {L"clock", L"color"},             {L"launcher", L"width"},          {L"launcher", L"iconShape"},      {L"launcher", L"iconRadius"},
-        {L"wallpapers", L"default"},      {L"wallpapers", L"fit"},          {L"wallpapers", L"1"},            {L"wallpapers", L"2"},
-        {L"wallpapers", L"3"},            {L"wallpapers", L"4"},            {L"wallpapers", L"5"},            {L"wallpapers", L"6"},
-        {L"wallpapers", L"7"},            {L"wallpapers", L"8"},            {L"wallpapers", L"9"},          {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
+        {L"windows", L"corners"},         {L"windows", L"inactiveOpacity"},
         {L"windows", L"gap"},             {L"windows", L"activeBorder"},    {L"windows", L"borderWidth"},     {L"windows", L"borderColor"},     {L"windows", L"borderColor2"},
         {L"windows", L"borderAngle"},     {L"appearance", L"panelSpaces"},  {L"appearance", L"panelSpaceLabels"}, {L"clock", L"hour12"},
         {L"clock", L"dateFormat"},        {L"appearance", L"panelFont"},    {L"appearance", L"panelBackground"}, {L"appearance", L"panelText"},
@@ -124,11 +120,7 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"windows", L"gap", L"windows", L"gap"},                     {L"windows", L"border", L"windows", L"activeBorder"},
         {L"windows", L"borderWidth", L"windows", L"borderWidth"},
         {L"windows", L"borderColor", L"windows", L"borderColor"},     {L"windows", L"borderColor2", L"windows", L"borderColor2"},
-        {L"windows", L"borderAngle", L"windows", L"borderAngle"},     {L"wallpaper", L"default", L"wallpapers", L"default"},
-        {L"wallpaper", L"fit", L"wallpapers", L"fit"},
-        {L"wallpaper", L"desktop1", L"wallpapers", L"1"}, {L"wallpaper", L"desktop2", L"wallpapers", L"2"}, {L"wallpaper", L"desktop3", L"wallpapers", L"3"},
-        {L"wallpaper", L"desktop4", L"wallpapers", L"4"}, {L"wallpaper", L"desktop5", L"wallpapers", L"5"}, {L"wallpaper", L"desktop6", L"wallpapers", L"6"},
-        {L"wallpaper", L"desktop7", L"wallpapers", L"7"}, {L"wallpaper", L"desktop8", L"wallpapers", L"8"}, {L"wallpaper", L"desktop9", L"wallpapers", L"9"}};
+        {L"windows", L"borderAngle", L"windows", L"borderAngle"}};
     return keys;
 }
 inline const V2Key* v2Of(const std::wstring& iniSection, const std::wstring& iniKey) {
@@ -158,11 +150,10 @@ inline bool versionAtLeast(const std::wstring& have, const std::wstring& need) {
     }
     return true;
 }
-// ---- Locks (owner, 12.11.2026): "keep mine" for the wallpaper, the panel or the fonts --------------------------------
-// `[appearance] themeKeepWallpaper=1`, `themeKeepPanel=1`, `themeKeepFont=1` are the user's settings (switches in the theme
+// ---- Locks (owner, 12.11.2026): "keep mine" for the panel or the fonts --------------------------------
+// `[appearance] themeKeepPanel=1`, `themeKeepFont=1` are the user's settings (switches in the theme
 // gallery). A theme, "Default look" and "Go back" then leave those keys alone.
 inline const wchar_t* lockOf(const std::wstring& section, const std::wstring& key) {
-    if (section == L"wallpapers") return L"themeKeepWallpaper";
     if (section == L"clock" || (section == L"appearance" && key.rfind(L"panel", 0) == 0)) return L"themeKeepPanel";
     if (section == L"appearance" && (key == L"font" || key == L"monoFont")) return L"themeKeepFont";
     return nullptr;
@@ -347,7 +338,7 @@ inline bool fileSizeAtMost(const fs::path& file, uintmax_t limit) {
     auto size = fs::file_size(file, error);
     return !error && size > 0 && size <= limit;
 }
-// A wallpaper name is one file inside the pack folder: no drive, no root, no `..`.
+// A picture name (the logo) is one file inside the pack folder: no drive, no root, no `..`.
 inline bool plainRelative(const std::wstring& name) {
     if (name.empty() || name.size() > 200 || name.find(L':') != std::wstring::npos || name[0] == L'\\' || name[0] == L'/') return false;
     for (const auto& part : fs::path(name))
@@ -407,22 +398,11 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             if (!wcscmp(name.iniSection, section) && !wcscmp(name.iniKey, key)) return get(name.section, name.key);
         return L"";
     };
-    bool colours = false, wallpapers = false;
-    uintmax_t pictures = 0;
+    bool colours = false;
     for (const auto& [section, key] : allowedKeys()) {
         auto value = find(section, key);
         if (value.empty()) continue;
         const auto* field = fieldFor(section, key);
-        if (std::wstring(section) == L"wallpapers" && std::wstring(key) != L"fit") { // default and the pictures of desktops 1..9
-            if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the wallpaper must be a .jpg, .png or .bmp file inside the theme folder"; continue; }
-            auto picture = folder / value;
-            if (!fileSizeAtMost(picture, MaxWallpaperBytes)) { pack.problem = L"the wallpaper file is missing or larger than 64 MB"; continue; }
-            std::error_code error;
-            if ((pictures += fs::file_size(picture, error)) > MaxPicturesBytes) { pack.problem = L"the pictures of the theme are larger than 256 MB together"; continue; }
-            pack.changes.push_back({section, key, picture.wstring()});
-            wallpapers = true;
-            continue;
-        }
         if (std::wstring(key) == L"panelLogoImage") { // a picture of the pack replaces the logo diamond; the user's own panel-logo.png stays on disk
             if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the logo must be a .png, .jpg or .bmp file inside the theme folder"; continue; }
             auto picture = folder / value;
@@ -440,11 +420,6 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
             colours = true; // the four base colours need palette=custom; danger, warning and the frame colours keep the palette
         pack.changes.push_back({section, field->key, value});
     }
-    // A theme's wallpaper is one whole: the desktops it does not give a picture lose the user's own one (else they would hide it).
-    if (wallpapers)
-        for (const auto& [section, key] : allowedKeys())
-            if (std::wstring(section) == L"wallpapers" && std::wstring(key) != L"fit" && pack.value(section, key).empty())
-                pack.changes.push_back({section, key, L""});
     // Colours only make sense with the palette that takes them as written.
     bool hasPalette = false;
     for (const auto& change : pack.changes) hasPalette |= change.key == L"palette";

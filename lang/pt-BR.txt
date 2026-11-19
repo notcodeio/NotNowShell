@@ -901,7 +901,6 @@ Privacy	Privacidade
 About	Sobre
 Laboratory (beta)	Laboratório (beta)
 Advanced	Avançado
-Wallpaper per desktop	Papel de parede por área de trabalho
 Window rules	Regras de janelas
 Background	Plano de fundo
 Muted text	Texto suave
@@ -970,14 +969,10 @@ Floating console (show or hide)	Console flutuante (mostrar ou ocultar)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Quantas janelas deslizam ao mesmo tempo (0 = nenhuma)
-Wallpaper (a picture for every desktop)	Papel de parede (uma imagem para cada área de trabalho)
-Wallpaper fit	Ajuste do papel de parede
-Next to a live-wallpaper program	Ao lado de um programa de papel de parede animado
 Live wallpaper behind windows	Papel de parede animado atrás das janelas
 Monospace font for code (empty = automatic)	Fonte monoespaçada para código (vazio = automático)
 Text size, %	Tamanho do texto, %
 Change the Windows mode too (dark / light)	Alterar também o modo do Windows (escuro / claro)
-Themes keep my wallpaper	Os temas mantêm meu papel de parede
 Themes keep my panel	Os temas mantêm meu painel
 Themes keep my fonts	Os temas mantêm minhas fontes
 Row density	Densidade de linhas
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Coletar relatório (um zip na área de tra
 Theme name	Nome do tema
 Author (optional)	Autor (opcional)
 Description, one line (optional)	Descrição, uma linha (opcional)
-Put a copy of the current wallpaper into the theme	Colocar uma cópia do papel de parede atual no tema
 A theme with this name exists: replace it	Já existe um tema com este nome: substituí-lo
 A theme with this name exists: keep both (the new one gets a number)	Já existe um tema com este nome: manter ambos (o novo recebe um número)
 Save as a theme pack	Salvar como pacote de tema
@@ -1033,9 +1027,7 @@ Edit the panel…	Editar o painel…
 Give the Win key back to Windows	Devolver a tecla Win ao Windows
 Give Windows its dark/light mode back	Devolver ao Windows seu modo escuro/claro
 Do not start NotNow with Windows	Não iniciar o NotNow com o Windows
-Own wallpaper for each desktop…	Papel de parede próprio para cada área de trabalho…
 Give everything back and exit (taskbar, Snap, Explorer)	Restaurar tudo e sair (barra de tarefas, Snap, Explorer)
-Wallpaper, desktop 	Papel de parede, área de trabalho 
 Leave as is	Manter como está
 Tiled	Organizada
 Floating	Flutuante
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Sempre (aparece na borda ou ao s
 Never	Nunca
 Slightly round	Levemente arredondado
 As Windows draws them	Como o Windows desenha
-Whole picture	Imagem inteira
-Stretch	Esticar
-Centre	Centralizar
-Fill (cropped)	Preencher (cortado)
 As they are	Como estão
 Roomy	Espaçoso
 Never pause it	Nunca pausar
 Pause while windows cover the desktop	Pausar enquanto janelas cobrirem a área de trabalho
-Hide mine while it runs	Ocultar os meus enquanto estiver em execução
-Below its picture	Abaixo da imagem
 Looking at this computer…	Analisando este computador…
 Collecting the report…	Coletando o relatório…
 The report is on the desktop	O relatório está na área de trabalho

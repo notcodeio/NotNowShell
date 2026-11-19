@@ -1,6 +1,7 @@
 #pragma once
-// Unit checks for wallpaper_seed.hpp (7.11.2026): `palette=material` follows NotNow's own per-workspace wallpaper.
-// Works in a temporary folder; LOCALAPPDATA points there while the checks run, so the real colour cache is never touched.
+// Unit checks for wallpaper_seed.hpp (7.11.2026): the hue of a picture (`palette=material`). NotNow's own per-workspace
+// wallpapers are gone (20.11.2026): what the desktop shows is Windows' or Wallpaper Engine's picture, which a test cannot
+// switch, so only `decode` is checked.
 #include "../src/wallpaper_seed.hpp"
 #include <cstdio>
 
@@ -37,17 +38,8 @@ template <class Check> void runWallpaperSeedTests(Check check) {
     GetTempPathW(MAX_PATH, temp);
     auto folder = std::wstring(temp) + L"notnow-seed-test-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(folder.c_str(), nullptr);
-    auto ini = folder + L"\\seed.ini", blue = folder + L"\\blue.bmp", red = folder + L"\\red.bmp";
+    auto blue = folder + L"\\blue.bmp", red = folder + L"\\red.bmp";
     check(writeSolidBmp(blue, 30, 110, 230) && writeSolidBmp(red, 220, 40, 40), "seed: test pictures written");
-
-    check(wallpaperseed::ownPath(ini.c_str(), 0).empty(), "seed: no [wallpapers] entry means no own wallpaper");
-    WritePrivateProfileStringW(L"wallpapers", L"default", (L"  \"" + blue + L"\"  ").c_str(), ini.c_str());
-    WritePrivateProfileStringW(L"wallpapers", L"2", red.c_str(), ini.c_str());
-    check(wallpaperseed::ownPath(ini.c_str(), 0) == blue, "seed: a workspace without its own picture uses default= (quotes and spaces dropped)");
-    check(wallpaperseed::ownPath(ini.c_str(), 1) == red, "seed: workspace 2 uses its own picture");
-    WritePrivateProfileStringW(L"wallpapers", L"3", (folder + L"\\missing.png").c_str(), ini.c_str());
-    check(wallpaperseed::ownPath(ini.c_str(), 2).empty(), "seed: a missing picture is not followed (the desktop shows Windows' wallpaper)");
-    WritePrivateProfileStringW(L"wallpapers", L"3", nullptr, ini.c_str());
 
     bool com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
     auto blueSeed = wallpaperseed::decode(blue), redSeed = wallpaperseed::decode(red);
@@ -55,25 +47,6 @@ template <class Check> void runWallpaperSeedTests(Check check) {
     auto apart = [](float a, float b) { float d = std::fabs(a - b); return std::min(d, 360.f - d); };
     check(blueSeed.valid && redSeed.valid && apart(blueSeed.hue, redSeed.hue) > 90.f, "seed: a blue and a red wallpaper give clearly different hues");
 
-    // refresh() writes the cache under LOCALAPPDATA: point it at the test folder.
-    wchar_t saved[MAX_PATH]{};
-    GetEnvironmentVariableW(L"LOCALAPPDATA", saved, MAX_PATH);
-    SetEnvironmentVariableW(L"LOCALAPPDATA", folder.c_str());
-    SetEnvironmentVariableW(L"NOTNOW_FAKE_NO_ENGINE", L"1"); // the owner's PC runs Wallpaper Engine, whose picture would win
-    {
-        check(wallpaperseed::refresh(ini.c_str(), 0), "seed: the first look at workspace 1 sets the colours");
-        check(apart(skin::readSeed().hue, blueSeed.hue) < 1.f, "seed: workspace 1 takes the hue of its (default) wallpaper");
-        check(!wallpaperseed::refresh(ini.c_str(), 0), "seed: the same picture again changes nothing (no reload)");
-        check(wallpaperseed::refresh(ini.c_str(), 1) && apart(skin::readSeed().hue, redSeed.hue) < 1.f,
-              "seed: switching to workspace 2 follows its own wallpaper");
-        check(wallpaperseed::refresh(ini.c_str(), 0) && apart(skin::readSeed().hue, blueSeed.hue) < 1.f,
-              "seed: switching back uses the remembered hue");
-    }
-    SetEnvironmentVariableW(L"NOTNOW_FAKE_NO_ENGINE", nullptr);
-    SetEnvironmentVariableW(L"LOCALAPPDATA", saved);
-    DeleteFileW((folder + L"\\NotNow\\wallpaper-seed.ini").c_str());
-    RemoveDirectoryW((folder + L"\\NotNow").c_str());
-    DeleteFileW(ini.c_str());
     DeleteFileW(blue.c_str());
     DeleteFileW(red.c_str());
     RemoveDirectoryW(folder.c_str());

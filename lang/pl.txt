@@ -901,7 +901,6 @@ Privacy	Prywatność
 About	O programie
 Laboratory (beta)	Laboratorium (beta)
 Advanced	Zaawansowane
-Wallpaper per desktop	Tapeta dla każdego pulpitu
 Window rules	Reguły okien
 Background	Tło
 Muted text	Przytłumiony tekst
@@ -970,14 +969,10 @@ Floating console (show or hide)	Pływająca konsola (pokaż lub ukryj)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Liczba jednocześnie przesuwających się okien (0 = żadne)
-Wallpaper (a picture for every desktop)	Tapeta (obraz dla każdego pulpitu)
-Wallpaper fit	Dopasowanie tapety
-Next to a live-wallpaper program	Obok programu z animowanymi tapetami
 Live wallpaper behind windows	Animowana tapeta pod oknami
 Monospace font for code (empty = automatic)	Czcionka o stałej szerokości dla kodu (puste = automatycznie)
 Text size, %	Rozmiar tekstu, %
 Change the Windows mode too (dark / light)	Zmieniaj również tryb Windows (ciemny / jasny)
-Themes keep my wallpaper	Motywy nie zmieniają mojej tapety
 Themes keep my panel	Motywy nie zmieniają mojego panelu
 Themes keep my fonts	Motywy nie zmieniają moich czcionek
 Row density	Gęstość wierszy
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Utwórz raport (plik zip na pulpicie)
 Theme name	Nazwa motywu
 Author (optional)	Autor (opcjonalnie)
 Description, one line (optional)	Opis, jeden wiersz (opcjonalnie)
-Put a copy of the current wallpaper into the theme	Dołącz kopię bieżącej tapety do motywu
 A theme with this name exists: replace it	Motyw o tej nazwie istnieje: zastąp go
 A theme with this name exists: keep both (the new one gets a number)	Motyw o tej nazwie istnieje: zachowaj oba (nowy otrzyma numer)
 Save as a theme pack	Zapisz jako pakiet motywu
@@ -1033,9 +1027,7 @@ Edit the panel…	Edytuj panel…
 Give the Win key back to Windows	Oddaj klawisz Win systemowi Windows
 Give Windows its dark/light mode back	Przywróć systemowi Windows jego tryb (ciemny/jasny)
 Do not start NotNow with Windows	Nie uruchamiaj NotNow wraz z systemem Windows
-Own wallpaper for each desktop…	Osobna tapeta dla każdego pulpitu…
 Give everything back and exit (taskbar, Snap, Explorer)	Przywróć wszystko i wyjdź (pasek zadań, Snap, Eksplorator)
-Wallpaper, desktop 	Tapeta, pulpit 
 Leave as is	Pozostaw bez zmian
 Tiled	Kafelkowe
 Floating	Pływające
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Zawsze (widoczny przy krawędzi 
 Never	Nigdy
 Slightly round	Lekko zaokrąglone
 As Windows draws them	Jak w systemie Windows
-Whole picture	Cały obraz
-Stretch	Rozciągnij
-Centre	Wyśrodkuj
-Fill (cropped)	Wypełnij (przycięte)
 As they are	Bez zmian
 Roomy	Przestronne
 Never pause it	Nigdy nie wstrzymuj
 Pause while windows cover the desktop	Wstrzymaj, gdy okna zasłaniają pulpit
-Hide mine while it runs	Ukryj moje, gdy działa
-Below its picture	Pod jego obrazem
 Looking at this computer…	Analizowanie tego komputera…
 Collecting the report…	Zbieranie danych raportu…
 The report is on the desktop	Raport znajduje się na pulpicie
