@@ -169,7 +169,7 @@ static void loadApps() {
         bool have = false;
         for (size_t i = 0; i < chosen; ++i)
             if (!_wcsicmp(appNames[i].c_str(), p.first.c_str())) { have = true; break; }
-        if (!have && appNames.size() < 400) {
+        if (!have && appNames.size() < phoneprograms::MaxCandidates) {
             appNames.push_back(p.first);
             appTicked.push_back(0);
         }
@@ -400,7 +400,7 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
     } else if (id == PhoneAppsIntro) {
         paragraph(tr::pick(L"Tick the programs the phone can start. The phone shows only these.", L"Отметьте программы, которые телефон может запускать. На телефоне будут только они."),
                   D2D1::RectF(box.left + px(8), box.top + px(4), box.right - px(8), box.bottom), .75f);
-    } else if (id >= PhoneAppRow && id < PhoneAppRow + 400) {
+    } else if (id >= PhoneAppRow && id < PhoneAppRow + 800) {
         size_t index = (size_t)(id - PhoneAppRow);
         if (index >= appNames.size()) return;
         if (amount > .01f) c.fill(box, ui::radius::Card, c.fg(ui::alpha::Hover * amount));
@@ -471,7 +471,7 @@ static void activatePhone(int id) {
     } else if (id == PhonePrograms) {
         loadApps();
         openPage(PagePhoneApps); // the list of programs with a switch for each one the phone shows
-    } else if (id >= PhoneAppRow && id < PhoneAppRow + 400) {
+    } else if (id >= PhoneAppRow && id < PhoneAppRow + 800) {
         size_t index = (size_t)(id - PhoneAppRow);
         if (index < appNames.size()) {
             appTicked[index] = !appTicked[index];

@@ -11,10 +11,12 @@
 #include <string>
 #include <vector>
 #include "config_transaction.hpp"
+#include "store_apps.hpp"
 
 namespace phoneprograms {
 
 using List = std::vector<std::pair<std::wstring, std::wstring>>; // name, what to open
+constexpr size_t MaxCandidates = 800;
 
 // A drive path must be a file; an address (`ms-settings:`) is taken as it is; a bare program name must be found next to us or on PATH.
 inline bool exists(const std::wstring& target) {
@@ -51,7 +53,7 @@ inline void scanStartMenu(const std::wstring& folder, int depth, List& out) {
             if (depth < 4 && !(f.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) scanStartMenu(path, depth + 1, out);
             continue;
         }
-        if (name.size() < 5 || _wcsicmp(name.c_str() + name.size() - 4, L".lnk") != 0) continue;
+        if (name.size() < 5 || (_wcsicmp(name.c_str() + name.size() - 4, L".lnk") != 0 && _wcsicmp(name.c_str() + name.size() - 4, L".url") != 0)) continue; // .url: Steam games and the like
         std::wstring stem = name.substr(0, name.size() - 4);
         std::wstring lower = stem;
         for (auto& c : lower) c = (wchar_t)towlower(c);
@@ -75,12 +77,20 @@ inline List candidates(const std::wstring& config) {
         if (SUCCEEDED(SHGetKnownFolderPath(*id, 0, nullptr, &folder)) && folder) scanStartMenu(folder, 0, installed);
         CoTaskMemFree(folder);
     }
+    // Store apps (Claude, Calculator, ...) have no shortcut in the Start menu folders: the shell lists them, and Explorer opens them by id
+    {
+        HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        std::vector<store::App> packaged;
+        store::enumerate(packaged);
+        for (auto& app : packaged) installed.push_back({app.name, L"shell:AppsFolder\\" + app.id});
+        if (SUCCEEDED(co)) CoUninitialize();
+    }
     std::sort(installed.begin(), installed.end(), [](const auto& a, const auto& b) { return _wcsicmp(a.first.c_str(), b.first.c_str()) < 0; });
     for (auto& p : installed) {
         bool have = false;
         for (auto& o : out)
             if (_wcsicmp(o.first.c_str(), p.first.c_str()) == 0) { have = true; break; }
-        if (!have && out.size() < 400) out.push_back(p);
+        if (!have && out.size() < MaxCandidates) out.push_back(p);
     }
     cache = out;
     cachedFor = config;
