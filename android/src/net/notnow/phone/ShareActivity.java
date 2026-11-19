@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * "Share → NotNow": a link opens on the PC, other text goes to the PC's clipboard, files are sent to the PC's Downloads\NotNow Phone.
+ * "Share → NotNow": a link opens on the PC, other text goes to the PC's clipboard, files are sent to the PC's Downloads.
  * It shows nothing of its own (a short message at most) and closes at once.
  */
 public final class ShareActivity extends Activity {

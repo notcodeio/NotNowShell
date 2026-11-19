@@ -289,7 +289,7 @@ static std::wstring filesFolder() {
     std::wstring folder;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, 0, nullptr, &downloads)) && downloads) folder = downloads;
     CoTaskMemFree(downloads);
-    return folder.empty() ? folder : folder + L"\\NotNow Phone";
+    return folder;
 }
 static std::wstring statusLine(const Phone& p) {
     if (!p.online) return tr::pick(L"Not connected", L"Не подключён");

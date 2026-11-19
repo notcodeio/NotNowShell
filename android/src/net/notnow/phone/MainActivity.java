@@ -248,7 +248,7 @@ public final class MainActivity extends Activity {
         share.addView(button(S.t("Send the phone's clipboard", "Отправить буфер обмена телефона"), false, v -> sendClipboard(true)));
         transferView = label("", 14, MUTED, false);
         share.addView(transferView);
-        share.addView(label(S.t("You can also use Share → NotNow in any app: a link opens on the computer, text goes to its clipboard, files go to Downloads\\NotNow Phone.", "Ещё можно нажать «Поделиться → NotNow» в любом приложении: ссылка откроется на компьютере, текст попадёт в его буфер обмена, файлы — в Загрузки\\NotNow Phone."), 13, MUTED, false));
+        share.addView(label(S.t("You can also use Share → NotNow in any app: a link opens on the computer, text goes to its clipboard, files go to Downloads.", "Ещё можно нажать «Поделиться → NotNow» в любом приложении: ссылка откроется на компьютере, текст попадёт в его буфер обмена, файлы — в Загрузки."), 13, MUTED, false));
         page.addView(share);
 
         // ---- options ----

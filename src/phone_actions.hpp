@@ -146,7 +146,7 @@ public:
         for (auto& app : programs()) out.push_back(utf8Of(app.first));
         return out;
     }
-    // ---- files from the phone: Downloads\NotNow Phone\<name>, written as .part and renamed when the whole file is in ----
+    // ---- files from the phone: Downloads\<name>, written as .part and renamed when the whole file is in ----
     bool fileOpen(const std::string& safeName, uint64_t) override {
         if (!setting(L"files")) return false;
         std::lock_guard<std::mutex> l(m_);
@@ -156,8 +156,6 @@ public:
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Downloads, 0, nullptr, &downloads)) && downloads) folder = downloads;
         CoTaskMemFree(downloads);
         if (folder.empty()) return false;
-        folder += L"\\NotNow Phone";
-        CreateDirectoryW(folder.c_str(), nullptr);
         auto name = wideOf(safeName);
         std::wstring stem = name, ext;
         auto dot = name.find_last_of(L'.');
