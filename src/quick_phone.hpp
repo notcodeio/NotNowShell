@@ -418,10 +418,12 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
         st.hot = amount;
         ui::toggle(c, D2D1::RectF(box.right - px(54), box.top + px(12), box.right - px(14), box.top + px(36)), settingOn(toggleKeys[k]), st);
     } else if (id == PhoneAppsSearch) {
-        c.fill(box, ui::radius::Card, c.fg(.08f));
+        c.fill(box, ui::radius::Card, c.fg(.08f + .06f * amount)); // the field answers the pointer, and an accent line says that typing goes here
+        ui::pressShade(c, box, ui::radius::Card, held);
+        c.stroke(box, ui::radius::Card, c.accent(appFilter.empty() ? .45f : .9f));
         ui::icons::draw(c, 0xE721, D2D1::RectF(box.left + px(8), box.top, box.left + px(38), box.bottom), c.fg(.6f), L"?");
         RECT field{(LONG)box.left + px(42), (LONG)box.top, (LONG)box.right - px(12), (LONG)box.bottom};
-        c.text(appFilter.empty() ? std::wstring(tr::pick(L"Search apps", L"Найти программу")) : appFilter + L"|", field, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(appFilter.empty() ? .5f : .95f));
+        c.text(appFilter.empty() ? std::wstring(L"|") + tr::pick(L"Search apps", L"Найти программу") : appFilter + L"|", field, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(appFilter.empty() ? .5f : .95f));
     } else if (id == PhoneAppsEmpty) {
         RECT r{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
         c.text(tr::pick(L"Nothing found", L"Ничего не найдено"), r, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
@@ -504,7 +506,13 @@ static void activatePhone(int id) {
         if (index < appNames.size()) {
             appTicked[index] = !appTicked[index];
             saveApps();
+            if (!appFilter.empty()) { // the search is done with: the whole list is back, nothing to erase by hand
+                appFilter.clear();
+                pageScroll = 0;
+            }
         }
+    } else if (id == PhoneAppsSearch) {
+        // a click on the field only answers (the shade); typing needs no focus
     } else if (id == PhoneFolder) {
         auto folder = filesFolder();
         if (!folder.empty()) launchNow(window, folder);
