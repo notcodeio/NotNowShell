@@ -277,13 +277,13 @@ static void drawIndicator(ID2D1DeviceContext* dc, const Indicator& i, D2D1_POINT
     render::release(brush);
 }
 constexpr UINT_PTR IndicatorTimer = 101;
-constexpr UINT_PTR AgentSpinTimer = 102; // ~12 steps a second while an agent works or waits (tray_window.hpp)
+constexpr UINT_PTR AgentSpinTimer = 102; // ~8 steps a second while an agent works or waits (it was 12: each step repaints a composition window, ~4.5 ms) (tray_window.hpp)
 static void syncAgentSpin() {
     if (!tray) return;
     bool spin = false;
     for (auto* list : {&indicators, &satelliteData})
         for (auto& i : *list) spin |= (i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) && (i.link == 1 || i.link == 2);
-    if (spin && !gameFront) SetTimer(tray, AgentSpinTimer, 85, nullptr); // called about once a second: restarting it costs nothing
+    if (spin && !gameFront) SetTimer(tray, AgentSpinTimer, 120, nullptr); // called about once a second: restarting it costs nothing
     else KillTimer(tray, AgentSpinTimer);
 }
 static void syncIndicators() {

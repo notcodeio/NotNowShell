@@ -86,6 +86,12 @@ static void satellitesChanged() {
     for (auto& s : satellites)
         if (s->window) InvalidateRect(s->window, nullptr, FALSE);
 }
+// A turn of the agents ring (12 a second while an agent works) repaints only the islands that show it: every composition window costs about
+// 4.5 ms, and repainting all of them each turn kept the shell at a third of a core while an agent was working (measured 19.11.2026).
+static void agentSatellitesChanged() {
+    for (auto& s : satellites)
+        if (s->window && (s->kind == Indicator::Agents || s->kind == Indicator::AgentPin)) InvalidateRect(s->window, nullptr, FALSE);
+}
 // While the colours cross over (themeFade) the tray and each widget are painted in turn, one window per frame. Painting a
 // composition window costs about 4.5 ms here whatever its size (measured 12.11.2026, 160 Hz), so all of them in every frame
 // took 30-47 ms and the bars, on the same thread, stood still until the tray was done. The last frame repaints them all.
