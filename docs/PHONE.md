@@ -6,7 +6,7 @@ Added 19.11.2026. Android only; an iPhone does not allow a third-party app to re
 - **Pairing**: the phone finds the PC on the home network, both screens show the same six digits, the user says "same" on both. Nothing is typed, no account, no cloud.
 - **Clipboard**: text from the PC goes to the phone when it changes; the phone's text goes to the PC when the app is opened, from "Send the phone's clipboard" or from Share → NotNow (Android does not let a background app read the clipboard).
 - **Notifications**: phone notifications become a line in the notification centre (`<ini>.notifications.log`, app shown as `<phone> · <app>`) and a short card. Not sent: ongoing ones, group summaries, "secret" ones.
-- **Files and links**: the phone sends files to `Downloads\NotNow Phone` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone files are not done yet.
+- **Files and links**: the phone sends files to `Downloads` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone files are not done yet.
 - **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs from `[applications]`, lock, sleep.
 
 ## Parts
