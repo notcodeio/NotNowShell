@@ -1444,3 +1444,46 @@ Notifications pause until it ends.	Powiadomienia są wstrzymane do końca.
 h	godz.
 min	min
 Focus 	Skupienie 
+Could not save the safe.	Nie udało się zapisać sejfu.
+Wrong master password.	Nieprawidłowe hasło główne.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Nie można otworzyć pliku sejfu: jest uszkodzony lub należy do innego użytkownika Windows.
+Use at least 8 characters.	Użyj co najmniej 8 znaków.
+The two passwords differ.	Hasła się różnią.
+Fill in a name or a password.	Wpisz nazwę lub hasło.
+Untitled	Bez nazwy
+Deleted.	Usunięto.
+This entry has no password.	Ten wpis nie ma hasła.
+This entry has no login.	Ten wpis nie ma loginu.
+The clipboard is busy. Try again.	Schowek jest zajęty. Spróbuj ponownie.
+Password copied. It leaves the clipboard in 20 s.	Hasło skopiowane. Zniknie ze schowka za 20 s.
+Login copied.	Login skopiowany.
+Passwords exported by a browser (CSV)	Hasła wyeksportowane z przeglądarki (CSV)
+The file is empty or cannot be read.	Plik jest pusty lub nieczytelny.
+This is not a passwords file: no password column.	To nie jest plik z hasłami: brak kolumny z hasłem.
+Added: 	Dodano: 
+, skipped: 	, pominięto: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Plik jest w Koszu. Opróżnij Kosz, aby usunąć go na stałe.
+Could not move the file.	Nie udało się przenieść pliku.
+ entry	 wpis
+ entries	 wpisów
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Ustaw hasło główne: zamyka ono wszystko w sejfie. Jeśli je zapomnisz, danych nie da się odzyskać.
+The safe is locked	Sejf jest zablokowany
+Master password	Hasło główne
+Repeat it	Powtórz je
+Create the safe	Utwórz sejf
+No passwords yet	Brak haseł
+Add one with +, or import	Dodaj przez + lub zaimportuj
+the file your browser exports.	plik z przeglądarki.
+The file you imported holds the passwords in the clear.	Zaimportowany plik zawiera hasła jawnym tekstem.
+To the Recycle Bin	Do Kosza
+Sure?	Na pewno?
+Delete	Usuń
+Make the safe	Utwórz sejf
+Locked	Zablokowany
+Open · 	Otwarty · 
+Safe	Sejf
+Name	Nazwa
+Login	Login
+Password	Hasło
+Address	Adres
+Note	Notatka

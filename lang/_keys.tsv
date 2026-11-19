@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Уведомления приостановл
 h	ч
 min	мин
 Focus 	Фокус 
+Could not save the safe.	Не удалось сохранить сейф.
+Wrong master password.	Неверный мастер-пароль.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Файл сейфа не открывается: он повреждён или создан другим пользователем Windows.
+Use at least 8 characters.	Нужно не меньше 8 символов.
+The two passwords differ.	Пароли не совпадают.
+Fill in a name or a password.	Заполните название или пароль.
+Untitled	Без названия
+Deleted.	Удалено.
+This entry has no password.	У записи нет пароля.
+This entry has no login.	У записи нет логина.
+The clipboard is busy. Try again.	Буфер занят. Попробуйте ещё раз.
+Password copied. It leaves the clipboard in 20 s.	Пароль скопирован. Из буфера он уйдёт через 20 с.
+Login copied.	Логин скопирован.
+Passwords exported by a browser (CSV)	Пароли, выгруженные браузером (CSV)
+The file is empty or cannot be read.	Файл пуст или не читается.
+This is not a passwords file: no password column.	Это не файл паролей: нет столбца с паролем.
+Added: 	Добавлено: 
+, skipped: 	, пропущено: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Файл в корзине. Очистите корзину, чтобы удалить его насовсем.
+Could not move the file.	Не удалось убрать файл.
+ entry	 запись
+ entries	 записей
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Придумайте мастер-пароль: им запирается всё в сейфе. Если забудете его, данные не восстановить.
+The safe is locked	Сейф закрыт
+Master password	Мастер-пароль
+Repeat it	Повторите его
+Create the safe	Создать сейф
+No passwords yet	Паролей пока нет
+Add one with +, or import	Добавьте через + или перенесите
+the file your browser exports.	файл, выгруженный браузером.
+The file you imported holds the passwords in the clear.	В файле, который вы перенесли, пароли открытым текстом.
+To the Recycle Bin	В корзину
+Sure?	Точно?
+Delete	Удалить
+Make the safe	Создайте сейф
+Locked	Закрыт
+Open · 	Открыт · 
+Safe	Сейф
+Name	Название
+Login	Логин
+Password	Пароль
+Address	Адрес
+Note	Заметка

@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	通知将暂停至结束。
 h	小时
 min	分钟
 Focus 	专注 
+Could not save the safe.	无法保存保险箱。
+Wrong master password.	主密码错误。
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	无法打开保险箱文件：文件已损坏，或属于其他 Windows 用户。
+Use at least 8 characters.	至少需要 8 个字符。
+The two passwords differ.	两次输入的密码不一致。
+Fill in a name or a password.	请填写名称或密码。
+Untitled	无标题
+Deleted.	已删除。
+This entry has no password.	此条目没有密码。
+This entry has no login.	此条目没有登录名。
+The clipboard is busy. Try again.	剪贴板正忙，请重试。
+Password copied. It leaves the clipboard in 20 s.	密码已复制，20 秒后将从剪贴板清除。
+Login copied.	登录名已复制。
+Passwords exported by a browser (CSV)	浏览器导出的密码 (CSV)
+The file is empty or cannot be read.	文件为空或无法读取。
+This is not a passwords file: no password column.	这不是密码文件：没有密码列。
+Added: 	已添加：
+, skipped: 	，已跳过：
+The file is in the Recycle Bin. Empty it to remove it for good.	文件已移至回收站。清空回收站即可永久删除。
+Could not move the file.	无法移动文件。
+ entry	 条
+ entries	 条
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	请设置主密码，保险箱中的所有内容都用它加密。忘记后数据无法恢复。
+The safe is locked	保险箱已锁定
+Master password	主密码
+Repeat it	再输入一次
+Create the safe	创建保险箱
+No passwords yet	还没有密码
+Add one with +, or import	点击 + 添加，或导入
+the file your browser exports.	浏览器导出的文件。
+The file you imported holds the passwords in the clear.	导入的文件以明文保存着密码。
+To the Recycle Bin	移到回收站
+Sure?	确定？
+Delete	删除
+Make the safe	创建保险箱
+Locked	已锁定
+Open · 	已打开 · 
+Safe	保险箱
+Name	名称
+Login	登录名
+Password	密码
+Address	网址
+Note	备注

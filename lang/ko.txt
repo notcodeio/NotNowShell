@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	알림은 끝날 때까지 일시 중지됩�
 h	시간
 min	분
 Focus 	집중 지원 
+Could not save the safe.	금고를 저장하지 못했습니다.
+Wrong master password.	마스터 비밀번호가 올바르지 않습니다.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	금고 파일을 열 수 없습니다. 손상되었거나 다른 Windows 사용자의 파일입니다.
+Use at least 8 characters.	8자 이상 입력하세요.
+The two passwords differ.	두 비밀번호가 일치하지 않습니다.
+Fill in a name or a password.	이름 또는 비밀번호를 입력하세요.
+Untitled	제목 없음
+Deleted.	삭제했습니다.
+This entry has no password.	이 항목에는 비밀번호가 없습니다.
+This entry has no login.	이 항목에는 로그인 이름이 없습니다.
+The clipboard is busy. Try again.	클립보드가 사용 중입니다. 다시 시도하세요.
+Password copied. It leaves the clipboard in 20 s.	비밀번호를 복사했습니다. 20초 후 클립보드에서 지워집니다.
+Login copied.	로그인 이름을 복사했습니다.
+Passwords exported by a browser (CSV)	브라우저에서 내보낸 비밀번호 (CSV)
+The file is empty or cannot be read.	파일이 비어 있거나 읽을 수 없습니다.
+This is not a passwords file: no password column.	비밀번호 파일이 아닙니다. 비밀번호 열이 없습니다.
+Added: 	추가됨: 
+, skipped: 	, 건너뜀: 
+The file is in the Recycle Bin. Empty it to remove it for good.	파일이 휴지통에 있습니다. 휴지통을 비우면 완전히 삭제됩니다.
+Could not move the file.	파일을 이동하지 못했습니다.
+ entry	 개
+ entries	 개
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	마스터 비밀번호를 만드세요. 금고의 모든 내용이 이 비밀번호로 보호됩니다. 잊으면 데이터를 복구할 수 없습니다.
+The safe is locked	금고가 잠겨 있습니다
+Master password	마스터 비밀번호
+Repeat it	다시 입력
+Create the safe	금고 만들기
+No passwords yet	아직 비밀번호가 없습니다
+Add one with +, or import	+로 추가하거나
+the file your browser exports.	브라우저에서 내보낸 파일을 가져오세요.
+The file you imported holds the passwords in the clear.	가져온 파일에는 비밀번호가 평문으로 들어 있습니다.
+To the Recycle Bin	휴지통으로
+Sure?	확실합니까?
+Delete	삭제
+Make the safe	금고 만들기
+Locked	잠김
+Open · 	열림 · 
+Safe	금고
+Name	이름
+Login	로그인 이름
+Password	비밀번호
+Address	주소
+Note	메모

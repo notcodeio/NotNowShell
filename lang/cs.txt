@@ -1444,3 +1444,46 @@ Notifications pause until it ends.	Oznámení jsou pozastavena do konce.
 h	h
 min	min
 Focus 	Soustředění 
+Could not save the safe.	Trezor se nepodařilo uložit.
+Wrong master password.	Nesprávné hlavní heslo.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Soubor trezoru nelze otevřít: je poškozený nebo patří jinému uživateli Windows.
+Use at least 8 characters.	Použijte alespoň 8 znaků.
+The two passwords differ.	Hesla se neshodují.
+Fill in a name or a password.	Vyplňte název nebo heslo.
+Untitled	Bez názvu
+Deleted.	Smazáno.
+This entry has no password.	Tento záznam nemá heslo.
+This entry has no login.	Tento záznam nemá přihlašovací jméno.
+The clipboard is busy. Try again.	Schránka je zaneprázdněná. Zkuste to znovu.
+Password copied. It leaves the clipboard in 20 s.	Heslo zkopírováno. Za 20 s zmizí ze schránky.
+Login copied.	Přihlašovací jméno zkopírováno.
+Passwords exported by a browser (CSV)	Hesla exportovaná z prohlížeče (CSV)
+The file is empty or cannot be read.	Soubor je prázdný nebo ho nelze přečíst.
+This is not a passwords file: no password column.	Toto není soubor s hesly: chybí sloupec s heslem.
+Added: 	Přidáno: 
+, skipped: 	, přeskočeno: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Soubor je v Koši. Vysypte ho, aby byl smazán natrvalo.
+Could not move the file.	Soubor se nepodařilo přesunout.
+ entry	 záznam
+ entries	 záznamů
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Vytvořte hlavní heslo: zamyká se jím vše v trezoru. Pokud ho zapomenete, data nelze obnovit.
+The safe is locked	Trezor je zamčený
+Master password	Hlavní heslo
+Repeat it	Zopakujte ho
+Create the safe	Vytvořit trezor
+No passwords yet	Zatím žádná hesla
+Add one with +, or import	Přidejte přes + nebo importujte
+the file your browser exports.	soubor z prohlížeče.
+The file you imported holds the passwords in the clear.	Importovaný soubor obsahuje hesla jako čistý text.
+To the Recycle Bin	Do Koše
+Sure?	Opravdu?
+Delete	Smazat
+Make the safe	Vytvořte trezor
+Locked	Zamčeno
+Open · 	Otevřeno · 
+Safe	Trezor
+Name	Název
+Login	Přihlašovací jméno
+Password	Heslo
+Address	Adresa
+Note	Poznámka

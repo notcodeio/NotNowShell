@@ -1444,3 +1444,46 @@ Notifications pause until it ends.	Bildirimler bitene kadar duraklatılır.
 h	sa
 min	dk
 Focus 	Odaklanma 
+Could not save the safe.	Kasa kaydedilemedi.
+Wrong master password.	Ana parola yanlış.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Kasa dosyası açılamıyor: bozuk veya başka bir Windows kullanıcısına ait.
+Use at least 8 characters.	En az 8 karakter kullanın.
+The two passwords differ.	İki parola eşleşmiyor.
+Fill in a name or a password.	Bir ad veya parola girin.
+Untitled	Adsız
+Deleted.	Silindi.
+This entry has no password.	Bu kaydın parolası yok.
+This entry has no login.	Bu kaydın kullanıcı adı yok.
+The clipboard is busy. Try again.	Pano meşgul. Tekrar deneyin.
+Password copied. It leaves the clipboard in 20 s.	Parola kopyalandı. 20 sn sonra panodan silinir.
+Login copied.	Kullanıcı adı kopyalandı.
+Passwords exported by a browser (CSV)	Bir tarayıcının dışa aktardığı parolalar (CSV)
+The file is empty or cannot be read.	Dosya boş veya okunamıyor.
+This is not a passwords file: no password column.	Bu bir parola dosyası değil: parola sütunu yok.
+Added: 	Eklenen: 
+, skipped: 	, atlanan: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Dosya Geri Dönüşüm Kutusu’nda. Kalıcı olarak silmek için kutuyu boşaltın.
+Could not move the file.	Dosya taşınamadı.
+ entry	 kayıt
+ entries	 kayıt
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Bir ana parola belirleyin: kasadaki her şey onunla kilitlenir. Unutursanız veriler kurtarılamaz.
+The safe is locked	Kasa kilitli
+Master password	Ana parola
+Repeat it	Tekrar girin
+Create the safe	Kasayı oluştur
+No passwords yet	Henüz parola yok
+Add one with +, or import	+ ile ekleyin ya da içe aktarın
+the file your browser exports.	tarayıcınızın dışa aktardığı dosyayı.
+The file you imported holds the passwords in the clear.	İçe aktardığınız dosya parolaları açık metin olarak içeriyor.
+To the Recycle Bin	Geri Dönüşüm Kutusuna
+Sure?	Emin misiniz?
+Delete	Sil
+Make the safe	Kasayı oluşturun
+Locked	Kilitli
+Open · 	Açık · 
+Safe	Kasa
+Name	Ad
+Login	Kullanıcı adı
+Password	Parola
+Address	Adres
+Note	Not

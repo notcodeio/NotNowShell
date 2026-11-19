@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Les notifications sont suspendues jusqu’à 
 h	h
 min	min
 Focus 	Concentration 
+Could not save the safe.	Impossible d’enregistrer le coffre.
+Wrong master password.	Mot de passe principal incorrect.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Le fichier du coffre ne s’ouvre pas : il est endommagé ou appartient à un autre utilisateur Windows.
+Use at least 8 characters.	Utilisez au moins 8 caractères.
+The two passwords differ.	Les deux mots de passe diffèrent.
+Fill in a name or a password.	Renseignez un nom ou un mot de passe.
+Untitled	Sans titre
+Deleted.	Supprimé.
+This entry has no password.	Cette entrée n’a pas de mot de passe.
+This entry has no login.	Cette entrée n’a pas d’identifiant.
+The clipboard is busy. Try again.	Le presse-papiers est occupé. Réessayez.
+Password copied. It leaves the clipboard in 20 s.	Mot de passe copié. Il quitte le presse-papiers dans 20 s.
+Login copied.	Identifiant copié.
+Passwords exported by a browser (CSV)	Mots de passe exportés par un navigateur (CSV)
+The file is empty or cannot be read.	Le fichier est vide ou illisible.
+This is not a passwords file: no password column.	Ce n’est pas un fichier de mots de passe : pas de colonne de mot de passe.
+Added: 	Ajoutés : 
+, skipped: 	, ignorés : 
+The file is in the Recycle Bin. Empty it to remove it for good.	Le fichier est dans la Corbeille. Videz-la pour le supprimer définitivement.
+Could not move the file.	Impossible de déplacer le fichier.
+ entry	 entrée
+ entries	 entrées
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Choisissez un mot de passe principal : il verrouille tout le coffre. Si vous l’oubliez, les données sont irrécupérables.
+The safe is locked	Le coffre est verrouillé
+Master password	Mot de passe principal
+Repeat it	Répétez-le
+Create the safe	Créer le coffre
+No passwords yet	Aucun mot de passe pour l’instant
+Add one with +, or import	Ajoutez avec + ou importez
+the file your browser exports.	le fichier exporté par votre navigateur.
+The file you imported holds the passwords in the clear.	Le fichier importé contient les mots de passe en clair.
+To the Recycle Bin	À la Corbeille
+Sure?	Sûr ?
+Delete	Supprimer
+Make the safe	Créez le coffre
+Locked	Verrouillé
+Open · 	Ouvert · 
+Safe	Coffre
+Name	Nom
+Login	Identifiant
+Password	Mot de passe
+Address	Adresse
+Note	Note

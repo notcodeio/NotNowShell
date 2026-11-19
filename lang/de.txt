@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	Benachrichtigungen pausieren bis zum Ende.
 h	Std.
 min	Min.
 Focus 	Fokus 
+Could not save the safe.	Der Tresor konnte nicht gespeichert werden.
+Wrong master password.	Falsches Master-Passwort.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	Die Tresordatei lässt sich nicht öffnen: Sie ist beschädigt oder gehört einem anderen Windows-Benutzer.
+Use at least 8 characters.	Mindestens 8 Zeichen verwenden.
+The two passwords differ.	Die beiden Passwörter stimmen nicht überein.
+Fill in a name or a password.	Name oder Passwort eingeben.
+Untitled	Ohne Titel
+Deleted.	Gelöscht.
+This entry has no password.	Der Eintrag hat kein Passwort.
+This entry has no login.	Der Eintrag hat keinen Benutzernamen.
+The clipboard is busy. Try again.	Die Zwischenablage ist belegt. Erneut versuchen.
+Password copied. It leaves the clipboard in 20 s.	Passwort kopiert. Es verschwindet in 20 s aus der Zwischenablage.
+Login copied.	Benutzername kopiert.
+Passwords exported by a browser (CSV)	Von einem Browser exportierte Passwörter (CSV)
+The file is empty or cannot be read.	Die Datei ist leer oder nicht lesbar.
+This is not a passwords file: no password column.	Das ist keine Passwortdatei: keine Passwortspalte.
+Added: 	Hinzugefügt: 
+, skipped: 	, übersprungen: 
+The file is in the Recycle Bin. Empty it to remove it for good.	Die Datei liegt im Papierkorb. Leeren Sie ihn, um sie endgültig zu entfernen.
+Could not move the file.	Die Datei konnte nicht verschoben werden.
+ entry	 Eintrag
+ entries	 Einträge
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Legen Sie ein Master-Passwort fest. Damit wird alles im Tresor gesperrt. Wenn Sie es vergessen, sind die Daten nicht wiederherstellbar.
+The safe is locked	Der Tresor ist gesperrt
+Master password	Master-Passwort
+Repeat it	Wiederholen
+Create the safe	Tresor erstellen
+No passwords yet	Noch keine Passwörter
+Add one with +, or import	Mit + hinzufügen oder die Datei
+the file your browser exports.	aus dem Browser importieren.
+The file you imported holds the passwords in the clear.	Die importierte Datei enthält die Passwörter im Klartext.
+To the Recycle Bin	In den Papierkorb
+Sure?	Sicher?
+Delete	Löschen
+Make the safe	Tresor einrichten
+Locked	Gesperrt
+Open · 	Offen · 
+Safe	Tresor
+Name	Name
+Login	Benutzername
+Password	Passwort
+Address	Adresse
+Note	Notiz

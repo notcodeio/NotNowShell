@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	As notificações ficam pausadas até o fim.
 h	h
 min	min
 Focus 	Foco 
+Could not save the safe.	Não foi possível salvar o cofre.
+Wrong master password.	Senha mestra incorreta.
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	O arquivo do cofre não abre: está danificado ou pertence a outro usuário do Windows.
+Use at least 8 characters.	Use pelo menos 8 caracteres.
+The two passwords differ.	As duas senhas não coincidem.
+Fill in a name or a password.	Preencha um nome ou uma senha.
+Untitled	Sem título
+Deleted.	Excluído.
+This entry has no password.	Esta entrada não tem senha.
+This entry has no login.	Esta entrada não tem login.
+The clipboard is busy. Try again.	A área de transferência está ocupada. Tente novamente.
+Password copied. It leaves the clipboard in 20 s.	Senha copiada. Sai da área de transferência em 20 s.
+Login copied.	Login copiado.
+Passwords exported by a browser (CSV)	Senhas exportadas por um navegador (CSV)
+The file is empty or cannot be read.	O arquivo está vazio ou não pode ser lido.
+This is not a passwords file: no password column.	Não é um arquivo de senhas: falta a coluna de senha.
+Added: 	Adicionados: 
+, skipped: 	, ignorados: 
+The file is in the Recycle Bin. Empty it to remove it for good.	O arquivo está na Lixeira. Esvazie-a para removê-lo de vez.
+Could not move the file.	Não foi possível mover o arquivo.
+ entry	 entrada
+ entries	 entradas
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Crie uma senha mestra: ela tranca tudo no cofre. Se você a esquecer, os dados não poderão ser recuperados.
+The safe is locked	O cofre está trancado
+Master password	Senha mestra
+Repeat it	Repita-a
+Create the safe	Criar o cofre
+No passwords yet	Nenhuma senha ainda
+Add one with +, or import	Adicione com + ou importe
+the file your browser exports.	o arquivo do seu navegador.
+The file you imported holds the passwords in the clear.	O arquivo importado contém as senhas em texto simples.
+To the Recycle Bin	Para a Lixeira
+Sure?	Certeza?
+Delete	Excluir
+Make the safe	Crie o cofre
+Locked	Trancado
+Open · 	Aberto · 
+Safe	Cofre
+Name	Nome
+Login	Login
+Password	Senha
+Address	Endereço
+Note	Nota

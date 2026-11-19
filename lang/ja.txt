@@ -1443,3 +1443,46 @@ Notifications pause until it ends.	通知は終了まで一時停止されます
 h	時間
 min	分
 Focus 	フォーカス 
+Could not save the safe.	金庫を保存できませんでした。
+Wrong master password.	マスターパスワードが違います。
+The safe file cannot be opened: it is damaged or belongs to another Windows user.	金庫ファイルを開けません。破損しているか、別の Windows ユーザーのものです。
+Use at least 8 characters.	8 文字以上にしてください。
+The two passwords differ.	2 つのパスワードが一致しません。
+Fill in a name or a password.	名前またはパスワードを入力してください。
+Untitled	無題
+Deleted.	削除しました。
+This entry has no password.	この項目にはパスワードがありません。
+This entry has no login.	この項目にはログイン名がありません。
+The clipboard is busy. Try again.	クリップボードが使用中です。もう一度お試しください。
+Password copied. It leaves the clipboard in 20 s.	パスワードをコピーしました。20 秒後にクリップボードから消えます。
+Login copied.	ログイン名をコピーしました。
+Passwords exported by a browser (CSV)	ブラウザーからエクスポートしたパスワード (CSV)
+The file is empty or cannot be read.	ファイルが空か、読み取れません。
+This is not a passwords file: no password column.	パスワードファイルではありません。パスワード列がありません。
+Added: 	追加: 
+, skipped: 	、スキップ: 
+The file is in the Recycle Bin. Empty it to remove it for good.	ファイルはごみ箱にあります。ごみ箱を空にすると完全に削除されます。
+Could not move the file.	ファイルを移動できませんでした。
+ entry	 件
+ entries	 件
+Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	マスターパスワードを設定してください。金庫の中身はすべてこれで保護されます。忘れるとデータは復元できません。
+The safe is locked	金庫はロックされています
+Master password	マスターパスワード
+Repeat it	もう一度入力
+Create the safe	金庫を作成
+No passwords yet	パスワードはまだありません
+Add one with +, or import	+ で追加するか、
+the file your browser exports.	ブラウザーのエクスポートファイルを読み込んでください。
+The file you imported holds the passwords in the clear.	インポートしたファイルにはパスワードが平文で入っています。
+To the Recycle Bin	ごみ箱へ
+Sure?	よろしいですか？
+Delete	削除
+Make the safe	金庫を作成
+Locked	ロック中
+Open · 	開いています · 
+Safe	金庫
+Name	名前
+Login	ログイン名
+Password	パスワード
+Address	アドレス
+Note	メモ
