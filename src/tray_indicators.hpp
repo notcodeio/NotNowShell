@@ -44,6 +44,7 @@ static std::vector<Indicator::Kind> wantedIndicators;
 static std::vector<Indicator::Kind> detachedKinds;
 static std::vector<Indicator> satelliteData;
 static void satellitesChanged();
+static void agentSatellitesChanged();
 // Text/glyph colour of each widget (`[tray] <name>Color=` 0 normal, 1 accent, 2 muted), set in the panel editor; index = Indicator::Kind.
 static int indicatorColor[16]{};
 static void loadIndicators() {

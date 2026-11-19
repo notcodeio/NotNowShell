@@ -1,3 +1,4 @@
+#include "memory_trim.hpp"
 #include "common.hpp"
 #include "paths.hpp"
 #include "config_transaction.hpp"
@@ -790,6 +791,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
 // key (released = go to the chosen window), Esc and the arrows, and answers the mouse. Windows of other workspaces are listed too.
 constexpr UINT SwitchOpen = WM_APP + 2; // wParam 1 = backwards; opens the strip, or moves the choice when it is up
 constexpr UINT_PTR SwitchTimer = 3, ParentTimer = 4;
+static memtrim::Idle idleTrim; // the strip waits hidden most of the day: its memory is let go after a while (memory_trim.hpp)
 static int chosen = 0;
 static bool holdOpen = false; // `--hold` (tests): the strip does not wait for the Alt key
 static bool escapeWas = false, leftWas = false, rightWas = false, pointerMoved = false, stripUp = false;
@@ -931,6 +933,8 @@ static LRESULT CALLBACK switchProc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 bool gone = parentProcess && (!parent || WaitForSingleObject(parent, 0) == WAIT_OBJECT_0);
                 if (parent) CloseHandle(parent);
                 if (gone) DestroyWindow(w);
+                if (stripUp || IsWindowVisible(w)) idleTrim.active();
+                else idleTrim.tick(15000);
             } else if (a == SwitchTimer && stripUp) {
                 auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
                 if (!holdOpen && !down(VK_MENU)) { // Alt released: go to the chosen window

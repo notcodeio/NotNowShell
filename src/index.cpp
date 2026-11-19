@@ -6,6 +6,7 @@
 // table instead: seconds instead of a walk. Name searches are ranked by match, folder and age (pathBoost); a content
 // search ("C" request) reads the text files of the chosen folders and answers with the matching line.
 #include "file_index_client.hpp"
+#include "memory_trim.hpp"
 #include <winioctl.h>
 #include <atomic>
 #include <cwctype>
@@ -17,8 +18,9 @@
 using fileindex::Index;
 using fileindex::None;
 static SRWLOCK lockIndex = SRWLOCK_INIT;
+static memtrim::Idle idle; // the index is read only by a search: after half a minute without one its memory is let go (memory_trim.hpp)
 static Index index_;
-static std::unordered_map<std::wstring, uint32_t> directories; // folded full path -> entry, directories only
+static fileindex::DirTable directories; // folded full path (hashed) -> entry, directories only
 static std::atomic<int> state{1};
 static std::atomic<bool> rescanWanted{false};
 static std::vector<std::wstring> excluded; // folded directory names that are not indexed
@@ -53,7 +55,7 @@ static bool isExcluded(const wchar_t* name) {
 // Walks `path` (already an entry `id`) into `target`; `lockTarget` is held per directory so searches interleave.
 struct Sink {
     Index* index;
-    std::unordered_map<std::wstring, uint32_t>* dirs;
+    fileindex::DirTable* dirs;
     bool live; // the live index: writers must take the exclusive lock
 };
 static void walk(Sink& sink, uint32_t id, const std::wstring& path, std::atomic<bool>* stop) {
@@ -88,7 +90,7 @@ static void walk(Sink& sink, uint32_t id, const std::wstring& path, std::atomic<
             auto child = sink.index->add(parent, f.name, f.dir);
             if (f.dir) {
                 auto full = base + f.name;
-                (*sink.dirs)[fileindex::foldText(full)] = child;
+                sink.dirs->set(fileindex::foldText(full), child);
                 if (f.follow) next.push_back({child, full});
             }
         }
@@ -142,7 +144,7 @@ static bool readMft(const std::wstring& root, std::vector<fileindex::MftRecord>&
     CloseHandle(volume);
     return !records.empty();
 }
-static bool scanMft(Index& target, std::unordered_map<std::wstring, uint32_t>& dirs, bool live, const std::wstring& root) {
+static bool scanMft(Index& target, fileindex::DirTable& dirs, bool live, const std::wstring& root) {
     std::vector<fileindex::MftRecord> records;
     if (!readMft(root, records)) return false;
     if (live) AcquireSRWLockExclusive(&lockIndex);
@@ -158,8 +160,8 @@ static bool scanMft(Index& target, std::unordered_map<std::wstring, uint32_t>& d
     if (live) ReleaseSRWLockShared(&lockIndex);
     if (live) AcquireSRWLockExclusive(&lockIndex);
     for (auto& f : found) {
-        dirs[f.first] = f.second;
-        if (f.second == first && f.first.size() > 1) dirs[f.first.substr(0, f.first.size() - 1)] = f.second; // "c:\" and "c:"
+        dirs.set(f.first, f.second);
+        if (f.second == first && f.first.size() > 1) dirs.set(f.first.substr(0, f.first.size() - 1), f.second); // "c:\" and "c:"
     }
     if (live) ReleaseSRWLockExclusive(&lockIndex);
     return true;
@@ -167,14 +169,14 @@ static bool scanMft(Index& target, std::unordered_map<std::wstring, uint32_t>& d
 static void scanAll(bool live) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); // lowers the I/O priority too
     Index fresh;
-    std::unordered_map<std::wstring, uint32_t> freshDirs;
+    fileindex::DirTable freshDirs;
     Sink sink{live ? &index_ : &fresh, live ? &directories : &freshDirs, live};
     for (auto& root : fixedDrives()) {
         if (mftMode && scanMft(*sink.index, *sink.dirs, sink.live, root)) continue;
         if (sink.live) AcquireSRWLockExclusive(&lockIndex);
         auto id = sink.index->add(None, root, true, true);
-        (*sink.dirs)[fileindex::foldText(root.substr(0, root.size() - 1))] = id;
-        (*sink.dirs)[fileindex::foldText(root)] = id;
+        sink.dirs->set(fileindex::foldText(root.substr(0, root.size() - 1)), id);
+        sink.dirs->set(fileindex::foldText(root), id);
         if (sink.live) ReleaseSRWLockExclusive(&lockIndex);
         walk(sink, id, root, nullptr);
     }
@@ -201,13 +203,13 @@ static void added(const std::wstring& full) {
     auto parentPath = parentOf(full);
     if (parentPath.size() == 2) parentPath += L'\\'; // "C:" -> "C:\"
     AcquireSRWLockExclusive(&lockIndex);
-    auto it = directories.find(fileindex::foldText(parentPath));
-    if (it == directories.end()) {
+    uint32_t parentId = None;
+    if (!directories.find(index_, fileindex::foldText(parentPath), parentId)) {
         ReleaseSRWLockExclusive(&lockIndex);
         return;
     }
-    auto id = index_.add(it->second, leaf, dir);
-    if (dir) directories[fileindex::foldText(full)] = id;
+    auto id = index_.add(parentId, leaf, dir);
+    if (dir) directories.set(fileindex::foldText(full), id);
     ReleaseSRWLockExclusive(&lockIndex);
     if (dir && !(attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
         Sink sink{&index_, &directories, true};
@@ -363,9 +365,8 @@ static std::vector<fileindex::Found> searchContent(const std::wstring& text, int
     count = index_.size();
     for (uint32_t id = 0; id < index_.slots(); ++id) {
         if (!index_.valid(id) || index_.directory(id)) continue;
-        size_t length;
-        auto name = index_.nameData(id, length);
-        if (!textExtension(name, length)) continue;
+        auto name = index_.name(id);
+        if (!textExtension(name.c_str(), name.size())) continue;
         auto path = index_.path(id);
         if (path.empty()) continue;
         auto folded = fileindex::foldText(path);
@@ -410,6 +411,7 @@ static std::vector<fileindex::Found> searchContent(const std::wstring& text, int
     return hits;
 }
 static std::wstring handle(const std::wstring& request) {
+    idle.active();
     std::wstring text;
     int limit = 0;
     bool content = false;
@@ -502,7 +504,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             if (!folder.empty() && folder.back() != L'\\') folder += L'\\';
         if (contentFolders.empty() && !profileFolded.empty()) contentFolders.push_back(profileFolded);
     }
-    for (auto name : {L"$recycle.bin", L"system volume information", L"winsxs", L"$winreagent", L"$windows.~bt", L"windowsapps", L"node_modules", L".git"})
+    for (auto name : {L"$recycle.bin", L"system volume information", L"winsxs", L"$winreagent", L"$windows.~bt", L"windowsapps", L"node_modules", L".git", L"__pycache__", L"site-packages", L".gradle", L".nuget", L".m2", L".cache"}) // tool caches: never what a person looks for, and a lot of entries
         if (std::find(excluded.begin(), excluded.end(), name) == excluded.end()) excluded.push_back(name);
     if (parent) {
         if (HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, parent)) {
@@ -514,6 +516,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             return 0; // the launcher is already gone
     }
     std::thread(indexThread).detach();
+    std::thread([] {
+        for (;;) {
+            Sleep(10000);
+            if (state == 2) idle.tick(30000); // the first pass is over
+        }
+    }).detach();
     serve();
     return 0;
 }

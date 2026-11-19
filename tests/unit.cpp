@@ -1156,6 +1156,32 @@ int main() {
         check(safeOptionalHotkey(MOD_CONTROL | MOD_ALT | MOD_SHIFT, VK_ESCAPE) && !safeOptionalHotkey(0, 'A'),
               "emergency chord needs Ctrl, Alt or Win");
     }
+    { // the folder table of the file index: found by path, and checked against the index, never a wrong folder
+        fileindex::Index index;
+        fileindex::DirTable dirs;
+        auto c = index.add(fileindex::None, L"C:\\", true, true);
+        auto users = index.add(c, L"Users", true), docs = index.add(users, L"Документы", true);
+        dirs.set(L"c:", c);
+        dirs.set(L"c:\\", c);
+        dirs.set(L"c:\\users", users);
+        dirs.set(fileindex::foldText(L"C:\\Users\\Документы"), docs);
+        uint32_t id = 0;
+        check(dirs.find(index, L"c:\\users", id) && id == users, "the folder table finds a folder by its folded path");
+        check(dirs.find(index, fileindex::foldText(L"C:\\USERS\\ДОКУМЕНТЫ"), id) && id == docs, "any case, Cyrillic too");
+        check(dirs.find(index, L"c:\\", id) && id == c, "the root is found");
+        check(dirs.find(index, L"c:\\users\\", id) && id == users, "a trailing backslash does not matter");
+        check(!dirs.find(index, L"c:\\nothing", id), "an unknown folder is not found");
+        index.rename(users, c, L"People");
+        check(!dirs.find(index, L"c:\\users", id), "a renamed folder is not found under its old path (the table would have said the wrong folder)");
+        index.remove(docs);
+        check(!dirs.find(index, fileindex::foldText(L"C:\\Users\\Документы"), id), "a removed folder is not found");
+        dirs.set(L"c:\\other", users);
+        check(!dirs.find(index, L"c:\\other", id), "an entry reached by a path that is not its own is refused");
+        fileindex::DirTable other;
+        other.set(L"c:", c);
+        dirs.swap(other);
+        check(dirs.size() == 1 && other.size() > 1, "tables swap (a full rescan builds a new one beside the old)");
+    }
     {
         fileindex::Index index;
         auto c = index.add(fileindex::None, L"C:\\", true, true);

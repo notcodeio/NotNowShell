@@ -12,7 +12,7 @@
 #include <vector>
 namespace fileindex {
 constexpr uint32_t None = 0xFFFFFFFFu;
-constexpr uint16_t Dir = 1, Deleted = 2, Root = 4;
+constexpr uint16_t Dir = 1, Deleted = 2, Root = 4, Wide = 8; // Wide: the name has characters above 0xFF and lives in the wide pool
 // One folding rule for names and queries: simple lower case, and "ё" is "е" (Russian users type either).
 inline wchar_t fold(wchar_t c) {
     if (c < 128) return (c >= L'A' && c <= L'Z') ? (wchar_t)(c + 32) : c;
@@ -54,11 +54,10 @@ class Index {
     size_t slots() const { return entries_.size(); }
     uint32_t add(uint32_t parent, const std::wstring& name, bool directory, bool root = false) {
         Entry e;
-        e.name = (uint32_t)pool_.size();
         e.length = (uint16_t)std::min<size_t>(name.size(), 0xFFFF);
         e.parent = parent;
         e.flags = (uint16_t)((directory ? Dir : 0) | (root ? Root : 0));
-        pool_.append(name, 0, e.length);
+        store(e, name);
         entries_.push_back(e);
         return (uint32_t)entries_.size() - 1;
     }
@@ -76,28 +75,19 @@ class Index {
             e.flags &= (uint16_t)~Deleted;
             --removed_;
         }
-        e.name = (uint32_t)pool_.size();
         e.length = (uint16_t)std::min<size_t>(name.size(), 0xFFFF);
         e.parent = parent;
-        pool_.append(name, 0, e.length);
+        store(e, name);
     }
     void clear() {
         entries_.clear();
-        pool_.clear();
+        std::string().swap(narrow_);
+        std::wstring().swap(wide_);
         removed_ = 0;
     }
     void reserve(size_t entries, size_t characters) {
         entries_.reserve(entries);
-        pool_.reserve(characters);
-    }
-    // The characters of a name without copying (valid until the next add); length 0 for an unknown id.
-    const wchar_t* nameData(uint32_t id, size_t& length) const {
-        if (id >= entries_.size()) {
-            length = 0;
-            return L"";
-        }
-        length = entries_[id].length;
-        return pool_.data() + entries_[id].name;
+        narrow_.reserve(characters);
     }
     bool valid(uint32_t id) const { return id < entries_.size() && !(entries_[id].flags & Deleted); }
     bool directory(uint32_t id) const { return id < entries_.size() && (entries_[id].flags & Dir); }
@@ -105,7 +95,10 @@ class Index {
     std::wstring name(uint32_t id) const {
         if (id >= entries_.size()) return {};
         auto& e = entries_[id];
-        return pool_.substr(e.name, e.length);
+        if (e.flags & Wide) return wide_.substr(e.name, e.length);
+        std::wstring text(e.length, L'\0');
+        for (size_t i = 0; i < e.length; ++i) text[i] = (unsigned char)narrow_[e.name + i];
+        return text;
     }
     // Full path; an entry whose chain is cut (parent deleted or looping) yields an empty string.
     std::wstring path(uint32_t id) const {
@@ -146,11 +139,13 @@ class Index {
         for (uint32_t id = 0; id < entries_.size(); ++id) {
             auto& e = entries_[id];
             if (e.flags & (Deleted | Root)) continue;
-            const wchar_t* text = pool_.data() + e.name;
+            const bool wide = (e.flags & Wide) != 0;
+            const wchar_t* wideText = wide ? wide_.data() + e.name : nullptr;
+            const unsigned char* narrowText = wide ? nullptr : (const unsigned char*)narrow_.data() + e.name;
             int score = 0;
             bool all = true;
             for (size_t w = 0; w < words.size() && all; ++w) {
-                int s = locate(text, e.length, words[w], w == 0);
+                int s = wide ? locate(wideText, e.length, words[w], w == 0) : locate(narrowText, e.length, words[w], w == 0);
                 if (s < 0) all = false;
                 else if (w == 0) score = s;
             }
@@ -184,7 +179,8 @@ class Index {
 
   private:
     // Score of `word` inside the name (-1: absent). Only the first word is ranked by position.
-    static int locate(const wchar_t* text, size_t length, const std::wstring& word, bool ranked) {
+    template <class Char>
+    static int locate(const Char* text, size_t length, const std::wstring& word, bool ranked) {
         size_t n = word.size();
         if (n > length) return -1;
         wchar_t first = word[0];
@@ -205,7 +201,23 @@ class Index {
         return c == L' ' || c == L'-' || c == L'_' || c == L'.' || c == L'(' || c == L'[' || c == L'+';
     }
     std::vector<Entry> entries_;
-    std::wstring pool_;
+    // A name is kept in one byte per character when none is above 0xFF (English and European names: most of a disk), else in two: the pool of
+    // names was most of the memory of the index helper (66 MB for 1.2 million entries as wide characters).
+    void store(Entry& e, const std::wstring& name) {
+        bool narrow = true;
+        for (size_t i = 0; i < e.length && narrow; ++i) narrow = name[i] <= 0xFF;
+        if (narrow) {
+            e.name = (uint32_t)narrow_.size();
+            for (size_t i = 0; i < e.length; ++i) narrow_.push_back((char)name[i]);
+            e.flags = (uint16_t)(e.flags & ~Wide);
+        } else {
+            e.name = (uint32_t)wide_.size();
+            wide_.append(name, 0, e.length);
+            e.flags = (uint16_t)(e.flags | Wide);
+        }
+    }
+    std::string narrow_;
+    std::wstring wide_;
     size_t removed_ = 0;
 };
 // How much a path deserves to be listed before another one with the same name match: the user's own folders and
@@ -371,4 +383,43 @@ inline bool decodeReply(const std::wstring& text, Reply& reply) {
     }
     return true;
 }
+// Which entry is the folder at a path (for the change watchers: a new file arrives with the path of its folder). It used to be a map from the
+// folded full path (a string per folder: about 300 bytes each, tens of megabytes for a disk); now a 64-bit hash of that path -> entry, 40 bytes at
+// most, and the answer is checked against the index itself (the folded path of the entry must equal the one asked for), so a hash that
+// collides, or a folder that was renamed since, answers "not found" instead of the wrong folder.
+class DirTable {
+  public:
+    static uint64_t hashOf(const std::wstring& foldedPath) {
+        uint64_t h = 0xcbf29ce484222325ULL;
+        size_t length = foldedPath.size();
+        if (length > 3 && foldedPath[length - 1] == L'\\') --length; // a trailing backslash is not part of the folder name (only the root keeps it)
+        for (size_t i = 0; i < length; ++i) {
+            wchar_t c = foldedPath[i];
+            h ^= (uint16_t)c;
+            h *= 0x100000001b3ULL;
+        }
+        return h;
+    }
+    void set(const std::wstring& foldedPath, uint32_t id) { table_[hashOf(foldedPath)] = id; }
+    bool find(const Index& index, const std::wstring& foldedPath, uint32_t& id) const {
+        auto it = table_.find(hashOf(foldedPath));
+        if (it == table_.end() || !index.valid(it->second)) return false;
+        auto actual = foldText(index.path(it->second));
+        auto wanted = foldedPath;
+        auto trim = [](std::wstring& p) {
+            while (p.size() > 3 && p.back() == L'\\') p.pop_back(); // "c:\sub\" and "c:\sub" are one folder; "c:\" stays
+        };
+        trim(actual);
+        trim(wanted);
+        if (actual != wanted) return false;
+        id = it->second;
+        return true;
+    }
+    size_t size() const { return table_.size(); }
+    void clear() { std::unordered_map<uint64_t, uint32_t>().swap(table_); }
+    void swap(DirTable& other) { table_.swap(other.table_); }
+
+  private:
+    std::unordered_map<uint64_t, uint32_t> table_;
+};
 } // namespace fileindex

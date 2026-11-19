@@ -481,7 +481,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 for (auto& i : satelliteData)
                     if ((i.kind == Indicator::Agents || i.kind == Indicator::AgentPin) && (i.link == 1 || i.link == 2)) i.level = agentstatus::phase, onBar = true;
                 if (inRow) kick();
-                if (onBar) satellitesChanged();
+                if (onBar) agentSatellitesChanged();
                 if (!inRow && !onBar) syncAgentSpin();
                 return 0;
             }
