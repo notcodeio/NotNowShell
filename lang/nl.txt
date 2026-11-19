@@ -1417,3 +1417,4 @@ Phone app (APK)	Telefoon-app (APK)
 The phone app file was not found next to NotNow Shell.	Het bestand van de telefoon-app is niet naast NotNow Shell gevonden.
 NotNow Shell — phone	NotNow Shell – telefoon
 Now confirm on the phone…	Bevestig nu op de telefoon…
+Sharing	Delen

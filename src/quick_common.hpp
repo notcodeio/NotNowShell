@@ -23,7 +23,7 @@ static media::Snapshot mediaNow;
 static bool mediaRead = false; // the service has answered at least once (before that the card says nothing, not "Nothing is playing")
 static bool seekDragging = false; // the seek bar is held: the knob follows the pointer, the player is told on release
 static float seekFraction = 0.f;
-enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3, ConfirmTimer = 4, DpiTimer = 5 }; // DpiTimer: look at the monitor's scale again // ConfirmTimer: the "Keep these settings?" countdown
+enum : UINT_PTR { AnimTimer = 1, DataTimer = 2, OutsideTimer = 3, ConfirmTimer = 4, DpiTimer = 5, PhoneTimer = 6 }; // DpiTimer: look at the monitor's scale again // ConfirmTimer: the "Keep these settings?" countdown
 struct Item {
     RECT box;
     int id;
@@ -83,13 +83,18 @@ static bool isScreenOption(int id) {
 static bool isScreenCard(int id) { return id >= ScreenCard && id < ScreenCard + 6; }
 static bool isScreenSlider(int id) { return id >= ScreenSlider && id < ScreenSlider + 6; }
 static bool isFilterChoice(int id) { return id >= FilterChoice && id < FilterChoice + quick::FilterCount; }
+static bool phoneInert(int id); // the Phone page (below, with its ids)
 // Drawn rows that take no pointer or keyboard: a card that frames controls, a heading.
 static bool inert(int id) {
-    return isScreenCard(id) || id == NightCard || id == ConfirmCard || id == FilterHint || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id);
+    return isScreenCard(id) || id == NightCard || id == ConfirmCard || id == FilterHint || (id >= SectionTitle && id < SectionTitle + 8) || id == BtEmpty || btRowInert(id) || phoneInert(id);
 }
 // The window shows one page at a time: the quick settings, the Display page (monitors, night light, colour filter) a tile opens,
 // or the Bluetooth page (paired devices) the arrow of the Bluetooth tile opens.
-enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2 };
+enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2, PagePhone = 3 };
+// The Phone page (quick_phone.hpp): its rows and buttons.
+enum { PhoneIntro = 900, PhoneEnable, PhonePairCard, PhoneSame, PhoneNotSame, PhoneHint, PhoneStop, PhonePair, PhoneHeading, PhoneFolder, PhoneApk,
+       PhoneToggle = 920 /* + 0..2 */, PhoneRow = 930 /* + 0..5 */, PhoneForget = 940 /* + 0..5 */ };
+static bool phoneInert(int id) { return id == PhoneIntro || id == PhonePairCard || id == PhoneHint || id == PhoneHeading || (id >= PhoneRow && id < PhoneRow + 6); }
 static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};

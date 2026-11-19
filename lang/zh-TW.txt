@@ -1417,3 +1417,4 @@ Phone app (APK)	手機應用程式 (APK)
 The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁邊找不到手機應用程式檔案。
 NotNow Shell — phone	NotNow Shell – 手機
 Now confirm on the phone…	現在請在手機上確認…
+Sharing	共用

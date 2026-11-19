@@ -271,7 +271,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
     float s = style.s;
     bool displayPage = page != PageQuick; // a page with a back arrow in its header
     RECT title{displayPage ? px(52) : px(16), 0, r.right - px(16) - px(70), px(52)};
-    c.text(page == PageBluetooth ? std::wstring(L"Bluetooth") : displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
+    c.text(page == PagePhone ? std::wstring(tr::pick(L"Phone", L"Телефон")) : page == PageBluetooth ? std::wstring(L"Bluetooth") : displayPage ? tr::pick(L"Display", L"Экран") : tr::pick(L"Quick settings", L"Быстрые настройки"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg()); // the header of every tray popup
     if (batteryPercent >= 0 && !displayPage) {
         RECT battery{r.right - px(16) - px(70), 0, r.right - px(16), px(52)};
         c.text(std::to_wstring(batteryPercent) + L" %", battery, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -538,6 +538,8 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             if (amount > .01f) c.fill(box, ui::radius::Base, c.fg(ui::alpha::Selection * amount));
             ui::pressShade(c, box, ui::radius::Base, held);
             glyph(c, Customize, (box.left + box.right) / 2, cy, 9 * s, c.fg(.55f + .4f * amount));
+        } else if (item.id >= PhoneIntro && item.id < PhoneIntro + 60) {
+            drawPhoneItem(c, item, box, held, amount);
         } else if (isBtDevice(item.id)) {
             size_t index = (size_t)(item.id - BtDevice);
             if (index >= btNow.devices.size()) continue;
