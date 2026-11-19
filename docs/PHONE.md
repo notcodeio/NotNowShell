@@ -7,7 +7,7 @@ Added 19.11.2026. Android only; an iPhone does not allow a third-party app to re
 - **Clipboard**: text from the PC goes to the phone when it changes; the phone's text goes to the PC when the app is opened, from "Send the phone's clipboard" or from Share → NotNow (Android does not let a background app read the clipboard).
 - **Notifications**: phone notifications become a line in the notification centre (`<ini>.notifications.log`, app shown as `<phone> · <app>`) and a short card. Not sent: ongoing ones, group summaries, "secret" ones.
 - **Files and links**: the phone sends files to `Downloads` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone files are not done yet.
-- **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs from `[applications]`, lock, sleep.
+- **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs (the `[applications]` ones first, then the Start menu shortcuts; the phone only sends a name from that list), lock, sleep.
 
 ## Parts
 | Part | Where |
@@ -40,7 +40,7 @@ TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (
 - The port answers only phones that were paired (or one that asks to pair during the two minutes); everything after the hello is encrypted and authenticated.
 - A paired phone's secret is stored with DPAPI (`<ini>.phone`): unreadable for another Windows user or on another PC. On the phone it is in the app's private storage (no backups).
 - Five handshakes that fail as an attack or a broken client from one address: that address waits a minute. A phone that is simply not paired, or a refused pairing, is not counted.
-- What a phone can do is limited by the PC: programs only from `[applications]`; links only `http(s)://`; file names are cut to a plain name (no path, no device names, 120 characters); a file stops at its announced size and 2 GB; mouse jumps are limited; text fields are limited.
+- What a phone can do is limited by the PC: programs only by a name from the PC's own list (`[applications]` and Start menu shortcuts); links only `http(s)://`; file names are cut to a plain name (no path, no device names, 120 characters); a file stops at its announced size and 2 GB; mouse jumps are limited; text fields are limited.
 - Not sent to the phone: clipboard text a password manager marked (the three exclusion formats the clipboard history respects).
 - Windows may show its firewall prompt the first time the port opens: allow private networks.
 - Not a risk of the internet: the PC listens on the local network only because a router does not forward ports by itself. A public Wi-Fi network is not a place to pair.
