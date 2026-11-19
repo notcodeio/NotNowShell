@@ -180,7 +180,11 @@ static void autoHideTick(Panel* p) {
     // Off the input desktop (tests on a private desktop) the cursor reads as 0,0 — the very corner that counts as the
     // edge: there is no pointer for this panel then. Over a game with the panel hidden only Win reveals it (autohide::step):
     // the pointer is not read on that 4 Hz tick at all.
-    bool pointerMatters = !(gameFront && fullscreen && !p->hide.shown);
+    // A fullscreen game on THIS monitor: with two monitors the core never goes into game mode (gameFront stays false, the other
+    // screen's bar must live on), so the game is asked about here, per panel (owner, 19.11.2026: Dota, two screens, the bar slid
+    // up over the chat when the mouse went to the bottom edge). Videos and browsers keep their edge reveal (fullscreenForeground).
+    bool gameHere = fullscreen && (gameFront || fullscreenForeground(p->monitor) != nullptr);
+    bool pointerMatters = !(gameHere && !p->hide.shown);
     bool pointer = pointerMatters && GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
     RECT m = mi.rcMonitor;
     bool inSpan = edge == panel::Edge::Top || edge == panel::Edge::Bottom ? pt.x >= m.left && pt.x < m.right
@@ -199,7 +203,7 @@ static void autoHideTick(Panel* p) {
         for (int vk = 0x08; vk < 0xFF; ++vk)
             if (vk != VK_LWIN && vk != VK_RWIN && (GetAsyncKeyState(vk) & 0x8000)) { in.winHeld = false; break; }
     in.popupOpen = ourPopupInFront();
-    in.gameInFront = gameFront && fullscreen;
+    in.gameInFront = gameHere;
     p->hideWanted = autohide::wantsHidden(in);
     bool shown = autohide::step(p->hide, in);
     setConcealed(p, !shown, enteredFullscreen);
