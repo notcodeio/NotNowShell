@@ -51,7 +51,7 @@ static unsigned long long fileTimeNow() {
     GetSystemTimeAsFileTime(&now);
     return ((unsigned long long)now.dwHighDateTime << 32) | now.dwLowDateTime;
 }
-// ---- Sealing: what the history keeps on disk is wrapped with DPAPI (R55) ------------------------------------------------
+// ---- Sealing: what the history keeps on disk is locked with AES-GCM, the key wrapped with DPAPI (clip_seal.hpp) (R55) ------------------------------------------------
 // The store, the image files and the formatting files start with SealMagic and then hold a CryptProtectData blob: another
 // Windows user, or a copy of the files on another PC, cannot read them. A file without the magic is an older, plain one: it
 // is read as it is and sealed the next time it is written (the watcher seals what is there at its start). `[clipboard]
@@ -164,7 +164,7 @@ static void sealWhatIsPlain() {
     if (!encryptSetting()) return;
     auto plain = [](const std::wstring& path) {
         auto raw = readRaw(path);
-        return !raw.empty() && !clip::isSealed(raw);
+        return !raw.empty() && !clip::isCurrent(raw); // plain, or sealed by the first build (slow on pictures)
     };
     for (auto& e : list) {
         if (e.type == clip::Type::Image && plain(blobPath(e.id, BlobImage))) writeBlob(e.id, readFile(blobPath(e.id, BlobImage)), BlobImage);

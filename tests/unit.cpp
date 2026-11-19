@@ -1621,6 +1621,25 @@ int main() {
             damaged[damaged.size() / 2] ^= 0x55;
             check(unseal(damaged).empty() && unseal(std::string(sealMagic(), SealMagicSize) + "junk").empty(), "a damaged sealed file reads as empty, not as garbage");
             check(!isSealed(std::string(sealMagic(), SealMagicSize)), "the magic alone is not a sealed file");
+            // a big picture seals and opens fast (AES-GCM; the first build sent it all through DPAPI, ~50 ms per MB) and the first build's files still open
+            check(isCurrent(sealed) && !isCurrent(history), "a new file has the current magic, a plain one does not");
+            std::string big(8u << 20, 'x');
+            for (size_t i = 0; i < big.size(); i += 4099) big[i] = (char)(i * 7);
+            ULONGLONG began = GetTickCount64();
+            auto bigSealed = seal(big);
+            bool bigOpens = unseal(bigSealed) == big;
+            ULONGLONG took = GetTickCount64() - began;
+            check(isCurrent(bigSealed) && bigOpens && took < 400, "an 8 MB picture seals and opens in well under half a second");
+            auto tampered = sealed;
+            tampered[tampered.size() - 1] ^= 1;
+            check(unseal(tampered).empty(), "a changed byte of the cipher text is refused");
+            DATA_BLOB oldIn{(DWORD)history.size(), (BYTE*)history.data()}, oldOut{};
+            if (CryptProtectData(&oldIn, L"NotNow clipboard", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &oldOut)) {
+                std::string first(sealMagicV1(), SealMagicSize);
+                first.append((const char*)oldOut.pbData, oldOut.cbData);
+                LocalFree(oldOut.pbData);
+                check(isSealed(first) && !isCurrent(first) && unseal(first) == history, "a file of the first build (NNSEAL1) still opens");
+            }
         }
         {   // tabs (R54): All / Text / Links / Images / Files / Pinned
             std::vector<Entry> mixed;
