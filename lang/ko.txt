@@ -304,7 +304,6 @@ On-screen keyboard	화상 키보드
 Type with the mouse or a touch screen.	마우스나 터치 스크린으로 입력합니다.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	영어와 러시아어 배열의 작은 키보드가 화면에 표시되며, 입력 중인 프로그램의 포커스를 빼앗지 않습니다. 빠른 설정에서 열고, 원하는 곳으로 끌고, 가장자리를 끌어 크기를 조절하세요.
 Paste something you copied a while ago.	예전에 복사한 항목을 붙여넣습니다.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off.	복사한 모든 항목이 기억되므로 목록을 열어 이전 텍스트나 그림을 골라 붙여넣을 수 있습니다. 암호 관리자에서 복사한 암호는 저장되지 않습니다. 기본적으로 기록은 메모리에만 있다가 종료하면 사라지며, 디스크에 유지하거나 끌 수도 있습니다.
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow가 기록을 보관하고 바로 가기(키 페이지)로 엽니다.
 Keep the history on the disk after you quit.	종료 후에도 기록을 디스크에 유지합니다.
 How many entries are kept.	보관할 항목 수입니다.
@@ -1280,7 +1279,6 @@ No rules yet. A rule tells NotNow what to do with the windows of one program: fl
 The Windows taskbar is hidden; the NotNow panel replaces it	Windows 작업 표시줄은 숨겨지고 NotNow 패널이 대신합니다
 Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	권장. 짧은 단축키: Win + Space는 자판 배열 전환이 아니라 검색을 엽니다.
 Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	개요 키를 누르면 각 데스크톱이, 다른 데스크톱에 숨은 창까지 포함해, 창 아이콘이 있는 패널로 나타납니다. 창을 클릭하면 바로 이동하고, 다른 패널로 끌면 옮겨집니다. Esc로 개요를 닫습니다.
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다.
 Settings → Laboratory	설정 → 실험실
 Clipboard history (turn it on in Laboratory)	클립보드 기록(실험실에서 켜기)
 No news for a while	한동안 응답 없음
@@ -1493,3 +1491,15 @@ Current password	현재 비밀번호
 New password	새 비밀번호
 Selected: 	선택됨: 
 Deleted: 	삭제됨: 
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다. “집중” 타일은 분 단위 타이머를 정하는 휠을 엽니다. 타이머가 도는 동안 패널은 시계 아래에 남은 시간을 분으로 보여 줍니다.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	복사한 모든 항목이 기억되므로 목록을 열어 이전 텍스트나 그림을 골라 붙여넣을 수 있습니다. 암호 관리자에서 복사한 암호는 저장되지 않습니다. 기본적으로 기록은 메모리에만 있다가 종료하면 사라지며, 디스크에 유지하거나 끌 수도 있습니다. 탭은 목록을 텍스트, 링크, 이미지, 파일, 고정된 항목으로 나눕니다. 저장된 기록은 사용 중인 Windows 계정용으로 암호화됩니다.
+Encrypt the saved clipboard history for this Windows account	저장된 클립보드 기록을 이 Windows 계정용으로 암호화
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tab 또는 Ctrl+1…6을 눌러 탭을 전환하세요: 전체, 텍스트, 링크, 이미지, 파일, 고정됨.
+Press the Focus tile, turn the wheels to the time you need and press Start.	“집중” 타일을 누르고, 휠을 원하는 시간으로 돌린 다음 시작을 누르세요.
+Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	화살표 버튼을 눌러 브라우저가 내보낸 파일(CSV)에서 비밀번호를 가져오세요. 그런 다음 그 파일을 휴지통으로 옮기세요. 모든 비밀번호가 평문으로 들어 있습니다.
+Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	항목의 열쇠 아이콘을 누르면 비밀번호가 복사됩니다. 20초 뒤 클립보드에서 사라지며 기록에는 남지 않습니다.
+The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	파일 선반에는 두 번째 탭인 금고가 있습니다. 직접 만든 마스터 비밀번호로 로그인 이름과 비밀번호를 잠가 둡니다. 파일은 이 PC에만 있고 사용 중인 Windows 계정에서만 열립니다. 마스터 비밀번호를 잊으면 데이터를 복구할 수 없습니다. 선반은 패널의 아이콘으로 엽니다(패널 편집기에서 켜기: 위젯, 도구).
+The safe locks itself after three idle minutes and when the shelf closes.	금고는 3분간 사용하지 않거나 선반이 닫히면 저절로 잠깁니다.
+The saved history is readable only from your Windows account.	저장된 기록은 사용 중인 Windows 계정에서만 읽을 수 있습니다.
+Tick the squares at the left of the entries, then press Delete to remove several at once.	항목 왼쪽의 네모 칸에 표시한 뒤 삭제를 누르면 여러 개를 한꺼번에 지울 수 있습니다.
+Your passwords behind one master password.	여러 비밀번호를 하나의 마스터 비밀번호 뒤에.

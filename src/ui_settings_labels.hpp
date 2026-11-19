@@ -177,6 +177,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"clipboard/limit", {L"Clipboard entries kept", L"Записей в истории буфера"}},
         {L"clipboard/days", {L"Clipboard history age, days (0 = no limit)", L"Хранить историю буфера, дней (0 — без ограничения)"}},
         {L"clipboard/persist", {L"Keep the clipboard history after a restart", L"Сохранять историю буфера после перезапуска"}},
+        {L"clipboard/encrypt", {L"Encrypt the saved clipboard history for this Windows account", L"Шифровать сохранённую историю буфера под эту учётную запись Windows"}},
         {L"launcher/iconShape", {L"Application icon shape", L"Форма значков приложений"}},
         {L"launcher/iconRadius", {L"Corner radius for custom icons, % of the size (0 square, 50 circle)", L"Скругление «настраиваемых» значков, % размера (0 — квадрат, 50 — круг)"}},
         {L"clock/seconds", {L"Seconds on the panel clock", L"Секунды в часах панели"}},

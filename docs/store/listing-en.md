@@ -57,7 +57,11 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 #### 6. Privacy-First Clipboard History (Mod+V)
 - Modern clipboard history overlay supporting text snippets, file lists, and images.
 - Instant search filter and item pinning for frequently used templates.
+- Tabs sort the history into All, Text, Links, Images, Files and Pinned, with a smooth animated switch.
+- History saved to disk is encrypted for your Windows account.
 - **Privacy by Design:** Disabled by default. Automatically respects password manager privacy flags (`ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory=0`), keeping your credentials safe.
+
+- **Safe:** the file shelf has a second tab that keeps logins and passwords behind a master password you create. It opens only from your Windows account, locks itself when idle, copies passwords to the clipboard for 20 seconds without leaving them in any history, and imports passwords from the CSV file your browser exports. Select several entries at once to delete them in one step.
 
 #### 7. Screen Snip & Annotation Utility (Win+Shift+S, switch on in Settings > Shortcuts)
 - Quick rectangular area screen capture with a frozen background layer.
@@ -66,6 +70,7 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 
 #### 8. Quick Settings & Per-App Audio Mixer
 - Compact flyout for quick network inspection, Wi-Fi toggling, and power actions (Sleep, Lock, Restart, Shutdown).
+- Focus timer: pick the time on a smooth scrolling wheel; the panel shows the minutes left under the clock while it runs.
 - Native Direct2D volume mixer (`NotNowMixer.exe`) providing individual volume sliders for every running audio application via Core Audio.
 
 #### 9. 100% Offline & Resilient Architecture
@@ -81,7 +86,9 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Dynamic tiling window manager supporting Master/Stack, Grid, Columns, and Monocle layouts.
 - Rapid launcher with application and local file search, calculator, and unit conversion.
 - Status monitoring flyout for local AI coding agents (Claude Code, Codex, Antigravity, custom hooks).
-- Privacy-aware clipboard history with password manager protection.
+- Privacy-aware clipboard history with tabs, password manager protection and encryption of the saved history.
+- Safe: logins and passwords behind a master password, with import from your browser.
+- Focus timer with a scrolling time wheel.
 - Built-in screenshot and annotation tool with pin-to-desktop capability.
 - Per-application Core Audio volume mixer and quick settings panel.
 - No telemetry: nothing about you or your work leaves your PC.

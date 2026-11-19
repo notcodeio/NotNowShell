@@ -16,3 +16,9 @@ en Highlight while dragging | In every layout a highlight shows which window a d
 ru Подсветка при перетаскивании | В любой раскладке подсветка показывает, с каким окном поменяется местами отпущенное окно.
 en On-screen keyboard | A small keyboard with English and Russian layouts. It never takes the focus from the program you type in, and you can resize it by its edges.
 ru Экранная клавиатура | Небольшая клавиатура с английской и русской раскладками. Она не забирает фокус у программы, в которую вы печатаете, а размер можно менять за края.
+en Safe for passwords | The file shelf has a second tab: logins and passwords behind a master password, with import from the file your browser exports.
+ru Сейф для паролей | У полки для файлов есть вторая вкладка: логины и пароли за мастер-паролем, с переносом из файла, который выгружает браузер.
+en Clipboard tabs | The history sorts into All, Text, Links, Images, Files and Pinned. Saved history is now encrypted for your Windows account.
+ru Вкладки буфера | История делится на «Все», «Текст», «Ссылки», «Картинки», «Файлы» и «Закреплённые». Сохранённая история теперь зашифрована под вашу учётную запись Windows.
+en Focus timer | Pick the time on a wheel in quick settings; the panel shows the minutes left under the clock.
+ru Таймер фокуса | Выберите время на колесе в быстрых настройках; панель покажет под часами, сколько минут осталось.
