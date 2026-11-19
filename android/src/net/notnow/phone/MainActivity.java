@@ -21,6 +21,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -54,6 +55,22 @@ public final class MainActivity extends Activity {
     private int tab = 0, shownApps = 0;
     private boolean searching = false;
 
+    /** An AlertDialog builder whose box matches the app: a rounded dark card with a margin, and the accent colour on its buttons. */
+    private AlertDialog.Builder dlg() {
+        return new AlertDialog.Builder(this) {
+            @Override public AlertDialog create() {
+                final AlertDialog d = super.create();
+                d.setOnShowListener(x -> {
+                    d.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(rounded(0xFF1E2128, 24), px(20)));
+                    for (int which : new int[] {android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE}) {
+                        Button b = d.getButton(which);
+                        if (b != null) b.setTextColor(ACCENT);
+                    }
+                });
+                return d;
+            }
+        };
+    }
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
     private int px(float v) { return (int) dp(v); }
 
@@ -343,7 +360,7 @@ public final class MainActivity extends Activity {
         r2.addView(tile(R.drawable.ic_lock, S.t("Lock", "Блокировка"), v -> key("lock")));
         p.addView(r2);
         LinearLayout r3 = row();
-        r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> new AlertDialog.Builder(this)
+        r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> dlg()
                 .setMessage(S.t("Put the computer to sleep?", "Перевести компьютер в сон?"))
                 .setPositiveButton(S.t("Sleep", "Сон"), (d, w) -> key("sleep")).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
         View spacer = new View(this);
@@ -365,6 +382,7 @@ public final class MainActivity extends Activity {
         drop.setBackground(dash);
         drop.addView(icon(R.drawable.ic_upload, 34, ACCENT));
         TextView dh = text(S.t("Choose files", "Выбрать файлы"), 17, TEXT, true);
+        dh.setGravity(Gravity.CENTER_HORIZONTAL);
         dh.setPadding(0, px(8), 0, px(2));
         drop.addView(dh);
         TextView dd = text(S.t("They arrive in Downloads on the computer", "Придут в «Загрузки» на компьютере"), 12, MUTED, false);
@@ -408,7 +426,7 @@ public final class MainActivity extends Activity {
         words.addView(text(S.t("Paired computer", "Подключённый компьютер"), 12, MUTED, false));
         compRow.addView(words);
         comp.addView(compRow);
-        comp.addView(bigButton(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> new AlertDialog.Builder(this)
+        comp.addView(bigButton(S.t("Forget this computer", "Забыть этот компьютер"), false, v -> dlg()
                 .setMessage(S.t("Forget this computer? You will have to pair again.", "Забыть этот компьютер? Придётся подключать заново."))
                 .setPositiveButton(S.t("Forget", "Забыть"), (d, w) -> LinkService.forget()).setNegativeButton(S.t("Cancel", "Отмена"), null).show()));
         p.addView(comp);
@@ -449,6 +467,7 @@ public final class MainActivity extends Activity {
             tabIcons[i] = icon(icons[i], 24, MUTED);
             t.addView(tabIcons[i]);
             tabLabels[i] = text(names[i], 11, MUTED, false);
+            tabLabels[i].setGravity(Gravity.CENTER_HORIZONTAL);
             tabLabels[i].setPadding(0, px(2), 0, 0);
             t.addView(tabLabels[i]);
             t.setOnClickListener(v -> { tab = index; refresh(); });
@@ -493,7 +512,7 @@ public final class MainActivity extends Activity {
         for (final String[] k : second) keys2.addView(smallKey(k[0], k[1]));
         l.addView(keys1);
         l.addView(keys2);
-        new AlertDialog.Builder(this).setTitle(S.t("Keyboard", "Клавиатура")).setView(l)
+        dlg().setTitle(S.t("Keyboard", "Клавиатура")).setView(l)
                 .setPositiveButton(S.t("Type", "Напечатать"), (d, w) -> {
                     String t = typed.getText().toString();
                     if (!t.isEmpty() && !LinkService.send(Link.TYPE_TEXT, new Link.Writer().str(t).toBytes())) offline();
@@ -515,7 +534,7 @@ public final class MainActivity extends Activity {
         final EditText url = field("https://");
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         l.addView(url);
-        new AlertDialog.Builder(this).setTitle(S.t("Open on the computer", "Открыть на компьютере")).setView(l)
+        dlg().setTitle(S.t("Open on the computer", "Открыть на компьютере")).setView(l)
                 .setPositiveButton(S.t("Open", "Открыть"), (d, w) -> {
                     String u = url.getText().toString().trim();
                     if (u.isEmpty()) return;
@@ -632,7 +651,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, S.t("No programs are set up on the computer (add them in NotNow's launcher)", "На компьютере нет программ для запуска (добавьте их в запуске NotNow)"), Toast.LENGTH_LONG).show();
             return;
         }
-        new AlertDialog.Builder(this).setTitle(S.t("Start on the computer", "Запустить на компьютере"))
+        dlg().setTitle(S.t("Start on the computer", "Запустить на компьютере"))
                 .setItems(names.toArray(new String[0]), (d, i) -> LinkService.send(Link.LAUNCH, new Link.Writer().str(names.get(i)).toBytes())).show();
     }
 
