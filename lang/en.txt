@@ -901,7 +901,6 @@ Privacy	Privacy
 About	About
 Laboratory (beta)	Laboratory (beta)
 Advanced	Advanced
-Wallpaper per desktop	Wallpaper per desktop
 Window rules	Window rules
 Background	Background
 Muted text	Muted text
@@ -970,14 +969,10 @@ Floating console (show or hide)	Floating console (show or hide)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	How many windows glide at once (0 = none)
-Wallpaper (a picture for every desktop)	Wallpaper (a picture for every desktop)
-Wallpaper fit	Wallpaper fit
-Next to a live-wallpaper program	Next to a live-wallpaper program
 Live wallpaper behind windows	Live wallpaper behind windows
 Monospace font for code (empty = automatic)	Monospace font for code (empty = automatic)
 Text size, %	Text size, %
 Change the Windows mode too (dark / light)	Change the Windows mode too (dark / light)
-Themes keep my wallpaper	Themes keep my wallpaper
 Themes keep my panel	Themes keep my panel
 Themes keep my fonts	Themes keep my fonts
 Row density	Row density
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Collect report (a zip on the desktop)
 Theme name	Theme name
 Author (optional)	Author (optional)
 Description, one line (optional)	Description, one line (optional)
-Put a copy of the current wallpaper into the theme	Put a copy of the current wallpaper into the theme
 A theme with this name exists: replace it	A theme with this name exists: replace it
 A theme with this name exists: keep both (the new one gets a number)	A theme with this name exists: keep both (the new one gets a number)
 Save as a theme pack	Save as a theme pack
@@ -1033,9 +1027,7 @@ Edit the panel…	Edit the panel…
 Give the Win key back to Windows	Give the Win key back to Windows
 Give Windows its dark/light mode back	Give Windows its dark/light mode back
 Do not start NotNow with Windows	Do not start NotNow with Windows
-Own wallpaper for each desktop…	Own wallpaper for each desktop…
 Give everything back and exit (taskbar, Snap, Explorer)	Give everything back and exit (taskbar, Snap, Explorer)
-Wallpaper, desktop 	Wallpaper, desktop 
 Leave as is	Leave as is
 Tiled	Tiled
 Floating	Floating
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Always (shows at the edge or whi
 Never	Never
 Slightly round	Slightly round
 As Windows draws them	As Windows draws them
-Whole picture	Whole picture
-Stretch	Stretch
-Centre	Centre
-Fill (cropped)	Fill (cropped)
 As they are	As they are
 Roomy	Roomy
 Never pause it	Never pause it
 Pause while windows cover the desktop	Pause while windows cover the desktop
-Hide mine while it runs	Hide mine while it runs
-Below its picture	Below its picture
 Looking at this computer…	Looking at this computer…
 Collecting the report…	Collecting the report…
 The report is on the desktop	The report is on the desktop

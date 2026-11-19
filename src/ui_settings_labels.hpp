@@ -8,7 +8,7 @@
 
 namespace preferences {
 // Sections of the settings page. Language (a single choice) lives in Appearance.
-inline constexpr int GroupCount = 14; // group ids 0..13; WallpapersGroup (14) is a sub-page of Appearance
+inline constexpr int GroupCount = 14; // group ids 0..13
 // The themes are not a page of their own any more (8.11.2026, owner): the gallery is at the top of Appearance. ThemesGroup stays an id (the
 // rows of the gallery and the guide still name it) but is not on the root list.
 // The root list (block K of the 11.11.2026 review, owner R8): six everyday sections, then "Give Windows back" and "More"
@@ -28,9 +28,9 @@ inline int rootRow(int group) {
 inline constexpr int WideCount = 13;
 inline constexpr int WideOrder[WideCount] = {0, 3, 1, 2, 5, 4, RulesGroup, PrivacyGroup,
                                              ExperimentalGroup, AdvancedGroup, DiagnosticsGroup, RestoreGroup, AboutGroup};
-// The row of `group` in WideOrder (the wallpaper sub-page belongs to Appearance), -1 when the window has no such section.
+// The row of `group` in WideOrder (the theme gallery belongs to Appearance), -1 when the window has no such section.
 inline int wideRow(int group) {
-    if (group == WallpapersGroup || group == ThemesGroup) group = 0;
+    if (group == ThemesGroup) group = 0;
     for (int row = 0; row < WideCount; ++row)
         if (WideOrder[row] == group) return row;
     return -1;
@@ -51,7 +51,6 @@ inline std::wstring groupName(int group) {
     if (group == SnipGroup) return tr::pick(L"Screenshots and recording", L"Снимки и запись экрана");
     if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
     if (group == DiagnosticsGroup) return tr::pick(L"Diagnostics", L"Диагностика");
-    if (group == WallpapersGroup) return tr::pick(L"Wallpaper per desktop", L"Обои рабочих столов");
     if (group == 3) return tr::pick(L"Panel", L"Панель");
     if (group == 4) return tr::pick(L"Tray icons & notifications", L"Значки и уведомления");
     return group == RulesGroup ? std::wstring(tr::pick(L"Window rules", L"Правила программ")) : std::wstring(tr::get(groupLabel(group)));
@@ -190,14 +189,10 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
         {L"windows/autoMinimizeGames", {L"Minimize borderless games on focus loss", L"Сворачивать игры без рамки при потере фокуса"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
-        {L"wallpapers/default", {L"Wallpaper (a picture for every desktop)", L"Обои (картинка для всех рабочих столов)"}},
-        {L"wallpapers/fit", {L"Wallpaper fit", L"Подгонка обоев"}},
-        {L"wallpapers/liveWallpaper", {L"Next to a live-wallpaper program", L"Рядом с программой живых обоев"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
         {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},
         {L"appearance/textScale", {L"Text size, %", L"Размер текста, %"}},
         {L"appearance/themeWindowsMode", {L"Change the Windows mode too (dark / light)", L"Менять и режим Windows (тёмный/светлый)"}},
-        {L"appearance/themeKeepWallpaper", {L"Themes keep my wallpaper", L"Темы не меняют мои обои"}},
         {L"appearance/themeKeepPanel", {L"Themes keep my panel", L"Темы не меняют мою панель"}},
         {L"appearance/themeKeepFont", {L"Themes keep my fonts", L"Темы не меняют мои шрифты"}},
         {L"appearance/density", {L"Row density", L"Плотность строк"}},
@@ -252,7 +247,6 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"name") return tr::pick(L"Theme name", L"Название темы");
         if (field.key == L"author") return tr::pick(L"Author (optional)", L"Автор (по желанию)");
         if (field.key == L"description") return tr::pick(L"Description, one line (optional)", L"Описание, одна строка (по желанию)");
-        if (field.key == L"wallpaper") return tr::pick(L"Put a copy of the current wallpaper into the theme", L"Положить в тему копию текущих обоев");
         if (field.key == L"replace") return tr::pick(L"A theme with this name exists: replace it", L"Тема с таким названием есть: заменить её");
         if (field.key == L"keep") return tr::pick(L"A theme with this name exists: keep both (the new one gets a number)", L"Тема с таким названием есть: оставить обе (новой добавится номер)");
         return field.key == L"save" ? tr::pick(L"Save as a theme pack", L"Сохранить как пакет темы") : tr::pick(L"Cancel", L"Отмена");
@@ -280,14 +274,11 @@ inline std::wstring fieldName(const Field& field) {
         if (field.key == L"snap") return tr::pick(L"Windows Snap (window snapping)", L"Прилипание окон Windows (Snap)");
         return tr::pick(L"Start NotNow together with Windows", L"Запускать NotNow вместе с Windows");
     }
-    if (field.section == L"@wallpapers") return tr::pick(L"Own wallpaper for each desktop…", L"Свои обои для каждого рабочего стола…");
     if (field.section == L"@safe")
         return std::wstring(safemode::active() ? tr::pick(L"Exit safe mode (restart)", L"Выйти из безопасного режима (перезапуск)")
                                                : tr::pick(L"Restart in safe mode", L"Перезапустить в безопасном режиме"));
     if (field.section == L"@restore")
         return tr::pick(L"Give everything back and exit (taskbar, Snap, Explorer)", L"Вернуть всё и выйти (панель задач, Snap, Проводник)");
-    if (field.section == L"wallpapers" && field.key.size() == 1 && iswdigit(field.key[0]))
-        return std::wstring(tr::pick(L"Wallpaper, desktop ", L"Обои, рабочий стол ")) + field.key;
     auto found = names.find(field.section + L"/" + field.key);
     return found != names.end() ? std::wstring(tr::pick(found->second.first, found->second.second)) : std::wstring(tr::get(fieldLabel(field)));
 }
@@ -354,10 +345,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"windows" && field.key == L"corners") // window_effects.hpp
         return value == L"round" ? tr::pick(L"Round", L"Скруглённые") : value == L"small" ? tr::pick(L"Slightly round", L"Слегка скруглённые")
                : value == L"square" ? tr::pick(L"Square", L"Прямые") : tr::pick(L"As Windows draws them", L"Как в Windows");
-    if (field.section == L"wallpapers" && field.key == L"fit")
-        return value == L"fit" ? tr::pick(L"Whole picture", L"Картинка целиком")
-               : value == L"stretch" ? tr::pick(L"Stretch", L"Растянуть")
-               : value == L"center" ? tr::pick(L"Centre", L"По центру") : tr::pick(L"Fill (cropped)", L"Заполнить (с обрезкой)");
     if (field.section == L"launcher" && field.key == L"iconShape")
         return value == L"round" ? tr::pick(L"Round", L"Круглые") : value == L"square" ? tr::pick(L"Square", L"Квадратные")
                : value == L"custom" ? tr::pick(L"Custom", L"Настраиваемые") : tr::pick(L"As they are", L"Как есть");
@@ -366,8 +353,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     if (field.section == L"wallpapers" && field.key == L"livePause")
         return value == L"off" ? tr::pick(L"Never pause it", L"Не ставить на паузу")
                                : tr::pick(L"Pause while windows cover the desktop", L"Пауза, пока окна закрывают рабочий стол");
-    if (field.section == L"wallpapers" && field.key == L"liveWallpaper")
-        return value == L"off" ? tr::pick(L"Hide mine while it runs", L"Скрыть мои, пока он работает") : tr::pick(L"Below its picture", L"Под его картинкой");
     return field.section == L"windows" && field.key == L"smartInsertion" && value == L"auto"
                ? tr::get(tr::SmartAdaptive) : choiceLabel(value);
 }

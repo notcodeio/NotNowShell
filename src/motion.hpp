@@ -29,11 +29,10 @@ inline bool reducedMotion() {
 }
 // ---- Speeds (seconds) -----------------------------------------------------------------------------------------
 // `[appearance] motionSpeed=calm|normal|snappy` (13.11.2026, customization plan item 10) scales the three speeds and the
-// tiling glide (useSpeed, called by ui::follow and the windows module); press feedback and the wallpaper fade keep theirs.
+// tiling glide (useSpeed, called by ui::follow and the windows module); press feedback keep theirs.
 // Per module (inline variables of a header, like ui::radius): each one sets them from the INI on start and on reload.
 inline float Fast = .12f, Base = .18f, Slow = .24f; // hover, open, large moves
 inline float Open = Base, Close = Fast;
-constexpr float WallpaperFade = .14f; // crossfade when the workspace changes
 // ---- Curve ----------------------------------------------------------------------------------------------------
 inline float ease(float t) {
     t = std::clamp(t, 0.f, 1.f);

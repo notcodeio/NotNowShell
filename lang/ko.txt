@@ -901,7 +901,6 @@ Privacy	개인 정보
 About	정보
 Laboratory (beta)	실험실 (베타)
 Advanced	고급
-Wallpaper per desktop	데스크톱별 배경 화면
 Window rules	창 규칙
 Background	배경
 Muted text	흐린 텍스트
@@ -970,14 +969,10 @@ Floating console (show or hide)	플로팅 콘솔 (표시 또는 숨기기)
 Scratchpad 2	스크래치패드 2
 Scratchpad 3	스크래치패드 3
 How many windows glide at once (0 = none)	동시에 미끄러지듯 이동하는 창 수 (0 = 없음)
-Wallpaper (a picture for every desktop)	배경 화면 (모든 데스크톱용 이미지)
-Wallpaper fit	배경 화면 맞춤
-Next to a live-wallpaper program	라이브 배경 화면 프로그램과 함께 사용
 Live wallpaper behind windows	창 뒤에 라이브 배경 화면 표시
 Monospace font for code (empty = automatic)	코드용 고정폭 글꼴 (비워 둠 = 자동)
 Text size, %	텍스트 크기 (%)
 Change the Windows mode too (dark / light)	Windows 모드도 함께 변경 (어둡게 / 밝게)
-Themes keep my wallpaper	테마 적용 시 내 배경 화면 유지
 Themes keep my panel	테마 적용 시 내 패널 설정 유지
 Themes keep my fonts	테마 적용 시 내 글꼴 설정 유지
 Row density	행 밀도
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	보고서 수집 (바탕 화면에 zip 파
 Theme name	테마 이름
 Author (optional)	작성자 (선택 사항)
 Description, one line (optional)	설명, 한 줄 (선택 사항)
-Put a copy of the current wallpaper into the theme	현재 배경 화면 복사본을 테마에 포함
 A theme with this name exists: replace it	같은 이름의 테마가 있습니다: 덮어쓰기
 A theme with this name exists: keep both (the new one gets a number)	같은 이름의 테마가 있습니다: 둘 다 유지 (새 테마에 번호 부여)
 Save as a theme pack	테마 팩으로 저장
@@ -1033,9 +1027,7 @@ Edit the panel…	패널 편집…
 Give the Win key back to Windows	Win 키를 Windows로 반환
 Give Windows its dark/light mode back	어둡게/밝게 모드를 원래대로 복원
 Do not start NotNow with Windows	Windows 시작 시 NotNow를 실행하지 않음
-Own wallpaper for each desktop…	데스크톱별 개별 배경 화면 설정…
 Give everything back and exit (taskbar, Snap, Explorer)	모두 원래대로 복원하고 종료 (작업 표시줄, 스냅, 탐색기)
-Wallpaper, desktop 	배경 화면, 데스크톱 
 Leave as is	유지
 Tiled	타일 정렬됨
 Floating	플로팅
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	항상 (가장자리에 마우�
 Never	안 함
 Slightly round	약간 둥글게
 As Windows draws them	Windows 표준 모양
-Whole picture	이미지 전체
-Stretch	늘이기
-Centre	가운데
-Fill (cropped)	채우기 (잘림)
 As they are	있는 그대로
 Roomy	여유롭게
 Never pause it	일시 중지하지 않음
 Pause while windows cover the desktop	창이 바탕 화면을 가릴 때 일시 중지
-Hide mine while it runs	실행 중에는 내 배경 화면 숨기기
-Below its picture	이미지 아래
 Looking at this computer…	이 컴퓨터를 확인하는 중…
 Collecting the report…	보고서를 수집하는 중…
 The report is on the desktop	보고서가 바탕 화면에 저장되었습니다

@@ -115,16 +115,9 @@
     // Back on the section list the cursor stays on the section that was open.
     void back() {
         if (group == 0 && themeEditor) { closeThemeEditor(); return; }
-        if (wide && !(group == RulesGroup && editor) && group != WallpapersGroup) return; // the sections are always listed: nothing above
+        if (wide && !(group == RulesGroup && editor)) return; // the sections are always listed: nothing above
         if (group == RulesGroup && editor) closeEditor();
-        else if (group == WallpapersGroup) { // the sub-page goes back to Appearance, on the row that opened it
-            selectGroup(0);
-            auto rows = entries();
-            selected = (int)(std::find(rows.begin(), rows.end(), &wallpapersRow) - rows.begin());
-            if (selected >= (int)rows.size()) selected = 0;
-            selection = (float)selected;
-            ensureVisible(); changed();
-        } else if (underMore(group)) { // a page behind "More" goes back to that list, on its own row
+        else if (underMore(group)) { // a page behind "More" goes back to that list, on its own row
             int was = group;
             selectGroup(MoreGroup);
             auto rows = entries();
@@ -249,8 +242,8 @@
         clearRuleDrafts();
         editor = false;
         notice.clear(); noticeBad = false;
-        // deeper: from the root into a page, from More into one of its pages, from Appearance into the wallpaper sub-page
-        travel = next >= 0 && (group < 0 || (group == MoreGroup && underMore(next)) || next == WallpapersGroup) ? 1.f : -1.f;
+        // deeper: from the root into a page, from More into one of its pages
+        travel = next >= 0 && (group < 0 || (group == MoreGroup && underMore(next))) ? 1.f : -1.f;
         group = next;
         if (next == RulesGroup) reloadRules();
         else ruleRows.clear();
@@ -438,9 +431,6 @@ public:
             if (themeConflict) rows.insert(rows.end(), {&editReplaceRow, &editKeepRow});
             for (auto key : {L"background", L"foreground", L"accent", L"muted", L"danger", L"warning"}) // what a theme saves (text size and density are not theme keys)
                 if (auto field = appearanceField(key)) rows.push_back(field);
-            bool ownWallpaper = !wallpaperSource().empty();
-            for (int desktop = 1; desktop <= 9 && !ownWallpaper; ++desktop) ownWallpaper = !read(L"wallpapers", std::to_wstring(desktop), L"").empty();
-            if (ownWallpaper) rows.push_back(&editWallpaperRow);
             rows.push_back(&editCancelRow);
             return rows;
         }
@@ -486,15 +476,11 @@ public:
         if (group == AdvancedGroup) // the switches that can take a whole part of the shell away moved here from Panel (block K)
             for (auto key : {std::make_pair(L"explorer", L"startMenu"), std::make_pair(L"modules", L"windows"), std::make_pair(L"modules", L"tray")})
                 if (auto field = fieldOf(key.first, key.second)) rows.push_back(field);
-        // The wallpaper sub-page lists as many desktops as there are.
-        int desktops = group == WallpapersGroup ? number(host.config, L"windows", L"workspaces", 5, 1, 9) : 9;
         // Pinned icons hold internal ids (exe#id); they are managed from the tray itself, so the list is not shown.
         for (auto& field : fields()) {
             if (field.group != group || (field.section == L"tray" && field.key == L"pinned") || offPage(field)) continue;
             if (field.section == L"launcher" && field.key == L"webSearch" && read(L"launcher", L"webEngine", L"google") != L"custom") continue; // the address is only for "Custom"
-            if (group == WallpapersGroup && field.key[0] - L'0' > desktops) continue;
             rows.push_back(&field);
-            if (field.section == L"wallpapers" && field.key == L"fit") rows.push_back(&wallpapersRow); // right under the common wallpaper
             if (field.section == L"appearance" && field.key == L"panelHeight") rows.push_back(&panelEditRow); // the rest of the look is in the editor
         }
         if (group == safeRow.group && !host.shell) rows.push_back(&safeRow);
@@ -516,12 +502,12 @@ public:
     // folded "More settings (N)" row. The rows named by preferences::secondary always go there; on the tray page (its icon
     // and tile lists are switched on and off as one list) only they do.
     std::vector<const Field*> folded(const std::vector<const Field*>& rows) const {
-        if (wide || group < 0 || group == WallpapersGroup || group == RulesGroup) return rows; // the window has room: nothing is folded away
+        if (wide || group < 0 || group == RulesGroup) return rows; // the window has room: nothing is folded away
         std::vector<const Field*> top, more;
         int counted = 0;
         for (auto field : rows) {
             bool gallery = field->group == ThemesGroup || field->section == L"@theme" || field->section == L"@themes";
-            bool aside = field == &wallpapersRow || (!gallery && secondary(*field)) ||
+            bool aside = (!gallery && secondary(*field)) ||
                          (group != 4 && !gallery && counted >= TopRows);
             if (aside) more.push_back(field);
             else {

@@ -901,7 +901,6 @@ Privacy	Sekretess
 About	Om
 Laboratory (beta)	Laboratorium (beta)
 Advanced	Avancerat
-Wallpaper per desktop	Bakgrundsbild per skrivbord
 Window rules	Fönsterregler
 Background	Bakgrund
 Muted text	Dämpad text
@@ -970,14 +969,10 @@ Floating console (show or hide)	Flytande konsol (visa eller dölj)
 Scratchpad 2	Anteckningsyta 2
 Scratchpad 3	Anteckningsyta 3
 How many windows glide at once (0 = none)	Hur många fönster som glider samtidigt (0 = inga)
-Wallpaper (a picture for every desktop)	Bakgrundsbild (en bild för alla skrivbord)
-Wallpaper fit	Anpassning av bakgrundsbild
-Next to a live-wallpaper program	Bredvid ett program för animerad bakgrund
 Live wallpaper behind windows	Animerad bakgrund bakom fönster
 Monospace font for code (empty = automatic)	Fast teckenbredd för kod (tomt = automatisk)
 Text size, %	Textstorlek, %
 Change the Windows mode too (dark / light)	Ändra även Windows-läge (mörkt / ljust)
-Themes keep my wallpaper	Teman behåller min bakgrundsbild
 Themes keep my panel	Teman behåller min panel
 Themes keep my fonts	Teman behåller mina teckensnitt
 Row density	Radtäthet
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Samla in rapport (en zip-fil på skrivbord
 Theme name	Temanamn
 Author (optional)	Upphovsman (valfritt)
 Description, one line (optional)	Beskrivning, en rad (valfritt)
-Put a copy of the current wallpaper into the theme	Inkludera en kopia av den aktuella bakgrundsbilden i temat
 A theme with this name exists: replace it	Ett tema med detta namn finns redan: ersätt det
 A theme with this name exists: keep both (the new one gets a number)	Ett tema med detta namn finns redan: behåll båda (det nya får ett nummer)
 Save as a theme pack	Spara som temapaket
@@ -1033,9 +1027,7 @@ Edit the panel…	Redigera panelen…
 Give the Win key back to Windows	Ge Win-tangenten tillbaka till Windows
 Give Windows its dark/light mode back	Återställ mörkt/ljust läge i Windows
 Do not start NotNow with Windows	Starta inte NotNow tillsammans med Windows
-Own wallpaper for each desktop…	Egen bakgrundsbild för varje skrivbord…
 Give everything back and exit (taskbar, Snap, Explorer)	Återställ allt och avsluta (aktivitetsfält, Snap, Utforskaren)
-Wallpaper, desktop 	Bakgrundsbild, skrivbord 
 Leave as is	Ändra inte
 Tiled	I tiling
 Floating	Flytande
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Alltid (visas vid kanten eller n
 Never	Aldrig
 Slightly round	Något rundade
 As Windows draws them	Som Windows ritar dem
-Whole picture	Hela bilden
-Stretch	Sträck ut
-Centre	Centrera
-Fill (cropped)	Fyll (beskuren)
 As they are	Som de är
 Roomy	Rymlig
 Never pause it	Pausa aldrig
 Pause while windows cover the desktop	Pausa medan fönster täcker skrivbordet
-Hide mine while it runs	Dölj mina medan den körs
-Below its picture	Under dess bild
 Looking at this computer…	Undersöker den här datorn…
 Collecting the report…	Samlar in rapporten…
 The report is on the desktop	Rapporten finns på skrivbordet

@@ -901,7 +901,6 @@ Privacy	Приватність
 About	Про програму
 Laboratory (beta)	Лабораторія (бета)
 Advanced	Додатково
-Wallpaper per desktop	Шпалери для кожного столу
 Window rules	Правила для вікон
 Background	Фон
 Muted text	Приглушений текст
@@ -970,14 +969,10 @@ Floating console (show or hide)	Плаваюча консоль (показат�
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Скільки вікон ковзає одночасно (0 — жодне)
-Wallpaper (a picture for every desktop)	Шпалери (зображення для кожного робочого столу)
-Wallpaper fit	Припасування шпалер
-Next to a live-wallpaper program	Поруч із програмою живих шпалер
 Live wallpaper behind windows	Живі шпалери позаду вікон
 Monospace font for code (empty = automatic)	Моноширинний шрифт для коду (порожньо — автоматично)
 Text size, %	Розмір тексту, %
 Change the Windows mode too (dark / light)	Змінювати також режим Windows (темний/світлий)
-Themes keep my wallpaper	Теми не змінюють мої шпалери
 Themes keep my panel	Теми не змінюють мою панель
 Themes keep my fonts	Теми не змінюють мої шрифти
 Row density	Щільність рядків
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Зібрати звіт (zip на робо
 Theme name	Назва теми
 Author (optional)	Автор (необов'язково)
 Description, one line (optional)	Опис, один рядок (необов'язково)
-Put a copy of the current wallpaper into the theme	Додати до теми копію поточних шпалер
 A theme with this name exists: replace it	Тема з такою назвою існує: замінити її
 A theme with this name exists: keep both (the new one gets a number)	Тема з такою назвою існує: залишити обидві (нова отримає номер)
 Save as a theme pack	Зберегти як пакет теми
@@ -1033,9 +1027,7 @@ Edit the panel…	Змінити панель…
 Give the Win key back to Windows	Повернути клавішу Win системі Windows
 Give Windows its dark/light mode back	Повернути Windows її режим (темний/світлий)
 Do not start NotNow with Windows	Не запускати NotNow разом із Windows
-Own wallpaper for each desktop…	Власні шпалери для кожного робочого столу…
 Give everything back and exit (taskbar, Snap, Explorer)	Повернути все й вийти (панель завдань, Snap, Explorer)
-Wallpaper, desktop 	Обої, робочий стіл 
 Leave as is	Залишити як є
 Tiled	У розкладці
 Floating	Плаваюче
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Завжди (з'являєть�
 Never	Ніколи
 Slightly round	Злегка скруглені
 As Windows draws them	Як малює Windows
-Whole picture	Зображення цілком
-Stretch	Розтягнути
-Centre	По центру
-Fill (cropped)	Заповнити (з обрізкою)
 As they are	Як є
 Roomy	Просторі
 Never pause it	Ніколи не призупиняти
 Pause while windows cover the desktop	Пауза, поки вікна закривають робочий стіл
-Hide mine while it runs	Ховати мої, поки працює
-Below its picture	Під його зображенням
 Looking at this computer…	Аналізуємо цей комп'ютер…
 Collecting the report…	Збираємо звіт…
 The report is on the desktop	Звіт збережено на робочому столі

@@ -901,7 +901,6 @@ Privacy	Adatvédelem
 About	Névjegy
 Laboratory (beta)	Laboratórium (béta)
 Advanced	Speciális
-Wallpaper per desktop	Munkaterületenkénti háttérkép
 Window rules	Ablakszabályok
 Background	Háttér
 Muted text	Halvány szöveg
@@ -970,14 +969,10 @@ Floating console (show or hide)	Lebegő konzol (megjelenítés vagy elrejtés)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Egyszerre elcsúszó ablakok száma (0 = egy sem)
-Wallpaper (a picture for every desktop)	Háttérkép (kép minden munkaterülethez)
-Wallpaper fit	Háttérkép illesztése
-Next to a live-wallpaper program	Élő háttérkép program mellett
 Live wallpaper behind windows	Élő háttérkép az ablakok mögött
 Monospace font for code (empty = automatic)	Rögzített szélességű betűtípus kódhoz (üres = automatikus)
 Text size, %	Szövegméret, %
 Change the Windows mode too (dark / light)	A Windows módjának módosítása is (sötét / világos)
-Themes keep my wallpaper	A témák megtartják a háttérképemet
 Themes keep my panel	A témák megtartják a panelemet
 Themes keep my fonts	A témák megtartják a betűtípusaimat
 Row density	Sorsűrűség
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Jelentés készítése (zip az asztalra)
 Theme name	Téma neve
 Author (optional)	Szerző (nem kötelező)
 Description, one line (optional)	Leírás, egy sor (nem kötelező)
-Put a copy of the current wallpaper into the theme	A jelenlegi háttérkép másolatának elhelyezése a témában
 A theme with this name exists: replace it	Már létezik ilyen nevű téma: felülírás
 A theme with this name exists: keep both (the new one gets a number)	Már létezik ilyen nevű téma: mindkettő megtartása (az új számot kap)
 Save as a theme pack	Mentés témacsomagként
@@ -1033,9 +1027,7 @@ Edit the panel…	Panel szerkesztése…
 Give the Win key back to Windows	A Win billentyű visszaadása a Windowsnak
 Give Windows its dark/light mode back	A Windows módjának visszaállítása (sötét/világos)
 Do not start NotNow with Windows	Ne induljon el a NotNow a Windowsszal
-Own wallpaper for each desktop…	Egyéni háttérkép minden munkaterülethez…
 Give everything back and exit (taskbar, Snap, Explorer)	Minden visszaállítása és kilépés (tálca, Snap, Explorer)
-Wallpaper, desktop 	Háttérkép, asztal 
 Leave as is	Változatlanul hagyás
 Tiled	Csempézett
 Floating	Lebegő
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Mindig (megjelenik a szélénél
 Never	Soha
 Slightly round	Enyhén lekerekített
 As Windows draws them	Ahogy a Windows rajzolja
-Whole picture	Teljes kép
-Stretch	Nyújtás
-Centre	Középre
-Fill (cropped)	Kitöltés (körbevágva)
 As they are	Eredeti méret
 Roomy	Tágas
 Never pause it	Soha ne szüneteltesse
 Pause while windows cover the desktop	Szüneteltetés, amíg ablakok fedik az asztalt
-Hide mine while it runs	Sajátjaim elrejtése a futása közben
-Below its picture	A képe alatt
 Looking at this computer…	Számítógép vizsgálata…
 Collecting the report…	Jelentés összeállítása…
 The report is on the desktop	A jelentés az asztalon található

@@ -901,7 +901,6 @@ Privacy	Datenschutz
 About	Info
 Laboratory (beta)	Labor (Beta)
 Advanced	Erweitert
-Wallpaper per desktop	Hintergrundbild pro Desktop
 Window rules	Fensterregeln
 Background	Hintergrund
 Muted text	Gedämpfter Text
@@ -970,14 +969,10 @@ Floating console (show or hide)	Schwebende Konsole (ein- oder ausblenden)
 Scratchpad 2	Schwebende Konsole 2
 Scratchpad 3	Schwebende Konsole 3
 How many windows glide at once (0 = none)	Wie viele Fenster gleichzeitig gleiten (0 = keines)
-Wallpaper (a picture for every desktop)	Hintergrundbild (ein Bild für alle Desktops)
-Wallpaper fit	Hintergrundbildanpassung
-Next to a live-wallpaper program	Neben einem Live-Wallpaper-Programm
 Live wallpaper behind windows	Live-Wallpaper hinter Fenstern
 Monospace font for code (empty = automatic)	Dickengleiche Schriftart für Code (leer = automatisch)
 Text size, %	Textgröße, %
 Change the Windows mode too (dark / light)	Auch Windows-Modus ändern (dunkel / hell)
-Themes keep my wallpaper	Designs behalten mein Hintergrundbild
 Themes keep my panel	Designs behalten meine Leiste
 Themes keep my fonts	Designs behalten meine Schriftarten
 Row density	Zeilendichte
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Bericht erstellen (ZIP-Datei auf dem Deskt
 Theme name	Designname
 Author (optional)	Autor (optional)
 Description, one line (optional)	Beschreibung, einzeilig (optional)
-Put a copy of the current wallpaper into the theme	Kopie des aktuellen Hintergrundbilds in das Design einbinden
 A theme with this name exists: replace it	Ein Design mit diesem Namen existiert bereits: Ersetzen
 A theme with this name exists: keep both (the new one gets a number)	Ein Design mit diesem Namen existiert bereits: Beide behalten (das neue erhält eine Nummer)
 Save as a theme pack	Als Designpaket speichern
@@ -1033,9 +1027,7 @@ Edit the panel…	Leiste bearbeiten…
 Give the Win key back to Windows	Win-Taste wieder an Windows übergeben
 Give Windows its dark/light mode back	Windows den dunklen/hellen Modus zurückgeben
 Do not start NotNow with Windows	NotNow nicht mit Windows starten
-Own wallpaper for each desktop…	Eigenes Hintergrundbild für jeden Desktop…
 Give everything back and exit (taskbar, Snap, Explorer)	Alles zurücksetzen und beenden (Taskleiste, Snap, Explorer)
-Wallpaper, desktop 	Hintergrundbild, Desktop 
 Leave as is	Unverändert lassen
 Tiled	Gekachelt
 Floating	Frei schwebend
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Immer (erscheint am Rand oder be
 Never	Nie
 Slightly round	Leicht abgerundet
 As Windows draws them	Wie in Windows dargestellt
-Whole picture	Ganzes Bild
-Stretch	Strecken
-Centre	Zentrieren
-Fill (cropped)	Ausfüllen (zugeschnitten)
 As they are	Wie vorhanden
 Roomy	Großzügig
 Never pause it	Nie pausieren
 Pause while windows cover the desktop	Pausieren, wenn Fenster den Desktop verdecken
-Hide mine while it runs	Eigene während der Ausführung ausblenden
-Below its picture	Unter dem Bild
 Looking at this computer…	Computer wird überprüft…
 Collecting the report…	Bericht wird erstellt…
 The report is on the desktop	Der Bericht befindet sich auf dem Desktop

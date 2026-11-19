@@ -30,28 +30,22 @@ template <class Check> void runThemePackTests(Check check) {
             if (change.key == key) return false;
         return true;
     };
-    // ---- a full pack: UTF-8 text, a wallpaper and a preview next to theme.ini
+    // ---- a full pack: UTF-8 text and a preview next to theme.ini
     auto shipped = root / L"shipped", user = root / L"user";
     write(shipped / L"dawn" / L"theme.ini",
           "[theme]\nname=Dawn\nauthor=NotNow\n[appearance]\nbackground=101820\nforeground=F2F2F2\naccent=FFB347\nmuted=8899AA\npanelOpacity=80\n");
     write(user / L"dawn" / L"theme.ini", "\xEF\xBB\xBF[theme]\nname=\xD0\xA0\xD0\xB0\xD1\x81\xD1\x81\xD0\xB2\xD0\xB5\xD1\x82\nauthor=me\n; a comment\n[Appearance]\nBackground = 112233\nforeground=EEEEEE\naccent=00AAFF\nmuted=778899\nfont=Segoe UI\n[wallpapers]\ndefault=wall.png\nfit=fit\n");
-    write(user / L"dawn" / L"wall.png", std::string(100, 'x'));
     write(user / L"dawn" / L"preview.png", std::string(100, 'y'));
     auto packs = tp::scan({{shipped, false}, {user, true}});
     check(packs.size() == 1 && packs[0].id == L"dawn" && packs[0].user, "a user pack replaces the shipped pack of the same folder name");
     const auto& dawn = packs[0];
     check(dawn.name == L"\x0420\x0430\x0441\x0441\x0432\x0435\x0442" && dawn.author == L"me", "UTF-8 names with a BOM are read");
-    check(dawn.problem.empty() && dawn.changes.size() == 8 + 9, "a valid pack lists exactly the keys it sets plus the palette (and, with a wallpaper, the nine desktop pictures it clears)");
+    check(dawn.problem.empty() && dawn.changes.size() == 6 && absent(dawn, L"default") && absent(dawn, L"fit"), "a valid pack lists exactly the keys it sets plus the palette (a [wallpapers] section is ignored: NotNow has no wallpapers of its own since 20.11.2026)");
     check(!dawn.changes.empty() && dawn.changes[0].key == L"palette" && dawn.changes[0].value == L"custom", "colours without a palette get palette=custom first");
-    check(has(dawn, L"background", L"112233") && has(dawn, L"font", L"Segoe UI") && has(dawn, L"fit", L"fit"), "section and key names are case-insensitive, spaces around = are dropped");
-    check(has(dawn, L"default", (user / L"dawn" / L"wall.png").c_str()) && !dawn.preview.empty(), "the wallpaper becomes the full path inside the pack, the preview is found");
+    check(has(dawn, L"background", L"112233") && has(dawn, L"font", L"Segoe UI"), "section and key names are case-insensitive, spaces around = are dropped");
+    check(!dawn.preview.empty(), "the preview is found");
     // ---- refusals
     write(root / L"bad" / L"a" / L"theme.ini", "[appearance]\nbackground=nothex\naccent=00AAFF\n[windows]\ntiling=0\nlayout=grid\n[keys]\nlauncher=Ctrl+Q\n[modules]\npanel=0\n");
-    write(root / L"bad" / L"b" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=..\\..\\secret.png\n");
-    write(root / L"bad" / L"c" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=C:\\Windows\\Web\\x.jpg\n");
-    write(root / L"bad" / L"d" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=run.exe\n");
-    write(root / L"bad" / L"d" / L"run.exe", "MZ");
-    write(root / L"bad" / L"e" / L"theme.ini", "[appearance]\naccent=00AAFF\n[wallpapers]\ndefault=missing.png\n");
     write(root / L"bad" / L"f" / L"theme.ini", "[windows]\ntiling=0\n[keys]\nlauncher=Ctrl+Q\n");
     write(root / L"bad" / L"g" / L"theme.ini", std::string(tp::MaxIniBytes + 10, 'a'));
     auto bad = tp::scan({{root / L"bad", true}});
@@ -59,14 +53,10 @@ template <class Check> void runThemePackTests(Check check) {
         for (const auto& pack : bad) if (pack.id == id) return &pack;
         return nullptr;
     };
-    check(bad.size() == 7 && by(L"a") && by(L"g"), "every folder with a theme.ini is listed, good or not");
+    check(bad.size() == 3 && by(L"a") && by(L"g"), "every folder with a theme.ini is listed, good or not");
     check(by(L"a")->problem.size() && absent(*by(L"a"), L"background") && has(*by(L"a"), L"accent", L"00AAFF"),
           "an invalid value is refused and reported, the other keys stay");
     check(absent(*by(L"a"), L"tiling") && absent(*by(L"a"), L"layout") && absent(*by(L"a"), L"launcher") && absent(*by(L"a"), L"panel"), "keys outside the allowed list (tiling and layout, keys, modules; a look may set only corners, opacity and gap of windows) are never taken");
-    check(by(L"b")->problem.size() && absent(*by(L"b"), L"default"), "a wallpaper path with .. is refused");
-    check(by(L"c")->problem.size() && absent(*by(L"c"), L"default"), "an absolute wallpaper path is refused");
-    check(by(L"d")->problem.size() && absent(*by(L"d"), L"default"), "a wallpaper that is not a picture is refused");
-    check(by(L"e")->problem.size() && absent(*by(L"e"), L"default"), "a missing wallpaper file is refused");
     check(by(L"f")->problem.size() && by(L"f")->changes.empty(), "a theme that sets nothing allowed cannot be applied");
     check(by(L"g")->problem.size() && by(L"g")->changes.empty(), "an oversized theme.ini is refused");
     // ---- the look keys beyond colours
@@ -129,7 +119,7 @@ template <class Check> void runThemePackTests(Check check) {
           "[theme]\nformat=2\nname=Two\nversion=1.2\ntags=Dark, glass ,dark\nlicense=CC BY 4.0\n"
           "[colors]\nbackground=101010\naccent=FF8800\n[fonts]\nui=Consolas\nmono=Consolas\n[surfaces]\nglass=1\npopupOpacity=90\n"
           "[panel]\nposition=bottom\nheight=40\norder=clock,w-sound,tray\nislands=1\nlogoText=TWO\nlogoImage=logo.png\nclockSeconds=1\n"
-          "[launcher]\nwidth=700\n[windows]\nborder=0\nborderWidth=3\ngap=20\n[wallpaper]\nfit=fit\n"
+          "[launcher]\nwidth=700\n[windows]\nborder=0\nborderWidth=3\ngap=20\n"
           "[appearance]\naccent=00FF00\npanelHeight=60\n");
     write(root / L"v2" / L"a" / L"logo.png", "not really a png, only the size and the name are checked");
     write(root / L"v2" / L"b" / L"theme.ini", "[theme]\nformat=2\nrequires=99.0\n[colors]\naccent=FF8800\n");
@@ -144,7 +134,7 @@ template <class Check> void runThemePackTests(Check check) {
     check(a2 && a2->problem.empty() && a2->format == 2 && a2->value(L"appearance", L"background") == L"101010" && a2->value(L"appearance", L"accent") == L"FF8800" &&
               a2->value(L"appearance", L"font") == L"Consolas" && a2->value(L"appearance", L"glass").empty() && a2->value(L"appearance", L"panelPosition") == L"bottom" &&
               a2->value(L"appearance", L"panelHeight") == L"40" && a2->value(L"clock", L"seconds") == L"1" && a2->value(L"launcher", L"width") == L"700" &&
-              a2->value(L"windows", L"activeBorder") == L"0" && a2->value(L"windows", L"gap") == L"20" && a2->value(L"wallpapers", L"fit") == L"fit" &&
+              a2->value(L"windows", L"activeBorder") == L"0" && a2->value(L"windows", L"gap") == L"20" &&
               a2->value(L"appearance", L"palette") == L"custom",
           "a format 2 pack sets the same INI keys from its own sections (an old [surfaces] glass is skipped, the pack still applies)");
     check(a2 && a2->value(L"appearance", L"panelOrder") == L"clock,tray", "format 2 keeps the tray widgets out of the order too");
@@ -165,10 +155,9 @@ template <class Check> void runThemePackTests(Check check) {
         for (const auto& [section, key] : tp::allowedKeys()) allowed |= !wcscmp(section, name.iniSection) && !wcscmp(key, name.iniKey);
         check(allowed, "every format 2 name points at a theme key");
     }
-    // The locks: "keep my wallpaper / panel / fonts" drop those changes when a pack is applied.
+    // The locks: "keep my panel / fonts" drop those changes when a pack is applied.
     std::vector<tp::Change> sample = {{L"appearance", L"accent", L"112233"}, {L"appearance", L"font", L"Consolas"}, {L"appearance", L"monoFont", L"Consolas"},
-                                    {L"appearance", L"panelHeight", L"40"}, {L"clock", L"seconds", L"1"},       {L"wallpapers", L"default", L"C:\\x.jpg"},
-                                    {L"wallpapers", L"fit", L"fit"},        {L"windows", L"gap", L"20"}};
+                                    {L"appearance", L"panelHeight", L"40"}, {L"clock", L"seconds", L"1"},       {L"windows", L"gap", L"20"}};
     auto keepAll = [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key).rfind(L"themeKeep", 0) == 0 ? L"1" : L""); };
     auto keepNone = [](const wchar_t*, const wchar_t*) { return std::wstring(); };
     auto kept = tp::forCurrent(sample, keepAll);
@@ -176,12 +165,9 @@ template <class Check> void runThemePackTests(Check check) {
     check(tp::forCurrent(sample, keepNone).size() == sample.size(), "with no lock every change goes in");
     auto keepPanel = [](const wchar_t*, const wchar_t* key) { return std::wstring(std::wstring(key) == L"themeKeepPanel" ? L"1" : L""); };
     check(tp::forCurrent(sample, keepPanel).size() == sample.size() - 2, "the panel lock keeps the panel keys and the clock");
-    // ---- step 3 (13.11.2026): frame colours, wallpapers of every desktop, desktops on the panel
+    // ---- step 3 (13.11.2026): frame colours, desktops on the panel
     write(root / L"s3" / L"a" / L"theme.ini",
-          "[theme]\nformat=2\n[windows]\nborderColor=FF0080\nborderColor2=00C8FF\nborderAngle=90\n[panel]\nspaces=pills\nspaceLabels=W,C\nclock12Hour=1\n"
-          "[wallpaper]\ndefault=all.jpg\ndesktop2=two.png\n");
-    write(root / L"s3" / L"a" / L"all.jpg", "picture");
-    write(root / L"s3" / L"a" / L"two.png", "picture");
+          "[theme]\nformat=2\n[windows]\nborderColor=FF0080\nborderColor2=00C8FF\nborderAngle=90\n[panel]\nspaces=pills\nspaceLabels=W,C\nclock12Hour=1\n");
     write(root / L"s3" / L"b" / L"theme.ini", "[windows]\nborderColor=red\n");
     write(root / L"s3" / L"c" / L"theme.ini", "[appearance]\npanelSpaces=stars\npanelSpaceLabels=abcd\n");
     auto three = tp::scan({{root / L"s3", true}});
@@ -191,12 +177,6 @@ template <class Check> void runThemePackTests(Check check) {
               three[0].value(L"clock", L"hour12") == L"1",
           "frame colours, the desktops on the panel and the 12-hour clock are theme keys");
     check(three.size() == 3 && absent(three[0], L"palette"), "frame colours alone do not switch the palette to own colours");
-    bool desktops = three.size() == 3 && three[0].value(L"wallpapers", L"2") == (root / L"s3" / L"a" / L"two.png").wstring() &&
-                    three[0].value(L"wallpapers", L"default") == (root / L"s3" / L"a" / L"all.jpg").wstring();
-    int cleared = 0;
-    if (three.size() == 3)
-        for (const auto& change : three[0].changes) cleared += change.section == L"wallpapers" && change.key != L"2" && change.key != L"default" && change.key != L"fit" && change.value.empty();
-    check(desktops && cleared == 8, "a theme's wallpaper is one whole: its desktop pictures go in, the user's other desktop pictures are cleared");
     check(three.size() == 3 && three[1].problem.size() && three[2].problem.size(), "a colour name, an unknown desktop look and a 4-letter label are refused");
     // The frame gradient (frame_style.hpp)
     COLORREF parsed = 0;
@@ -276,18 +256,15 @@ template <class Check> void runThemePackTests(Check check) {
     check(tp::scan({{root / L"nowhere", true}}).empty(), "a missing themes folder is just empty");
     // ---- the way back
     auto look = tp::defaultLook();
-    bool palette = false, wallpaper = false;
-    for (const auto& change : look) {
-        palette |= change.key == L"palette" && change.value == L"aether";
-        wallpaper |= change.key == L"default" && change.value.empty();
-    }
-    check(palette && wallpaper && look.size() == tp::allowedKeys().size(), "the default look resets every key a theme can set");
+    bool palette = false;
+    for (const auto& change : look) palette |= change.key == L"palette" && change.value == L"aether";
+    check(palette && look.size() == tp::allowedKeys().size(), "the default look resets every key a theme can set");
     for (const auto& change : look) {
         const auto* field = tp::fieldFor(change.section.c_str(), change.key.c_str());
         check(field && preferences::valid(*field, change.value), "default look values validate");
     }
 
-    // Every shipped look is valid and sets the window look; looks bring no wallpaper of their own.
+    // Every shipped look is valid and sets the window look.
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     fs::path themes;
@@ -302,12 +279,9 @@ template <class Check> void runThemePackTests(Check check) {
         for (auto& pack : themepack::scan({{themes, false}})) {
             if (pack.id.rfind(L"look-", 0) != 0) continue;
             ++looks;
-            bool wallpaper = false, corners = false;
-            for (auto& change : pack.changes) {
-                wallpaper |= change.section == L"wallpapers";
-                corners |= change.section == L"windows" && change.key == L"corners";
-            }
-            check(pack.problem.empty() && !wallpaper && corners && !pack.preview.empty(), "looks: a shipped look is valid, sets window corners, keeps the user's wallpaper, has a preview");
+            bool corners = false;
+            for (auto& change : pack.changes) corners |= change.section == L"windows" && change.key == L"corners";
+            check(pack.problem.empty() && corners && !pack.preview.empty(), "looks: a shipped look is valid, sets window corners, has a preview");
         }
         check(looks == 5, "looks: five looks ship");
     }

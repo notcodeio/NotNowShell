@@ -479,3 +479,8 @@ Both are switched in the panel editor, Widgets tab, "Tools" (`OptAgents` → `[t
 
 ## Phone link (19.11.2026)
 `NotNowPhone.exe` is one more helper process like the clipboard watcher: the launcher starts `--serve` (listens for the paired Android phone, shares the clipboard, passes keys, pointer, links, programs and files) while `[phone] enabled=1`, and the launcher action "Phone" opens `--show` (pairing, shared things, the apk). The Android app is `android/` (Java, built by `dev/build-android.ps1` into `build/NotNowPhone.apk` and shipped with the product). Protocol, security and limits: `docs/PHONE.md`.
+
+## Own wallpapers removed (20.11.2026, owner: "I dropped the idea of our own wallpapers, cut it all out")
+- Removed: `src/wallpaper_host.hpp`, `src/wallpaper_model.hpp`, `tests/wallpaper_integration.hpp`; the `wallpapers` service of panel.cpp; `[wallpapers] default`, `1..9`, `fit`, `liveWallpaper`; the "Wallpaper per desktop" sub-page (`WallpapersGroup` 14 is a free id now); `[appearance] themeKeepWallpaper`; the wallpaper keys of theme packs (`[wallpapers]`, v2 `[wallpaper]`) and the editor switch that copied a wallpaper into a theme; the workspace argument of `wallpaperseed` (`ownPath` is gone: the colour source is Wallpaper Engine's picture, else Windows' wallpaper); `motion::WallpaperFade`; the fit arguments of `peekmedia::Player::frame`.
+- Kept: Wallpaper Engine support (`live_pause.hpp`, `[wallpapers] livePause`), `palette=material` and `accentFrom=wallpaper` (they read Windows' or the engine's picture), the Progman/WorkerW stand-ins of panel_desktop.hpp.
+- Old INI keys of the removed feature are simply ignored; the earlier sections above that describe it are history.

@@ -901,7 +901,6 @@ Privacy	Privasi
 About	Tentang
 Laboratory (beta)	Laboratorium (beta)
 Advanced	Lanjutan
-Wallpaper per desktop	Wallpaper per desktop
 Window rules	Aturan jendela
 Background	Latar belakang
 Muted text	Teks redup
@@ -970,14 +969,10 @@ Floating console (show or hide)	Konsol mengambang (tampilkan atau sembunyikan)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Berapa banyak jendela meluncur sekaligus (0 = tidak ada)
-Wallpaper (a picture for every desktop)	Wallpaper (gambar untuk setiap desktop)
-Wallpaper fit	Kesesuaian wallpaper
-Next to a live-wallpaper program	Berdampingan dengan program wallpaper animasi
 Live wallpaper behind windows	Wallpaper animasi di belakang jendela
 Monospace font for code (empty = automatic)	Font monospace untuk kode (kosong = otomatis)
 Text size, %	Ukuran teks, %
 Change the Windows mode too (dark / light)	Ubah juga mode Windows (gelap / terang)
-Themes keep my wallpaper	Tema mempertahankan wallpaper saya
 Themes keep my panel	Tema mempertahankan panel saya
 Themes keep my fonts	Tema mempertahankan font saya
 Row density	Kerapatan baris
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Kumpulkan laporan (zip di desktop)
 Theme name	Nama tema
 Author (optional)	Penulis (opsional)
 Description, one line (optional)	Deskripsi, satu baris (opsional)
-Put a copy of the current wallpaper into the theme	Sertakan salinan wallpaper saat ini ke dalam tema
 A theme with this name exists: replace it	Tema dengan nama ini sudah ada: ganti
 A theme with this name exists: keep both (the new one gets a number)	Tema dengan nama ini sudah ada: simpan keduanya (yang baru diberi nomor)
 Save as a theme pack	Simpan sebagai paket tema
@@ -1033,9 +1027,7 @@ Edit the panel…	Edit panel…
 Give the Win key back to Windows	Kembalikan tombol Win ke Windows
 Give Windows its dark/light mode back	Kembalikan mode gelap/terang ke Windows
 Do not start NotNow with Windows	Jangan jalankan NotNow bersama Windows
-Own wallpaper for each desktop…	Wallpaper terpisah untuk setiap desktop…
 Give everything back and exit (taskbar, Snap, Explorer)	Kembalikan semuanya dan keluar (bilah tugas, Snap, Explorer)
-Wallpaper, desktop 	Wallpaper, desktop 
 Leave as is	Biarkan apa adanya
 Tiled	Di-tile
 Floating	Mengambang
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Selalu (muncul di tepi atau saat
 Never	Jangan pernah
 Slightly round	Agak bulat
 As Windows draws them	Seperti yang digambar Windows
-Whole picture	Gambar utuh
-Stretch	Rentangkan
-Centre	Tengah
-Fill (cropped)	Isi (dipotong)
 As they are	Apa adanya
 Roomy	Lapang
 Never pause it	Jangan pernah jeda
 Pause while windows cover the desktop	Jeda saat jendela menutupi desktop
-Hide mine while it runs	Sembunyikan wallpaper saya saat berjalan
-Below its picture	Di bawah gambarnya
 Looking at this computer…	Memeriksa komputer ini…
 Collecting the report…	Mengumpulkan laporan…
 The report is on the desktop	Laporan ada di desktop

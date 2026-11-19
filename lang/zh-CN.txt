@@ -901,7 +901,6 @@ Privacy	隐私
 About	关于
 Laboratory (beta)	实验室 (Beta)
 Advanced	高级
-Wallpaper per desktop	为每个桌面设置独立壁纸
 Window rules	窗口规则
 Background	背景
 Muted text	次要文本
@@ -970,14 +969,10 @@ Floating console (show or hide)	浮动控制台（显示或隐藏）
 Scratchpad 2	便签/控制台 2
 Scratchpad 3	便签/控制台 3
 How many windows glide at once (0 = none)	同时平滑滑动的窗口数量（0 = 无）
-Wallpaper (a picture for every desktop)	壁纸（所有桌面的背景图片）
-Wallpaper fit	壁纸契合方式
-Next to a live-wallpaper program	与动态壁纸软件共存
 Live wallpaper behind windows	窗口背景显示动态壁纸
 Monospace font for code (empty = automatic)	代码等宽字体（留空 = 自动）
 Text size, %	文本大小，%
 Change the Windows mode too (dark / light)	同步切换 Windows 模式（深色 / 浅色）
-Themes keep my wallpaper	应用主题时保留我的壁纸
 Themes keep my panel	应用主题时保留我的面板设置
 Themes keep my fonts	应用主题时保留我的字体设置
 Row density	行密度
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	收集诊断报告（在桌面生成 zip �
 Theme name	主题名称
 Author (optional)	作者（可选）
 Description, one line (optional)	单行简短描述（可选）
-Put a copy of the current wallpaper into the theme	在主题中包含当前壁纸的副本
 A theme with this name exists: replace it	已存在同名主题：替换它
 A theme with this name exists: keep both (the new one gets a number)	已存在同名主题：同时保留两者（新主题将添加编号）
 Save as a theme pack	保存为主题包
@@ -1033,9 +1027,7 @@ Edit the panel…	编辑面板…
 Give the Win key back to Windows	将 Win 键交还给 Windows
 Give Windows its dark/light mode back	将深色/浅色模式还原为 Windows 原设置
 Do not start NotNow with Windows	不随 Windows 启动 NotNow
-Own wallpaper for each desktop…	为每个桌面设置独立壁纸…
 Give everything back and exit (taskbar, Snap, Explorer)	全部还原并退出（任务栏、贴靠贴附、资源管理器）
-Wallpaper, desktop 	壁纸，桌面 
 Leave as is	保持现状
 Tiled	已平铺
 Floating	浮动
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	始终（贴靠边缘或按住 W
 Never	从不
 Slightly round	微圆角
 As Windows draws them	如同 Windows 原生样式
-Whole picture	完整图片
-Stretch	拉伸
-Centre	居中
-Fill (cropped)	填充（裁剪）
 As they are	原始比例
 Roomy	宽松
 Never pause it	从不暂停
 Pause while windows cover the desktop	当窗口遮挡桌面时暂停
-Hide mine while it runs	运行时隐藏我的壁纸
-Below its picture	在其图片下方
 Looking at this computer…	正在检查此计算机…
 Collecting the report…	正在生成诊断报告…
 The report is on the desktop	诊断报告已保存在桌面上

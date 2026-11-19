@@ -173,31 +173,14 @@ class Player {
         if (engine_) engine_->SetLoop(on ? TRUE : FALSE);
     }
     bool hasVideo() const { return engine_ && engine_->HasVideo(); }
-    // The next video frame as BGRA, when the engine has one newer than the last asked for. `fitWidth`/`fitHeight` (live ASCII
-    // wallpaper, wallpaper_host.hpp): the GPU scales the frame to that size, cropped to its shape (fill), and only that small
-    // picture is read back.
-    bool frame(std::vector<uint32_t>& pixels, int& width, int& height, int fitWidth = 0, int fitHeight = 0) {
+    // The next video frame as BGRA, when the engine has one newer than the last asked for.
+    bool frame(std::vector<uint32_t>& pixels, int& width, int& height) {
         if (!engine_ || !video_ || !device_ || !engine_->HasVideo()) return false;
         DWORD w = 0, h = 0;
         if (FAILED(engine_->GetNativeVideoSize(&w, &h)) || !w || !h) return false;
         if (w > 4096 || h > 4096) return false;
         LONGLONG stamp = 0;
         if (engine_->OnVideoStreamTick(&stamp) != S_OK) return false;
-        MFVideoNormalizedRect crop{0.f, 0.f, 1.f, 1.f};
-        if (fitWidth > 0 && fitHeight > 0) {
-            float source = (float)w / h, wanted = (float)fitWidth / fitHeight;
-            if (source > wanted) { // wider than the screen: cut the sides
-                float keep = wanted / source;
-                crop.left = (1.f - keep) / 2.f;
-                crop.right = crop.left + keep;
-            } else if (source < wanted) {
-                float keep = source / wanted;
-                crop.top = (1.f - keep) / 2.f;
-                crop.bottom = crop.top + keep;
-            }
-            w = (DWORD)fitWidth;
-            h = (DWORD)fitHeight;
-        }
         if ((int)w != width_ || (int)h != height_ || !texture_) {
             releaseTextures();
             D3D11_TEXTURE2D_DESC desc{};
@@ -221,7 +204,7 @@ class Player {
         }
         RECT target{0, 0, (LONG)w, (LONG)h};
         MFARGB border{0, 0, 0, 255};
-        if (FAILED(engine_->TransferVideoFrame(texture_, fitWidth > 0 ? &crop : nullptr, &target, &border))) return false;
+        if (FAILED(engine_->TransferVideoFrame(texture_, nullptr, &target, &border))) return false;
         context_->CopyResource(staging_, texture_);
         D3D11_MAPPED_SUBRESOURCE mapped{};
         if (FAILED(context_->Map(staging_, 0, D3D11_MAP_READ, 0, &mapped))) return false;

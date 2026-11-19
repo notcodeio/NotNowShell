@@ -901,7 +901,6 @@ Privacy	隱私權
 About	關於
 Laboratory (beta)	實驗室 (Beta)
 Advanced	進階
-Wallpaper per desktop	為每個桌面設定不同桌布
 Window rules	視窗規則
 Background	背景
 Muted text	淡化文字
@@ -970,14 +969,10 @@ Floating console (show or hide)	浮動主控台 (顯示或隱藏)
 Scratchpad 2	浮動便箋 2
 Scratchpad 3	浮動便箋 3
 How many windows glide at once (0 = none)	同時滑動的視窗數量 (0 = 無)
-Wallpaper (a picture for every desktop)	桌布 (所有桌面的圖片)
-Wallpaper fit	桌布大小調整
-Next to a live-wallpaper program	與動態桌布程式並存
 Live wallpaper behind windows	視窗下方顯示動態桌布
 Monospace font for code (empty = automatic)	程式碼等寬字型 (留空 = 自動)
 Text size, %	文字大小，%
 Change the Windows mode too (dark / light)	同步變更 Windows 模式 (深色 / 淺色)
-Themes keep my wallpaper	更換佈景主題時保留我的桌布
 Themes keep my panel	更換佈景主題時保留我的面板設定
 Themes keep my fonts	更換佈景主題時保留我的字型設定
 Row density	資料列密度
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	收集報告 (在桌面建立 zip 檔)
 Theme name	佈景主題名稱
 Author (optional)	作者 (選填)
 Description, one line (optional)	單行描述 (選填)
-Put a copy of the current wallpaper into the theme	在佈景主題中包含目前桌布的複本
 A theme with this name exists: replace it	已存在同名佈景主題：取代它
 A theme with this name exists: keep both (the new one gets a number)	已存在同名佈景主題：兩者皆保留 (新主題將附加編號)
 Save as a theme pack	另存為佈景主題套件
@@ -1033,9 +1027,7 @@ Edit the panel…	編輯面板…
 Give the Win key back to Windows	將 Win 鍵歸還給 Windows
 Give Windows its dark/light mode back	將深色/淺色模式還原為 Windows 原始設定
 Do not start NotNow with Windows	不隨 Windows 啟動 NotNow
-Own wallpaper for each desktop…	為每個桌面設定專屬桌布…
 Give everything back and exit (taskbar, Snap, Explorer)	全部還原並結束 (工作列、視窗貼齊、檔案總管)
-Wallpaper, desktop 	桌布，桌面 
 Leave as is	保持原樣
 Tiled	已自動排列
 Floating	浮動
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	永遠 (靠近邊緣或按住 Wi
 Never	從不
 Slightly round	微圓角
 As Windows draws them	遵循 Windows 繪製樣式
-Whole picture	整張圖片
-Stretch	伸展
-Centre	置中
-Fill (cropped)	填滿 (裁剪)
 As they are	原樣呈現
 Roomy	寬敞
 Never pause it	永不暫停
 Pause while windows cover the desktop	當視窗遮蔽桌面時暫停
-Hide mine while it runs	執行時隱藏我的桌布
-Below its picture	在其圖片下方
 Looking at this computer…	正在檢查此電腦…
 Collecting the report…	正在收集報告…
 The report is on the desktop	報告已儲存於桌面上

@@ -901,7 +901,6 @@ Privacy	Приватность
 About	О программе
 Laboratory (beta)	Лаборатория (бета)
 Advanced	Дополнительно
-Wallpaper per desktop	Обои рабочих столов
 Window rules	Правила программ
 Background	Фон
 Muted text	Приглушённый текст
@@ -970,14 +969,10 @@ Floating console (show or hide)	Плавающая консоль (показа�
 Scratchpad 2	Плавающая консоль 2
 Scratchpad 3	Плавающая консоль 3
 How many windows glide at once (0 = none)	Сколько окон скользит одновременно (0 — ни одно)
-Wallpaper (a picture for every desktop)	Обои (картинка для всех рабочих столов)
-Wallpaper fit	Подгонка обоев
-Next to a live-wallpaper program	Рядом с программой живых обоев
 Live wallpaper behind windows	Живые обои под окнами
 Monospace font for code (empty = automatic)	Моноширинный шрифт для кода (пусто — сам)
 Text size, %	Размер текста, %
 Change the Windows mode too (dark / light)	Менять и режим Windows (тёмный/светлый)
-Themes keep my wallpaper	Темы не меняют мои обои
 Themes keep my panel	Темы не меняют мою панель
 Themes keep my fonts	Темы не меняют мои шрифты
 Row density	Плотность строк
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Собрать отчёт (zip на раб
 Theme name	Название темы
 Author (optional)	Автор (по желанию)
 Description, one line (optional)	Описание, одна строка (по желанию)
-Put a copy of the current wallpaper into the theme	Положить в тему копию текущих обоев
 A theme with this name exists: replace it	Тема с таким названием есть: заменить её
 A theme with this name exists: keep both (the new one gets a number)	Тема с таким названием есть: оставить обе (новой добавится номер)
 Save as a theme pack	Сохранить как пакет темы
@@ -1033,9 +1027,7 @@ Edit the panel…	Изменить панель…
 Give the Win key back to Windows	Отдать клавишу Win обратно Windows
 Give Windows its dark/light mode back	Вернуть Windows прежний режим (тёмный/светлый)
 Do not start NotNow with Windows	Не запускать NotNow вместе с Windows
-Own wallpaper for each desktop…	Свои обои для каждого рабочего стола…
 Give everything back and exit (taskbar, Snap, Explorer)	Вернуть всё и выйти (панель задач, Snap, Проводник)
-Wallpaper, desktop 	Обои, рабочий стол 
 Leave as is	Не менять
 Tiled	В авто-раскладке
 Floating	Плавающее
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Всегда (появляетс
 Never	Никогда
 Slightly round	Слегка скруглённые
 As Windows draws them	Как в Windows
-Whole picture	Картинка целиком
-Stretch	Растянуть
-Centre	По центру
-Fill (cropped)	Заполнить (с обрезкой)
 As they are	Как есть
 Roomy	Просторные
 Never pause it	Не ставить на паузу
 Pause while windows cover the desktop	Пауза, пока окна закрывают рабочий стол
-Hide mine while it runs	Скрыть мои, пока он работает
-Below its picture	Под его картинкой
 Looking at this computer…	Смотрим этот компьютер…
 Collecting the report…	Собираем отчёт…
 The report is on the desktop	Отчёт лежит на рабочем столе

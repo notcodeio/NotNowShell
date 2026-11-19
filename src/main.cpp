@@ -353,16 +353,15 @@ static void signalShellReady() {
 }
 // `palette=material` takes its hue from the wallpaper: keep the cached seed current. `material` and `clarity` follow the
 // Windows light/dark app mode. True when the colours the windows would pick changed (new wallpaper, or the mode flipped).
-static int seedSpace = 0; // the workspace on screen (EV_STATUS): its own wallpaper is the one `material` follows
 static int lastLight = -1; // the app mode the windows were last coloured for (-1: the theme does not follow it)
 static bool refreshThemeSeed() {
     auto palette = ini(configPath.c_str(), L"appearance", L"palette", L"custom");
     bool accent = ini(configPath.c_str(), L"appearance", L"accentFrom", L"theme") == L"wallpaper"; // any palette, accent from the wallpaper
     if (!skin::followsAppMode(palette)) {
         lastLight = -1;
-        return accent && wallpaperseed::refresh(configPath.c_str(), seedSpace);
+        return accent && wallpaperseed::refresh();
     }
-    bool changed = (palette == L"material" || accent) && wallpaperseed::refresh(configPath.c_str(), seedSpace); // clarity only follows the app mode
+    bool changed = (palette == L"material" || accent) && wallpaperseed::refresh(); // clarity only follows the app mode
     int light = skin::appsUseLight() ? 1 : 0;
     if (lastLight >= 0 && lastLight != light) changed = true;
     lastLight = light;
@@ -896,13 +895,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             for (auto& x : modules)
                 if (x.event) x.event(m, a, b);
             if (m == EV_MINIMIZE) PostMessageW(w, EV_REFRESH, 0, 0);
-            // Another workspace with its own wallpaper: `material` colours follow it once the switching settles (timer 4).
-            if (m == EV_STATUS && (int)a != seedSpace) {
-                seedSpace = (int)a;
-                if (ini(configPath.c_str(), L"appearance", L"palette", L"custom") == L"material" ||
-                    ini(configPath.c_str(), L"appearance", L"accentFrom", L"theme") == L"wallpaper")
-                    SetTimer(w, 4, 400, nullptr);
-            }
             return 0;
         case EV_LAUNCH_FAILED: // the launch worker already showed the box; only the error code arrives here
             trace(L"Launch failed (" + std::to_wstring((unsigned long)a) + L")");

@@ -31,7 +31,6 @@
 #include "workarea.hpp"
 #include "glass.hpp"
 #include "desktop_icons_shell.hpp"
-#include "wallpaper_host.hpp"
 #include "live_pause.hpp"
 #include "panel_autohide.hpp"
 #include "vsync.hpp"
@@ -181,7 +180,6 @@ static std::vector<Panel*> panels;
 static tasknotify::Store taskNotifications;
 static int current = 0, spaces = 5;
 static bool gameFront = false; // GPU is parked on game entry; a low-rate edge poll still permits an explicit panel reveal
-static wallpaper::Service wallpapers; // per-workspace wallpapers under the desktop icons (wallpaper_host.hpp)
 static livepause::Service livePause; // Wallpaper Engine is paused while windows cover the desktop (live_pause.hpp)
 static void startLivePause() { livePause.start(host.config, [](const std::wstring& text) { startupLog(host, text.c_str()); }); }
 static bool tiled = true;
@@ -734,7 +732,6 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                                   nullptr, wc.hInstance, nullptr);
         SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
-    wallpapers.configure(host, std::max(0, (int)(UINT_PTR)GetPropW(host.window, L"NotNow.CurrentSpace") - 1));
     startLivePause();
     EnumDisplayMonitors(nullptr, nullptr, createPanel, 0);
     return !panels.empty();
@@ -779,7 +776,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_GAME) {
         gameFront = a != 0;
-        wallpapers.pause(gameFront);
         livePause.game(gameFront);
         if (gameFront) {
             tilingFrame.hide();
@@ -844,7 +840,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         editorShow(); // the card in the new colours
     } else if (m == EV_CONFIG) {
         if(editing)setEditing(false);
-        wallpapers.configure(host, current);
         startLivePause();
         tilingGroups.update(device,host,true);
         tilingFrame.configure(host);
@@ -902,7 +897,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         occupiedSpaces = a;
         for (auto p : panels) InvalidateRect(p->w, nullptr, FALSE);
     }
-    if (m == EV_STATUS) wallpapers.setSpace((int)a);
     if (m == EV_REFRESH || m == EV_STATUS) {
         for (auto p : panels) refresh(p);
         livePause.poke(); // windows changed: the wallpaper pause looks again (it sleeps otherwise)
@@ -918,7 +912,6 @@ extern "C" __declspec(dllexport) void Stop() {
     Activity active(host);
     livePause.stop();
     stopWindowsPins();
-    wallpapers.stop();
     tilingGroups.destroy();
     tilingOverlay.destroy();
     tilingNotice.destroy();

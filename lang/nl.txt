@@ -901,7 +901,6 @@ Privacy	Privacy
 About	Over
 Laboratory (beta)	Laboratorium (bèta)
 Advanced	Geavanceerd
-Wallpaper per desktop	Achtergrond per bureaublad
 Window rules	Vensterregels
 Background	Achtergrond
 Muted text	Gedempte tekst
@@ -970,14 +969,10 @@ Floating console (show or hide)	Zwevende console (weergeven of verbergen)
 Scratchpad 2	Kladblok 2
 Scratchpad 3	Kladblok 3
 How many windows glide at once (0 = none)	Aantal vensters dat tegelijk glijdt (0 = geen)
-Wallpaper (a picture for every desktop)	Achtergrond (een afbeelding voor elk bureaublad)
-Wallpaper fit	Achtergrond passend maken
-Next to a live-wallpaper program	Naast een programma voor bewegende achtergronden
 Live wallpaper behind windows	Bewegende achtergrond achter vensters
 Monospace font for code (empty = automatic)	Lettertype met vaste breedte voor code (leeg = automatisch)
 Text size, %	Tekstgrootte, %
 Change the Windows mode too (dark / light)	Ook de Windows-modus wijzigen (donker / licht)
-Themes keep my wallpaper	Thema's behouden mijn achtergrond
 Themes keep my panel	Thema's behouden mijn paneel
 Themes keep my fonts	Thema's behouden mijn lettertypen
 Row density	Rijdichtheid
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Rapport verzamelen (een zip-bestand op het
 Theme name	Themanaam
 Author (optional)	Auteur (optioneel)
 Description, one line (optional)	Beschrijving, één regel (optioneel)
-Put a copy of the current wallpaper into the theme	Een kopie van de huidige achtergrond in het thema opnemen
 A theme with this name exists: replace it	Er bestaat al een thema met deze naam: vervangen
 A theme with this name exists: keep both (the new one gets a number)	Er bestaat al een thema met deze naam: beide behouden (de nieuwe krijgt een nummer)
 Save as a theme pack	Opslaan als themapakket
@@ -1033,9 +1027,7 @@ Edit the panel…	Het paneel bewerken…
 Give the Win key back to Windows	De Win-toets teruggeven aan Windows
 Give Windows its dark/light mode back	Oorspronkelijke donker/licht-modus van Windows herstellen
 Do not start NotNow with Windows	NotNow niet starten met Windows
-Own wallpaper for each desktop…	Eigen achtergrond voor elk bureaublad…
 Give everything back and exit (taskbar, Snap, Explorer)	Alles herstellen en afsluiten (taakbalk, Snap, Verkenner)
-Wallpaper, desktop 	Achtergrond, bureaublad 
 Leave as is	Ongewijzigd laten
 Tiled	Naast elkaar
 Floating	Zwevend
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Altijd (verschijnt aan de rand o
 Never	Nooit
 Slightly round	Licht afgerond
 As Windows draws them	Zoals Windows ze tekent
-Whole picture	Volledige afbeelding
-Stretch	Uitrekken
-Centre	Centreren
-Fill (cropped)	Vullen (bijgesneden)
 As they are	Zoals ze zijn
 Roomy	Ruim
 Never pause it	Nooit onderbreken
 Pause while windows cover the desktop	Onderbreken zolang vensters het bureaublad bedekken
-Hide mine while it runs	Mijn achtergrond verbergen tijdens uitvoering
-Below its picture	Onder de afbeelding
 Looking at this computer…	Computer analyseren…
 Collecting the report…	Rapport verzamelen…
 The report is on the desktop	Het rapport staat op het bureaublad

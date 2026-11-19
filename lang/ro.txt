@@ -901,7 +901,6 @@ Privacy	Confidențialitate
 About	Despre
 Laboratory (beta)	Laborator (beta)
 Advanced	Avansat
-Wallpaper per desktop	Fundal per desktop
 Window rules	Reguli pentru ferestre
 Background	Fundal
 Muted text	Text estompat
@@ -970,14 +969,10 @@ Floating console (show or hide)	Consolă plutitoare (afișare sau ascundere)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
 How many windows glide at once (0 = none)	Câte ferestre glisează simultan (0 = niciuna)
-Wallpaper (a picture for every desktop)	Fundal (o imagine pentru fiecare desktop)
-Wallpaper fit	Potrivire fundal
-Next to a live-wallpaper program	Lângă un program de fundaluri animate
 Live wallpaper behind windows	Fundal animat în spatele ferestrelor
 Monospace font for code (empty = automatic)	Font monospațiat pentru cod (gol = automat)
 Text size, %	Dimensiune text, %
 Change the Windows mode too (dark / light)	Schimbare și a modului Windows (întunecat / luminos)
-Themes keep my wallpaper	Temele îmi păstrează fundalul
 Themes keep my panel	Temele îmi păstrează panoul
 Themes keep my fonts	Temele îmi păstrează fonturile
 Row density	Densitate rânduri
@@ -1017,7 +1012,6 @@ Collect report (a zip on the desktop)	Colectare raport (un zip pe desktop)
 Theme name	Nume temă
 Author (optional)	Autor (opțional)
 Description, one line (optional)	Descriere, un rând (opțional)
-Put a copy of the current wallpaper into the theme	Includeți o copie a fundalului curent în temă
 A theme with this name exists: replace it	Există o temă cu acest nume: înlocuiți-o
 A theme with this name exists: keep both (the new one gets a number)	Există o temă cu acest nume: păstrați ambele (cea nouă primește un număr)
 Save as a theme pack	Salvare ca pachet de teme
@@ -1033,9 +1027,7 @@ Edit the panel…	Editare panou…
 Give the Win key back to Windows	Readuceți tasta Win la Windows
 Give Windows its dark/light mode back	Readuceți la Windows modul întunecat/luminos
 Do not start NotNow with Windows	Nu porniți NotNow cu Windows
-Own wallpaper for each desktop…	Fundal propriu pentru fiecare desktop…
 Give everything back and exit (taskbar, Snap, Explorer)	Restaurează totul și ieși (bară de activități, Snap, Explorer)
-Wallpaper, desktop 	Fundal, desktop 
 Leave as is	Lasă neschimbat
 Tiled	În mozaic
 Floating	Plutitoare
@@ -1062,16 +1054,10 @@ Always (shows at the edge or while Win is held)	Întotdeauna (apare la margine s
 Never	Niciodată
 Slightly round	Ușor rotunjit
 As Windows draws them	Cum le desenează Windows
-Whole picture	Imagine întreagă
-Stretch	Întindere
-Centre	Centru
-Fill (cropped)	Umplere (decupat)
 As they are	Așa cum sunt
 Roomy	Încăpător
 Never pause it	Nu pune niciodată pe pauză
 Pause while windows cover the desktop	Pauză când ferestrele acoperă desktopul
-Hide mine while it runs	Ascunde-le pe ale mele cât timp rulează
-Below its picture	Sub imaginea sa
 Looking at this computer…	Se verifică acest computer…
 Collecting the report…	Se colectează raportul…
 The report is on the desktop	Raportul este pe desktop

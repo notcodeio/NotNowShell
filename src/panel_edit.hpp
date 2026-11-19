@@ -15,7 +15,7 @@ static std::vector<ThemeChoice> editThemes;
 static bool themeReloadGuard = false; // set while a theme step reloads the configuration: the panel in edit mode only recolours itself then
 static std::vector<themepack::Change> editThemeBackup;
 static int editThemeNow = -1, editThemeOriginal = -1; // the picked one and the one the INI describes (-1: neither is in the list)
-// The theme chips of the panel editor change the colours only (owner, 18.11.2026): the bar being shaped, the fonts, the wallpaper and
+// The theme chips of the panel editor change the colours only (owner, 18.11.2026): the bar being shaped, the fonts and
 // the blur switch stay as the user set them. The full theme (shape and all) is applied from Settings > Appearance.
 static bool colourKey(const themepack::Change& change) {
     static const wchar_t* keys[] = {L"palette", L"background", L"foreground", L"accent", L"muted", L"danger", L"warning", L"accentFrom"};

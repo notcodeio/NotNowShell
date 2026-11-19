@@ -2,7 +2,7 @@
 // One Direct3D device for every module that draws on the core's UI thread (panel, tray, launcher). Each device costs the
 // vendor driver its own worker threads and memory (measured with NVIDIA, 22.10.2026: one device per module gave the core
 // 71 driver threads and 96 MB private memory). The core exports the slot (`NotNowDeviceShare`); render::Device fills
-// and counts it. A host without the export (standalone exes, test hosts) and any other thread (the wallpaper thread) get a
+// and counts it. A host without the export (standalone exes, test hosts) and any other thread get a
 // device of their own, as before.
 #include <windows.h>
 namespace rendershare {
