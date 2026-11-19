@@ -1486,3 +1486,8 @@ Login	Benutzername
 Password	Passwort
 Address	Adresse
 Note	Notiz
+Master password changed.	Master-Passwort geändert.
+Change master password	Master-Passwort ändern
+Change password	Passwort ändern
+Current password	Aktuelles Passwort
+New password	Neues Passwort

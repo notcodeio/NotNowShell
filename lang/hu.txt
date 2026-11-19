@@ -1487,3 +1487,8 @@ Login	Felhasználónév
 Password	Jelszó
 Address	Cím
 Note	Megjegyzés
+Master password changed.	A mesterjelszó módosítva.
+Change master password	A mesterjelszó módosítása
+Change password	Jelszó módosítása
+Current password	Jelenlegi jelszó
+New password	Új jelszó

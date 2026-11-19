@@ -1486,3 +1486,8 @@ Login	Login
 Password	Password
 Address	Address
 Note	Note
+Master password changed.	Master password changed.
+Change master password	Change master password
+Change password	Change password
+Current password	Current password
+New password	New password

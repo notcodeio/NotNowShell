@@ -1486,3 +1486,8 @@ Login	Gebruikersnaam
 Password	Wachtwoord
 Address	Adres
 Note	Notitie
+Master password changed.	Hoofdwachtwoord gewijzigd.
+Change master password	Hoofdwachtwoord wijzigen
+Change password	Wachtwoord wijzigen
+Current password	Huidig wachtwoord
+New password	Nieuw wachtwoord

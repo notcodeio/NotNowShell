@@ -1487,3 +1487,8 @@ Login	Přihlašovací jméno
 Password	Heslo
 Address	Adresa
 Note	Poznámka
+Master password changed.	Hlavní heslo bylo změněno.
+Change master password	Změna hlavního hesla
+Change password	Změnit heslo
+Current password	Současné heslo
+New password	Nové heslo

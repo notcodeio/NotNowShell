@@ -1486,3 +1486,8 @@ Login	登入名稱
 Password	密碼
 Address	網址
 Note	備註
+Master password changed.	主密碼已變更。
+Change master password	變更主密碼
+Change password	變更密碼
+Current password	目前密碼
+New password	新密碼

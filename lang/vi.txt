@@ -1486,3 +1486,8 @@ Login	Tên đăng nhập
 Password	Mật khẩu
 Address	Địa chỉ
 Note	Ghi chú
+Master password changed.	Đã đổi mật khẩu chính.
+Change master password	Đổi mật khẩu chính
+Change password	Đổi mật khẩu
+Current password	Mật khẩu hiện tại
+New password	Mật khẩu mới

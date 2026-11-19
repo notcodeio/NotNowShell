@@ -1487,3 +1487,8 @@ Login	Логін
 Password	Пароль
 Address	Адреса
 Note	Нотатка
+Master password changed.	Майстер-пароль змінено.
+Change master password	Зміна майстер-пароля
+Change password	Змінити пароль
+Current password	Поточний пароль
+New password	Новий пароль
