@@ -116,6 +116,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case RealActions::StateMessage:
             if (a == 1 && !windowOf()) startWindow(false);
+            SetPropW(w, L"NotNow.Phone.Online", (HANDLE)(INT_PTR)(server->connections() + 1)); // read by the quick settings tile
             pushState();
             return 0;
         case RealActions::CardMessage: {
@@ -185,6 +186,7 @@ static int run(HINSTANCE instance) {
         DestroyWindow(hwnd);
         return 1;
     }
+    SetPropW(hwnd, L"NotNow.Phone.Online", (HANDLE)(INT_PTR)1);
     AddClipboardFormatListener(hwnd);
     SetTimer(hwnd, ParentTimer, 2000, nullptr);
     MSG message;

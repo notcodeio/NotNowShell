@@ -36,6 +36,7 @@ static wchar_t iconCode(int kind) {
         case TileFocus: return 0xF182;
         case TileKeys: return 0xE765;
         case TileDisplay: return 0xE7F4; // TVMonitor
+        case TilePhone: return 0xE8EA; // MobileTablet
         case TileTheme: return windowsLight ? 0xE706 : 0xE708; // Brightness (a sun) / QuietHours (a moon)
         case VolumeSlider: return 0xE767;
         case VolumeMute: return 0xE74F;
@@ -94,6 +95,10 @@ static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2
             c.line(Pt{cx, cy + r * .45f}, Pt{cx, cy + r * .8f}, ink, w);
             c.line(Pt{cx - r * .4f, cy + r * .85f}, Pt{cx + r * .4f, cy + r * .85f}, ink, w);
             break;
+        case TilePhone: // an upright phone
+            c.stroke(D2D1::RectF(cx - r * .45f, cy - r * .9f, cx + r * .45f, cy + r * .9f), 3, ink, w);
+            c.line(Pt{cx - r * .15f, cy - r * .62f}, Pt{cx + r * .15f, cy - r * .62f}, ink, w);
+            break;
         case TilePower: // lightning bolt
             poly(c, {Pt{cx + r * .25f, cy - r * .95f}, Pt{cx - r * .5f, cy + r * .1f}, Pt{cx + r * .05f, cy + r * .1f}, Pt{cx - r * .25f, cy + r * .95f},
                      Pt{cx + r * .5f, cy - r * .15f}, Pt{cx - r * .05f, cy - r * .15f}, Pt{cx + r * .25f, cy - r * .95f}}, ink, w);
@@ -120,6 +125,14 @@ static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2
     }
 }
 // ---- Drawing ---------------------------------------------------------------------------------------------------------------------
+// The phone link (NotNowPhone.exe --serve) publishes how many phones are connected as a property of its window (count + 1, so that
+// "running, nobody connected" differs from "not running"). -1: the link is off or not running, 0: running, nobody connected, n: n phones.
+static int phoneOnline() {
+    HWND serve = FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.PhoneServe", nullptr);
+    if (!serve) return -1;
+    auto count = (INT_PTR)GetPropW(serve, L"NotNow.Phone.Online");
+    return count <= 0 ? 0 : (int)count - 1;
+}
 struct TileInfo {
     std::wstring label, state;
     bool on = false, available = true;
@@ -200,6 +213,13 @@ static TileInfo tileInfo(int id) {
             t.label = tr::pick(L"Keyboard", L"Клавиатура");
             t.state = tr::pick(L"Open", L"Открыть");
             break;
+        case TilePhone: {
+            t.label = tr::pick(L"Phone", L"Телефон");
+            int online = phoneOnline();
+            t.on = online > 0;
+            t.state = online < 0 ? tr::pick(L"Off", L"Выключено") : online > 0 ? tr::pick(L"Connected", L"Подключён") : tr::pick(L"Connect", L"Подключить");
+            break;
+        }
         case TileTheme:
             t.label = tr::pick(L"Theme", L"Тема");
             t.state = windowsLight ? tr::pick(L"Light", L"Светлая") : tr::pick(L"Dark", L"Тёмная");
