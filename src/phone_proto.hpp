@@ -1,0 +1,154 @@
+#pragma once
+// Phone link (Android), the wire format. Pure logic, no Windows calls: unit-tested (tests/phone_tests.cpp) and mirrored byte for
+// byte by the Android app (android/.../Link.java). docs/PHONE.md has the whole design.
+//
+// Transport: TCP, frames are "u32 length (big endian) + bytes". The first two frames (hello) are plain; everything after is
+// "u64 counter (big endian) + AES-256-GCM(ciphertext + 16 byte tag)" with one key per direction (phone_crypto.hpp).
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+namespace phone {
+constexpr int Version = 1;
+constexpr uint16_t TcpPort = 47390, DiscoveryPort = 47391;
+constexpr uint32_t MaxFrame = 4u << 20;        // one frame; a file travels in chunks
+constexpr uint64_t MaxFile = 2ull << 30;       // 2 GB per received file
+constexpr size_t MaxText = 1u << 20;           // a text field (clipboard, typed text): 1M characters like the clipboard history
+constexpr size_t PublicKeySize = 65;           // X9.62 uncompressed P-256 point: 04 | X | Y
+constexpr size_t IdSize = 16;
+
+// Hello (plain). Client: Hello, id, name, pub, mode. Server: Welcome, id, name, pub, status.
+enum : uint8_t { Hello = 1, Welcome = 2 };
+enum : uint8_t { ModeNormal = 0, ModePair = 1 };
+enum : uint8_t { StatusOk = 0, StatusUnknown = 1, StatusBusy = 2 }; // Unknown: the phone is not paired and the PC is not in pairing mode
+
+// Encrypted messages: first byte the type, then the fields written by Writer.
+enum : uint8_t {
+    Ready = 1,       // both sides, first message after the keys are set
+    PairConfirm = 2, // the user pressed "same number" on that side
+    PairDenied = 3,
+    Ping = 4,
+    ClipText = 10,   // text
+    Notify = 11,     // key, app, title, text
+    NotifyGone = 12, // key
+    Key = 20,        // name: playpause next prev volup voldown mute lock sleep
+    Mouse = 21,      // dx, dy (i32)
+    Click = 22,      // button: 0 left, 1 right, 2 middle; count (1 or 2)
+    Scroll = 23,     // dy (i32, lines * 10)
+    TypeText = 24,   // text
+    TypeKey = 25,    // name: enter backspace tab esc left right up down home end delete
+    OpenUrl = 26,    // url (http or https only)
+    Launch = 27,     // name of a program from the launcher
+    AppsRequest = 28,
+    Apps = 29,       // u32 count, names
+    FileBegin = 30,  // name, u64 size
+    FileData = 31,   // bytes
+    FileEnd = 32,    // u8 ok
+    Info = 40,       // name, battery percent (i32, -1 unknown), charging (u8)
+};
+
+class Writer {
+public:
+    std::string out;
+    Writer& u8(uint8_t v) { out.push_back((char)v); return *this; }
+    Writer& u32(uint32_t v) { for (int s = 24; s >= 0; s -= 8) out.push_back((char)(v >> s)); return *this; }
+    Writer& i32(int32_t v) { return u32((uint32_t)v); }
+    Writer& u64(uint64_t v) { for (int s = 56; s >= 0; s -= 8) out.push_back((char)(v >> s)); return *this; }
+    Writer& bytes(const std::string& v) { u32((uint32_t)v.size()); out += v; return *this; }
+    Writer& raw(const void* data, size_t size) { out.append((const char*)data, size); return *this; }
+};
+class Reader {
+public:
+    Reader(const std::string& data, size_t at = 0) : data_(data), at_(at) {}
+    bool ok() const { return ok_; }
+    size_t left() const { return ok_ ? data_.size() - at_ : 0; }
+    uint8_t u8() { return take(1) ? (uint8_t)data_[at_ - 1] : 0; }
+    uint32_t u32() {
+        uint32_t v = 0;
+        if (!take(4)) return 0;
+        for (int i = 4; i >= 1; --i) v = (v << 8) | (uint8_t)data_[at_ - i];
+        return v;
+    }
+    int32_t i32() { return (int32_t)u32(); }
+    uint64_t u64() {
+        uint64_t v = 0;
+        if (!take(8)) return 0;
+        for (int i = 8; i >= 1; --i) v = (v << 8) | (uint8_t)data_[at_ - i];
+        return v;
+    }
+    std::string bytes(size_t limit = MaxFrame) {
+        uint32_t n = u32();
+        if (!ok_ || n > limit || !take(n)) { ok_ = false; return {}; }
+        return data_.substr(at_ - n, n);
+    }
+    std::string raw(size_t n) { return take(n) ? data_.substr(at_ - n, n) : std::string(); }
+private:
+    bool take(size_t n) {
+        if (!ok_ || n > data_.size() - at_) { ok_ = false; return false; }
+        at_ += n;
+        return true;
+    }
+    const std::string& data_;
+    size_t at_;
+    bool ok_ = true;
+};
+
+// A growing byte buffer that yields complete frames; a length over MaxFrame poisons it (the connection is dropped).
+class FrameReader {
+public:
+    void feed(const char* data, size_t size) { buffer_.append(data, size); }
+    bool bad() const { return bad_; }
+    bool next(std::string& frame) {
+        if (bad_ || buffer_.size() < 4) return false;
+        uint32_t n = 0;
+        for (int i = 0; i < 4; ++i) n = (n << 8) | (uint8_t)buffer_[i];
+        if (n > MaxFrame + 64) { bad_ = true; return false; }
+        if (buffer_.size() < 4 + (size_t)n) return false;
+        frame = buffer_.substr(4, n);
+        buffer_.erase(0, 4 + (size_t)n);
+        return true;
+    }
+private:
+    std::string buffer_;
+    bool bad_ = false;
+};
+inline std::string frame(const std::string& body) {
+    Writer w;
+    w.u32((uint32_t)body.size());
+    w.out += body;
+    return w.out;
+}
+// The six digits both screens show while pairing: from a SHA-256 of both public keys. Same number on both = nobody in the middle.
+inline std::string pairingNumber(const unsigned char hash[32]) {
+    uint32_t v = ((uint32_t)hash[0] << 24) | ((uint32_t)hash[1] << 16) | ((uint32_t)hash[2] << 8) | hash[3];
+    char text[8];
+    snprintf(text, sizeof text, "%06u", v % 1000000u);
+    return text;
+}
+// A file name from the phone becomes a plain name inside one folder: no path, no reserved device names, no trailing dot or space.
+inline std::string safeFileName(const std::string& raw) {
+    std::string name;
+    for (unsigned char c : raw) {
+        if (c < 32 || c == '<' || c == '>' || c == ':' || c == '"' || c == '|' || c == '?' || c == '*') c = '_';
+        if (c == '/' || c == '\\') { name.clear(); continue; } // keep only what follows the last separator
+        name.push_back((char)c);
+    }
+    while (!name.empty() && (name.back() == '.' || name.back() == ' ')) name.pop_back();
+    size_t start = name.find_first_not_of(' ');
+    name = start == std::string::npos ? std::string() : name.substr(start);
+    if (name.size() > 120) name.resize(120);
+    std::string stem = name.substr(0, name.find('.'));
+    for (auto& c : stem) c = (char)toupper((unsigned char)c);
+    static const char* reserved[] = {"CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+                                     "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
+    for (auto r : reserved)
+        if (stem == r) name = "_" + name;
+    return name.empty() ? "file" : name;
+}
+// Only web links are opened from the phone (never a file path, a script or another protocol).
+inline bool webUrl(const std::string& url) {
+    if (url.size() > 4096 || url.find_first_of("\r\n\t \"") != std::string::npos) return false;
+    return url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0;
+}
+} // namespace phone

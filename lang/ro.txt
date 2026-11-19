@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Pictograme ascunse din tavă (săgeți, E
 Launching 	Se pornește 
 Drive not available: 	Unitatea nu este disponibilă: 
 Did not start in time: 	Nu a pornit la timp: 
+Phone	Telefon
+File received: 	Fișier primit: 
+battery 	baterie 
+, charging	, se încarcă
+Phone link is off	Legătura cu telefonul este oprită
+No phone is paired yet	Niciun telefon asociat încă
+ paired	 asociat(e)
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Clipboard partajat, fișiere și linkuri, notificările telefonului și controlul PC-ului de pe telefonul Android. Windows poate cere permisiunea pentru NotNow în rețea: permiteți-o în rețelele private.
+Turn on phone link	Pornește legătura cu telefonul
+ wants to connect	 dorește să se conecteze
+Is this the same number as on the phone?	Este același număr ca pe telefon?
+Same	La fel
+Different	Diferit
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Pe telefon: deschideți NotNow, atingeți „Găsește computerul” și alegeți acest PC. Ambele ecrane vor afișa un număr.
+Forget	Uită
+Connect a phone	Conectează un telefon
+Connect another phone	Conectează alt telefon
+Shared clipboard	Clipboard partajat
+Phone notifications	Notificările telefonului
+Receive files from the phone	Primește fișiere de pe telefon
+Received files	Fișiere primite
+Phone app (APK)	Aplicația pentru telefon (APK)
+The phone app file was not found next to NotNow Shell.	Fișierul aplicației pentru telefon nu a fost găsit lângă NotNow Shell.
+NotNow Shell — phone	NotNow Shell – telefon

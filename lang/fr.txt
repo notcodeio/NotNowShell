@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Icônes masquées de la zone de notificat
 Launching 	Lancement de 
 Drive not available: 	Lecteur inaccessible : 
 Did not start in time: 	Pas démarré à temps : 
+Phone	Téléphone
+File received: 	Fichier reçu : 
+battery 	batterie 
+, charging	, en charge
+Phone link is off	La liaison avec le téléphone est désactivée
+No phone is paired yet	Aucun téléphone n'est encore associé
+ paired	 associé(s)
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Presse-papiers partagé, fichiers et liens, notifications du téléphone et contrôle du PC depuis votre téléphone Android. Windows peut demander d'autoriser NotNow sur le réseau : autorisez-le sur les réseaux privés.
+Turn on phone link	Activer la liaison avec le téléphone
+ wants to connect	 souhaite se connecter
+Is this the same number as on the phone?	Est-ce le même nombre que sur le téléphone ?
+Same	Identique
+Different	Différent
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Sur le téléphone : ouvrez NotNow, touchez « Trouver l’ordinateur » et choisissez ce PC. Les deux écrans afficheront un nombre.
+Forget	Oublier
+Connect a phone	Connecter un téléphone
+Connect another phone	Connecter un autre téléphone
+Shared clipboard	Presse-papiers partagé
+Phone notifications	Notifications du téléphone
+Receive files from the phone	Recevoir les fichiers du téléphone
+Received files	Fichiers reçus
+Phone app (APK)	Application du téléphone (APK)
+The phone app file was not found next to NotNow Shell.	Le fichier de l'application du téléphone est introuvable à côté de NotNow Shell.
+NotNow Shell — phone	NotNow Shell – téléphone

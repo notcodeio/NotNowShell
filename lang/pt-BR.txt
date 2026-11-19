@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Ícones ocultos da bandeja (setas, Enter,
 Launching 	Iniciando 
 Drive not available: 	Unidade indisponível: 
 Did not start in time: 	Não iniciou a tempo: 
+Phone	Telefone
+File received: 	Arquivo recebido: 
+battery 	bateria 
+, charging	, carregando
+Phone link is off	A ligação com o telefone está desativada
+No phone is paired yet	Nenhum telefone pareado ainda
+ paired	 pareado(s)
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Área de transferência compartilhada, arquivos e links, notificações do telefone e controle do PC pelo seu Android. O Windows pode pedir permissão de rede para o NotNow: permita em redes privadas.
+Turn on phone link	Ativar a ligação com o telefone
+ wants to connect	 quer se conectar
+Is this the same number as on the phone?	É o mesmo número que aparece no telefone?
+Same	Igual
+Different	Diferente
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	No telefone: abra o NotNow, toque em “Procurar computador” e escolha este PC. As duas telas mostrarão um número.
+Forget	Esquecer
+Connect a phone	Conectar um telefone
+Connect another phone	Conectar outro telefone
+Shared clipboard	Área de transferência compartilhada
+Phone notifications	Notificações do telefone
+Receive files from the phone	Receber arquivos do telefone
+Received files	Arquivos recebidos
+Phone app (APK)	App do telefone (APK)
+The phone app file was not found next to NotNow Shell.	O arquivo do app do telefone não foi encontrado ao lado do NotNow Shell.
+NotNow Shell — phone	NotNow Shell – telefone

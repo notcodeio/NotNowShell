@@ -1,0 +1,52 @@
+# Phone link (Android) — design and protocol
+
+Added 19.11.2026. Android only; an iPhone does not allow a third-party app to read notifications or the clipboard in the background, so it is not planned for v1.
+
+## What it does
+- **Pairing**: the phone finds the PC on the home network, both screens show the same six digits, the user says "same" on both. Nothing is typed, no account, no cloud.
+- **Clipboard**: text from the PC goes to the phone when it changes; the phone's text goes to the PC when the app is opened, from "Send the phone's clipboard" or from Share → NotNow (Android does not let a background app read the clipboard).
+- **Notifications**: phone notifications become a line in the notification centre (`<ini>.notifications.log`, app shown as `<phone> · <app>`) and a short card. Not sent: ongoing ones, group summaries, "secret" ones.
+- **Files and links**: the phone sends files to `Downloads\NotNow Phone` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone files are not done yet.
+- **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs from `[applications]`, lock, sleep.
+
+## Parts
+| Part | Where |
+|---|---|
+| Wire format, framing, file-name and link rules | `src/phone_proto.hpp` (pure) |
+| Cryptography (Windows CNG) | `src/phone_crypto.hpp` |
+| Server (TCP, discovery, pairing, store of paired phones) | `src/phone_server.hpp` |
+| What the PC does (keys, pointer, clipboard, files, history line) | `src/phone_actions.hpp` |
+| `NotNowPhone.exe --serve` (background) and `--show` (window) | `src/phone.cpp` |
+| Android app (Java, no Gradle) | `android/`, built by `dev/build-android.ps1` into `build/NotNowPhone.apk` |
+| Same wire code for the phone, runs on a desktop JVM too | `android/src/net/notnow/phone/Link.java`, `android/test/LinkTest.java` |
+
+The launcher starts `--serve` while `[phone] enabled=1` (like the clipboard watcher); it ends with the core. The window is the launcher action "Phone" (`action:phone`). It turns the feature on (`enabled=1`) with a button: Windows asks to allow the network at that moment, not at every start.
+
+## Protocol
+TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (big endian) + bytes`, at most 4 MB.
+
+1. **Discovery**: the phone broadcasts `NOTNOW?` to UDP 47391; the PC answers `NOTNOW!` + `u16 port` + PC name. The phone can also take an address typed by hand.
+2. **Hello (plain)**: client `1, version, id[16], name, publicKey[65], mode` (mode 0 normal, 1 pairing); server `2, version, id[16], name, publicKey[65], status` (0 ok, 1 unknown phone, 2 busy). Public keys are ephemeral P-256 points (`04 | X | Y`); a point that is not on the curve is refused.
+3. **Keys**: `shared` = ECDH secret (32 bytes, big endian), `transcript = SHA256(helloFrame || welcomeFrame)`, `ikm = HMAC(storedSecret or 32 zero bytes, shared || transcript)`, client→server key `HMAC(ikm,"notnow c2s")`, server→client key `HMAC(ikm,"notnow s2c")`, secret kept after pairing `HMAC(ikm,"notnow secret")`.
+4. **Encrypted messages**: `u64 counter (big endian) + AES-256-GCM(cipher + 16 byte tag)`, nonce = 4 zero bytes + counter, one key per direction, the counter must grow (a repeat ends the connection). Plain text of a message: `type byte + fields` (`u8`, `u32`, `i32`, `u64`, `bytes = u32 length + data`).
+5. **Pairing**: while pairing is open (two minutes after "Connect a phone" on the PC) an unknown phone may connect. Both compute the number from `SHA256(clientPublic || serverPublic)` (first four bytes mod 10^6, six digits); both sides show it and ask "same?". Only when both say yes the PC stores the phone (id, name, secret). A man in the middle makes the two numbers differ.
+6. **Normal connection**: the phone sends its id; the PC finds the secret; the keys depend on it; the first encrypted message from each side is `Ready`; a phone that cannot produce it is dropped.
+7. Messages: see the enum in `phone_proto.hpp` (clipboard text, notification, key, mouse, click, scroll, typed text/key, open link, launch, apps list, file begin/data/end, info, ping).
+
+## Security
+- The port answers only phones that were paired (or one that asks to pair during the two minutes); everything after the hello is encrypted and authenticated.
+- A paired phone's secret is stored with DPAPI (`<ini>.phone`): unreadable for another Windows user or on another PC. On the phone it is in the app's private storage (no backups).
+- Five handshakes that fail as an attack or a broken client from one address: that address waits a minute. A phone that is simply not paired, or a refused pairing, is not counted.
+- What a phone can do is limited by the PC: programs only from `[applications]`; links only `http(s)://`; file names are cut to a plain name (no path, no device names, 120 characters); a file stops at its announced size and 2 GB; mouse jumps are limited; text fields are limited.
+- Not sent to the phone: clipboard text a password manager marked (the three exclusion formats the clipboard history respects).
+- Windows may show its firewall prompt the first time the port opens: allow private networks.
+- Not a risk of the internet: the PC listens on the local network only because a router does not forward ports by itself. A public Wi-Fi network is not a place to pair.
+
+## Android specifics (not checked on a device while writing this, see INVESTIGATIONS)
+- minSdk 26, targetSdk 34. A foreground service of type `connectedDevice` keeps the link; one quiet notification shows its state.
+- "Allow reading notifications" opens Android's own settings. On Android 13+ an app installed from a file may first need "Allow restricted settings" in the app info.
+- The apk is signed with a key in `%LOCALAPPDATA%\NotNow\signing\notnow-phone.jks` (made on the first build, outside the repository). Keep it: a phone updates the app only from an apk signed with the same key.
+- Tests of the wire code on a desktop: `tests/phone_tests.cpp` (formats, known-answer vectors), `tests/phone_server_tests.cpp` (real loopback connection with a test phone), and `tests/phone_harness.cpp` + `android/test/LinkTest.java` (the Java code against the real server).
+
+## Left for later
+Files from the PC to the phone, a battery/charging card of the phone in the panel, per-app filter of phone notifications, answering a message from the PC, iPhone (only what Apple allows: share sheet and a remote in the browser).

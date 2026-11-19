@@ -119,6 +119,24 @@ static void startClipboardWatcher() {
         CloseHandle(pi.hProcess);
     }
 }
+// The phone link (NotNowPhone.exe --serve) runs while `[phone] enabled=1` (switched on in its window: Windows asks to allow the network
+// then, not at every start); it ends with the core. One copy per user.
+static void startPhoneLink() {
+    if (!GetPrivateProfileIntW(L"phone", L"enabled", 0, host.config)) return;
+    if (FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.PhoneServe", nullptr)) return;
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring directory = path;
+    directory.resize(directory.find_last_of(L"\\/"));
+    auto exe = directory + L"\\NotNowPhone.exe";
+    auto line = L"\"" + exe + L"\" --serve --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi{};
+    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+    }
+}
 // The Alt+Tab strip (NotNowOverview.exe --switch --standby) waits hidden so the chord shows it at once; it ends with the core.
 static void startSwitcher() {
     if (FindWindowW(L"NotNow.Switcher", nullptr)) return;
@@ -663,6 +681,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
         OutputDebugStringW(L"NotNow Shell: launcher hotkey unavailable; open it from the panel.\n");
     applyNightLight();
     startClipboardWatcher();
+    startPhoneLink();
     // The MFT index asks for administrator rights: the prompt belongs to the start of the shell, not to the first search hotkey.
     if (GetPrivateProfileIntW(L"launcher", L"fileIndex", 1, host.config) && GetPrivateProfileIntW(L"launcher", L"fileIndexMft", 0, host.config))
         ensureIndexHelper();

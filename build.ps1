@@ -62,6 +62,16 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
+    & $Compiler c++ @common src/phone.cpp -o "$out\NotNowPhone.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lws2_32 -lbcrypt -lcrypt32 -lpowrprof
+    if ($LASTEXITCODE) { throw 'Phone link build failed' }
+    # The Android app of the phone link (android/): built only when its sources are newer than the apk (and an Android SDK is installed).
+    $sdkJar = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platforms\android-36\android.jar'
+    $apkFile = Join-Path $out 'NotNowPhone.apk'
+    $apkSources = Get-ChildItem (Join-Path $PSScriptRoot 'android') -Recurse -File | Where-Object { $_.FullName -notmatch '\\test\\' }
+    if ((Test-Path $sdkJar) -and (!(Test-Path $apkFile) -or ($apkSources | Where-Object { $_.LastWriteTime -gt (Get-Item $apkFile).LastWriteTime }))) {
+        & (Join-Path $PSScriptRoot 'dev\build-android.ps1') -OutputDirectory $out
+        if ($LASTEXITCODE) { throw 'Android app build failed' }
+    }
     & $Compiler c++ @common src/onboarding.cpp assets/icons/NotNowOnboarding.rc -o "$out\NotNowOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\onboarding') -Destination $out -Recurse -Force
@@ -112,6 +122,18 @@ try {
             & "$out\launch-watch-tests.exe"
             if ($LASTEXITCODE) { throw 'Launch watch tests failed' }
         } -Requires @("$out\launch-watch-tests.exe")
+        Invoke-TestStep 'Phone link test build failed' {
+            & $Compiler c++ @common tests/phone_tests.cpp -o "$out\phone-tests.exe" -municode @libs -lbcrypt
+            if ($LASTEXITCODE) { throw 'Phone link test build failed' }
+            & $Compiler c++ @common tests/phone_server_tests.cpp -o "$out\phone-server-tests.exe" -municode @libs -lbcrypt -lws2_32 -lcrypt32
+            if ($LASTEXITCODE) { throw 'Phone link server test build failed' }
+        } -Produces "$out\phone-server-tests.exe"
+        Invoke-TestStep 'Phone link tests failed' {
+            & "$out\phone-tests.exe"
+            if ($LASTEXITCODE) { throw 'Phone link wire tests failed' }
+            & "$out\phone-server-tests.exe"
+            if ($LASTEXITCODE) { throw 'Phone link server tests failed' }
+        } -Requires @("$out\phone-server-tests.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid
             if ($LASTEXITCODE) { throw 'Test build failed' }

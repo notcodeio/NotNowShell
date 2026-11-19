@@ -4,7 +4,7 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, NewTab, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, NewTab, Phone, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
@@ -12,6 +12,7 @@ inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:power") return Kind::Power;
     if (target == L"action:settings") return Kind::Settings;
     if (target == L"action:snip") return Kind::Camera;
+    if (target == L"action:phone") return Kind::Phone;
     if (target == L"action:save-layout" || target == L"action:restore-layout") return Kind::Layout;
     if (target == L"action:ribbon-previous") return Kind::Previous;
     if (target == L"action:ribbon-next") return Kind::Next;
@@ -156,6 +157,13 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             line(rt, factory, brush, D2D1::Point2F(c.x - 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), w);
             line(rt, factory, brush, D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 4.5f * u, c.y - 5 * u), w);
             rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y + 1.2f * u), 3.6f * u, 3.6f * u), brush, w);
+            break;
+        }
+        case Kind::Phone: {
+            // Phone link: an upright phone with a speaker slot and a home dot.
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(c.x - 5.5f * u, c.y - 9.5f * u, c.x + 5.5f * u, c.y + 9.5f * u), 2.4f * u, 2.4f * u), brush, w);
+            line(rt, factory, brush, D2D1::Point2F(c.x - 1.6f * u, c.y - 6.5f * u), D2D1::Point2F(c.x + 1.6f * u, c.y - 6.5f * u), w);
+            rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y + 6.4f * u), .9f * u, .9f * u), brush, w);
             break;
         }
         case Kind::Layout: {

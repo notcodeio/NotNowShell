@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	Ikon baki tersembunyi (panah, Enter, Esc)
 Launching 	Menjalankan 
 Drive not available: 	Drive tidak tersedia: 
 Did not start in time: 	Tidak berjalan tepat waktu: 
+Phone	Ponsel
+File received: 	File diterima: 
+battery 	baterai 
+, charging	, mengisi daya
+Phone link is off	Tautan ponsel nonaktif
+No phone is paired yet	Belum ada ponsel yang dipasangkan
+ paired	 dipasangkan
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Papan klip bersama, file dan tautan, notifikasi ponsel, serta kendali PC dari ponsel Android Anda. Windows mungkin meminta izin jaringan untuk NotNow: izinkan di jaringan pribadi.
+Turn on phone link	Aktifkan tautan ponsel
+ wants to connect	 ingin terhubung
+Is this the same number as on the phone?	Apakah angkanya sama dengan di ponsel?
+Same	Sama
+Different	Berbeda
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Di ponsel: buka NotNow, ketuk “Cari komputer”, lalu pilih PC ini. Kedua layar akan menampilkan sebuah angka.
+Forget	Lupakan
+Connect a phone	Hubungkan ponsel
+Connect another phone	Hubungkan ponsel lain
+Shared clipboard	Papan klip bersama
+Phone notifications	Notifikasi ponsel
+Receive files from the phone	Terima file dari ponsel
+Received files	File yang diterima
+Phone app (APK)	Aplikasi ponsel (APK)
+The phone app file was not found next to NotNow Shell.	File aplikasi ponsel tidak ditemukan di samping NotNow Shell.
+NotNow Shell — phone	NotNow Shell – ponsel

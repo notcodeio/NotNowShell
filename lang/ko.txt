@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	숨겨진 트레이 아이콘(화살표, 
 Launching 	실행 중: 
 Drive not available: 	드라이브를 사용할 수 없음: 
 Did not start in time: 	제때 시작되지 않음: 
+Phone	휴대폰
+File received: 	파일을 받았습니다: 
+battery 	배터리 
+, charging	, 충전 중
+Phone link is off	휴대폰 연결이 꺼져 있습니다
+No phone is paired yet	아직 연결된 휴대폰이 없습니다
+ paired	대 연결됨
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	공유 클립보드, 파일과 링크 보내기, 휴대폰 알림 보기, Android 휴대폰으로 PC 제어를 지원합니다. Windows가 NotNow의 네트워크 허용을 물을 수 있습니다. 개인 네트워크에서 허용하세요.
+Turn on phone link	휴대폰 연결 켜기
+ wants to connect	 연결을 요청합니다
+Is this the same number as on the phone?	휴대폰에 표시된 번호와 같습니까?
+Same	일치
+Different	불일치
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	휴대폰에서 NotNow를 열고 “컴퓨터 찾기”를 눌러 이 PC를 선택하세요. 두 화면에 번호가 표시됩니다.
+Forget	삭제
+Connect a phone	휴대폰 연결
+Connect another phone	다른 휴대폰 연결
+Shared clipboard	공유 클립보드
+Phone notifications	휴대폰 알림
+Receive files from the phone	휴대폰에서 파일 받기
+Received files	받은 파일
+Phone app (APK)	휴대폰 앱 (APK)
+The phone app file was not found next to NotNow Shell.	NotNow Shell 옆에서 휴대폰 앱 파일을 찾을 수 없습니다.
+NotNow Shell — phone	NotNow Shell – 휴대폰

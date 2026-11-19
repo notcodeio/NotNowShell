@@ -1,0 +1,343 @@
+package net.notnow.phone;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Keeps the link to the paired PC alive (a foreground service, so Android lets it run with the screen off): finds the PC again when its
+ * address changes, reconnects, shows what the link does in one quiet notification, and is the one place everything else sends through.
+ */
+public final class LinkService extends Service {
+    enum Status { IDLE, SEARCHING, CONNECTING, CONNECTED, PAIRING }
+
+    static volatile Status status = Status.IDLE;
+    static volatile String pcName = "", pairNumber = "", problem = "", transfer = "";
+    static volatile List<String> apps = Collections.emptyList();
+    static volatile int appsVersion = 0;
+    static volatile String lastClipboard = "";
+    private static LinkService current;
+
+    private Prefs prefs;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile Link link;
+    private Thread runner;
+    private volatile boolean running;
+    private volatile String pairHost;
+    private volatile int pairPort;
+    private volatile boolean pairRequested;
+    private final ExecutorService files = Executors.newSingleThreadExecutor();
+    private volatile int fileAnswer = -1;
+
+    // ---- what the rest of the app calls ----
+    static void start(Context c) {
+        Intent i = new Intent(c, LinkService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+    static boolean connected() { return status == Status.CONNECTED && current != null && current.link != null; }
+    static boolean send(int type, byte[] payload) {
+        LinkService s = current;
+        Link l = s == null ? null : s.link;
+        if (l == null || status != Status.CONNECTED) return false;
+        try {
+            l.send(type, payload);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+    static boolean send(int type) { return send(type, new byte[0]); }
+    static void pairWith(String host, int port) {
+        LinkService s = current;
+        if (s == null) return;
+        problem = "";
+        s.pairHost = host;
+        s.pairPort = port;
+        s.pairRequested = true;
+        if (s.link != null) s.link.close();
+    }
+    static void answerPairing(boolean same) {
+        LinkService s = current;
+        if (s != null && s.link != null) s.link.confirmPairing(same);
+        if (!same) pairNumber = "";
+    }
+    static void forget() {
+        LinkService s = current;
+        if (s == null) return;
+        s.prefs.forget();
+        if (s.link != null) s.link.close();
+        status = Status.IDLE;
+        pcName = "";
+    }
+    static void sendClipboardText(String text) {
+        if (text == null || text.isEmpty() || text.length() > 1000000) return;
+        lastClipboard = text;
+        send(Link.CLIP_TEXT, new Link.Writer().str(text).toBytes());
+    }
+    static void sendFiles(final Context c, final List<Uri> uris) {
+        final LinkService s = current;
+        if (s == null) return;
+        for (final Uri uri : uris) s.files.execute(new Runnable() { public void run() { s.sendOne(c.getApplicationContext(), uri); } });
+    }
+    static void requestApps() { send(Link.APPS_REQUEST); }
+
+    // ---- the service ----
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onCreate() {
+        super.onCreate();
+        current = this;
+        prefs = new Prefs(this);
+        running = true;
+        runner = new Thread(new Runnable() { public void run() { loop(); } }, "notnow-runner");
+        runner.setDaemon(true);
+        runner.start();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        showForeground();
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        running = false;
+        if (link != null) link.close();
+        files.shutdownNow();
+        if (current == this) current = null;
+        status = Status.IDLE;
+        super.onDestroy();
+    }
+
+    private void showForeground() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel("link", S.t("Link with the computer", "Связь с компьютером"), NotificationManager.IMPORTANCE_MIN);
+            ch.setShowBadge(false);
+            nm.createNotificationChannel(ch);
+        }
+        String text;
+        switch (status) {
+            case CONNECTED: text = S.t("Connected to ", "Подключено к ") + pcName; break;
+            case PAIRING: text = S.t("Pairing…", "Подключение…"); break;
+            case IDLE: text = prefs.paired() ? S.t("Waiting", "Ожидание") : S.t("No computer paired", "Компьютер не подключён"); break;
+            default: text = S.t("Looking for ", "Поиск ") + prefs.pcName();
+        }
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "link") : new Notification.Builder(this);
+        b.setContentTitle("NotNow").setContentText(text).setSmallIcon(R.drawable.ic_stat).setContentIntent(open).setOngoing(true);
+        Notification n = b.build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        else startForeground(1, n);
+    }
+    private void refreshNotification() {
+        main.post(new Runnable() { public void run() { if (running) showForeground(); } });
+    }
+
+    // ---- the connection loop ----
+    private void loop() {
+        long backoff = 2000;
+        while (running) {
+            try {
+                if (pairRequested) {
+                    pairRequested = false;
+                    pair();
+                    continue;
+                }
+                if (!prefs.paired()) {
+                    status = Status.IDLE;
+                    refreshNotification();
+                    Thread.sleep(500);
+                    continue;
+                }
+                status = Status.CONNECTING;
+                Link l = null;
+                try {
+                    l = Link.open(prefs.host(), prefs.port(), prefs.identity(), prefs.secret(), 4000);
+                } catch (Exception e) {
+                    l = null;
+                }
+                if (l == null) {
+                    status = Status.SEARCHING;
+                    refreshNotification();
+                    for (String[] f : Link.discover(2500)) {
+                        if (!prefs.pcName().isEmpty() && !f[2].equals(prefs.pcName())) continue;
+                        try {
+                            l = Link.open(f[0], Integer.parseInt(f[1]), prefs.identity(), prefs.secret(), 4000);
+                            prefs.saveHost(f[0], Integer.parseInt(f[1]));
+                            break;
+                        } catch (Exception ignored) {
+                        }
+                    }
+                }
+                if (l == null) {
+                    Thread.sleep(backoff);
+                    backoff = Math.min(backoff * 2, 30000);
+                    continue;
+                }
+                backoff = 2000;
+                session(l, false);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Throwable t) {
+                problem = String.valueOf(t.getMessage());
+                try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
+            }
+        }
+    }
+
+    private void pair() {
+        Link l = null;
+        try {
+            l = Link.open(pairHost, pairPort, prefs.identity(), null, 5000);
+        } catch (Exception e) {
+            problem = e.getMessage() == null ? S.t("Cannot connect", "Не удалось подключиться") : e.getMessage();
+            status = Status.IDLE;
+            return;
+        }
+        final Link opened = l;
+        final String host = pairHost;
+        final int port = pairPort;
+        session(opened, true, host, port);
+    }
+
+    private void session(Link l, boolean pairing) { session(l, pairing, prefs.host(), prefs.port()); }
+
+    /** Runs one connection until it ends. */
+    private void session(final Link l, final boolean pairing, final String host, final int port) {
+        link = l;
+        final CountDownLatch done = new CountDownLatch(1);
+        if (pairing) { status = Status.PAIRING; pairNumber = ""; }
+        l.start(new Link.Listener() {
+            public void onPairNumber(String number) { pairNumber = number; }
+            public void onReady() {
+                if (pairing) prefs.savePairing(host, port, l.pcName, l.secret);
+                pcName = l.pcName;
+                pairNumber = "";
+                status = Status.CONNECTED;
+                refreshNotification();
+                sendInfo();
+            }
+            public void onMessage(int type, Link.Reader r) { handle(type, r); }
+            public void onClosed(String reason) {
+                if (pairing && status == Status.PAIRING) problem = reason;
+                done.countDown();
+            }
+        });
+        try { done.await(); } catch (InterruptedException e) { l.close(); }
+        link = null;
+        pairNumber = "";
+        if (status != Status.IDLE || prefs.paired()) status = prefs.paired() ? Status.SEARCHING : Status.IDLE;
+        refreshNotification();
+    }
+
+    private void sendInfo() {
+        Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int level = -1, charging = 0;
+        if (b != null) {
+            int l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            level = l < 0 ? -1 : l * 100 / Math.max(scale, 1);
+            int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            charging = st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL ? 1 : 0;
+        }
+        send(Link.INFO, new Link.Writer().str(prefs.identity().name).i32(level).u8(charging).toBytes());
+    }
+
+    private void handle(int type, Link.Reader r) {
+        switch (type) {
+            case Link.CLIP_TEXT: {
+                final String text = r.str(4 << 20);
+                if (!r.ok() || !prefs.shareClipboard() || text.isEmpty()) return;
+                lastClipboard = text;
+                main.post(new Runnable() {
+                    public void run() {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("NotNow", text));
+                    }
+                });
+                break;
+            }
+            case Link.APPS: {
+                long n = r.u32();
+                List<String> list = new ArrayList<String>();
+                for (long i = 0; i < n && i < 200 && r.ok(); ++i) list.add(r.str(400));
+                apps = list;
+                appsVersion++;
+                break;
+            }
+            case Link.FILE_END:
+                fileAnswer = r.u8();
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ---- files ----
+    private void sendOne(Context c, Uri uri) {
+        String name = "file";
+        long size = -1;
+        Cursor q = null;
+        try {
+            q = c.getContentResolver().query(uri, null, null, null, null);
+            if (q != null && q.moveToFirst()) {
+                int n = q.getColumnIndex(OpenableColumns.DISPLAY_NAME), s = q.getColumnIndex(OpenableColumns.SIZE);
+                if (n >= 0 && !q.isNull(n)) name = q.getString(n);
+                if (s >= 0 && !q.isNull(s)) size = q.getLong(s);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (q != null) q.close();
+        }
+        InputStream in = null;
+        try {
+            in = c.getContentResolver().openInputStream(uri);
+            if (in == null) throw new IOException("cannot open");
+            if (size < 0) size = in.available();
+            if (!connected()) { transfer = S.t("Not connected", "Нет связи с компьютером"); return; }
+            fileAnswer = -1;
+            transfer = name + " 0%";
+            if (!send(Link.FILE_BEGIN, new Link.Writer().str(name).u64(size).toBytes())) throw new IOException("lost");
+            byte[] buffer = new byte[60000];
+            long sent = 0;
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                Link.Writer w = new Link.Writer();
+                w.raw(java.util.Arrays.copyOf(buffer, n));
+                if (!send(Link.FILE_DATA, w.toBytes())) throw new IOException("lost");
+                sent += n;
+                transfer = name + " " + (size > 0 ? Math.min(99, (int) (sent * 100 / size)) : 0) + "%";
+            }
+            send(Link.FILE_END, new byte[] {1});
+            for (int i = 0; i < 100 && fileAnswer < 0; ++i) Thread.sleep(100);
+            transfer = fileAnswer == 1 ? S.t("Sent: ", "Отправлено: ") + name
+                     : S.t("The computer did not take ", "Компьютер не принял ") + name + (fileAnswer < 0 ? "" : S.t(" (receiving is off or no room)", " (приём выключен или нет места)"));
+        } catch (Exception e) {
+            transfer = S.t("Not sent: ", "Не отправлено: ") + name;
+        } finally {
+            try { if (in != null) in.close(); } catch (IOException ignored) { }
+        }
+    }
+}

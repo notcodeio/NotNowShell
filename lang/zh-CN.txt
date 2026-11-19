@@ -1392,3 +1392,27 @@ Hidden tray icons (arrows, Enter, Esc)	隐藏的托盘图标（方向键、Enter
 Launching 	正在启动 
 Drive not available: 	驱动器不可用：
 Did not start in time: 	未能及时启动：
+Phone	手机
+File received: 	已收到文件：
+battery 	电量 
+, charging	，充电中
+Phone link is off	手机连接已关闭
+No phone is paired yet	尚未配对手机
+ paired	 台已配对
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	共享剪贴板、发送文件和链接、查看手机通知，并用 Android 手机控制电脑。Windows 可能会询问是否允许 NotNow 使用网络：请在专用网络上允许。
+Turn on phone link	开启手机连接
+ wants to connect	 想要连接
+Is this the same number as on the phone?	这个数字与手机上的相同吗？
+Same	相同
+Different	不同
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	在手机上：打开 NotNow，点按“查找电脑”并选择这台电脑。两个屏幕上都会显示一个数字。
+Forget	忘记
+Connect a phone	连接手机
+Connect another phone	连接另一部手机
+Shared clipboard	共享剪贴板
+Phone notifications	手机通知
+Receive files from the phone	接收手机发来的文件
+Received files	已接收的文件
+Phone app (APK)	手机应用 (APK)
+The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁边找不到手机应用文件。
+NotNow Shell — phone	NotNow Shell – 手机
