@@ -49,8 +49,13 @@ enum : UINT_PTR { PollTimer = 1, AnimTimer = 2 };
 constexpr int CardW = 320, HeaderH = 56, RowDip = 46, FooterH = 42, MaxRows = 7, EmptyH = 110;
 static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
+static bool safeTab = false;  // the Safe tab shows (shelf_safe.hpp), not the files
+static bool modalUp = false;  // a file dialog of the Safe is open: the card must not close under it
+static float tabPillX = -1, tabHot[2]{};
+constexpr UINT_PTR SafeTimer = 3;
+#include "shelf_safe.hpp"
 static int listHeight() { return items.empty() ? px(EmptyH) : px(RowDip) * std::min<int>((int)items.size(), MaxRows); }
-static int cardHeight() { return px(HeaderH) + listHeight() + (items.empty() ? 0 : px(FooterH)); } // an empty shelf has no footer
+static int cardHeight() { return px(HeaderH) + (safeTab ? shelfsafe::bodyHeight() : listHeight() + (items.empty() ? 0 : px(FooterH))); } // an empty shelf has no footer
 static void publishCount() { SetPropW(card, L"NotNow.Shelf.Count", (HANDLE)(INT_PTR)items.size()); }
 static void wake() {
     if (!frames.running()) frames.start(card, WM_TIMER, AnimTimer);
@@ -152,6 +157,20 @@ static void relayout() {
     InvalidateRect(card, nullptr, FALSE);
     wake();
 }
+// The tabs of the header: the files, or the Safe. The Safe needs the keyboard, and stays until the user leaves it (a card that a drag opened goes by itself).
+static void selectTab(bool toSafe) {
+    if (safeTab == toSafe) return;
+    safeTab = toSafe;
+    if (toSafe) {
+        byDrag = false;
+        SetWindowLongPtrW(card, GWL_EXSTYLE, GetWindowLongPtrW(card, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_NOACTIVATE);
+        SetForegroundWindow(card);
+        shelfsafe::enter();
+    }
+    hoverRow = hoverPart = -1;
+    relayout();
+}
+static RECT tabRect(int i) { return {px(12) + i * px(92), px(10), px(12) + i * px(92) + px(88), px(36)}; }
 // ---- Hit testing ------------------------------------------------------------------------------------------------------
 static RECT rowRect(int k) { return {px(8), px(HeaderH) + k * px(RowDip), px(CardW) - px(8), px(HeaderH) + (k + 1) * px(RowDip)}; }
 static RECT removeRect(int k) {
@@ -173,6 +192,15 @@ static void hitTest(int x, int y, int& row, int& part) {
     row = -1;
     part = -1;
     POINT p{x, y};
+    if (inside(tabRect(0), p)) {
+        part = 10;
+        return;
+    }
+    if (inside(tabRect(1), p)) {
+        part = 11;
+        return;
+    }
+    if (safeTab) return; // the rest of the card belongs to the Safe (shelfsafe::hitAt)
     if (!items.empty() && inside(clearRect(), p)) {
         part = 2;
         return;
@@ -221,12 +249,22 @@ static void draw() {
                                      2 * s);
         render::release(frame);
     }
-    RECT title{px(18), px(8), r.right - px(140), px(32)};
-    c.text(tr::pick(L"Shelf", L"Полка"), title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    RECT sub{px(18), px(30), r.right - px(140), px(50)};
-    c.text(items.empty() ? std::wstring(tr::pick(L"Drop files here", L"Бросьте сюда файлы")) : shelf::countText(items.size(), tr::russian()), sub,
+    { // the tabs: the pill slides to the one that is on
+        if (tabPillX < 0) tabPillX = (float)tabRect(safeTab ? 1 : 0).left;
+        auto pill = D2D1::RectF(tabPillX, (float)tabRect(0).top, tabPillX + px(88), (float)tabRect(0).bottom);
+        c.fill(pill, ui::radius::Base, c.fg(.14f));
+        for (int i = 0; i < 2; ++i) {
+            bool on = (i == 1) == safeTab;
+            if (!on && tabHot[i] > .01f) c.fill(D2D1::RectF((float)tabRect(i).left, (float)tabRect(i).top, (float)tabRect(i).right, (float)tabRect(i).bottom), ui::radius::Base, c.fg(ui::alpha::Hover * tabHot[i]));
+            if (pressPart == 10 + i) ui::pressShade(c, ui::pressedBox(D2D1::RectF((float)tabRect(i).left, (float)tabRect(i).top, (float)tabRect(i).right, (float)tabRect(i).bottom), 1.f, s), ui::radius::Base, 1.f);
+            c.text(i == 0 ? tr::pick(L"Files", L"Файлы") : tr::pick(L"Safe", L"Сейф"), tabRect(i), ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(on ? .95f : .6f + .25f * tabHot[i]),
+                   DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    }
+    RECT sub{px(18), px(38), r.right - px(140), px(54)};
+    c.text(safeTab ? shelfsafe::subtitle() : items.empty() ? std::wstring(tr::pick(L"Drop files here", L"Бросьте сюда файлы")) : shelf::countText(items.size(), tr::russian()), sub,
            ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
-    if (!items.empty()) { // the "drag all" handle
+    if (!safeTab && !items.empty()) { // the "drag all" handle
         auto box = allRect();
         bool allDown = pressPart == 3;
         auto f = ui::pressedBox(D2D1::RectF((float)box.left, (float)box.top, (float)box.right, (float)box.bottom), allDown ? 1.f : 0.f, s);
@@ -237,6 +275,11 @@ static void draw() {
         c.text(tr::pick(L"Drag all", L"Тащить все"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.fg(.85f), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     ui::divider(c, 0, (float)r.right, (float)px(HeaderH) - 1);
+    if (safeTab) {
+        shelfsafe::draw(c, r, px(HeaderH));
+        target.end();
+        return;
+    }
     if (items.empty()) {
         float cx = r.right / 2.f, top = (float)px(HeaderH);
         glyph(c, 0xE896, cx, top + px(36), 22 * s, dropHover ? c.accent() : c.fg(.45f));
@@ -313,9 +356,20 @@ static void step() {
     busy |= ui::approach(clearHot, hoverPart == 2 ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(allHot, hoverPart == 3 ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(phoneHot, hoverPart == 4 ? 1.f : 0.f, dt, ui::time::Hover);
+    for (int i = 0; i < 2; ++i) busy |= ui::approach(tabHot[i], hoverPart == 10 + i ? 1.f : 0.f, dt, ui::time::Hover);
+    {   // the tab pill slides to the tab that is on
+        float goal = (float)tabRect(safeTab ? 1 : 0).left;
+        if (tabPillX < 0 || ui::reducedMotion()) tabPillX = goal;
+        else tabPillX += (goal - tabPillX) * (1.f - expf(-22.f * dt));
+        if (fabsf(tabPillX - goal) < .5f) tabPillX = goal;
+        else busy = true;
+    }
+    if (safeTab) busy |= shelfsafe::step(dt);
     if (shown) applyFrame();
     if (closing && visibility() <= 0.f) {
         shown = closing = false;
+        shelfsafe::lock(); // the card goes: the safe locks, and the next opening starts on the files
+        safeTab = false;
         ShowWindow(card, SW_HIDE);
         busy = false;
     }
@@ -405,6 +459,7 @@ struct Target final : IDropTarget {
         if (isStrip) open(POINT{at.x, at.y}, false);
         dropDone = true;
         leftAt = 0;
+        if (safeTab) selectTab(false); // files came in: the files tab
         relayout();
         return S_OK;
     }
@@ -496,6 +551,7 @@ static void takeHandedOver() {
     shelf::add(items, paths);
     dropDone = true;
     leftAt = 0;
+    if (safeTab) selectTab(false);
     relayout();
 }
 // ---- The edge strip ---------------------------------------------------------------------------------------------------
@@ -539,7 +595,7 @@ static void poll() {
     }
     buttonWasDown = down;
     // The card that opened for a drag goes when the pointer has left it a moment (sooner after a drop), or on a click elsewhere.
-    if (shown && !closing && !draggingOut) {
+    if (shown && !closing && !draggingOut && !modalUp) {
         RECT r{};
         GetWindowRect(card, &r);
         bool in = PtInRect(&r, cursor) != FALSE;
@@ -559,7 +615,10 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
         case WM_TIMER:
             if (a == PollTimer) poll();
-            else if (a == AnimTimer) {
+            else if (a == SafeTimer) { // twice a second: the idle lock, the clipboard clean-up, the caret of a field
+                shelfsafe::tick();
+                if (safeTab && shown && !closing) InvalidateRect(card, nullptr, FALSE);
+            } else if (a == AnimTimer) {
                 frames.ack();
                 step();
             }
@@ -580,6 +639,13 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 hoverRow = row;
                 hoverPart = part;
                 wake();
+            }
+            if (safeTab) {
+                int id = part >= 10 ? 0 : shelfsafe::hitAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+                if (id != shelfsafe::hoverId) {
+                    shelfsafe::hoverId = id;
+                    wake();
+                }
             }
             if ((a & MK_LBUTTON) && GetCapture() == w && (pressPart == 3 || (pressPart == 0 && pressRow >= 0))) {
                 POINT now{};
@@ -603,6 +669,7 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case WM_LBUTTONDOWN:
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), pressRow, pressPart);
+            if (safeTab) shelfsafe::pressId = pressPart >= 10 ? 0 : shelfsafe::hitAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
             GetCursorPos(&downAt);
             SetCapture(w);
             wake();
@@ -613,8 +680,29 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             hitTest(GET_X_LPARAM(b), GET_Y_LPARAM(b), row, part);
             bool same = part == pressPart && row == pressRow;
             pressRow = pressPart = -1;
+            int safePressed = shelfsafe::pressId;
+            shelfsafe::pressId = 0;
             wake();
             if (!same) return 0; // released elsewhere
+            if (part == 10 || part == 11) { // a tab
+                selectTab(part == 11);
+                return 0;
+            }
+            if (safeTab) {
+                int id = shelfsafe::hitAt(GET_X_LPARAM(b), GET_Y_LPARAM(b));
+                if (id && id == safePressed) {
+                    if (id == shelfsafe::Import) {
+                        shelfsafe::touch();
+                        modalUp = true; // the file dialog takes the focus: the card stays
+                        shelfsafe::importDialog();
+                        modalUp = false;
+                        SetForegroundWindow(card);
+                    } else
+                        shelfsafe::act(id);
+                    relayout();
+                }
+                return 0;
+            }
             if (part == 1 && row >= 0 && row < (int)items.size()) {
                 items.erase(items.begin() + row);
                 relayout();
@@ -640,8 +728,33 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
         }
         case WM_MOUSEACTIVATE: return byDrag ? MA_NOACTIVATE : MA_ACTIVATE;
         case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
+        case WM_MOUSEWHEEL:
+            if (safeTab) {
+                shelfsafe::wheel(GET_WHEEL_DELTA_WPARAM(a) > 0 ? 1 : -1);
+                InvalidateRect(w, nullptr, FALSE);
+            }
+            return 0;
+        case WM_CHAR:
+            if (safeTab && shown && !closing && shelfsafe::onChar((wchar_t)a)) {
+                InvalidateRect(w, nullptr, FALSE);
+                wake();
+            }
+            return 0;
         case WM_KEYDOWN: {
             if (!shown || closing) return 0;
+            if ((GetKeyState(VK_CONTROL) < 0) && (a == '1' || a == '2')) { // Ctrl+1 the files, Ctrl+2 the safe
+                selectTab(a == '2');
+                InvalidateRect(w, nullptr, FALSE);
+                wake();
+                return 0;
+            }
+            if (safeTab) {
+                bool closeCard = false;
+                shelfsafe::onKey(a, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_SHIFT) < 0, closeCard);
+                if (closeCard) startClose();
+                relayout();
+                return 0;
+            }
             int n = std::min<int>((int)items.size(), MaxRows);
             switch (a) {
                 case VK_ESCAPE: startClose(); break;
@@ -760,6 +873,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     RegisterDragDrop(strip, stripTarget);
     publishCount();
     SetTimer(card, PollTimer, pollEvery, nullptr);
+    SetTimer(card, SafeTimer, 500, nullptr);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);

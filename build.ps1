@@ -50,7 +50,7 @@ try {
     & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lcrypt32
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
-    & $Compiler c++ @common src/shelf.cpp -o "$out\NotNowShelf.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
+    & $Compiler c++ @common src/shelf.cpp -o "$out\NotNowShelf.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lbcrypt -lcrypt32
     if ($LASTEXITCODE) { throw 'File shelf build failed' }
     & $Compiler c++ @common src/agent.cpp -o "$out\NotNowAgent.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
     if ($LASTEXITCODE) { throw 'AI agent hook build failed' }
@@ -143,7 +143,7 @@ try {
             if ($LASTEXITCODE) { throw 'QR code tests failed' }
         } -Requires @("$out\phone-server-tests.exe")
         Invoke-TestStep 'Test build failed' {
-            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid -lcrypt32
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid -lcrypt32 -lbcrypt
             if ($LASTEXITCODE) { throw 'Test build failed' }
         } -Produces "$out\unit-tests.exe"
         Invoke-TestStep 'Tests failed' {
