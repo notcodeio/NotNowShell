@@ -44,7 +44,7 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 // ---- Data of the quick settings ---------------------------------------------------------------------------------------------
 enum {
-    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay, TileTheme,
+    VolumeMute = 1, VolumeSlider, BrightnessSlider, TileWifi = 10, TileBluetooth, TileAirplane, TileNight, TileDnd, TilePower, TileProject, TileFocus, TileKeys, TileDisplay, TileTheme, TilePhone,
     OpenSettings = 30, Customize = 31, VolumeDevice = 32,
     PageBack = 40, // the arrow in the header of the Display page
     NightSwitch = 41, NightWarmth = 42, NightCard = 43, // the night light block of the Display page
@@ -93,8 +93,8 @@ enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2 };
 static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
 static const wchar_t* const sliderNames[] = {L"volume", L"brightness"};
-static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard", L"display", L"theme"};
-constexpr int TileCount = 11; // TileWifi .. TileTheme
+static const wchar_t* const tileNames[] = {L"wifi", L"bluetooth", L"airplane", L"night", L"dnd", L"power", L"project", L"focus", L"keyboard", L"display", L"theme", L"phone"};
+constexpr int TileCount = 12; // TileWifi .. TilePhone
 static unsigned shownSliders = 3;
 // ---- Devices: the charge of the wireless keyboard, mouse and controllers (device_battery.hpp), read on a worker thread ----------
 constexpr int DeviceBase = 500, MaxDevices = 6, DeviceRowHeight = 34;

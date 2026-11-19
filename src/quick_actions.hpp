@@ -531,6 +531,16 @@ static void activate(int id) {
             launchNow(window, L"ms-settings:");
             startClose();
             return;
+        case TilePhone: {
+            // The phone link window (NotNowPhone.exe): "Turn on" when the link is off, the pairing open when nobody is connected yet.
+            wchar_t self[MAX_PATH * 2]{};
+            GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
+            std::wstring folder = self;
+            folder.resize(folder.find_last_of(L"\\/") + 1);
+            auto arguments = std::wstring(L"--show ") + (phoneOnline() == 0 ? L"--pair " : L"") + L"--config \"" + configPath + L"\"";
+            launchNow(window, folder + L"NotNowPhone.exe", arguments.c_str());
+            break;
+        }
         case TileTheme: {
             // Windows' dark/light mode for apps and the system (windows_mode.hpp writes and announces it on a worker thread);
             // NotNow themes that follow Windows (material, clarity) recolour themselves from that announcement.

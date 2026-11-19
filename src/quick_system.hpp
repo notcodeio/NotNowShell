@@ -234,7 +234,7 @@ static void readShown() {
                 if (TileWifi + i != TileNight) tileOrder.push_back(TileWifi + i); // night light lives on the Display page (owner, 12.11.2026)
             // Tiles that came after people had saved their own list (Display, Theme): each is added to that list once, then it is
             // an ordinary tile (hidden from the "..." list it stays hidden).
-            for (auto [id, marker] : {std::pair<int, const wchar_t*>{TileDisplay, L"displayTileAdded"}, {TileTheme, L"themeTileAdded"}}) {
+            for (auto [id, marker] : {std::pair<int, const wchar_t*>{TileDisplay, L"displayTileAdded"}, {TileTheme, L"themeTileAdded"}, {TilePhone, L"phoneTileAdded"}}) {
                 if (!present || tileShown(id) || GetPrivateProfileIntW(L"quick", marker, 0, configPath.c_str())) continue;
                 tileOrder.push_back(id);
                 std::vector<int> indices;
