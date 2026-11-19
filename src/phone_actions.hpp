@@ -7,6 +7,7 @@
 #include <shellapi.h>
 #include <powrprof.h>
 #include <shlobj.h>
+#include <algorithm>
 #include "phone_server.hpp"
 #include "quick_model.hpp"
 #include "notify_history.hpp"
@@ -138,7 +139,7 @@ public:
                 if (fake("launch " + name)) return true;
                 return (INT_PTR)ShellExecuteW(nullptr, L"open", app.second.c_str(), nullptr, nullptr, SW_SHOWNORMAL) > 32;
             }
-        return false; // only what the user put into [applications]: a phone cannot start an arbitrary command
+        return false; // only a name from programs() (the user's [applications] and the Start menu): a phone cannot start an arbitrary command
     }
     std::vector<std::string> apps() override {
         std::vector<std::string> out;
@@ -263,7 +264,55 @@ private:
         in[1].ki.dwFlags = KEYEVENTF_KEYUP | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
         SendInput(2, in, sizeof(INPUT));
     }
+    // Shortcuts of the Start menu (all users and this user): what is installed on the computer. The phone only ever sends a name from this
+    // list back, and the PC opens its own shortcut: nothing the phone types is run.
+    static void startMenuShortcuts(const std::wstring& folder, int depth, std::vector<std::pair<std::wstring, std::wstring>>& out) {
+        WIN32_FIND_DATAW f;
+        HANDLE h = FindFirstFileW((folder + L"\\*").c_str(), &f);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            std::wstring name = f.cFileName;
+            if (name == L"." || name == L"..") continue;
+            std::wstring path = folder + L"\\" + name;
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (depth < 4 && !(f.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) startMenuShortcuts(path, depth + 1, out);
+                continue;
+            }
+            if (name.size() < 5 || _wcsicmp(name.c_str() + name.size() - 4, L".lnk") != 0) continue;
+            std::wstring stem = name.substr(0, name.size() - 4);
+            std::wstring lower = stem;
+            for (auto& c : lower) c = (wchar_t)towlower(c);
+            if (lower.find(L"uninstall") != std::wstring::npos || lower.find(L"удалить") != std::wstring::npos || lower.find(L"удаление") != std::wstring::npos) continue;
+            out.push_back({stem, path});
+        } while (FindNextFileW(h, &f));
+        FindClose(h);
+    }
+    // The programs the phone may start: first the ones the user put into [applications], then the installed ones, a minute of memory.
     std::vector<std::pair<std::wstring, std::wstring>> programs() {
+        std::lock_guard<std::mutex> l(programsLock_);
+        if (!programsCache_.empty() && GetTickCount64() - programsAt_ < 60000) return programsCache_;
+        auto out = configuredPrograms();
+        std::vector<std::pair<std::wstring, std::wstring>> installed;
+        for (const KNOWNFOLDERID* id : {&FOLDERID_CommonPrograms, &FOLDERID_Programs}) {
+            PWSTR folder = nullptr;
+            if (SUCCEEDED(SHGetKnownFolderPath(*id, 0, nullptr, &folder)) && folder) startMenuShortcuts(folder, 0, installed);
+            CoTaskMemFree(folder);
+        }
+        std::sort(installed.begin(), installed.end(), [](const auto& a, const auto& b) { return _wcsicmp(a.first.c_str(), b.first.c_str()) < 0; });
+        for (auto& p : installed) {
+            bool have = false;
+            for (auto& o : out)
+                if (_wcsicmp(o.first.c_str(), p.first.c_str()) == 0) { have = true; break; }
+            if (!have && out.size() < 200) out.push_back(p);
+        }
+        programsCache_ = out;
+        programsAt_ = GetTickCount64();
+        return out;
+    }
+    std::mutex programsLock_;
+    std::vector<std::pair<std::wstring, std::wstring>> programsCache_;
+    ULONGLONG programsAt_ = 0;
+    std::vector<std::pair<std::wstring, std::wstring>> configuredPrograms() {
         std::vector<std::pair<std::wstring, std::wstring>> out;
         std::vector<wchar_t> entries(16384);
         GetPrivateProfileSectionW(L"applications", entries.data(), (DWORD)entries.size(), config_.c_str());

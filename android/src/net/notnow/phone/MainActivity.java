@@ -666,7 +666,7 @@ public final class MainActivity extends Activity {
     private void showApps() {
         final List<String> names = new ArrayList<String>(LinkService.apps);
         if (names.isEmpty()) {
-            Toast.makeText(this, S.t("No programs are set up on the computer (add them in NotNow's launcher)", "На компьютере нет программ для запуска (добавьте их в запуске NotNow)"), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, S.t("No programs found on the computer", "На компьютере не нашлось программ"), Toast.LENGTH_LONG).show();
             return;
         }
         LinearLayout list = column();
