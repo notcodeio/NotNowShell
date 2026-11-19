@@ -1486,3 +1486,8 @@ Login	Användarnamn
 Password	Lösenord
 Address	Adress
 Note	Anteckning
+Master password changed.	Huvudlösenordet har ändrats.
+Change master password	Byt huvudlösenord
+Change password	Byt lösenord
+Current password	Nuvarande lösenord
+New password	Nytt lösenord

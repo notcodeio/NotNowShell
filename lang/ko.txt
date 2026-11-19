@@ -1486,3 +1486,8 @@ Login	로그인 이름
 Password	비밀번호
 Address	주소
 Note	메모
+Master password changed.	마스터 비밀번호를 변경했습니다.
+Change master password	마스터 비밀번호 변경
+Change password	비밀번호 변경
+Current password	현재 비밀번호
+New password	새 비밀번호

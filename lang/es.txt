@@ -1486,3 +1486,8 @@ Login	Usuario
 Password	Contraseña
 Address	Dirección
 Note	Nota
+Master password changed.	Contraseña maestra cambiada.
+Change master password	Cambiar la contraseña maestra
+Change password	Cambiar contraseña
+Current password	Contraseña actual
+New password	Contraseña nueva

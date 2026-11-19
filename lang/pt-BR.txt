@@ -1486,3 +1486,8 @@ Login	Login
 Password	Senha
 Address	Endereço
 Note	Nota
+Master password changed.	Senha mestra alterada.
+Change master password	Alterar a senha mestra
+Change password	Alterar senha
+Current password	Senha atual
+New password	Nova senha

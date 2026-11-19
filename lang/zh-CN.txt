@@ -1486,3 +1486,8 @@ Login	登录名
 Password	密码
 Address	网址
 Note	备注
+Master password changed.	主密码已更改。
+Change master password	更改主密码
+Change password	更改密码
+Current password	当前密码
+New password	新密码

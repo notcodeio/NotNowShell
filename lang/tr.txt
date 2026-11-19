@@ -1487,3 +1487,8 @@ Login	Kullanıcı adı
 Password	Parola
 Address	Adres
 Note	Not
+Master password changed.	Ana parola değiştirildi.
+Change master password	Ana parolayı değiştir
+Change password	Parolayı değiştir
+Current password	Geçerli parola
+New password	Yeni parola

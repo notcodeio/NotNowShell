@@ -1486,3 +1486,8 @@ Login	ログイン名
 Password	パスワード
 Address	アドレス
 Note	メモ
+Master password changed.	マスターパスワードを変更しました。
+Change master password	マスターパスワードの変更
+Change password	パスワードを変更
+Current password	現在のパスワード
+New password	新しいパスワード

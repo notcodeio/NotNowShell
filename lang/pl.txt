@@ -1487,3 +1487,8 @@ Login	Login
 Password	Hasło
 Address	Adres
 Note	Notatka
+Master password changed.	Hasło główne zmienione.
+Change master password	Zmiana hasła głównego
+Change password	Zmień hasło
+Current password	Obecne hasło
+New password	Nowe hasło

@@ -1486,3 +1486,8 @@ Login	Nama pengguna
 Password	Kata sandi
 Address	Alamat
 Note	Catatan
+Master password changed.	Kata sandi utama diubah.
+Change master password	Ganti kata sandi utama
+Change password	Ganti kata sandi
+Current password	Kata sandi saat ini
+New password	Kata sandi baru

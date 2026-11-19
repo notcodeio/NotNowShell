@@ -1486,3 +1486,8 @@ Login	Utilizator
 Password	Parolă
 Address	Adresă
 Note	Notă
+Master password changed.	Parola principală a fost schimbată.
+Change master password	Schimbarea parolei principale
+Change password	Schimbă parola
+Current password	Parola actuală
+New password	Parola nouă
