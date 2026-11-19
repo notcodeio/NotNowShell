@@ -39,7 +39,24 @@ static void dismissNotice(UINT reason, bool instant = false) {
     bool shown = noticeVisible, isToast = notices.front().toast;
     auto aumid = notices.front().aumid;
     if (shown && !isToast) callback(source, reason);
-    if (isToast && reason == NIN_BALLOONUSERCLICK && !aumid.empty()) run(balloon, L"shell:AppsFolder\\" + aumid); // the application of the toast
+    if (isToast && reason == NIN_BALLOONUSERCLICK && !aumid.empty()) {
+        // The application of the toast. Some toasts carry an id that is no start-menu app (Phone Link's "NewPhotoToast_<guid>"): Windows
+        // would answer with an error box (0x80070057), so only an id the Apps folder knows is started (the id itself, or its package's
+        // main app); otherwise the click only closes the card (owner, 20.11.2026).
+        std::wstring target;
+        std::vector<std::wstring> tries{aumid};
+        if (auto bang = aumid.find(L'!'); bang != std::wstring::npos && aumid.substr(bang) != L"!App") tries.push_back(aumid.substr(0, bang) + L"!App");
+        for (auto& candidate : tries) {
+            IShellItem* item = nullptr;
+            bool known = SUCCEEDED(SHCreateItemFromParsingName((L"shell:AppsFolder\\" + candidate).c_str(), nullptr, IID_PPV_ARGS(&item))) && item;
+            if (item) item->Release();
+            if (known) {
+                target = L"shell:AppsFolder\\" + candidate;
+                break;
+            }
+        }
+        if (!target.empty()) run(balloon, target);
+    }
     KillTimer(balloon, 1);
     if (shown && !instant && !ui::reducedMotion() && IsWindowVisible(balloon)) {
         noticeLeaving = true;
@@ -510,6 +527,9 @@ static LRESULT CALLBACK balloonProc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (a == 2) {
                 checkFocusEnd();
+                // A card that had to wait for a fullscreen game or video on this screen (showNotice holds it back) has no event to wake it
+                // when the game goes: with two monitors the core never enters game mode, so EV_GAME(0) does not come (owner, 20.11.2026).
+                if (!noticeVisible && !notices.empty()) showNotice();
                 return 0;
             }
             break;
