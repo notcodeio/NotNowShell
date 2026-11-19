@@ -1428,3 +1428,18 @@ Programs on the phone	手機上的程式
 Choose	選擇
 Tick the programs the phone can start. The phone shows only these.	勾選手機可以啟動的程式。手機上只會顯示這些程式。
 Sent to the phone: 	已傳送到手機：
+Links	連結
+Images	圖片
+Nothing here yet	這裡還沒有內容
+Copied text appears here.	複製的文字會顯示在這裡。
+Copied links appear here.	複製的連結會顯示在這裡。
+Copied pictures appear here.	複製的圖片會顯示在這裡。
+Copied files appear here.	複製的檔案會顯示在這裡。
+Pin an entry and it stays here.	釘選項目後，它會留在這裡。
+Hours	小時
+Minutes	分鐘
+Choose how long.	選擇時長。
+Notifications pause until it ends.	通知會暫停到結束。
+h	小時
+min	分鐘
+Focus 	專注 

@@ -1428,3 +1428,18 @@ Programs on the phone	Programs on the phone
 Choose	Choose
 Tick the programs the phone can start. The phone shows only these.	Tick the programs the phone can start. The phone shows only these.
 Sent to the phone: 	Sent to the phone: 
+Links	Links
+Images	Images
+Nothing here yet	Nothing here yet
+Copied text appears here.	Copied text appears here.
+Copied links appear here.	Copied links appear here.
+Copied pictures appear here.	Copied pictures appear here.
+Copied files appear here.	Copied files appear here.
+Pin an entry and it stays here.	Pin an entry and it stays here.
+Hours	Hours
+Minutes	Minutes
+Choose how long.	Choose how long.
+Notifications pause until it ends.	Notifications pause until it ends.
+h	h
+min	min
+Focus 	Focus 

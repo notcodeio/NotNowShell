@@ -1428,3 +1428,18 @@ Programs on the phone	Программы на телефоне
 Choose	Выбрать
 Tick the programs the phone can start. The phone shows only these.	Отметьте программы, которые телефон может запускать. На телефоне будут только они.
 Sent to the phone: 	Отправлено на телефон: 
+Links	Ссылки
+Images	Картинки
+Nothing here yet	Здесь пока пусто
+Copied text appears here.	Скопированный текст появится здесь.
+Copied links appear here.	Скопированные ссылки появятся здесь.
+Copied pictures appear here.	Скопированные картинки появятся здесь.
+Copied files appear here.	Скопированные файлы появятся здесь.
+Pin an entry and it stays here.	Закрепите запись, и она останется здесь.
+Hours	Часы
+Minutes	Минуты
+Choose how long.	Выберите, на сколько.
+Notifications pause until it ends.	Уведомления приостановлены до конца.
+h	ч
+min	мин
+Focus 	Фокус 

@@ -1429,3 +1429,18 @@ Programs on the phone	Програми на телефоні
 Choose	Обрати
 Tick the programs the phone can start. The phone shows only these.	Позначте програми, які телефон може запускати. На телефоні будуть лише вони.
 Sent to the phone: 	Надіслано на телефон: 
+Links	Посилання
+Images	Зображення
+Nothing here yet	Тут поки порожньо
+Copied text appears here.	Скопійований текст з’явиться тут.
+Copied links appear here.	Скопійовані посилання з’являться тут.
+Copied pictures appear here.	Скопійовані зображення з’являться тут.
+Copied files appear here.	Скопійовані файли з’являться тут.
+Pin an entry and it stays here.	Закріпіть запис, і він залишиться тут.
+Hours	Години
+Minutes	Хвилини
+Choose how long.	Виберіть, на скільки.
+Notifications pause until it ends.	Сповіщення призупинено до завершення.
+h	год
+min	хв
+Focus 	Фокус 

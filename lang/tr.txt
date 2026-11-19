@@ -1429,3 +1429,18 @@ Programs on the phone	Telefondaki programlar
 Choose	Seç
 Tick the programs the phone can start. The phone shows only these.	Telefonun başlatabileceği programları işaretleyin. Telefon yalnızca bunları gösterir.
 Sent to the phone: 	Telefona gönderildi: 
+Links	Bağlantılar
+Images	Resimler
+Nothing here yet	Burada henüz bir şey yok
+Copied text appears here.	Kopyalanan metin burada görünür.
+Copied links appear here.	Kopyalanan bağlantılar burada görünür.
+Copied pictures appear here.	Kopyalanan resimler burada görünür.
+Copied files appear here.	Kopyalanan dosyalar burada görünür.
+Pin an entry and it stays here.	Bir girdiyi sabitleyin, burada kalsın.
+Hours	Saat
+Minutes	Dakika
+Choose how long.	Süreyi seçin.
+Notifications pause until it ends.	Bildirimler bitene kadar duraklatılır.
+h	sa
+min	dk
+Focus 	Odaklanma 

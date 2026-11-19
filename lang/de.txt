@@ -1428,3 +1428,18 @@ Programs on the phone	Programme auf dem Telefon
 Choose	Auswählen
 Tick the programs the phone can start. The phone shows only these.	Markieren Sie die Programme, die das Telefon starten darf. Das Telefon zeigt nur diese.
 Sent to the phone: 	Ans Telefon gesendet: 
+Links	Links
+Images	Bilder
+Nothing here yet	Noch nichts hier
+Copied text appears here.	Kopierter Text erscheint hier.
+Copied links appear here.	Kopierte Links erscheinen hier.
+Copied pictures appear here.	Kopierte Bilder erscheinen hier.
+Copied files appear here.	Kopierte Dateien erscheinen hier.
+Pin an entry and it stays here.	Heften Sie einen Eintrag an, dann bleibt er hier.
+Hours	Stunden
+Minutes	Minuten
+Choose how long.	Dauer wählen.
+Notifications pause until it ends.	Benachrichtigungen pausieren bis zum Ende.
+h	Std.
+min	Min.
+Focus 	Fokus 

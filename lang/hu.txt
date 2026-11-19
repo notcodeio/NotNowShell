@@ -1429,3 +1429,18 @@ Programs on the phone	Programok a telefonon
 Choose	Kiválasztás
 Tick the programs the phone can start. The phone shows only these.	Jelölje be azokat a programokat, amelyeket a telefon elindíthat. A telefon csak ezeket mutatja.
 Sent to the phone: 	Elküldve a telefonra: 
+Links	Hivatkozások
+Images	Képek
+Nothing here yet	Itt még nincs semmi
+Copied text appears here.	A másolt szöveg itt jelenik meg.
+Copied links appear here.	A másolt hivatkozások itt jelennek meg.
+Copied pictures appear here.	A másolt képek itt jelennek meg.
+Copied files appear here.	A másolt fájlok itt jelennek meg.
+Pin an entry and it stays here.	Tűzzön ki egy bejegyzést, és itt marad.
+Hours	Óra
+Minutes	Perc
+Choose how long.	Válassza ki az időtartamot.
+Notifications pause until it ends.	Az értesítések a végéig szünetelnek.
+h	óra
+min	perc
+Focus 	Fókusz 

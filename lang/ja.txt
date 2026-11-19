@@ -1428,3 +1428,18 @@ Programs on the phone	スマートフォンのプログラム
 Choose	選択
 Tick the programs the phone can start. The phone shows only these.	スマートフォンから起動できるプログラムにチェックを入れてください。スマートフォンにはこれらだけが表示されます。
 Sent to the phone: 	スマートフォンに送信: 
+Links	リンク
+Images	画像
+Nothing here yet	まだ何もありません
+Copied text appears here.	コピーしたテキストがここに表示されます。
+Copied links appear here.	コピーしたリンクがここに表示されます。
+Copied pictures appear here.	コピーした画像がここに表示されます。
+Copied files appear here.	コピーしたファイルがここに表示されます。
+Pin an entry and it stays here.	項目をピン留めすると、ここに残ります。
+Hours	時間
+Minutes	分
+Choose how long.	長さを選択してください。
+Notifications pause until it ends.	通知は終了まで一時停止されます。
+h	時間
+min	分
+Focus 	フォーカス 

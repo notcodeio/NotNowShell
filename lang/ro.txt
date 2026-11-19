@@ -1428,3 +1428,18 @@ Programs on the phone	Programe pe telefon
 Choose	Alege
 Tick the programs the phone can start. The phone shows only these.	Bifați programele pe care telefonul le poate porni. Telefonul le arată doar pe acestea.
 Sent to the phone: 	Trimis pe telefon: 
+Links	Linkuri
+Images	Imagini
+Nothing here yet	Încă nu este nimic aici
+Copied text appears here.	Textul copiat apare aici.
+Copied links appear here.	Linkurile copiate apar aici.
+Copied pictures appear here.	Imaginile copiate apar aici.
+Copied files appear here.	Fișierele copiate apar aici.
+Pin an entry and it stays here.	Fixați o intrare și va rămâne aici.
+Hours	Ore
+Minutes	Minute
+Choose how long.	Alegeți durata.
+Notifications pause until it ends.	Notificările sunt întrerupte până la sfârșit.
+h	h
+min	min
+Focus 	Focalizare 
