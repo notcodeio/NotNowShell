@@ -1491,3 +1491,5 @@ Change master password	更改主密码
 Change password	更改密码
 Current password	当前密码
 New password	新密码
+Selected: 	已选：
+Deleted: 	已删除：

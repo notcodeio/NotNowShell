@@ -1491,3 +1491,5 @@ Change master password	マスターパスワードの変更
 Change password	パスワードを変更
 Current password	現在のパスワード
 New password	新しいパスワード
+Selected: 	選択中：
+Deleted: 	削除しました：

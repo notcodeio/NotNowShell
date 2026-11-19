@@ -1491,3 +1491,5 @@ Change master password	Master-Passwort ändern
 Change password	Passwort ändern
 Current password	Aktuelles Passwort
 New password	Neues Passwort
+Selected: 	Ausgewählt: 
+Deleted: 	Gelöscht: 

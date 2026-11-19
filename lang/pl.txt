@@ -1492,3 +1492,5 @@ Change master password	Zmiana hasła głównego
 Change password	Zmień hasło
 Current password	Obecne hasło
 New password	Nowe hasło
+Selected: 	Zaznaczono: 
+Deleted: 	Usunięto: 

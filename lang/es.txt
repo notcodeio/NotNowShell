@@ -1491,3 +1491,5 @@ Change master password	Cambiar la contraseña maestra
 Change password	Cambiar contraseña
 Current password	Contraseña actual
 New password	Contraseña nueva
+Selected: 	Seleccionados: 
+Deleted: 	Eliminados: 

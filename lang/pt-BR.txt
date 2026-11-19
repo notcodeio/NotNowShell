@@ -1491,3 +1491,5 @@ Change master password	Alterar a senha mestra
 Change password	Alterar senha
 Current password	Senha atual
 New password	Nova senha
+Selected: 	Selecionados: 
+Deleted: 	Excluídos: 

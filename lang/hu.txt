@@ -1492,3 +1492,5 @@ Change master password	A mesterjelszó módosítása
 Change password	Jelszó módosítása
 Current password	Jelenlegi jelszó
 New password	Új jelszó
+Selected: 	Kijelölve: 
+Deleted: 	Törölve: 

@@ -1491,3 +1491,5 @@ Change master password	Byt huvudlösenord
 Change password	Byt lösenord
 Current password	Nuvarande lösenord
 New password	Nytt lösenord
+Selected: 	Valda: 
+Deleted: 	Borttagna: 

@@ -6,12 +6,13 @@
 #include "safe_model.hpp"
 #include "text_field.hpp"
 #include <map>
+#include <set>
 namespace shelfsafe {
 enum class Screen { Create, Locked, List, Edit, Change };
 enum Id {
     Field0 = 10, // + the index of the field
-    Primary = 100, Back, Delete, Add, Import, Lock, Eye, Generate, DeleteFile, KeepFile, ChangePassword,
-    RowOpen = 200, RowUser = 300, RowPass = 400 // + the index of the row
+    Primary = 100, Back, Delete, Add, Import, Lock, Eye, Generate, DeleteFile, KeepFile, ChangePassword, SelectAll, BulkDelete, BulkClear,
+    RowOpen = 200, RowUser = 300, RowPass = 400, RowCheck = 500 // + the index of the row
 };
 constexpr int BodyPad = 14, FieldH = 36, RowH = 52, MaxRows = 6, ButtonH = 38, IdleLockSeconds = 180, ClipboardClearSeconds = 20;
 static Screen screen = Screen::Locked;
@@ -21,6 +22,8 @@ static std::vector<safe::Record> records;
 static textfield::Field fields[6]; // Create: 0 password, 1 repeat. Locked: 0 password. List: 0 search. Edit: 0 title, 1 login, 2 password, 3 address, 4 note
 static int focus = 0;
 static bool showPassword = false, deleteArmed = false;
+static std::set<unsigned long long> picked; // ids of the entries ticked for a bulk delete
+static bool bulkArmed = false;              // "Sure?" on the bulk delete button
 static std::wstring message;       // one line under the form / in the footer
 static bool messageBad = false;
 static std::wstring importedFile;  // the CSV just imported: offered for deletion
@@ -56,6 +59,7 @@ static void clearFields() {
         f.clear();
     }
     focus = 0;
+    showPassword = false; // the eye starts closed on every screen
 }
 // ---- The file ------------------------------------------------------------------------------------------------------------------
 static std::string readAll(const std::wstring& file) {
@@ -102,6 +106,12 @@ static void filter() {
             visible.push_back((int)i);
     }
     std::sort(visible.begin(), visible.end(), [&](int a, int b) { return safe::lower(records[a].title) < safe::lower(records[b].title); });
+    for (auto it = picked.begin(); it != picked.end();) { // a tick on an entry the search hides is dropped: only what is seen is deleted
+        bool seen = false;
+        for (int v : visible) seen |= records[v].id == *it;
+        it = seen ? std::next(it) : picked.erase(it);
+    }
+    if (picked.empty()) bulkArmed = false;
     selectedRow = visible.empty() ? -1 : std::clamp(selectedRow, 0, (int)visible.size() - 1);
     scroll = std::clamp(scroll, 0, std::max(0, (int)visible.size() - MaxRows));
 }
@@ -119,7 +129,8 @@ static void lock() {
     editing = -1;
     scroll = 0;
     selectedRow = -1;
-    showPassword = deleteArmed = false;
+    showPassword = deleteArmed = bulkArmed = false;
+    picked.clear();
     screen = vaultExists() ? Screen::Locked : Screen::Create;
     message.clear();
 }
@@ -237,6 +248,36 @@ static void deleteEdit() {
     }
     closeEdit();
     say(tr::pick(L"Deleted.", L"Удалено."));
+}
+static void togglePick(int index) {
+    if (index < 0 || index >= (int)records.size()) return;
+    auto id = records[index].id;
+    if (!picked.erase(id)) picked.insert(id);
+    bulkArmed = false;
+}
+static void pickAll() {
+    for (int v : visible) picked.insert(records[v].id);
+    bulkArmed = false;
+}
+// Two presses: the first asks "Sure?", the second deletes every ticked entry and writes the file once.
+static void deletePicked() {
+    if (picked.empty()) return;
+    if (!bulkArmed) {
+        bulkArmed = true;
+        return;
+    }
+    auto before = records;
+    size_t count = picked.size();
+    records.erase(std::remove_if(records.begin(), records.end(), [&](const safe::Record& r) { return picked.count(r.id) != 0; }), records.end());
+    if (!save()) {
+        records = before;
+        bulkArmed = false;
+        return;
+    }
+    picked.clear();
+    bulkArmed = false;
+    filter();
+    say(tr::pick(L"Deleted: ", L"Удалено: ") + std::to_wstring(count));
 }
 // The master password is changed from the open safe: the old one is asked again, the file is written anew under the new one.
 static void openChange() {
@@ -465,6 +506,13 @@ static void drawIconButton(const ui::Canvas& c, const RECT& box, int id, wchar_t
         render::text(c.rt, c.write, std::wstring(1, code), glyphBox, face, 13 * s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(alpha + .2f * amountOf(id)), DWRITE_TEXT_ALIGNMENT_CENTER);
     }
 }
+// A password field with the eye at its right end: it shows what was typed (all the secret fields of the screen at once).
+static void drawSecretField(const ui::Canvas& c, const RECT& box, int index, const wchar_t* placeholder) {
+    int b = px(30);
+    RECT eyeBox{box.right - b - px(3), box.top + px(3), box.right - px(3), box.bottom - px(3)};
+    drawField(c, box, index, placeholder, true, b + px(4));
+    drawIconButton(c, eyeBox, Eye, showPassword ? 0xED1A : 0xE7B3);
+}
 static void drawMessage(const ui::Canvas& c, const RECT& box) {
     if (message.empty()) return;
     c.text(message, box, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, messageBad ? render::color(style.danger) : c.fg(.7f));
@@ -494,12 +542,12 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
         }
         RECT first{left, y, right, y + px(FieldH)};
         addHit(first, Field0);
-        drawField(c, first, 0, create ? tr::pick(L"Master password", L"Мастер-пароль") : tr::pick(L"Master password", L"Мастер-пароль"), true);
+        drawSecretField(c, first, 0, tr::pick(L"Master password", L"Мастер-пароль"));
         y += px(FieldH + 8);
         if (create) {
             RECT second{left, y, right, y + px(FieldH)};
             addHit(second, Field0 + 1);
-            drawField(c, second, 1, tr::pick(L"Repeat it", L"Повторите его"), true);
+            drawSecretField(c, second, 1, tr::pick(L"Repeat it", L"Повторите его"));
             y += px(FieldH + 6);
         }
         drawMessage(c, RECT{left, y, right, y + px(30)});
@@ -515,7 +563,7 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
         for (int i = 0; i < 3; ++i) {
             RECT box{left, y, right, y + px(FieldH)};
             addHit(box, Field0 + i);
-            drawField(c, box, i, tr::pick(en[i], ru[i]), true);
+            drawSecretField(c, box, i, tr::pick(en[i], ru[i]));
             y += px(FieldH + 8);
         }
         drawMessage(c, RECT{left, y, right, y + px(30)});
@@ -532,11 +580,22 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
         RECT importBox{lockBox.left - gap - button, lockBox.top, lockBox.left - gap, lockBox.bottom};
         RECT addBox{importBox.left - gap - button, lockBox.top, importBox.left - gap, lockBox.bottom};
         RECT search{left, lockBox.top, addBox.left - px(6), lockBox.bottom};
-        addHit(search, Field0);
-        drawField(c, search, 0, tr::pick(L"Search", L"Поиск"), false);
-        drawIconButton(c, addBox, Add, 0xE710);
-        drawIconButton(c, importBox, Import, 0xE896);
-        drawIconButton(c, lockBox, Lock, 0xE72E);
+        if (picked.empty()) {
+            addHit(search, Field0);
+            drawField(c, search, 0, tr::pick(L"Search", L"Поиск"), false);
+            drawIconButton(c, addBox, Add, 0xE710);
+            drawIconButton(c, importBox, Import, 0xE896);
+            drawIconButton(c, lockBox, Lock, 0xE72E);
+        } else { // entries are ticked: the toolbar turns into the bulk bar
+            RECT clearBox{right - button, lockBox.top, right, lockBox.bottom};
+            RECT delBox{clearBox.left - gap - px(92), lockBox.top, clearBox.left - gap, lockBox.bottom};
+            RECT allBox{delBox.left - gap - px(54), lockBox.top, delBox.left - gap, lockBox.bottom};
+            c.text(tr::pick(L"Selected: ", L"Выбрано: ") + std::to_wstring(picked.size()), RECT{left, lockBox.top, allBox.left - px(4), lockBox.bottom}, ui::font::Paragraph, DWRITE_FONT_WEIGHT_MEDIUM,
+                   c.fg(.9f));
+            drawButton(c, allBox, SelectAll, tr::pick(L"All", L"Все"), ui::Kind::Normal);
+            drawButton(c, delBox, BulkDelete, bulkArmed ? tr::pick(L"Sure?", L"Точно?") : tr::pick(L"Delete", L"Удалить"), ui::Kind::Danger);
+            drawIconButton(c, clearBox, BulkClear, 0xE711);
+        }
         y += px(56);
         if (visible.empty()) {
             const wchar_t* face = ui::icons::family(c.write);
@@ -566,10 +625,22 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
                 if (pressId == RowOpen + k) ui::pressShade(c, box, ui::radius::Base, 1.f);
                 float cy = (box.top + box.bottom) / 2, tx = box.left + px(8);
                 auto tile = D2D1::RectF(tx, cy - px(16), tx + px(32), cy + px(16));
-                c.fill(tile, ui::radius::Base, c.accent(.16f));
-                std::wstring letter = r.title.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(r.title[0]));
-                c.text(letter, RECT{(LONG)tile.left, (LONG)tile.top, (LONG)tile.right, (LONG)tile.bottom}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
-                bool showButtons = amount > .3f || selected;
+                RECT tileBox{(LONG)tile.left, (LONG)tile.top, (LONG)tile.right, (LONG)tile.bottom};
+                addHit(tileBox, RowCheck + k);
+                bool ticked = picked.count(r.id) != 0;
+                float tileHot = amountOf(RowCheck + k);
+                c.fill(tile, ui::radius::Base, ticked ? c.accent(.95f) : c.accent(.16f + .14f * tileHot));
+                if (ticked || tileHot > .3f || !picked.empty()) { // the tick box: a hint on hover, a check mark when ticked
+                    const wchar_t* face = ui::icons::family(c.write);
+                    if (ticked && face)
+                        render::text(c.rt, c.write, std::wstring(1, (wchar_t)0xE73E), tileBox, face, 15 * s, DWRITE_FONT_WEIGHT_NORMAL, render::color(skin::onAccent(style.accent)), DWRITE_TEXT_ALIGNMENT_CENTER);
+                    else
+                        c.stroke(D2D1::RectF(tile.left + px(8), tile.top + px(8), tile.right - px(8), tile.bottom - px(8)), 4, c.accent(.8f), 1.5f);
+                } else {
+                    std::wstring letter = r.title.empty() ? L"?" : std::wstring(1, (wchar_t)towupper(r.title[0]));
+                    c.text(letter, tileBox, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.accent(), DWRITE_TEXT_ALIGNMENT_CENTER);
+                }
+                bool showButtons = (amount > .3f || selected) && picked.empty();
                 float textRight = box.right - px(showButtons ? 76 : 10);
                 c.text(r.title, RECT{(LONG)(tx + px(42)), (LONG)box.top + px(5), (LONG)textRight, (LONG)cy + px(2)}, ui::font::Paragraph, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.95f));
                 c.text(r.user.empty() ? safe::hostOf(r.url) : r.user, RECT{(LONG)(tx + px(42)), (LONG)cy, (LONG)textRight, (LONG)box.bottom - px(5)}, ui::font::Label, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
@@ -661,7 +732,11 @@ static void importDialog() {
 static void act(int id) {
     touch();
     if (id != Delete) deleteArmed = false; // the question "Sure?" is only for the next press of the same button
+    if (id != BulkDelete) bulkArmed = false;
     switch (id) {
+        case SelectAll: pickAll(); break;
+        case BulkDelete: deletePicked(); break;
+        case BulkClear: picked.clear(); break;
         case Primary: primaryAction(); break;
         case Back: if (screen == Screen::Change) closeChange(); else closeEdit(); break;
         case ChangePassword: openChange(); break;
@@ -681,7 +756,13 @@ static void act(int id) {
             if (id >= Field0 && id < Field0 + 6) focus = id - Field0;
             else if (id >= RowOpen && id < RowOpen + MaxRows) {
                 int vi = scroll + (id - RowOpen);
-                if (vi < (int)visible.size()) openEdit(visible[vi]);
+                if (vi < (int)visible.size()) {
+                    if (!picked.empty() || GetKeyState(VK_CONTROL) < 0) togglePick(visible[vi]); // while ticking, a click ticks
+                    else openEdit(visible[vi]);
+                }
+            } else if (id >= RowCheck && id < RowCheck + MaxRows) {
+                int vi = scroll + (id - RowCheck);
+                if (vi < (int)visible.size()) togglePick(visible[vi]);
             } else if (id >= RowUser && id < RowUser + MaxRows) {
                 int vi = scroll + (id - RowUser);
                 if (vi < (int)visible.size()) copyOf(visible[vi], false);
@@ -704,6 +785,7 @@ static void field_changed() {
 static bool onChar(wchar_t ch) {
     if (ch < 32 || ch == 127) return false;
     touch();
+    if (screen == Screen::List && !picked.empty()) return true; // the search field is hidden while entries are ticked
     if (fields[focus].insert(std::wstring(1, ch))) field_changed();
     return true;
 }
@@ -715,7 +797,10 @@ static bool onKey(WPARAM vk, bool ctrl, bool shift, bool& closeCard) {
         case VK_ESCAPE:
             if (screen == Screen::Edit) closeEdit();
             else if (screen == Screen::Change) closeChange();
-            else if (screen == Screen::List && !fields[0].text.empty()) {
+            else if (screen == Screen::List && !picked.empty()) {
+                picked.clear();
+                bulkArmed = false;
+            } else if (screen == Screen::List && !fields[0].text.empty()) {
                 fields[0].clear();
                 field_changed();
             } else
@@ -726,7 +811,10 @@ static bool onKey(WPARAM vk, bool ctrl, bool shift, bool& closeCard) {
             return true;
         case VK_RETURN:
             if (screen == Screen::List) {
-                if (selectedRow >= 0 && selectedRow < (int)visible.size()) openEdit(visible[selectedRow]);
+                if (selectedRow >= 0 && selectedRow < (int)visible.size()) {
+                    if (picked.empty()) openEdit(visible[selectedRow]);
+                    else togglePick(visible[selectedRow]);
+                }
             } else
                 primaryAction();
             return true;
@@ -784,6 +872,7 @@ static int hoverRowIndex() { // the row under the pointer, also while the pointe
     if (hoverId >= RowOpen && hoverId < RowOpen + MaxRows) return hoverId - RowOpen;
     if (hoverId >= RowUser && hoverId < RowUser + MaxRows) return hoverId - RowUser;
     if (hoverId >= RowPass && hoverId < RowPass + MaxRows) return hoverId - RowPass;
+    if (hoverId >= RowCheck && hoverId < RowCheck + MaxRows) return hoverId - RowCheck;
     return -1;
 }
 static bool step(float dt) {

@@ -1491,3 +1491,5 @@ Change master password	Hoofdwachtwoord wijzigen
 Change password	Wachtwoord wijzigen
 Current password	Huidig wachtwoord
 New password	Nieuw wachtwoord
+Selected: 	Geselecteerd: 
+Deleted: 	Verwijderd: 
