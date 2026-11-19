@@ -167,7 +167,7 @@ public:
             wchar_t found[MAX_PATH];
             if (SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, found, nullptr) == 0) return {};
             target = found;
-        } else if (!(target.size() > 2 && target[1] == L':')) {
+        } else if (!(target.size() > 2 && target[1] == L':') && target.rfind(L"shell:AppsFolder", 0) != 0) {
             return {}; // an address (ms-settings:) has no file to take an icon from
         }
         IShellItemImageFactory* factory = nullptr;

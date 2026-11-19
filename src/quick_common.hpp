@@ -93,8 +93,8 @@ static bool inert(int id) {
 enum { PageQuick = 0, PageDisplay = 1, PageBluetooth = 2, PagePhone = 3, PagePhoneApps = 4 };
 // The Phone page (quick_phone.hpp): its rows and buttons.
 enum { PhoneIntro = 900, PhoneEnable, PhonePairCard, PhoneSame, PhoneNotSame, PhoneHint, PhoneStop, PhonePair, PhoneHeading, PhoneFolder, PhoneApk, PhoneQr, PhoneShareClose, PhoneSendFile, PhoneReceive, PhoneWebHeading, PhonePrograms, PhoneAppsIntro,
-       PhoneToggle = 920 /* + 0..2 */, PhoneRow = 930 /* + 0..5 */, PhoneForget = 940 /* + 0..5 */, PhoneAppRow = 1000 /* + the index of a program (up to 400) */ };
-static bool isPhoneId(int id) { return (id >= PhoneIntro && id < PhoneIntro + 60) || (id >= PhoneAppRow && id < PhoneAppRow + 400); }
+       PhoneToggle = 920 /* + 0..2 */, PhoneRow = 930 /* + 0..5 */, PhoneForget = 940 /* + 0..5 */, PhoneAppRow = 1000 /* + the index of a program (up to 800) */ };
+static bool isPhoneId(int id) { return (id >= PhoneIntro && id < PhoneIntro + 60) || (id >= PhoneAppRow && id < PhoneAppRow + 800); }
 static bool phoneInert(int id) { return id == PhoneIntro || id == PhonePairCard || id == PhoneHint || id == PhoneHeading || id == PhoneQr || id == PhoneWebHeading || id == PhoneAppsIntro || (id >= PhoneRow && id < PhoneRow + 6); }
 static int page = PageQuick;
 // What the user keeps in the panel: sliders (volume, brightness) and tiles, in the order of the TileWifi.. ids.
