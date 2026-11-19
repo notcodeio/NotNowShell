@@ -84,7 +84,7 @@ static void finishPage(int fullHeight) {
     int room = fullHeight;
     if (GetMonitorInfoW(flyMonitor ? flyMonitor : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi))
         room = std::max(px(52 + 120), (int)(mi.rcWork.bottom - mi.rcWork.top) - px(36));
-    if (page == PagePhoneApps) room = std::min(room, px(620)); // a long list: a small window that scrolls
+    if (page == PagePhoneApps) room = std::min(room, px(470)); // a long list: a small window that scrolls
     contentHeight = std::min(fullHeight, room);
     pageScrollMax = std::max(0, fullHeight - contentHeight);
     pageScroll = std::clamp(pageScroll, 0, pageScrollMax);
