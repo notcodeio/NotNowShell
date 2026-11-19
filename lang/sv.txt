@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Telefonappens fil hittade
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Bekräfta nu på telefonen…
 Sharing	Delning
+Without the app	Utan appen
+Send files to a phone	Skicka filer till en telefon
+Receive files from a phone	Ta emot filer från en telefon
+Scan with the phone's camera	Skanna med telefonens kamera
+Stop sharing	Sluta dela
+To the phone	Till telefonen

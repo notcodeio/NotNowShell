@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁边�
 NotNow Shell — phone	NotNow Shell – 手机
 Now confirm on the phone…	现在请在手机上确认…
 Sharing	共享
+Without the app	无需应用
+Send files to a phone	发送文件到手机
+Receive files from a phone	接收手机文件
+Scan with the phone's camera	用手机相机扫描
+Stop sharing	停止共享
+To the phone	发到手机

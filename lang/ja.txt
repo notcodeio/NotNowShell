@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	NotNow Shell と同じ場
 NotNow Shell — phone	NotNow Shell – スマートフォン
 Now confirm on the phone…	次にスマートフォンで確認してください…
 Sharing	共有
+Without the app	アプリなし
+Send files to a phone	スマートフォンにファイルを送る
+Receive files from a phone	スマートフォンからファイルを受け取る
+Scan with the phone's camera	スマートフォンのカメラで読み取ってください
+Stop sharing	共有を停止
+To the phone	スマートフォンへ

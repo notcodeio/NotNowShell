@@ -62,7 +62,7 @@ try {
     if ($LASTEXITCODE) { throw 'Quick preview build failed' }
     & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
-    & $Compiler c++ @common src/phone.cpp -o "$out\NotNowPhone.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lws2_32 -lbcrypt -lcrypt32 -lpowrprof
+    & $Compiler c++ @common src/phone.cpp -o "$out\NotNowPhone.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lws2_32 -lbcrypt -lcrypt32 -lpowrprof -liphlpapi
     if ($LASTEXITCODE) { throw 'Phone link build failed' }
     # The Android app of the phone link (android/): built only when its sources are newer than the apk (and an Android SDK is installed).
     $sdkJar = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platforms\android-36\android.jar'
@@ -127,12 +127,20 @@ try {
             if ($LASTEXITCODE) { throw 'Phone link test build failed' }
             & $Compiler c++ @common tests/phone_server_tests.cpp -o "$out\phone-server-tests.exe" -municode @libs -lbcrypt -lws2_32 -lcrypt32
             if ($LASTEXITCODE) { throw 'Phone link server test build failed' }
+            & $Compiler c++ @common tests/phone_web_tests.cpp -o "$out\phone-web-tests.exe" -municode @libs -lbcrypt -lws2_32 -lcrypt32 -liphlpapi
+            if ($LASTEXITCODE) { throw 'Phone link web test build failed' }
+            & $Compiler c++ @common tests/qr_tests.cpp -o "$out\qr-tests.exe" @libs
+            if ($LASTEXITCODE) { throw 'QR code test build failed' }
         } -Produces "$out\phone-server-tests.exe"
         Invoke-TestStep 'Phone link tests failed' {
             & "$out\phone-tests.exe"
             if ($LASTEXITCODE) { throw 'Phone link wire tests failed' }
             & "$out\phone-server-tests.exe"
             if ($LASTEXITCODE) { throw 'Phone link server tests failed' }
+            & "$out\phone-web-tests.exe"
+            if ($LASTEXITCODE) { throw 'Phone link web tests failed' }
+            & "$out\qr-tests.exe"
+            if ($LASTEXITCODE) { throw 'QR code tests failed' }
         } -Requires @("$out\phone-server-tests.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid

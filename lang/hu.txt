@@ -1419,3 +1419,9 @@ The phone app file was not found next to NotNow Shell.	A telefonos alkalmazás f
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Most erősítse meg a telefonon…
 Sharing	Megosztás
+Without the app	Alkalmazás nélkül
+Send files to a phone	Fájlok küldése telefonra
+Receive files from a phone	Fájlok fogadása telefonról
+Scan with the phone's camera	Olvassa be a telefon kamerájával
+Stop sharing	Megosztás leállítása
+To the phone	Telefonra

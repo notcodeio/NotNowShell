@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	File aplikasi ponsel tida
 NotNow Shell — phone	NotNow Shell – ponsel
 Now confirm on the phone…	Sekarang konfirmasi di ponsel…
 Sharing	Berbagi
+Without the app	Tanpa aplikasi
+Send files to a phone	Kirim file ke ponsel
+Receive files from a phone	Terima file dari ponsel
+Scan with the phone's camera	Pindai dengan kamera ponsel
+Stop sharing	Hentikan berbagi
+To the phone	Ke ponsel

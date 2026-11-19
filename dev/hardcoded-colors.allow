@@ -13,3 +13,4 @@ tray_notifications.hpp=1
 ui_kit.hpp=9
 ui_tiling_feedback.hpp=2
 wallpaper_host.hpp=1
+quick_phone.hpp=2

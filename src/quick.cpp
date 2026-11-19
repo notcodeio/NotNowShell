@@ -500,7 +500,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     if (mode == 2) readNotices();
     if (mode == 1 && page == PagePhone) { // opened straight on the Phone page (--phone): the state is read, and kept fresh while it is up
         quickphone::refresh();
-        if (pairOnStart && quickphone::now.serving && quickphone::now.phones.empty() && quickphone::now.pairNumber.empty()) quickphone::command(quickphone::CmdPairOpen);
+        if (pairOnStart && quickphone::now.serving && quickphone::now.phones.empty() && quickphone::now.pairNumber.empty()) phoneclient::command(window, phoneclient::CmdPairOpen);
         quickphone::refresh();
         SetTimer(window, PhoneTimer, 700, nullptr);
     }

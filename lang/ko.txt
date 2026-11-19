@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	NotNow Shell 옆에서 �
 NotNow Shell — phone	NotNow Shell – 휴대폰
 Now confirm on the phone…	이제 휴대폰에서 확인하세요…
 Sharing	공유
+Without the app	앱 없이
+Send files to a phone	휴대폰으로 파일 보내기
+Receive files from a phone	휴대폰에서 파일 받기
+Scan with the phone's camera	휴대폰 카메라로 스캔하세요
+Stop sharing	공유 중지
+To the phone	휴대폰으로
