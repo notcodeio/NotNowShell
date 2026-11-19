@@ -42,6 +42,9 @@ enum : uint8_t {
     Launch = 27,     // name of a program from the launcher
     AppsRequest = 28,
     Apps = 29,       // u32 count, names
+    PcFileBegin = 35, // PC -> phone: name, u64 size
+    PcFileData = 36,  // PC -> phone: bytes
+    PcFileEnd = 37,   // PC -> phone: u8 ok
     AppIconRequest = 33, // name of a program of Apps
     AppIcon = 34,    // name, png bytes (empty when the program has no icon)
     FileBegin = 30,  // name, u64 size

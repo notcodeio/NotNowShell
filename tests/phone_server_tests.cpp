@@ -206,6 +206,15 @@ int wmain() {
             check(r.u32() == 2 && r.bytes() == "Notepad" && r.bytes() == "Calculator", "the program names are right");
             check(server.broadcast(ClipText, Writer().bytes("from pc").out), "the PC can send to the phone");
             check(paired.hear(p) == ClipText && Reader(p).bytes() == "from pc", "the phone receives the PC's text");
+            // a file from the PC to the phone: begin (name, size), the data, the end
+            check(server.broadcast(PcFileBegin, Writer().bytes("report.txt").u64(5).out), "the PC starts a file for the phone");
+            check(paired.hear(p) == PcFileBegin, "the phone hears the file begin");
+            {
+                Reader begin(p);
+                check(begin.bytes() == "report.txt" && begin.u64() == 5, "the file name and size are right");
+            }
+            check(server.broadcast(PcFileData, Writer().bytes("hello").out) && paired.hear(p) == PcFileData && Reader(p).bytes() == "hello", "the file data arrives");
+            check(server.broadcast(PcFileEnd, Writer().u8(1).out) && paired.hear(p) == PcFileEnd && Reader(p).u8() == 1, "the file end arrives");
         }
         // ---- files ----
         {

@@ -17,7 +17,7 @@ New-Item -ItemType Directory -Force -Path $work, "$work\classes", "$work\gen", "
 try {
     & "$tools\aapt2.exe" compile --dir "$android\res" -o "$work\res.zip"
     if ($LASTEXITCODE) { throw 'aapt2 compile failed' }
-    & "$tools\aapt2.exe" link -o "$work\base.apk" -I $jar --manifest "$android\AndroidManifest.xml" --java "$work\gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 7 --version-name 1.1.4 "$work\res.zip"
+    & "$tools\aapt2.exe" link -o "$work\base.apk" -I $jar --manifest "$android\AndroidManifest.xml" --java "$work\gen" --min-sdk-version 26 --target-sdk-version 34 --version-code 8 --version-name 1.2.0 "$work\res.zip"
     if ($LASTEXITCODE) { throw 'aapt2 link failed' }
     $sources = @(Get-ChildItem "$android\src" -Recurse -Filter *.java | ForEach-Object { $_.FullName }) + @(Get-ChildItem "$work\gen" -Recurse -Filter *.java | ForEach-Object { $_.FullName })
     $list = "$work\sources.txt"

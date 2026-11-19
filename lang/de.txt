@@ -1427,3 +1427,4 @@ To the phone	Aufs Telefon
 Programs on the phone	Programme auf dem Telefon
 Choose	Auswählen
 Tick the programs the phone can start. The phone shows only these.	Markieren Sie die Programme, die das Telefon starten darf. Das Telefon zeigt nur diese.
+Sent to the phone: 	Ans Telefon gesendet: 

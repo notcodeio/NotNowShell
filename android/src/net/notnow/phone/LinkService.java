@@ -363,9 +363,100 @@ public final class LinkService extends Service {
             case Link.FILE_END:
                 fileAnswer = r.u8();
                 break;
+            case Link.PC_FILE_BEGIN: { // a file from the computer
+                closeIncoming(false);
+                String name = r.str(400).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+                long size = r.u64();
+                if (!r.ok() || name.isEmpty()) break;
+                openIncoming(name, size);
+                break;
+            }
+            case Link.PC_FILE_DATA: {
+                byte[] part = r.bytes(1 << 20);
+                if (incoming != null && r.ok()) {
+                    try {
+                        incoming.write(part);
+                        incomingGot += part.length;
+                        transfer = "↓ " + incomingName + " " + (incomingSize > 0 ? Math.min(99, (int) (incomingGot * 100 / incomingSize)) : 0) + "%";
+                    } catch (java.io.IOException e) {
+                        closeIncoming(false);
+                    }
+                }
+                break;
+            }
+            case Link.PC_FILE_END:
+                closeIncoming(r.u8() == 1);
+                break;
             default:
                 break;
         }
+    }
+
+    // ---- files from the computer: saved in Downloads/NotNow, announced by a notification ----
+    private java.io.OutputStream incoming;
+    private android.net.Uri incomingUri;
+    private java.io.File incomingFile;
+    private String incomingName = "";
+    private long incomingSize, incomingGot;
+    private void openIncoming(String name, long size) {
+        incomingName = name;
+        incomingSize = size;
+        incomingGot = 0;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                String ext = android.webkit.MimeTypeMap.getFileExtensionFromUrl(name.replace(" ", "_"));
+                String mime = ext == null ? null : android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase());
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/NotNow");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                incomingUri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                incoming = incomingUri == null ? null : getContentResolver().openOutputStream(incomingUri);
+            } else {
+                java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+                incomingFile = new java.io.File(dir, name);
+                incoming = new java.io.FileOutputStream(incomingFile);
+            }
+        } catch (Exception e) {
+            Diag.add("incoming file: " + e);
+            incoming = null;
+        }
+        transfer = "↓ " + name + " 0%";
+    }
+    private void closeIncoming(boolean ok) {
+        if (incoming == null && incomingName.isEmpty()) return;
+        boolean kept = ok && incoming != null && incomingGot == incomingSize;
+        try {
+            if (incoming != null) incoming.close();
+        } catch (java.io.IOException ignored) {
+        }
+        incoming = null;
+        if (incomingUri != null) {
+            if (kept) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(incomingUri, v, null, null);
+            } else {
+                getContentResolver().delete(incomingUri, null, null);
+            }
+        } else if (incomingFile != null && !kept) {
+            incomingFile.delete();
+        }
+        String name = incomingName;
+        incomingName = "";
+        incomingUri = null;
+        incomingFile = null;
+        remember((kept ? "↓ " : "✗ ") + name);
+        transfer = kept ? S.t("Received: ", "Получено: ") + name : S.t("Not received: ", "Не получено: ") + name;
+        if (kept) announceFile(name);
+    }
+    private void announceFile(String name) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("files", S.t("Files from the computer", "Файлы с компьютера"), NotificationManager.IMPORTANCE_DEFAULT));
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, "files") : new Notification.Builder(this);
+        b.setSmallIcon(R.drawable.ic_stat).setContentTitle(S.t("File from the computer", "Файл с компьютера")).setContentText(name + " — Downloads/NotNow").setAutoCancel(true);
+        nm.notify(("file" + name).hashCode(), b.build());
     }
 
     // ---- files ----

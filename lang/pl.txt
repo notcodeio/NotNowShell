@@ -1428,3 +1428,4 @@ To the phone	Na telefon
 Programs on the phone	Programy na telefonie
 Choose	Wybierz
 Tick the programs the phone can start. The phone shows only these.	Zaznacz programy, które telefon może uruchamiać. Telefon pokaże tylko je.
+Sent to the phone: 	Wysłano na telefon: 

@@ -1427,3 +1427,4 @@ To the phone	Para o telefone
 Programs on the phone	Programas no celular
 Choose	Escolher
 Tick the programs the phone can start. The phone shows only these.	Marque os programas que o celular pode iniciar. O celular mostra apenas esses.
+Sent to the phone: 	Enviado ao celular: 

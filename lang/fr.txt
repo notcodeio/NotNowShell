@@ -1427,3 +1427,4 @@ To the phone	Vers le téléphone
 Programs on the phone	Programmes sur le téléphone
 Choose	Choisir
 Tick the programs the phone can start. The phone shows only these.	Cochez les programmes que le téléphone peut lancer. Le téléphone ne montre que ceux-là.
+Sent to the phone: 	Envoyé au téléphone : 

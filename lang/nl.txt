@@ -1427,3 +1427,4 @@ To the phone	Naar de telefoon
 Programs on the phone	Programma's op de telefoon
 Choose	Kiezen
 Tick the programs the phone can start. The phone shows only these.	Vink de programma's aan die de telefoon mag starten. De telefoon toont alleen deze.
+Sent to the phone: 	Naar de telefoon verzonden: 

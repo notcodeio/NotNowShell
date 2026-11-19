@@ -1427,3 +1427,4 @@ To the phone	スマートフォンへ
 Programs on the phone	スマートフォンのプログラム
 Choose	選択
 Tick the programs the phone can start. The phone shows only these.	スマートフォンから起動できるプログラムにチェックを入れてください。スマートフォンにはこれらだけが表示されます。
+Sent to the phone: 	スマートフォンに送信: 

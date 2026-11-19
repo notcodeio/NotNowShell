@@ -1427,3 +1427,4 @@ To the phone	Tới điện thoại
 Programs on the phone	Chương trình trên điện thoại
 Choose	Chọn
 Tick the programs the phone can start. The phone shows only these.	Đánh dấu các chương trình mà điện thoại được phép mở. Điện thoại chỉ hiển thị các chương trình này.
+Sent to the phone: 	Đã gửi tới điện thoại: 
