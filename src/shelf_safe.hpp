@@ -7,10 +7,10 @@
 #include "text_field.hpp"
 #include <map>
 namespace shelfsafe {
-enum class Screen { Create, Locked, List, Edit };
+enum class Screen { Create, Locked, List, Edit, Change };
 enum Id {
     Field0 = 10, // + the index of the field
-    Primary = 100, Back, Delete, Add, Import, Lock, Eye, Generate, DeleteFile, KeepFile,
+    Primary = 100, Back, Delete, Add, Import, Lock, Eye, Generate, DeleteFile, KeepFile, ChangePassword,
     RowOpen = 200, RowUser = 300, RowPass = 400 // + the index of the row
 };
 constexpr int BodyPad = 14, FieldH = 36, RowH = 52, MaxRows = 6, ButtonH = 38, IdleLockSeconds = 180, ClipboardClearSeconds = 20;
@@ -38,7 +38,7 @@ static std::map<int, float> hotAmount;
 static std::vector<int> visible; // indices in `records` that the search keeps
 static std::wstring path() { return configPath + L".safe"; }
 static bool vaultExists() { return GetFileAttributesW(path().c_str()) != INVALID_FILE_ATTRIBUTES; }
-static bool unlocked() { return screen == Screen::List || screen == Screen::Edit; }
+static bool unlocked() { return screen == Screen::List || screen == Screen::Edit || screen == Screen::Change; }
 static unsigned long long fileTimeNow() {
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
@@ -238,6 +238,34 @@ static void deleteEdit() {
     closeEdit();
     say(tr::pick(L"Deleted.", L"Удалено."));
 }
+// The master password is changed from the open safe: the old one is asked again, the file is written anew under the new one.
+static void openChange() {
+    clearFields();
+    screen = Screen::Change;
+    message.clear();
+    touch();
+}
+static void closeChange() {
+    clearFields();
+    screen = Screen::List;
+    message.clear();
+    filter();
+    touch();
+}
+static void changeWith() {
+    if (fields[0].text != master) return say(tr::pick(L"Wrong master password.", L"Неверный мастер-пароль."), true);
+    if (fields[1].text.size() < 8) return say(tr::pick(L"Use at least 8 characters.", L"Нужно не меньше 8 символов."), true);
+    if (fields[1].text != fields[2].text) return say(tr::pick(L"The two passwords differ.", L"Пароли не совпадают."), true);
+    std::wstring old = master;
+    master = fields[1].text;
+    if (!save()) { // not written: the old password still opens the file
+        master = old;
+        return;
+    }
+    safe::wipe(old);
+    closeChange();
+    say(tr::pick(L"Master password changed.", L"Мастер-пароль изменён."));
+}
 // ---- Clipboard -----------------------------------------------------------------------------------------------------------------------
 static std::wstring clipboardText() {
     std::wstring out;
@@ -379,6 +407,7 @@ static int bodyHeightDip() {
     switch (screen) {
         case Screen::Create: return 276;
         case Screen::Locked: return 214;
+        case Screen::Change: return 14 + 48 + 3 * (FieldH + 8) + 34 + ButtonH + 14;
         case Screen::Edit: return 16 + 5 * (16 + FieldH + 8) + 8 + ButtonH + (message.empty() ? 14 : 34);
         case Screen::List: {
             int rows = visible.empty() ? 0 : std::min<int>((int)visible.size(), MaxRows);
@@ -478,6 +507,24 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
         drawButton(c, RECT{left, y, right, y + px(ButtonH)}, Primary, create ? tr::pick(L"Create the safe", L"Создать сейф") : tr::pick(L"Open", L"Открыть"), ui::Kind::Primary);
         return;
     }
+    if (screen == Screen::Change) {
+        c.text(tr::pick(L"Change master password", L"Смена мастер-пароля"), RECT{left, y + px(12), right, y + px(34)}, ui::font::Text, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(), DWRITE_TEXT_ALIGNMENT_CENTER);
+        y += px(48);
+        static const wchar_t* en[3] = {L"Current password", L"New password", L"Repeat it"};
+        static const wchar_t* ru[3] = {L"Текущий пароль", L"Новый пароль", L"Повторите его"};
+        for (int i = 0; i < 3; ++i) {
+            RECT box{left, y, right, y + px(FieldH)};
+            addHit(box, Field0 + i);
+            drawField(c, box, i, tr::pick(en[i], ru[i]), true);
+            y += px(FieldH + 8);
+        }
+        drawMessage(c, RECT{left, y, right, y + px(30)});
+        y = top + px(bodyHeightDip()) - px(14) - px(ButtonH);
+        int gap = px(6), half = (right - left - gap) / 2;
+        drawButton(c, RECT{left, y, left + half, y + px(ButtonH)}, Back, tr::pick(L"Cancel", L"Отмена"), ui::Kind::Normal);
+        drawButton(c, RECT{right - half, y, right, y + px(ButtonH)}, Primary, tr::pick(L"Change", L"Изменить"), ui::Kind::Primary);
+        return;
+    }
     if (screen == Screen::List) {
         // the toolbar: search, add, import, lock
         int button = px(32), gap = px(4);
@@ -545,7 +592,16 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
             drawButton(c, keep, KeepFile, tr::pick(L"Keep", L"Оставить"), ui::Kind::Normal);
             y += px(60);
         }
-        RECT status{left, y, right, y + px(40)};
+        {   // the footer's right end: the master password
+            std::wstring caption = tr::pick(L"Change password", L"Сменить пароль");
+            float w = ui::measure(c.write, caption, style.face, ui::font::Caption * s) + px(16);
+            RECT changeBox{(LONG)(right - w), y + px(8), right, y + px(32)};
+            addHit(changeBox, ChangePassword);
+            auto cb = ui::pressedBox(fr(changeBox), pressId == ChangePassword ? 1.f : 0.f, s);
+            if (amountOf(ChangePassword) > .01f) c.fill(cb, ui::radius::Base, c.fg(ui::alpha::Hover * amountOf(ChangePassword)));
+            c.text(caption, changeBox, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.85f + .15f * amountOf(ChangePassword)), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        RECT status{left, y, right - px(110), y + px(40)};
         if (!message.empty()) drawMessage(c, status);
         else c.text(entriesText(records.size()), status, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
         return;
@@ -590,11 +646,12 @@ static std::wstring subtitle() {
 }
 static void draw(const ui::Canvas& c, const RECT& client, int top) { drawBody(c, client, top); }
 // ---- Input -------------------------------------------------------------------------------------------------------------------------------
-static int fieldCount() { return screen == Screen::Create ? 2 : screen == Screen::Edit ? 5 : 1; }
+static int fieldCount() { return screen == Screen::Create ? 2 : screen == Screen::Edit ? 5 : screen == Screen::Change ? 3 : 1; }
 static void primaryAction() {
     if (screen == Screen::Create) createWith();
     else if (screen == Screen::Locked) unlockWith();
     else if (screen == Screen::Edit) saveEdit();
+    else if (screen == Screen::Change) changeWith();
 }
 static void importDialog() {
     wchar_t fake[MAX_PATH * 2]{}; // tests: NOTNOW_FAKE_SAFE_IMPORT=<csv path> stands in for the file dialog
@@ -606,7 +663,8 @@ static void act(int id) {
     if (id != Delete) deleteArmed = false; // the question "Sure?" is only for the next press of the same button
     switch (id) {
         case Primary: primaryAction(); break;
-        case Back: closeEdit(); break;
+        case Back: if (screen == Screen::Change) closeChange(); else closeEdit(); break;
+        case ChangePassword: openChange(); break;
         case Delete: deleteEdit(); break;
         case Add: openEdit(-1); break;
         case Import: /* handled by the caller: it needs the modal flag */ break;
@@ -646,7 +704,6 @@ static void field_changed() {
 static bool onChar(wchar_t ch) {
     if (ch < 32 || ch == 127) return false;
     touch();
-    if (!(screen == Screen::List || screen == Screen::Edit || screen == Screen::Create || screen == Screen::Locked)) return false;
     if (fields[focus].insert(std::wstring(1, ch))) field_changed();
     return true;
 }
@@ -657,6 +714,7 @@ static bool onKey(WPARAM vk, bool ctrl, bool shift, bool& closeCard) {
     switch (vk) {
         case VK_ESCAPE:
             if (screen == Screen::Edit) closeEdit();
+            else if (screen == Screen::Change) closeChange();
             else if (screen == Screen::List && !fields[0].text.empty()) {
                 fields[0].clear();
                 field_changed();
@@ -678,7 +736,7 @@ static bool onKey(WPARAM vk, bool ctrl, bool shift, bool& closeCard) {
                 selectedRow = std::clamp((selectedRow < 0 ? (vk == VK_DOWN ? -1 : (int)visible.size()) : selectedRow) + (vk == VK_DOWN ? 1 : -1), 0, (int)visible.size() - 1);
                 if (selectedRow < scroll) scroll = selectedRow;
                 if (selectedRow >= scroll + MaxRows) scroll = selectedRow - MaxRows + 1;
-            } else if (screen == Screen::Edit || screen == Screen::Create)
+            } else if (screen == Screen::Edit || screen == Screen::Create || screen == Screen::Change)
                 focus = std::clamp(focus + (vk == VK_DOWN ? 1 : -1), 0, fieldCount() - 1);
             return true;
         case VK_BACK:
@@ -706,7 +764,7 @@ static bool onKey(WPARAM vk, bool ctrl, bool shift, bool& closeCard) {
         case 'C':
         case 'X':
             if (ctrl) {
-                bool secret = screen == Screen::Create || screen == Screen::Locked || (screen == Screen::Edit && focus == 2 && !showPassword); // a hidden password is never copied out of its field
+                bool secret = screen == Screen::Create || screen == Screen::Locked || screen == Screen::Change || (screen == Screen::Edit && focus == 2 && !showPassword); // a hidden password is never copied out of its field
                 if (!secret && f.hasSelection()) {
                     setClipboard(f.selected(), false);
                     if (vk == 'X' && f.insert(L"")) field_changed();

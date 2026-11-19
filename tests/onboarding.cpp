@@ -453,7 +453,9 @@ int wmain(int argc, wchar_t** argv) {
         auto name = L"NotNow.Onboarding.Test." + std::to_wstring(GetCurrentProcessId());
         desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
         check(desktop && SetThreadDesktop(desktop), "UI tests use private desktop without switching user desktop");
-        std::wstring folder = exeFolder + L"\\onboarding-test-" + std::to_wstring(GetCurrentProcessId());
+        // The folder stays after the run (QA material), so the process number alone repeats sooner or later and the next run
+        // fails on a folder that exists (19.11.2026): the time of the start makes the name unique.
+        std::wstring folder = exeFolder + L"\\onboarding-test-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
         check(CreateDirectoryW(folder.c_str(), nullptr) != FALSE, "unique test data/QA folder created");
         guideUi(exe, folder, name);
         wizardUi(exe, folder, name);
