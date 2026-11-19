@@ -1428,3 +1428,4 @@ To the phone	Do telefonu
 Programs on the phone	Programy v telefonu
 Choose	Vybrat
 Tick the programs the phone can start. The phone shows only these.	Zaškrtněte programy, které může telefon spouštět. Telefon zobrazí jen je.
+Sent to the phone: 	Odesláno do telefonu: 

@@ -1427,3 +1427,4 @@ To the phone	Ke ponsel
 Programs on the phone	Program di ponsel
 Choose	Pilih
 Tick the programs the phone can start. The phone shows only these.	Centang program yang boleh dijalankan ponsel. Ponsel hanya menampilkan program ini.
+Sent to the phone: 	Terkirim ke ponsel: 

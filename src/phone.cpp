@@ -177,6 +177,37 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                             files.push_back(one);
                         }
                     }
+                    if (!files.empty() && server && server->connections() > 0) { // the phone with the app is connected: the files go to it over the link
+                        std::thread([files, srv = server, target = w]() {
+                            int sentFiles = 0;
+                            for (auto& f : files) {
+                                HANDLE h = CreateFileW(f.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                                if (h == INVALID_HANDLE_VALUE) continue;
+                                Writer begin;
+                                begin.bytes(f.name).u64(f.size);
+                                bool ok = srv->broadcast(PcFileBegin, begin.out);
+                                uint64_t sent = 0;
+                                std::string buffer(48 * 1024, '\0');
+                                while (ok) {
+                                    DWORD got = 0;
+                                    if (!ReadFile(h, buffer.data(), (DWORD)buffer.size(), &got, nullptr) || got == 0) break;
+                                    Writer part;
+                                    part.bytes(std::string(buffer.data(), got));
+                                    ok = srv->broadcast(PcFileData, part.out);
+                                    sent += got;
+                                }
+                                CloseHandle(h);
+                                Writer end;
+                                end.u8(ok && sent == f.size ? 1 : 0);
+                                srv->broadcast(PcFileEnd, end.out);
+                                if (!ok) break;
+                                ++sentFiles;
+                            }
+                            auto text = tr::pick(L"Sent to the phone: ", L"Отправлено на телефон: ") + std::to_wstring(sentFiles);
+                            PostMessageW(target, RealActions::CardMessage, 0, (LPARAM) new std::wstring(text));
+                        }).detach();
+                        return TRUE;
+                    }
                     if (!files.empty() && web) web->closeAll(), web->addDownload(std::move(files));
                     publishState();
                     return TRUE;

@@ -1427,3 +1427,4 @@ To the phone	На телефон
 Programs on the phone	Программы на телефоне
 Choose	Выбрать
 Tick the programs the phone can start. The phone shows only these.	Отметьте программы, которые телефон может запускать. На телефоне будут только они.
+Sent to the phone: 	Отправлено на телефон: 

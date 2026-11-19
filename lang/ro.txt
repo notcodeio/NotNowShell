@@ -1427,3 +1427,4 @@ To the phone	Pe telefon
 Programs on the phone	Programe pe telefon
 Choose	Alege
 Tick the programs the phone can start. The phone shows only these.	Bifați programele pe care telefonul le poate porni. Telefonul le arată doar pe acestea.
+Sent to the phone: 	Trimis pe telefon: 

@@ -1427,3 +1427,4 @@ To the phone	傳到手機
 Programs on the phone	手機上的程式
 Choose	選擇
 Tick the programs the phone can start. The phone shows only these.	勾選手機可以啟動的程式。手機上只會顯示這些程式。
+Sent to the phone: 	已傳送到手機：

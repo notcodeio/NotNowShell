@@ -1428,3 +1428,4 @@ To the phone	Telefonra
 Programs on the phone	Programok a telefonon
 Choose	Kiválasztás
 Tick the programs the phone can start. The phone shows only these.	Jelölje be azokat a programokat, amelyeket a telefon elindíthat. A telefon csak ezeket mutatja.
+Sent to the phone: 	Elküldve a telefonra: 

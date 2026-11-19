@@ -1427,3 +1427,4 @@ To the phone	휴대폰으로
 Programs on the phone	휴대폰의 프로그램
 Choose	선택
 Tick the programs the phone can start. The phone shows only these.	휴대폰에서 실행할 수 있는 프로그램을 선택하세요. 휴대폰에는 이 프로그램만 표시됩니다.
+Sent to the phone: 	휴대폰으로 보냄: 

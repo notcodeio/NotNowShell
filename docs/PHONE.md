@@ -6,8 +6,8 @@ Added 19.11.2026. Android only; an iPhone does not allow a third-party app to re
 - **Pairing**: the phone finds the PC on the home network, both screens show the same six digits, the user says "same" on both. Nothing is typed, no account, no cloud.
 - **Clipboard**: text from the PC goes to the phone when it changes; the phone's text goes to the PC when the app is opened, from "Send the phone's clipboard" or from Share → NotNow (Android does not let a background app read the clipboard).
 - **Notifications**: phone notifications become a line in the notification centre (`<ini>.notifications.log`, app shown as `<phone> · <app>`) and a short card. Not sent: ongoing ones, group summaries, "secret" ones.
-- **Files and links**: the phone sends files to `Downloads` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone files are not done yet.
-- **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs (the `[applications]` ones first, then the Start menu shortcuts; the phone only sends a name from that list), lock, sleep.
+- **Files and links**: the phone sends files to `Downloads` on the PC (written as `.part`, renamed when whole), a link opens on the PC, shared text goes to the PC clipboard. PC → phone: with the app connected, "Send files to a phone" (the Phone page, the shelf button) sends the files over the link (`PcFileBegin/Data/End`); the app saves them in `Downloads/NotNow` (MediaStore on Android 10+) and shows a notification. Without the app connected the same button opens a QR share.
+- **Remote**: touchpad (move, tap, two-finger tap, two-finger scroll), media keys, volume, typed text and keys, programs (the user ticks them on the "Programs on the phone" page of the Phone quick settings: `[phone] apps=Name|Name`; candidates are `[applications]`, Start menu shortcuts and `.url` games, Store apps; the phone only sends a name of a ticked program and gets its icon with `AppIconRequest`/`AppIcon`), lock, sleep.
 
 ## Parts
 | Part | Where |
@@ -34,7 +34,7 @@ TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (
 4. **Encrypted messages**: `u64 counter (big endian) + AES-256-GCM(cipher + 16 byte tag)`, nonce = 4 zero bytes + counter, one key per direction, the counter must grow (a repeat ends the connection). Plain text of a message: `type byte + fields` (`u8`, `u32`, `i32`, `u64`, `bytes = u32 length + data`).
 5. **Pairing**: while pairing is open (two minutes after "Connect a phone" on the PC) an unknown phone may connect. Both compute the number from `SHA256(clientPublic || serverPublic)` (first four bytes mod 10^6, six digits); both sides show it and ask "same?". Only when both say yes the PC stores the phone (id, name, secret). A man in the middle makes the two numbers differ.
 6. **Normal connection**: the phone sends its id; the PC finds the secret; the keys depend on it; the first encrypted message from each side is `Ready`; a phone that cannot produce it is dropped.
-7. Messages: see the enum in `phone_proto.hpp` (clipboard text, notification, key, mouse, click, scroll, typed text/key, open link, launch, apps list, file begin/data/end, info, ping).
+7. Messages: see the enum in `phone_proto.hpp` (clipboard text, notification, key, mouse, click, scroll, typed text/key, open link, launch, apps list, app icon, file begin/data/end, PC file begin/data/end, info, ping).
 
 ## Security
 - The port answers only phones that were paired (or one that asks to pair during the two minutes); everything after the hello is encrypted and authenticated.
@@ -52,7 +52,7 @@ TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (
 - Tests of the wire code on a desktop: `tests/phone_tests.cpp` (formats, known-answer vectors), `tests/phone_server_tests.cpp` (real loopback connection with a test phone), and `tests/phone_harness.cpp` + `android/test/LinkTest.java` (the Java code against the real server).
 
 ## Left for later
-Files from the PC to the phone, a battery/charging card of the phone in the panel, per-app filter of phone notifications, answering a message from the PC, iPhone (only what Apple allows: share sheet and a remote in the browser).
+A battery/charging card of the phone in the panel, per-app filter of phone notifications, answering a message from the PC, iPhone (only what Apple allows: share sheet and a remote in the browser).
 
 ## QR share: without the app (any phone, iPhone too)
 A page of the quick settings (and the **To the phone** button on the file shelf) puts files into a share; the PC shows a QR code, the phone's camera opens the address.
