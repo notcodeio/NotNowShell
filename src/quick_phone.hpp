@@ -153,7 +153,16 @@ static std::vector<std::wstring> pickFiles() {
 // The programs page: every program that can be offered, the chosen ones first, each with a switch.
 static std::vector<std::wstring> appNames;
 static std::vector<char> appTicked;
+static std::wstring appFilter; // what is typed on the programs page: only the programs with it in the name are listed
+static bool appMatches(size_t i) {
+    if (appFilter.empty()) return true;
+    std::wstring name = appNames[i], want = appFilter;
+    CharLowerBuffW(name.data(), (DWORD)name.size());
+    CharLowerBuffW(want.data(), (DWORD)want.size());
+    return name.find(want) != std::wstring::npos;
+}
 static void loadApps() {
+    appFilter.clear();
     appNames.clear();
     appTicked.clear();
     auto all = phoneprograms::candidates(configPath);
@@ -192,10 +201,21 @@ static void layoutPhoneApps() {
     items.clear();
     int w = panelWidth, y = px(52) + px(8), left = px(8), right = w - px(8);
     items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
-    items.push_back({RECT{left, y, right, y + px(58)}, PhoneAppsIntro});
-    y += px(62);
+    items.push_back({RECT{left, y, right, y + px(40)}, PhoneAppsSearch});
+    y += px(46);
+    if (appFilter.empty()) { // the explanation goes away once a search is typed
+        items.push_back({RECT{left, y, right, y + px(48)}, PhoneAppsIntro});
+        y += px(52);
+    }
+    bool any = false;
     for (size_t i = 0; i < appNames.size(); ++i) {
+        if (!appMatches(i)) continue;
+        any = true;
         items.push_back({RECT{left, y, right, y + px(40)}, PhoneAppRow + (int)i});
+        y += px(40);
+    }
+    if (!any) {
+        items.push_back({RECT{left, y, right, y + px(40)}, PhoneAppsEmpty});
         y += px(40);
     }
     y += px(10);
@@ -397,6 +417,14 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
         ui::State st;
         st.hot = amount;
         ui::toggle(c, D2D1::RectF(box.right - px(54), box.top + px(12), box.right - px(14), box.top + px(36)), settingOn(toggleKeys[k]), st);
+    } else if (id == PhoneAppsSearch) {
+        c.fill(box, ui::radius::Card, c.fg(.08f));
+        ui::icons::draw(c, 0xE721, D2D1::RectF(box.left + px(8), box.top, box.left + px(38), box.bottom), c.fg(.6f), L"?");
+        RECT field{(LONG)box.left + px(42), (LONG)box.top, (LONG)box.right - px(12), (LONG)box.bottom};
+        c.text(appFilter.empty() ? std::wstring(tr::pick(L"Search apps", L"Найти программу")) : appFilter + L"|", field, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(appFilter.empty() ? .5f : .95f));
+    } else if (id == PhoneAppsEmpty) {
+        RECT r{(LONG)box.left + px(12), (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
+        c.text(tr::pick(L"Nothing found", L"Ничего не найдено"), r, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
     } else if (id == PhoneAppsIntro) {
         paragraph(tr::pick(L"Tick the programs the phone can start. The phone shows only these.", L"Отметьте программы, которые телефон может запускать. На телефоне будут только они."),
                   D2D1::RectF(box.left + px(8), box.top + px(4), box.right - px(8), box.bottom), .75f);

@@ -345,6 +345,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (a == VK_ESCAPE && pendingMode.active) { // Esc answers "Keep these display settings?" with no
                 revertMode();
                 relayout();
+            } else if (a == VK_ESCAPE && mode == 1 && page == PagePhoneApps && !quickphone::appFilter.empty()) { // Esc empties the search first
+                quickphone::appFilter.clear();
+                pageScroll = 0;
+                relayout();
             } else if (a == VK_ESCAPE && mode == 1 && page != PageQuick) openPage(PageQuick); // Esc on a page goes back first
             else if (a == VK_ESCAPE) startClose();
             else if ((a == VK_DOWN || a == VK_UP || a == VK_TAB) && !items.empty()) {
@@ -367,8 +371,19 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 adjust(items[selected].id, a == VK_RIGHT ? 5 : -5), InvalidateRect(w, nullptr, FALSE);
             else if ((a == VK_LEFT || a == VK_RIGHT) && mode == 2)
                 activateCenter(a == VK_RIGHT ? Next : Prev);
-            else if ((a == VK_RETURN || a == VK_SPACE) && selected >= 0 && selected < (int)items.size())
+            else if ((a == VK_RETURN || (a == VK_SPACE && page != PagePhoneApps)) && selected >= 0 && selected < (int)items.size())
                 onActivate(items[selected].id);
+            return 0;
+        case WM_CHAR: // the programs page: typing searches the list (the space belongs to the text there)
+            if (mode == 1 && page == PagePhoneApps) {
+                auto& filter = quickphone::appFilter;
+                if (a == 8 && !filter.empty()) filter.pop_back();
+                else if (a >= 32 && a != 127 && filter.size() < 40) filter.push_back((wchar_t)a);
+                else return 0;
+                pageScroll = 0;
+                selected = -1;
+                relayout();
+            }
             return 0;
         case WM_ACTIVATE:
             if (LOWORD(a) == WA_INACTIVE) {
