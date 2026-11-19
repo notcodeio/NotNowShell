@@ -312,6 +312,13 @@ private:
     std::mutex programsLock_;
     std::vector<std::pair<std::wstring, std::wstring>> programsCache_;
     ULONGLONG programsAt_ = 0;
+    // A drive path must be a file; an address (`ms-settings:`) is taken as it is; a bare program name must be found next to us or on PATH.
+    static bool exists(const std::wstring& target) {
+        if (target.size() > 2 && target[1] == L':' && (target[2] == L'\\' || target[2] == L'/')) return GetFileAttributesW(target.c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (target.find(L':') != std::wstring::npos) return true;
+        wchar_t found[MAX_PATH];
+        return SearchPathW(nullptr, target.c_str(), L".exe", MAX_PATH, found, nullptr) > 0;
+    }
     std::vector<std::pair<std::wstring, std::wstring>> configuredPrograms() {
         std::vector<std::pair<std::wstring, std::wstring>> out;
         std::vector<wchar_t> entries(16384);
@@ -322,7 +329,9 @@ private:
             if (pos == std::wstring::npos || pos == 0 || pos + 1 >= s.size()) continue;
             auto name = s.substr(0, pos);
             if (name == L"File Manager") continue; // that key is the file manager setting, not a program
-            out.push_back({name, s.substr(pos + 1)});
+            auto target = s.substr(pos + 1);
+            if (!exists(target)) continue; // an entry of a program that is not there (old or removed) would only fail on the phone: the Start menu one takes its place
+            out.push_back({name, target});
         }
         return out;
     }
