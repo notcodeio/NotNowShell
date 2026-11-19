@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Het bestand van de telefo
 NotNow Shell — phone	NotNow Shell – telefoon
 Now confirm on the phone…	Bevestig nu op de telefoon…
 Sharing	Delen
+Without the app	Zonder app
+Send files to a phone	Bestanden naar een telefoon sturen
+Receive files from a phone	Bestanden van een telefoon ontvangen
+Scan with the phone's camera	Scan met de camera van de telefoon
+Stop sharing	Delen stoppen
+To the phone	Naar de telefoon

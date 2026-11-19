@@ -1419,3 +1419,9 @@ The phone app file was not found next to NotNow Shell.	Soubor aplikace pro telef
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Nyní potvrďte v telefonu…
 Sharing	Sdílení
+Without the app	Bez aplikace
+Send files to a phone	Poslat soubory do telefonu
+Receive files from a phone	Přijmout soubory z telefonu
+Scan with the phone's camera	Naskenujte fotoaparátem telefonu
+Stop sharing	Ukončit sdílení
+To the phone	Do telefonu

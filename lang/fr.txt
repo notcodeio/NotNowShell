@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Le fichier de l'applicati
 NotNow Shell — phone	NotNow Shell – téléphone
 Now confirm on the phone…	Confirmez maintenant sur le téléphone…
 Sharing	Partage
+Without the app	Sans l'application
+Send files to a phone	Envoyer des fichiers à un téléphone
+Receive files from a phone	Recevoir des fichiers d'un téléphone
+Scan with the phone's camera	Scannez avec la caméra du téléphone
+Stop sharing	Arrêter le partage
+To the phone	Vers le téléphone

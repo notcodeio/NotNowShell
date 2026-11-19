@@ -1,40 +1,32 @@
 #pragma once
-// Part of quick.cpp: the Phone page of the quick settings (the Phone tile opens it). Paired phones, the pairing number, what is shared,
-// the received files and the Android app. The state comes from NotNowPhone.exe --serve through a shared block of memory
-// (`Local\NotNow.Phone.State`, written by phone.cpp); the buttons go back to it as WM_COPYDATA commands (phone_actions.hpp).
+// Part of quick.cpp: the Phone page of the quick settings (the Phone tile opens it). The QR share (files to a phone, files from a phone, without
+// any app), paired phones, the pairing number, what is shared, the received files and the Android app. The state comes from
+// NotNowPhone.exe --serve through a shared block of memory (`Local\NotNow.Phone.State`, written by phone.cpp); the buttons go back to it as
+// WM_COPYDATA commands (phone_client.hpp).
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shobjidl.h>
+#include "phone_client.hpp"
+#include "qr_code.hpp"
 static void writeSetting(const wchar_t* section, const wchar_t* key, const wchar_t* value); // quick_actions.hpp
 namespace quickphone {
-constexpr ULONG_PTR CmdState = 1, CmdPairOpen = 2, CmdPairAnswer = 3, CmdForget = 4, CmdPairClose = 5; // the same numbers as phone_actions.hpp
+using namespace phoneclient;
 struct Phone {
     std::wstring id, name;
     bool online = false, charging = false;
     int battery = -1;
 };
 struct State {
-    bool serving = false, pairing = false;
-    std::wstring raw, pairName, pairNumber;
+    bool serving = false, pairing = false, sharing = false, shareUpload = false;
+    std::wstring raw, pairName, pairNumber, shareUrl;
+    int shareSeconds = 0, shareFiles = 0;
     std::vector<Phone> phones;
 };
 static State now;
+static qr::Code qrCode;
+static std::wstring qrFor;
 static bool answered = false; // "same" was pressed here: the phone's answer is awaited
 static bool enabledInIni() { return GetPrivateProfileIntW(L"phone", L"enabled", 0, configPath.c_str()) != 0; }
-static HWND serveWindow() { return FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.PhoneServe", nullptr); }
-static void command(ULONG_PTR what, const std::string& body = "") {
-    HWND s = serveWindow();
-    if (!s) return;
-    COPYDATASTRUCT data{what, (DWORD)body.size(), (PVOID)body.data()};
-    DWORD_PTR result = 0;
-    SendMessageTimeoutW(s, WM_COPYDATA, (WPARAM)window, (LPARAM)&data, SMTO_ABORTIFHUNG, 500, &result);
-}
-static std::string utf8(const std::wstring& text) {
-    if (text.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
-    std::string out((size_t)std::max(n, 0), '\0');
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), out.data(), n, nullptr, nullptr);
-    return out;
-}
 // Reads the block the serving process keeps: u32 sequence (odd while it writes), u32 length in characters, the text.
 static std::wstring readBlock() {
     HANDLE map = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\NotNow.Phone.State");
@@ -59,7 +51,9 @@ static void parse(const std::wstring& text) {
     now.phones.clear();
     now.pairName.clear();
     now.pairNumber.clear();
-    now.pairing = false;
+    now.shareUrl.clear();
+    now.pairing = now.sharing = now.shareUpload = false;
+    now.shareSeconds = now.shareFiles = 0;
     for (size_t at = 0; at < text.size();) {
         size_t eol = text.find(L'\n', at);
         if (eol == std::wstring::npos) eol = text.size();
@@ -74,7 +68,13 @@ static void parse(const std::wstring& text) {
         if (parts.empty()) continue;
         if (parts[0] == L"pairing" && parts.size() >= 2) now.pairing = parts[1] == L"1";
         else if (parts[0] == L"pair" && parts.size() >= 3) now.pairName = parts[1], now.pairNumber = parts[2];
-        else if (parts[0] == L"phone" && parts.size() >= 6) {
+        else if (parts[0] == L"share" && parts.size() >= 5) {
+            now.sharing = true;
+            now.shareUpload = parts[1] == L"upload";
+            now.shareUrl = parts[2];
+            now.shareSeconds = _wtoi(parts[3].c_str());
+            now.shareFiles = _wtoi(parts[4].c_str());
+        } else if (parts[0] == L"phone" && parts.size() >= 6) {
             Phone ph;
             ph.id = parts[1];
             ph.name = parts[2];
@@ -85,6 +85,10 @@ static void parse(const std::wstring& text) {
         }
     }
     if (now.pairNumber.empty()) answered = false;
+    if (now.sharing && qrFor != now.shareUrl) { // the code is made again only when the address changes
+        qrFor = now.shareUrl;
+        qr::encode(utf8(now.shareUrl), qrCode);
+    }
 }
 // Reads the state again; true when something the page shows changed.
 static bool refresh() {
@@ -95,14 +99,6 @@ static bool refresh() {
     now.raw = raw;
     parse(raw);
     return changed;
-}
-static void startServing() {
-    wchar_t self[MAX_PATH * 2]{};
-    GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
-    std::wstring folder = self;
-    folder.resize(folder.find_last_of(L"\\/") + 1);
-    auto arguments = L"--serve --config \"" + configPath + L"\"";
-    launchNow(window, folder + L"NotNowPhone.exe", arguments.c_str());
 }
 static std::wstring statusLine(const Phone& p) {
     if (!p.online) return tr::pick(L"Not connected", L"Не подключён");
@@ -119,16 +115,54 @@ static std::wstring filesFolder() {
     CoTaskMemFree(downloads);
     return folder;
 }
+// The system's file chooser, several files at once (the flyout stays: it would close when the chooser takes the focus).
+static std::vector<std::wstring> pickFiles() {
+    std::vector<std::wstring> out;
+    bool initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+    IFileOpenDialog* dialog = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))) && dialog) {
+        DWORD options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_ALLOWMULTISELECT | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+        menuOpen = true;
+        if (SUCCEEDED(dialog->Show(window))) {
+            IShellItemArray* results = nullptr;
+            if (SUCCEEDED(dialog->GetResults(&results)) && results) {
+                DWORD count = 0;
+                results->GetCount(&count);
+                for (DWORD i = 0; i < count && i < 200; ++i) {
+                    IShellItem* item = nullptr;
+                    PWSTR path = nullptr;
+                    if (SUCCEEDED(results->GetItemAt(i, &item)) && item) {
+                        if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) out.push_back(path);
+                        CoTaskMemFree(path);
+                        item->Release();
+                    }
+                }
+                results->Release();
+            }
+        }
+        menuOpen = false;
+        dialog->Release();
+    }
+    if (initialized) CoUninitialize();
+    return out;
+}
 } // namespace quickphone
 
-constexpr int PhoneCellHeight = 48;
-// Lays the page out: the header arrow, then (link off) the intro and the button, or (link on) the pairing card, the phones, "Connect", what
-// is shared and the two buttons at the bottom.
+constexpr int PhoneCellHeight = 48, PhoneQrCardHeight = 352;
+// Lays the page out: the header arrow, the QR card when a share is up, then (link off) the intro and the button, or (link on) the pairing card,
+// the phones, "Connect", what is shared; then the two QR buttons and the two buttons at the bottom.
 static void layoutPhone() {
     using namespace quickphone;
     items.clear();
     int w = panelWidth, y = px(52) + px(8), left = px(8), right = w - px(8);
     items.push_back({RECT{px(8), px(8), px(8) + px(36), px(44)}, PageBack});
+    if (now.sharing) {
+        items.push_back({RECT{left, y, right, y + px(PhoneQrCardHeight)}, PhoneQr});
+        items.push_back({RECT{left + px(16), y + px(PhoneQrCardHeight) - px(52), right - px(16), y + px(PhoneQrCardHeight) - px(14)}, PhoneShareClose});
+        y += px(PhoneQrCardHeight + 12);
+    }
     bool enabled = enabledInIni();
     if (!enabled) {
         items.push_back({RECT{left, y, right, y + px(112)}, PhoneIntro});
@@ -166,7 +200,15 @@ static void layoutPhone() {
             y += px(PhoneCellHeight);
         }
         y += px(10);
-        int half = (right - left - px(8)) / 2;
+    }
+    // without any app on the phone: a QR code, the camera does the rest
+    items.push_back({RECT{left + px(4), y, right, y + px(20)}, PhoneWebHeading});
+    y += px(24);
+    int half = (right - left - px(8)) / 2;
+    items.push_back({RECT{left, y, left + half, y + px(60)}, PhoneSendFile});
+    items.push_back({RECT{right - half, y, right, y + px(60)}, PhoneReceive});
+    y += px(70);
+    if (enabled) {
         items.push_back({RECT{left, y, left + half, y + px(40)}, PhoneFolder});
         items.push_back({RECT{right - half, y, right, y + px(40)}, PhoneApk});
         y += px(52);
@@ -182,7 +224,6 @@ static void phoneTile(const ui::Canvas& c, const D2D1_RECT_F& box, wchar_t code,
 }
 static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT_F& box, float held, float amount) {
     using namespace quickphone;
-    float s = style.s;
     auto paragraph = [&](const std::wstring& t, const D2D1_RECT_F& r, float alpha) {
         RECT rect{(LONG)r.left, (LONG)r.top, (LONG)r.right, (LONG)r.bottom};
         c.paragraph(t, rect, ui::font::Paragraph, c.fg(alpha));
@@ -193,8 +234,47 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
         st.down = held > .01f;
         ui::button(c, box, caption, kind, st);
     };
+    // a button with an icon at its left and the words after it
+    auto iconButton = [&](wchar_t code, const std::wstring& caption, float size, bool wrap = false) {
+        ui::State st;
+        st.hot = amount;
+        st.down = held > .01f;
+        ui::button(c, box, L"", ui::Kind::Normal, st);
+        ui::icons::draw(c, code, D2D1::RectF(box.left + px(6), box.top, box.left + px(36), box.bottom), c.fg(.75f), L"•");
+        RECT label{(LONG)box.left + px(38), (LONG)box.top, (LONG)box.right - px(6), (LONG)box.bottom};
+        if (wrap) { // a longer caption takes two lines
+            label.top += px(9);
+            c.paragraph(caption, label, size, c.fg(.95f));
+        } else
+            c.text(caption, label, size, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.95f));
+    };
     int id = item.id;
-    if (id == PhoneIntro) {
+    if (id == PhoneQr) {
+        c.fill(box, ui::radius::Card, c.fg(.05f));
+        RECT head{(LONG)box.left + px(16), (LONG)box.top + px(10), (LONG)box.right - px(16), (LONG)box.top + px(32)};
+        c.text(now.shareUpload ? tr::pick(L"Receive files from a phone", L"Принять файлы с телефона") : tr::pick(L"Send files to a phone", L"Отправить файлы на телефон"), head, ui::font::Text,
+               DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+        // a QR code is dark modules on a light plate with a quiet border: scanners read nothing else reliably, so these two colours are not the theme's
+        if (qrCode.size) {
+            int modules = qrCode.size + 8, cell = std::max(2, px(208) / modules), side = cell * modules;
+            int x = ((int)box.left + (int)box.right - side) / 2, top = (int)box.top + px(40);
+            c.fill(D2D1::RectF((float)x, (float)top, (float)(x + side), (float)(top + side)), 10, render::color(RGB(255, 255, 255)));
+            ID2D1SolidColorBrush* ink = nullptr;
+            c.rt->CreateSolidColorBrush(render::color(RGB(0, 0, 0)), &ink);
+            if (ink)
+                for (int my = 0; my < qrCode.size; ++my)
+                    for (int mx = 0; mx < qrCode.size; ++mx)
+                        if (qrCode.at(mx, my)) c.rt->FillRectangle(D2D1::RectF((float)(x + (mx + 4) * cell), (float)(top + (my + 4) * cell), (float)(x + (mx + 5) * cell), (float)(top + (my + 5) * cell)), ink);
+            render::release(ink);
+            RECT hint{(LONG)box.left + px(16), (LONG)(top + side) + px(6), (LONG)box.right - px(16), (LONG)(top + side) + px(26)};
+            c.text(tr::pick(L"Scan with the phone's camera", L"Наведите камеру телефона"), hint, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.8f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            RECT line{(LONG)box.left + px(16), (LONG)(top + side) + px(26), (LONG)box.right - px(16), (LONG)(top + side) + px(46)};
+            std::wstring minutes = std::to_wstring(std::max(1, (now.shareSeconds + 59) / 60)) + tr::pick(L" min left", L" мин осталось");
+            c.text(minutes, line, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f), DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+    } else if (id == PhoneShareClose) {
+        button(tr::pick(L"Stop sharing", L"Закрыть доступ"), ui::Kind::Normal);
+    } else if (id == PhoneIntro) {
         c.fill(box, ui::radius::Card, c.fg(.05f));
         paragraph(tr::pick(L"Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. "
                            L"Windows may ask to allow NotNow on the network: allow it on private networks.",
@@ -248,8 +328,8 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
     } else if (id == PhonePair) {
         button(now.phones.empty() ? tr::pick(L"Connect a phone", L"Подключить телефон") : tr::pick(L"Connect another phone", L"Подключить ещё телефон"),
                now.phones.empty() ? ui::Kind::Primary : ui::Kind::Normal);
-    } else if (id == PhoneHeading) {
-        std::wstring heading = tr::pick(L"Sharing", L"Общий доступ");
+    } else if (id == PhoneHeading || id == PhoneWebHeading) {
+        std::wstring heading = id == PhoneHeading ? tr::pick(L"Sharing", L"Общий доступ") : tr::pick(L"Without the app", L"Без приложения");
         CharUpperBuffW(heading.data(), (DWORD)heading.size());
         RECT r{(LONG)box.left, (LONG)box.top, (LONG)box.right, (LONG)box.bottom};
         c.text(heading, r, 11.5f, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.55f));
@@ -266,56 +346,61 @@ static void drawPhoneItem(const ui::Canvas& c, const Item& item, const D2D1_RECT
         ui::State st;
         st.hot = amount;
         ui::toggle(c, D2D1::RectF(box.right - px(54), box.top + px(12), box.right - px(14), box.top + px(36)), settingOn(toggleKeys[k]), st);
-    } else if (id == PhoneFolder || id == PhoneApk) { // a button with an icon at its left and the words after it
-        bool folder = id == PhoneFolder;
-        ui::State st;
-        st.hot = amount;
-        st.down = held > .01f;
-        ui::button(c, box, L"", ui::Kind::Normal, st);
-        ui::icons::draw(c, folder ? 0xE8B7 : 0xE8EA, D2D1::RectF(box.left + px(6), box.top, box.left + px(36), box.bottom), c.fg(.75f), L"•");
-        RECT label{(LONG)box.left + px(38), (LONG)box.top, (LONG)box.right - px(6), (LONG)box.bottom};
-        c.text(folder ? tr::pick(L"Received files", L"Принятые файлы") : tr::pick(L"Phone app (APK)", L"Приложение (APK)"), label, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg(.95f));
+    } else if (id == PhoneSendFile) {
+        iconButton(0xE898, tr::pick(L"Send files to a phone", L"Отправить файлы на телефон"), ui::font::Caption, true);
+    } else if (id == PhoneReceive) {
+        iconButton(0xE896, tr::pick(L"Receive files from a phone", L"Принять файлы с телефона"), ui::font::Caption, true);
+    } else if (id == PhoneFolder) {
+        iconButton(0xE8B7, tr::pick(L"Received files", L"Принятые файлы"), ui::font::Caption);
+    } else if (id == PhoneApk) {
+        iconButton(0xE8EA, tr::pick(L"Phone app (APK)", L"Приложение (APK)"), ui::font::Caption);
     }
-    (void)s;
 }
 // What a press does. The page is re-laid out by the caller.
 static void activatePhone(int id) {
     using namespace quickphone;
     if (id == PhoneEnable) {
         writeSetting(L"phone", L"enabled", L"1");
-        if (!serveWindow()) startServing();
-        for (int i = 0; i < 30 && !serveWindow(); ++i) Sleep(100);
+        if (!ensureServing(configPath)) return;
+        command(window, CmdLinkOn); // a process that only served QR shares starts listening for the phone now
         refresh();
     } else if (id == PhonePair) {
-        if (!serveWindow()) startServing();
-        for (int i = 0; i < 30 && !serveWindow(); ++i) Sleep(100);
-        command(CmdPairOpen);
+        if (!ensureServing(configPath)) return;
+        command(window, CmdLinkOn);
+        command(window, CmdPairOpen);
         refresh();
     } else if (id == PhoneStop) {
-        command(CmdPairClose);
+        command(window, CmdPairClose);
         refresh();
     } else if (id == PhoneSame) {
-        command(CmdPairAnswer, "1");
+        command(window, CmdPairAnswer, "1");
         answered = true;
     } else if (id == PhoneNotSame) {
-        command(CmdPairAnswer, "0");
+        command(window, CmdPairAnswer, "0");
         answered = false;
         refresh();
     } else if (id >= PhoneForget && id < PhoneForget + 6) {
         size_t index = (size_t)(id - PhoneForget);
-        if (index < now.phones.size()) command(CmdForget, utf8(now.phones[index].id));
+        if (index < now.phones.size()) command(window, CmdForget, utf8(now.phones[index].id));
         refresh();
     } else if (id >= PhoneToggle && id < PhoneToggle + 3) {
         const wchar_t* key = toggleKeys[id - PhoneToggle];
         writeSetting(L"phone", key, settingOn(key) ? L"0" : L"1");
+    } else if (id == PhoneSendFile) {
+        auto files = pickFiles();
+        if (!files.empty()) shareFiles(configPath, window, files);
+        refresh();
+    } else if (id == PhoneReceive) {
+        shareUpload(configPath, window);
+        refresh();
+    } else if (id == PhoneShareClose) {
+        command(window, CmdShareClose);
+        refresh();
     } else if (id == PhoneFolder) {
         auto folder = filesFolder();
         if (!folder.empty()) launchNow(window, folder);
     } else if (id == PhoneApk) {
-        wchar_t self[MAX_PATH * 2]{};
-        GetModuleFileNameW(nullptr, self, MAX_PATH * 2);
-        std::wstring folder = self;
-        folder.resize(folder.find_last_of(L"\\/") + 1);
+        auto folder = folderOfSelf();
         auto apk = folder + L"NotNowPhone.apk";
         // Explorer with the file chosen: the user takes it from there to the phone (cable, cloud, messenger).
         launchNow(window, L"explorer.exe", (GetFileAttributesW(apk.c_str()) != INVALID_FILE_ATTRIBUTES ? L"/select,\"" + apk + L"\"" : L"\"" + folder + L"\"").c_str());

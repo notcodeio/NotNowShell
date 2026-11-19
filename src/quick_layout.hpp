@@ -342,7 +342,7 @@ static int groupOf(const Item& item) {
     int id = item.id;
     if (mode == 1 && page == PageDisplay) return displayGroupOf(id);
     if (mode == 1 && page == PageBluetooth) return id == PageBack ? 0 : isBtDevice(id) || id == BtEmpty ? 1 : 2;
-    if (mode == 1 && page == PagePhone) return id == PageBack ? 0 : id < PhoneHeading || id == PhoneHeading ? 1 : 2;
+    if (mode == 1 && page == PagePhone) return id == PageBack ? 0 : 1;
     if (mode == 1) {
         if (id == VolumeMute || id == VolumeSlider || id == VolumeDevice) return 0;
         if (id == BrightnessSlider || (id >= DeviceBase && id < DeviceBase + MaxDevices)) return 1;

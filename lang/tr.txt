@@ -1419,3 +1419,9 @@ The phone app file was not found next to NotNow Shell.	Telefon uygulaması dosya
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Şimdi telefonda onaylayın…
 Sharing	Paylaşım
+Without the app	Uygulamasız
+Send files to a phone	Telefona dosya gönder
+Receive files from a phone	Telefondan dosya al
+Scan with the phone's camera	Telefonun kamerasıyla tarayın
+Stop sharing	Paylaşımı durdur
+To the phone	Telefona

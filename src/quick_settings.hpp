@@ -128,6 +128,7 @@ static void glyph(const ui::Canvas& c, int kind, float cx, float cy, float r, D2
 // The phone link (NotNowPhone.exe --serve) publishes how many phones are connected as a property of its window (count + 1, so that
 // "running, nobody connected" differs from "not running"). -1: the link is off or not running, 0: running, nobody connected, n: n phones.
 static int phoneOnline() {
+    if (!GetPrivateProfileIntW(L"phone", L"enabled", 0, configPath.c_str())) return -1; // the link is switched off (a process that only serves QR shares may still run)
     HWND serve = FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.PhoneServe", nullptr);
     if (!serve) return -1;
     auto count = (INT_PTR)GetPropW(serve, L"NotNow.Phone.Online");

@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Il file dell'app per il t
 NotNow Shell — phone	NotNow Shell – telefono
 Now confirm on the phone…	Ora conferma sul telefono…
 Sharing	Condivisione
+Without the app	Senza l'app
+Send files to a phone	Invia file a un telefono
+Receive files from a phone	Ricevi file da un telefono
+Scan with the phone's camera	Inquadra con la fotocamera del telefono
+Stop sharing	Interrompi la condivisione
+To the phone	Sul telefono

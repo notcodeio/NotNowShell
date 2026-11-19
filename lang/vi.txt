@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Không tìm thấy tệp 
 NotNow Shell — phone	NotNow Shell – điện thoại
 Now confirm on the phone…	Bây giờ hãy xác nhận trên điện thoại…
 Sharing	Chia sẻ
+Without the app	Không cần ứng dụng
+Send files to a phone	Gửi tệp tới điện thoại
+Receive files from a phone	Nhận tệp từ điện thoại
+Scan with the phone's camera	Quét bằng camera điện thoại
+Stop sharing	Dừng chia sẻ
+To the phone	Tới điện thoại

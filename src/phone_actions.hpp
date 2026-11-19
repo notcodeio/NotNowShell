@@ -10,10 +10,9 @@
 #include "phone_server.hpp"
 #include "quick_model.hpp"
 #include "notify_history.hpp"
+#include "phone_client.hpp"
 
 namespace phone {
-constexpr UINT WindowMessage = 0x4E50;        // WM_COPYDATA dwData: serve -> window (state text)
-enum : ULONG_PTR { CmdState = 1, CmdPairOpen = 2, CmdPairAnswer = 3, CmdForget = 4, CmdPairClose = 5, StateToWindow = 0x4E51 };
 
 class RealActions : public Actions {
 public:

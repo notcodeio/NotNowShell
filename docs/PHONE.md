@@ -16,11 +16,14 @@ Added 19.11.2026. Android only; an iPhone does not allow a third-party app to re
 | Cryptography (Windows CNG) | `src/phone_crypto.hpp` |
 | Server (TCP, discovery, pairing, store of paired phones) | `src/phone_server.hpp` |
 | What the PC does (keys, pointer, clipboard, files, history line) | `src/phone_actions.hpp` |
-| `NotNowPhone.exe --serve` (background) and `--show` (window) | `src/phone.cpp` |
+| `NotNowPhone.exe --serve` (background; `--web`: only QR shares, nothing listens for the phone) | `src/phone.cpp` |
+| The Phone page of the quick settings (the Phone tile opens it, also `NotNowQuick.exe --quick --phone`) | `src/quick_phone.hpp` |
+| Commands to the serving process, starting it | `src/phone_client.hpp` |
+| QR share: the web page for a phone without the app | `src/phone_web.hpp`, `src/qr_code.hpp` |
 | Android app (Java, no Gradle) | `android/`, built by `dev/build-android.ps1` into `build/NotNowPhone.apk` |
 | Same wire code for the phone, runs on a desktop JVM too | `android/src/net/notnow/phone/Link.java`, `android/test/LinkTest.java` |
 
-The launcher starts `--serve` while `[phone] enabled=1` (like the clipboard watcher); it ends with the core. The window is the launcher action "Phone" (`action:phone`). It turns the feature on (`enabled=1`) with a button: Windows asks to allow the network at that moment, not at every start.
+The launcher starts `--serve` while `[phone] enabled=1` (like the clipboard watcher); it ends with the core. The page is the **Phone tile of the quick settings** (a page inside the same flyout, like Display and Bluetooth); the launcher action "Phone" opens it too. It turns the feature on (`enabled=1`) with a button: Windows asks to allow the network at that moment, not at every start. A phone that asks to pair opens the page by itself with the number.
 
 ## Protocol
 TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (big endian) + bytes`, at most 4 MB.
@@ -50,3 +53,12 @@ TCP port 47390 (`[phone] port`), UDP discovery port 47391. Frames: `u32 length (
 
 ## Left for later
 Files from the PC to the phone, a battery/charging card of the phone in the panel, per-app filter of phone notifications, answering a message from the PC, iPhone (only what Apple allows: share sheet and a remote in the browser).
+
+## QR share: without the app (any phone, iPhone too)
+A page of the quick settings (and the **To the phone** button on the file shelf) puts files into a share; the PC shows a QR code, the phone's camera opens the address.
+- **To a phone**: the page lists the files and a download button for each. **From a phone**: a form to choose files (and a text that goes to the clipboard), received into Downloads.
+- Plain HTTP on the home network, port 47392 (`[phone] webPort`; the next seven are tried). The address is the secret: 128 random bits (`/d/<token>` download, `/u/<token>` upload), valid for ten minutes
+  or until "Stop sharing". Only the files put into the share can be fetched, by their number, never by a path. Nothing listens while there is no share.
+- Who else is on the same network can read the address if they see it (it is not encrypted): fine at home, not on a public Wi-Fi. A wrong address is answered `404`; many wrong ones from one address wait a minute.
+- The QR code is made by `src/qr_code.hpp` (byte mode, level M, versions 1..10, up to 213 bytes). `tests/qr_tests.cpp` compares its modules with a reference encoder (segno) for every mask of every version; the dark-on-white colours of the code are not the theme's (a code is read in that polarity only).
+- Receiving respects `[phone] files=0` and the clipboard text respects `[phone] clipboard=0`. A share does not need the phone link to be on: the serving process then runs with `--web`.

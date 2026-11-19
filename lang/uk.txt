@@ -1419,3 +1419,9 @@ The phone app file was not found next to NotNow Shell.	Файл застосун
 NotNow Shell — phone	NotNow Shell — телефон
 Now confirm on the phone…	Тепер підтвердьте на телефоні…
 Sharing	Спільний доступ
+Without the app	Без застосунку
+Send files to a phone	Надіслати файли на телефон
+Receive files from a phone	Прийняти файли з телефона
+Scan with the phone's camera	Наведіть камеру телефона
+Stop sharing	Закрити доступ
+To the phone	На телефон

@@ -8,6 +8,7 @@
 #include "crash_handler.hpp"
 #include "config_transaction.hpp"
 #include "phone_actions.hpp"
+#include "phone_web.hpp"
 #include <shellapi.h>
 #include <shlobj.h>
 // Phone link (NotNowPhone.exe), docs/PHONE.md.
@@ -19,6 +20,7 @@
 static std::wstring configPath;
 static DWORD parentPid = 0;
 using namespace phone;
+using namespace phoneclient;
 static constexpr wchar_t ServeClass[] = L"NotNow.PhoneServe";
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -32,24 +34,10 @@ static RealActions* actions = nullptr;
 static render::Device device;
 static ui::Osd osd;
 static std::string pcName;
+static phoneweb::Web* web = nullptr;
+static bool linkStarted = false;
+static bool startLink();
 enum : UINT_PTR { ClipTimer = 1, ParentTimer = 2 };
-// The Phone page is a page of the quick settings flyout (NotNowQuick.exe --quick --phone); a second launch of a flyout closes it, so one is only
-// started when none is up.
-static void openQuickPage(bool pair) {
-    if (FindWindowW(L"NotNow.Quick", nullptr)) return;
-    wchar_t path[MAX_PATH];
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    std::wstring directory = path;
-    directory.resize(directory.find_last_of(L"\\/"));
-    auto exe = directory + L"\\NotNowQuick.exe";
-    auto line = L"\"" + exe + L"\" --quick --phone" + (pair ? L" --pair" : L"") + L" --config \"" + configPath + L"\"";
-    STARTUPINFOW si{sizeof(si)};
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, 0, nullptr, directory.c_str(), &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-}
 // The state the Phone page draws, in a block of shared memory (u32 sequence, odd while writing; u32 length; UTF-16 text): the page reads it
 // every moment it is up (quick_phone.hpp). Also the count the Phone tile shows, as a property of the serving window.
 static void publishState() {
@@ -62,6 +50,12 @@ static void publishState() {
     if (hwnd && server) SetPropW(hwnd, L"NotNow.Phone.Online", (HANDLE)(INT_PTR)(server->connections() + 1));
     if (!view || !actions || !store || !server) return;
     auto text = actions->stateText(*store, pcName, server->pairingOpen());
+    bool upload = false;
+    std::string url;
+    int left = 0;
+    size_t files = 0;
+    if (web && web->current(upload, url, left, files)) // a QR share is up: what the page shows under the code
+        text += std::wstring(L"share|") + (upload ? L"upload" : L"download") + L"|" + wideOf(url) + L"|" + std::to_wstring(left) + L"|" + std::to_wstring(files) + L"\n";
     uint32_t length = (uint32_t)std::min<size_t>(text.size(), (16384 - 8) / 2 - 1);
     view[0] = view[0] + 1; // odd: writing
     MemoryBarrier();
@@ -127,10 +121,14 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 }() : FindWindowW(L"NotNow.Controller", nullptr) != nullptr;
                 missing = alive ? 0 : missing + 1;
                 if (missing >= (parentPid ? 1 : 3)) PostQuitMessage(0);
+                if (web) {
+                    web->tick();
+                    publishState(); // the share's countdown moves, and a closed one disappears from the page
+                }
             }
             return 0;
         case RealActions::StateMessage:
-            if (a == 1) openQuickPage(false); // a phone asks to pair: the page with the number comes up
+            if (a == 1) phoneclient::openQuickPage(configPath, false); // a phone asks to pair: the page with the number comes up
             publishState();
             return 0;
         case RealActions::CardMessage: {
@@ -144,13 +142,53 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_COPYDATA: {
             auto data = (COPYDATASTRUCT*)b;
             if (!data) return FALSE;
-            std::string body = data->lpData && data->cbData <= 256 ? std::string((const char*)data->lpData, data->cbData) : std::string();
+            std::string body = data->lpData && data->cbData <= 1024 ? std::string((const char*)data->lpData, data->cbData) : std::string();
             while (!body.empty() && body.back() == '\0') body.pop_back();
             switch (data->dwData) {
                 case CmdState: publishState(); return TRUE;
                 case CmdPairOpen: server->openPairing(); return TRUE;
                 case CmdPairClose: server->closePairing(); return TRUE;
                 case CmdPairAnswer: server->answerPairing(body == "1"); return TRUE;
+                case CmdLinkOn:
+                    startLink();
+                    publishState();
+                    return TRUE;
+                case CmdShareFiles: { // a list file: one path per line; the files stay where they are (a QR share only lets the phone take them)
+                    std::vector<phoneweb::File> files;
+                    std::wstring list = wideOf(body);
+                    if (FILE* f = _wfopen(list.c_str(), L"rb")) {
+                        std::string text;
+                        char buffer[4096];
+                        size_t n;
+                        while ((n = fread(buffer, 1, sizeof buffer, f)) > 0 && text.size() < (4u << 20)) text.append(buffer, n);
+                        fclose(f);
+                        DeleteFileW(list.c_str());
+                        for (size_t at = 0; at < text.size() && files.size() < 200;) {
+                            size_t eol = text.find('\n', at);
+                            if (eol == std::string::npos) eol = text.size();
+                            std::wstring path = wideOf(text.substr(at, eol - at));
+                            at = eol + 1;
+                            WIN32_FILE_ATTRIBUTE_DATA info{};
+                            if (path.empty() || !GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &info) || (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
+                            phoneweb::File one;
+                            one.path = path;
+                            one.name = utf8Of(path.substr(path.find_last_of(L"\\/") + 1));
+                            one.size = ((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow;
+                            files.push_back(one);
+                        }
+                    }
+                    if (!files.empty() && web) web->closeAll(), web->addDownload(std::move(files));
+                    publishState();
+                    return TRUE;
+                }
+                case CmdShareUpload:
+                    if (web) web->closeAll(), web->addUpload();
+                    publishState();
+                    return TRUE;
+                case CmdShareClose:
+                    if (web) web->closeAll();
+                    publishState();
+                    return TRUE;
                 case CmdForget: {
                     auto id = unhex(body);
                     if (id.size() == IdSize) {
@@ -172,7 +210,18 @@ static std::string computerName() {
     DWORD size = MAX_COMPUTERNAME_LENGTH + 1;
     return GetComputerNameW(name, &size) ? utf8Of(name) : std::string("PC");
 }
-static int run(HINSTANCE instance) {
+// The Android link listens only while the link is on (`--web`: only QR shares are served, nothing listens for a phone).
+static bool startLink() {
+    if (linkStarted) return true;
+    if (!server->start()) {
+        actions->log("cannot listen on the phone port");
+        return false;
+    }
+    AddClipboardFormatListener(hwnd);
+    linkStarted = true;
+    return true;
+}
+static int run(HINSTANCE instance, bool webOnly) {
     if (FindWindowExW(HWND_MESSAGE, nullptr, ServeClass, nullptr)) return 0; // one per user
     WNDCLASSW wc{};
     wc.hInstance = instance;
@@ -191,24 +240,22 @@ static int run(HINSTANCE instance) {
     store = &phones;
     actions = &real;
     server = &link;
-    if (!link.start()) {
-        FILE* f = _wfopen((configPath + L".log").c_str(), L"ab");
-        if (f) {
-            fputs("Phone: cannot listen on the phone port\n", f);
-            fclose(f);
-        }
+    phoneweb::Web shares(real, (int)GetPrivateProfileIntW(L"phone", L"webPort", phoneweb::DefaultPort, configPath.c_str()));
+    web = &shares;
+    if (!webOnly && !startLink()) {
         DestroyWindow(hwnd);
         return 1;
     }
     publishState();
-    AddClipboardFormatListener(hwnd);
     SetTimer(hwnd, ParentTimer, 2000, nullptr);
     MSG message;
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    RemoveClipboardFormatListener(hwnd);
+    if (linkStarted) RemoveClipboardFormatListener(hwnd);
+    web = nullptr;
+    shares.stop();
     link.stop();
     osd.destroy();
     device.reset();
@@ -224,7 +271,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     configPath = path;
     configPath.resize(configPath.find_last_of(L"\\/"));
     configPath += L"\\notnow.ini";
-    bool doServe = false, pairNow = false;
+    bool doServe = false, pairNow = false, webOnly = false;
     int argc = 0;
     auto args = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (args) {
@@ -232,6 +279,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (!wcscmp(args[i], L"--config") && i + 1 < argc) configPath = args[++i];
             else if (!wcscmp(args[i], L"--parent") && i + 1 < argc) parentPid = (DWORD)_wtoi(args[++i]);
             else if (!wcscmp(args[i], L"--serve")) doServe = true;
+            else if (!wcscmp(args[i], L"--web")) webOnly = true;
             else if (!wcscmp(args[i], L"--pair")) pairNow = true;
         }
         LocalFree(args);
@@ -239,8 +287,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     if (OleInitialize(nullptr) != S_OK) return 1;
     int result = 0;
-    if (doServe) result = serve::run(instance);
-    else serve::openQuickPage(pairNow); // --show: the Phone page of the quick settings
+    if (doServe) result = serve::run(instance, webOnly);
+    else phoneclient::openQuickPage(configPath, pairNow); // --show: the Phone page of the quick settings
     OleUninitialize();
     return result;
 }

@@ -6,6 +6,7 @@
 #include "vsync.hpp"
 #include "crash_handler.hpp"
 #include "shelf_model.hpp"
+#include "phone_client.hpp"
 #include "panel_layout.hpp"
 #include "panel_autohide.hpp"
 #include <shellapi.h>
@@ -36,12 +37,12 @@ static bool shown = false, closing = false, dropHover = false, draggingOut = fal
 static double openedAt = 0, closingAt = 0, lastTick = 0, leftAt = 0;
 static POINT downAt{};
 static bool buttonWasDown = false, dragSeen = false;
-static int hoverRow = -1, hoverPart = -1; // part: -1 nothing, 0 row, 1 remove, 2 clear, 3 drag all
+static int hoverRow = -1, hoverPart = -1; // part: -1 nothing, 0 row, 1 remove, 2 clear, 3 drag all, 4 to the phone
 static int pressRow = -1, pressPart = -1;
 static int focusRow = -1;      // keyboard selection (card opened from the panel icon)
 static UINT pollEvery = 200;   // ms of the poll timer now: 200 idle, 60 while a button is down or the card is up
 static std::vector<float> hot;
-static float clearHot = 0, allHot = 0;
+static float clearHot = 0, allHot = 0, phoneHot = 0;
 static bool dropDone = false; // files came in: the card goes once the pointer leaves it
 static bool byDrag = false;   // opened by a drag at the edge (goes by itself) or from the panel icon (stays until a click elsewhere)
 enum : UINT_PTR { PollTimer = 1, AnimTimer = 2 };
@@ -162,6 +163,10 @@ static RECT clearRect() {
     int top = px(HeaderH) + listHeight();
     return {px(CardW) - px(120), top, px(CardW) - px(10), top + px(FooterH)};
 }
+static RECT phoneRect() { // the footer, left: the shelf as a QR code for a phone (no app on it)
+    int top = px(HeaderH) + listHeight();
+    return {px(8), top, px(150), top + px(FooterH)};
+}
 static RECT allRect() { return {px(CardW) - px(134), px(12), px(CardW) - px(12), px(44)}; }
 static bool inside(const RECT& r, POINT p) { return PtInRect(&r, p) != FALSE; }
 static void hitTest(int x, int y, int& row, int& part) {
@@ -174,6 +179,10 @@ static void hitTest(int x, int y, int& row, int& part) {
     }
     if (!items.empty() && inside(allRect(), p)) {
         part = 3;
+        return;
+    }
+    if (!items.empty() && inside(phoneRect(), p)) {
+        part = 4;
         return;
     }
     for (int k = 0; k < (int)items.size() && k < MaxRows; ++k)
@@ -269,11 +278,18 @@ static void draw() {
     }
     float footerTop = (float)(px(HeaderH) + listHeight());
     if (!items.empty()) ui::divider(c, 0, (float)r.right, footerTop);
-    RECT more{px(18), (LONG)footerTop, r.right - px(110), (LONG)footerTop + px(FooterH)};
+    RECT more{px(156), (LONG)footerTop, r.right - px(110), (LONG)footerTop + px(FooterH)};
     if ((int)items.size() > MaxRows)
         c.text(L"+" + std::to_wstring(items.size() - MaxRows) + tr::pick(L" more", L" ещё"), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
-    else if (!items.empty())
-        c.text(tr::pick(L"Drag a row into any program", L"Тяните строку в любую программу"), more, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f));
+    if (!items.empty()) { // "To the phone": the files as a QR code the phone's camera reads (a page on the home network, no app)
+        auto pr = phoneRect();
+        auto pb = ui::pressedBox(D2D1::RectF((float)pr.left, (float)pr.top + px(8), (float)pr.right, (float)pr.bottom - px(8)), pressPart == 4 ? 1.f : 0.f, s);
+        if (phoneHot > .01f) c.fill(pb, ui::radius::Base, c.fg(ui::alpha::Hover * phoneHot));
+        if (pressPart == 4) ui::pressShade(c, pb, ui::radius::Base, 1.f);
+        glyph(c, 0xE8EA, pb.left + px(16), (pb.top + pb.bottom) / 2, 13 * s, c.accent(.85f + .15f * phoneHot));
+        RECT phoneText{(LONG)pb.left + px(30), (LONG)pb.top, (LONG)pb.right - px(4), (LONG)pb.bottom};
+        c.text(tr::pick(L"To the phone", L"На телефон"), phoneText, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.85f + .15f * phoneHot));
+    }
     auto cr = clearRect();
     if (!items.empty() && clearHot > .01f) {
         float w = ui::measure(c.write, tr::pick(L"Clear", L"Очистить"), style.face, ui::font::Caption * s), mid = (cr.top + cr.bottom) / 2.f;
@@ -296,6 +312,7 @@ static void step() {
     for (size_t k = 0; k < hot.size(); ++k) busy |= ui::approach(hot[k], (int)k == hoverRow ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(clearHot, hoverPart == 2 ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= ui::approach(allHot, hoverPart == 3 ? 1.f : 0.f, dt, ui::time::Hover);
+    busy |= ui::approach(phoneHot, hoverPart == 4 ? 1.f : 0.f, dt, ui::time::Hover);
     if (shown) applyFrame();
     if (closing && visibility() <= 0.f) {
         shown = closing = false;
@@ -605,6 +622,14 @@ static LRESULT CALLBACK cardProc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 items.clear();
                 relayout();
                 startClose();
+            } else if (part == 4 && !items.empty()) { // the shelf goes to a phone as a QR code: shown on the Phone page of the quick settings
+                std::vector<std::wstring> paths;
+                for (auto& item : items)
+                    if (GetFileAttributesW(item.c_str()) != INVALID_FILE_ATTRIBUTES) paths.push_back(item);
+                if (phoneclient::shareFiles(configPath, card, paths)) {
+                    phoneclient::openQuickPage(configPath);
+                    startClose();
+                }
             } else if (part == 0 && row >= 0 && row < (int)items.size()) { // a click shows the file in Explorer
                 if (auto id = ILCreateFromPathW(items[row].c_str())) {
                     SHOpenFolderAndSelectItems(id, 0, nullptr, 0);

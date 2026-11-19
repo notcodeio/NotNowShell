@@ -1418,3 +1418,9 @@ The phone app file was not found next to NotNow Shell.	Fișierul aplicației pen
 NotNow Shell — phone	NotNow Shell – telefon
 Now confirm on the phone…	Acum confirmați pe telefon…
 Sharing	Partajare
+Without the app	Fără aplicație
+Send files to a phone	Trimite fișiere pe un telefon
+Receive files from a phone	Primește fișiere de pe un telefon
+Scan with the phone's camera	Scanați cu camera telefonului
+Stop sharing	Oprește partajarea
+To the phone	Pe telefon
