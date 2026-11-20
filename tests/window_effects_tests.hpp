@@ -38,6 +38,10 @@ template <class Check> void runWindowEffectsTests(Check check) {
     Settings corners;
     corners.corners = Corners::Square;
     check(want(corners, plain).corner == 1 && !want(corners, plain).layer, "effects: corners alone do not make a window layered");
+    Facts gameFacts = plain, fullFacts = plain;
+    gameFacts.game = true;
+    fullFacts.fullscreen = true;
+    check(want(corners, gameFacts).corner == 0 && want(corners, fullFacts).corner == 0, "effects: a game or a window over the whole monitor keeps the Windows corners (no border strip on it)");
 
     // A real window of this process: apply marks it, undo and a sweep for its owner restore it.
     WNDCLASSW wc{};

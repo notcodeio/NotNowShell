@@ -69,7 +69,9 @@ struct Look {
 // (alpha 255), so focus changes only change the alpha and never restyle the window.
 inline Look want(const Settings& settings, const Facts& facts) {
     Look look;
-    look.corner = cornerValue(settings.corners);
+    // A game or a window that fills the whole monitor keeps the corners Windows gives it: Windows 11 draws a thin border round a
+    // rounded window, and on a fullscreen game that shows as a strip of the desktop along every edge.
+    look.corner = facts.game || facts.fullscreen ? 0 : cornerValue(settings.corners);
     if (settings.inactiveOpacity < 100 && !facts.layeredByApp && !facts.noRedirection && !facts.game && !facts.fullscreen) {
         look.layer = true;
         look.alpha = facts.active ? 255 : (BYTE)(std::clamp(settings.inactiveOpacity, MinimumOpacity, 100) * 255 / 100);
