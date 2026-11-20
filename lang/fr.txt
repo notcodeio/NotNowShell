@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Le cof
 The saved history is readable only from your Windows account.	L'historique enregistré n'est lisible que depuis votre compte Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Cochez les cases à gauche des entrées, puis appuyez sur Supprimer pour en retirer plusieurs d'un coup.
 Your passwords behind one master password.	Vos mots de passe derrière un seul mot de passe principal.
+How windows glide into place	Glissement des fenêtres
+A new window appears	Apparition d’une nouvelle fenêtre
+Switching workspaces	Changement de bureau
+Springy (a little overshoot)	Élastique (léger rebond)
+Quick and sharp	Rapide et net
+Smooth	Fluide
+Just there	Directement en place
+Grows out of its tile	Grandit à sa place
+Slides away and fades	Glisse sur le côté et s’estompe
+Fades	S’estompe

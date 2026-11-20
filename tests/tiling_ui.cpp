@@ -185,6 +185,7 @@ static LRESULT CALLBACK countFramePositions(HWND window, UINT message, WPARAM fi
 }
 static void frameChecks(const Host& host, HWND source, HWND controller) {
     WritePrivateProfileStringW(L"windows", L"motion", L"off", host.config);
+    WritePrivateProfileStringW(L"windows", L"activeBorder", L"1", host.config); // the frame is off by default
     ui::TilingFrame frame;
     frame.configure(host);
     RECT original{};

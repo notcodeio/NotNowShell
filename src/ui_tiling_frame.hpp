@@ -73,7 +73,7 @@ public:
     explicit TilingFrame(std::wstring className = L"NotNow.TilingFrame") : className_(std::move(className)) {}
     void configure(const Host& host) {
         host_ = host;
-        enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 1, host.config) != 0;
+        enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 0, host.config) != 0;
         width_ = number(host.config, L"windows", L"borderWidth", 2, 1, 4);
         motion_ = ini(host.config, L"windows", L"motion", L"system") != L"off";
         accent_ = color(host.config, L"accent", L"8CAAEE");

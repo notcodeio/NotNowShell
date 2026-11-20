@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	La caj
 The saved history is readable only from your Windows account.	El historial guardado solo se puede leer desde su cuenta de Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Marque los cuadros a la izquierda de las entradas y pulse Eliminar para quitar varias a la vez.
 Your passwords behind one master password.	Sus contraseñas tras una sola contraseña maestra.
+How windows glide into place	Cómo se deslizan las ventanas
+A new window appears	Aparición de una ventana nueva
+Switching workspaces	Cambio de escritorio
+Springy (a little overshoot)	Elástico (ligero rebote)
+Quick and sharp	Rápido y seco
+Smooth	Suave
+Just there	Directamente en su sitio
+Grows out of its tile	Crece en su sitio
+Slides away and fades	Se desliza y se desvanece
+Fades	Se desvanece

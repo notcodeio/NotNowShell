@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Seiful
 The saved history is readable only from your Windows account.	Istoricul salvat poate fi citit doar din contul tău Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Bifează căsuțele din stânga intrărilor, apoi apasă Șterge pentru a elimina mai multe deodată.
 Your passwords behind one master password.	Parolele tale în spatele unei singure parole principale.
+How windows glide into place	Cum alunecă ferestrele la locul lor
+A new window appears	Apariția unei ferestre noi
+Switching workspaces	Schimbarea spațiului de lucru
+Springy (a little overshoot)	Elastic (ușoară revenire)
+Quick and sharp	Rapid și tăios
+Smooth	Fluid
+Just there	Direct la locul ei
+Grows out of its tile	Crește la locul ei
+Slides away and fades	Alunecă într-o parte și dispare
+Fades	Dispare treptat

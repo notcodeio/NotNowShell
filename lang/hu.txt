@@ -1490,3 +1490,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	A szé
 The saved history is readable only from your Windows account.	A mentett előzmények csak a Windows-fiókodból olvashatók.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Jelöld be a bejegyzések bal oldalán lévő négyzeteket, majd nyomd meg a Törlést, hogy egyszerre többet távolíts el.
 Your passwords behind one master password.	A jelszavaid egyetlen mesterjelszó mögött.
+How windows glide into place	Az ablakok csúszása a helyükre
+A new window appears	Új ablak megjelenése
+Switching workspaces	Asztalváltás
+Springy (a little overshoot)	Rugalmas (enyhe visszapattanás)
+Quick and sharp	Gyors és éles
+Smooth	Finom
+Just there	Azonnal a helyén
+Grows out of its tile	A helyén nő ki
+Slides away and fades	Oldalra csúszik és elhalványul
+Fades	Elhalványul

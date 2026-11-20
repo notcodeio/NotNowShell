@@ -1490,3 +1490,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Сей
 The saved history is readable only from your Windows account.	Збережена історія читається лише з вашого облікового запису Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Позначте квадратики ліворуч від записів і натисніть «Видалити», щоб прибрати одразу кілька.
 Your passwords behind one master password.	Ваші паролі за одним майстер-паролем.
+How windows glide into place	Як вікна ковзають на місце
+A new window appears	Поява нового вікна
+Switching workspaces	Зміна робочого стола
+Springy (a little overshoot)	Пружно (легкий відскок)
+Quick and sharp	Швидко й різко
+Smooth	Плавно
+Just there	Одразу на місці
+Grows out of its tile	Виростає на своєму місці
+Slides away and fades	Від’їжджає вбік і тане
+Fades	Тане

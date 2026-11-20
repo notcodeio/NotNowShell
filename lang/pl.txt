@@ -1490,3 +1490,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Sejf b
 The saved history is readable only from your Windows account.	Zapisaną historię można odczytać tylko z Twojego konta Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Zaznacz kwadraty po lewej stronie wpisów i naciśnij Usuń, aby usunąć kilka naraz.
 Your passwords behind one master password.	Twoje hasła za jednym hasłem głównym.
+How windows glide into place	Jak okna wsuwają się na miejsce
+A new window appears	Pojawianie się nowego okna
+Switching workspaces	Zmiana pulpitu
+Springy (a little overshoot)	Sprężyście (lekkie odbicie)
+Quick and sharp	Szybko i ostro
+Smooth	Płynnie
+Just there	Od razu na miejscu
+Grows out of its tile	Rośnie na swoim miejscu
+Slides away and fades	Odsuwa się i znika
+Fades	Znika

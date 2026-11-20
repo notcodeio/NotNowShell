@@ -1490,3 +1490,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Kasa, 
 The saved history is readable only from your Windows account.	Kaydedilen geçmiş yalnızca Windows hesabınızdan okunabilir.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Kayıtların solundaki kutuları işaretleyin, sonra birkaçını birden kaldırmak için Sil'e basın.
 Your passwords behind one master password.	Parolalarınız tek bir ana parolanın arkasında.
+How windows glide into place	Pencerelerin yerine kayması
+A new window appears	Yeni pencere belirmesi
+Switching workspaces	Masaüstü değiştirme
+Springy (a little overshoot)	Yaylı (hafif geri tepme)
+Quick and sharp	Hızlı ve keskin
+Smooth	Yumuşak
+Just there	Hemen yerinde
+Grows out of its tile	Kendi yerinde büyür
+Slides away and fades	Yana kayar ve solar
+Fades	Solar

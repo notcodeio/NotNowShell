@@ -1490,3 +1490,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Trezor
 The saved history is readable only from your Windows account.	Uloženou historii lze číst jen z vašeho účtu Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Zaškrtněte čtverečky vlevo od záznamů a stiskem Smazat odstraňte několik najednou.
 Your passwords behind one master password.	Vaše hesla za jedním hlavním heslem.
+How windows glide into place	Jak okna klouzou na místo
+A new window appears	Zobrazení nového okna
+Switching workspaces	Přepnutí plochy
+Springy (a little overshoot)	Pružně (lehký odskok)
+Quick and sharp	Rychle a ostře
+Smooth	Plynule
+Just there	Rovnou na místě
+Grows out of its tile	Vyroste na svém místě
+Slides away and fades	Odjede stranou a zmizí
+Fades	Zmizí

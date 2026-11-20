@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	金庫
 The saved history is readable only from your Windows account.	保存された履歴は、お使いの Windows アカウントからのみ読み取れます。
 Tick the squares at the left of the entries, then press Delete to remove several at once.	項目の左側の四角にチェックを入れて「削除」を押すと、複数をまとめて削除できます。
 Your passwords behind one master password.	パスワードを、ひとつのマスターパスワードの内側に。
+How windows glide into place	ウィンドウの動き方
+A new window appears	新しいウィンドウの表示
+Switching workspaces	デスクトップの切り替え
+Springy (a little overshoot)	弾むように（少し行き過ぎる）
+Quick and sharp	素早くキレよく
+Smooth	なめらか
+Just there	すぐその場に表示
+Grows out of its tile	元の位置で大きくなる
+Slides away and fades	横に滑って消える
+Fades	フェードアウト

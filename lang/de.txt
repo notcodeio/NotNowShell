@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Der Tr
 The saved history is readable only from your Windows account.	Der gespeicherte Verlauf ist nur aus Ihrem Windows-Konto lesbar.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Haken Sie die Kästchen links der Einträge an und drücken Sie „Löschen“, um mehrere auf einmal zu entfernen.
 Your passwords behind one master password.	Ihre Passwörter hinter einem Master-Passwort.
+How windows glide into place	Wie Fenster an ihren Platz gleiten
+A new window appears	Neues Fenster erscheint
+Switching workspaces	Arbeitsbereich wechseln
+Springy (a little overshoot)	Federnd (leichtes Überschwingen)
+Quick and sharp	Schnell und scharf
+Smooth	Weich
+Just there	Sofort an Ort und Stelle
+Grows out of its tile	Wächst an seinem Platz
+Slides away and fades	Gleitet weg und blendet aus
+Fades	Blendet aus

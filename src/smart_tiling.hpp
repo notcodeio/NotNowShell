@@ -170,6 +170,7 @@ inline void position(Client& client, layout::Rect target) {
     }
     RECT outer{};
     if (!GetWindowRect(client.w, &outer)) return;
+    bool fresh = !client.placed;
     client.placed = true;
     client.zoomFitted = false;
     client.nativeMaximized = false;
@@ -198,7 +199,7 @@ inline void position(Client& client, layout::Rect target) {
     ++client.positionAttempts;
     ++repositionCount;
     client.positionedAt = now;
-    if (!placeTile(client.w, expected)) { // glides when motion allows it, else an asynchronous SetWindowPos
+    if (!placeTile(client.w, expected, fresh)) { // glides when motion allows it, else an asynchronous SetWindowPos
         defer(client, 2);
     }
     SetTimer(sink, 2, 16, nullptr);

@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	保险
 The saved history is readable only from your Windows account.	已保存的历史记录只能从你的 Windows 账户读取。
 Tick the squares at the left of the entries, then press Delete to remove several at once.	勾选条目左侧的方框，然后按“删除”即可一次删除多项。
 Your passwords behind one master password.	你的密码，只需一个主密码。
+How windows glide into place	窗口滑入位置的方式
+A new window appears	新窗口出现方式
+Switching workspaces	切换工作区
+Springy (a little overshoot)	弹性（轻微回弹）
+Quick and sharp	快速利落
+Smooth	平滑
+Just there	直接就位
+Grows out of its tile	在原位放大出现
+Slides away and fades	滑向一侧并淡出
+Fades	淡出

@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Kassas
 The saved history is readable only from your Windows account.	Den sparade historiken kan bara läsas från ditt Windows-konto.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Bocka i rutorna till vänster om posterna och tryck på Ta bort för att ta bort flera på en gång.
 Your passwords behind one master password.	Dina lösenord bakom ett huvudlösenord.
+How windows glide into place	Hur fönster glider på plats
+A new window appears	Nytt fönster visas
+Switching workspaces	Byte av skrivbord
+Springy (a little overshoot)	Fjädrande (lätt studs)
+Quick and sharp	Snabbt och kvickt
+Smooth	Mjukt
+Just there	Direkt på plats
+Grows out of its tile	Växer på sin plats
+Slides away and fades	Glider bort och tonas ut
+Fades	Tonas ut

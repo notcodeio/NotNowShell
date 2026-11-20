@@ -188,6 +188,9 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/scratchpad2", {L"Scratchpad 2", L"Плавающая консоль 2"}},
         {L"keys/scratchpad3", {L"Scratchpad 3", L"Плавающая консоль 3"}},
         {L"windows/autoMinimizeGames", {L"Minimize borderless games on focus loss", L"Сворачивать игры без рамки при потере фокуса"}},
+        {L"windows/motionStyle", {L"How windows glide into place", L"Как окна скользят на место"}},
+        {L"windows/appearMotion", {L"A new window appears", L"Появление нового окна"}},
+        {L"windows/switchMotion", {L"Switching workspaces", L"Смена рабочего стола"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
         {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},
@@ -342,6 +345,13 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"windows" && field.key == L"motionStyle") // motion::parseTileStyle
+        return value == L"spring" ? tr::pick(L"Springy (a little overshoot)", L"Упруго (лёгкий отскок)")
+               : value == L"snap" ? tr::pick(L"Quick and sharp", L"Быстро и резко") : tr::pick(L"Smooth", L"Плавно");
+    if (field.section == L"windows" && field.key == L"appearMotion")
+        return value == L"none" ? tr::pick(L"Just there", L"Сразу на месте") : tr::pick(L"Grows out of its tile", L"Вырастает на своём месте");
+    if (field.section == L"windows" && field.key == L"switchMotion")
+        return value == L"slide" ? tr::pick(L"Slides away and fades", L"Уезжает в сторону и тает") : tr::pick(L"Fades", L"Тает");
     if (field.section == L"windows" && field.key == L"corners") // window_effects.hpp
         return value == L"round" ? tr::pick(L"Round", L"Скруглённые") : value == L"small" ? tr::pick(L"Slightly round", L"Слегка скруглённые")
                : value == L"square" ? tr::pick(L"Square", L"Прямые") : tr::pick(L"As Windows draws them", L"Как в Windows");

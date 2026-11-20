@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Két s
 The saved history is readable only from your Windows account.	Lịch sử đã lưu chỉ đọc được từ tài khoản Windows của bạn.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Đánh dấu các ô vuông bên trái các mục rồi nhấn Xóa để xóa nhiều mục cùng lúc.
 Your passwords behind one master password.	Mật khẩu của bạn sau một mật khẩu chính.
+How windows glide into place	Cách cửa sổ trượt vào vị trí
+A new window appears	Cửa sổ mới xuất hiện
+Switching workspaces	Chuyển màn hình nền
+Springy (a little overshoot)	Đàn hồi (nảy nhẹ)
+Quick and sharp	Nhanh và dứt khoát
+Smooth	Mượt mà
+Just there	Xuất hiện ngay tại chỗ
+Grows out of its tile	Lớn dần tại vị trí
+Slides away and fades	Trượt sang bên và mờ dần
+Fades	Mờ dần
