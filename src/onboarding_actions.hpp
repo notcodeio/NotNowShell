@@ -251,13 +251,9 @@ void drawButton(ID2D1RenderTarget* rt, int id, RECT bounds, bool focus) {
     ui::State state = ui::NativeButton::read(h, focus, !IsWindowEnabled(h));
     auto box = render::rect(bounds);
     c.fill(box, 0, render::color(isSetting(id) ? style.bg : style.chrome)); // the colour behind the control: a setting sits on a card, the rest on the window (a different one shows as a box around it)
-    ui::FadeLayers layers(rt);
-    if ((isSetting(id) || id == PageSettings) && fade < .999f) layers.row(incoming(), 0, 0); // row() also sets the transform: only when there is something to fade
-    else if ((isSetting(id) || id == PageSettings) && pageAge < revealEnd) layers.row(ui::ease(std::clamp((pageAge - (revealEnd - .5f)) / .35f, 0.f, 1.f)), 0, 0); // the controls come in with the last pieces of their page
     if (id >= NavBase && id < NavBase + pageCount()) drawNavButton(c, id - NavBase, box, state);
     else if (isSetting(id)) drawSetting(c, id - SettingBase, box, state);
     else ui::button(c, box, title(h), id == FooterNext ? ui::Kind::Primary : ui::Kind::Normal, state);
-    layers.end();
 }
 void paintNav(ID2D1RenderTarget* rt) {
     RECT r{};
@@ -272,21 +268,7 @@ void paintNav(ID2D1RenderTarget* rt) {
 void paintBody(ID2D1RenderTarget* rt) {
     ui::Canvas c{rt, device.write, style};
     rt->Clear(render::color(style.chrome));
-    if (oldPage && fade < .999f) { // the leaving page: fades and drifts away
-        float left = outgoingLeft();
-        if (left > .01f) {
-            D2D1_SIZE_F size = oldPage->GetSize();
-            float dx = -slideDir * (1.f - left) * SlideDip * style.s;
-            rt->DrawBitmap(oldPage, D2D1::RectF(dx, 0, dx + size.width, size.height), left);
-        }
-    }
-    ui::FadeLayers layers(rt);
-    if (fade < .999f) layers.row(incoming(), slideDir * (1.f - incoming()) * SlideDip * style.s, 0);
-    bool pieces = pageAge < revealEnd && !ui::reducedMotion() && bodyScroll == 0;
-    if (pieces && !revealBitmap) snapshotReveal(rt);
-    if (pieces && revealBitmap && !revealRects.empty()) drawRevealPieces(rt);
-    else flow(&c);
-    layers.end();
+    flow(&c);
     drawScrollbar(c, bodyClient(), bodyScroll, bodyContent);
 }
 void paintMain(ID2D1RenderTarget* rt) {
@@ -327,14 +309,6 @@ bool captureUi() {
     auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
     if (ok) ok = SUCCEEDED(device.d2dFactory->CreateWicBitmapRenderTarget(bitmap, props, &rt));
     if (ok) {
-        float savedAge = pageAge;
-        pageAge = 99.f;
-        float savedFade = fade;
-        fade = 1.f;
-        if (buttonsHeld) { // a picture of the finished page, not of the change
-            buttonsHeld = false;
-            placeBody();
-        }
         rt->BeginDraw();
         paintMain(rt);
         auto view = [&](HWND v, void (*paint)(ID2D1RenderTarget*)) {
@@ -364,8 +338,6 @@ bool captureUi() {
                 rt->PopAxisAlignedClip();
             }
         ok = SUCCEEDED(rt->EndDraw());
-        fade = savedFade;
-        pageAge = savedAge;
         if (ok) {
             std::wstring id = sectionOf(page) ? sectionOf(page)->id : page == NewsPage ? L"news" : L"welcome";
             ok = onboarding::png(factory, bitmap, captureDirectory + L"\\guide-" + tr::pick(L"en-", L"ru-") + id + L".png");

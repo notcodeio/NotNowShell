@@ -186,20 +186,6 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             float dt = (float)std::clamp((now - (lastFrame ? lastFrame : now)) / 1000.0, 0.0, .05);
             lastFrame = now;
             bool red = ui::reducedMotion(), moving = false, redraw = false;
-            if (fade < 1.f) {
-                moving |= ui::approach(fade, 1.f, dt, ui::time::Slow);
-                redraw = true;
-                if (buttonsHeld && fade >= .25f) { // the old page is mostly gone: the setting controls come in with the new one
-                    buttonsHeld = false;
-                    placeBody();
-                }
-                if (fade >= 1.f) {
-                    buttonsHeld = false;
-                    releaseOld();
-                    placeBody();
-                }
-                for (int j = 0; j < (int)fields.size(); ++j) InvalidateRect(buttons[SettingBase + j], nullptr, FALSE);
-            }
             for (int p = 0; p < pageCount() && p < 64; ++p) { // the chosen row of the list, the hover of the tiles
                 float before = navAmount[p];
                 moving |= ui::approach(navAmount[p], p == page ? 1.f : 0.f, dt, ui::time::Hover);
@@ -236,9 +222,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return (LRESULT)controlBrush;
         case WM_SIZE: {
             // A resize arrives in bursts (a tiling glide, a drag of the border) and each full layout measures the whole page: at most one in 50 ms,
-            // the last size is always laid out by the timer. The picture the fade-in was drawn from is of the old size.
+            // the last size is always laid out by the timer.
             static ULONGLONG lastLayout = 0;
-            render::release(revealBitmap);
             ULONGLONG now = GetTickCount64();
             if (!lastLayout || now - lastLayout >= 50) {
                 lastLayout = now;
