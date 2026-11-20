@@ -86,6 +86,21 @@ int wmain(int argc, wchar_t**) {
     RemovePropW(own, L"NotNow.Concealed");
     position();
     check(IsWindowVisible(tray), "own tray returns after panel reveal");
+    // The bar slides in or out (auto-hide): the tray is not hidden meanwhile, it moves by the bar's offset.
+    SetPropW(own, L"NotNow.Concealed", (HANDLE)1);
+    SetPropW(own, L"NotNow.Sliding", (HANDLE)1);
+    SetPropW(own, L"NotNow.SlideBy", (HANDLE)((ULONG_PTR)40 << 32)); // 40 px down
+    position(true);
+    GetWindowRect(tray, &r);
+    check(IsWindowVisible(tray) && r.left == 220 && r.top == 160, "a sliding own panel keeps the tray visible and moves it with the bar");
+    RemovePropW(own, L"NotNow.Sliding");
+    position();
+    check(!IsWindowVisible(tray), "the slide is over and the bar is hidden: the tray is hidden with it");
+    RemovePropW(own, L"NotNow.Concealed");
+    RemovePropW(own, L"NotNow.SlideBy");
+    position();
+    GetWindowRect(tray, &r);
+    check(IsWindowVisible(tray) && r.left == 220 && r.top == 120, "the bar is back in place: the tray too");
     if (foreign) PostMessageW(foreign, WM_CLOSE, 0, 0);
     check(WaitForSingleObject(child.hProcess, 3000) == WAIT_OBJECT_0, "foreign fixture exits normally");
     CloseHandle(child.hThread);

@@ -230,15 +230,7 @@ static bool trayDot(Panel* p, HWND button) {
     if (pin == p->pinOf.end() || pin->second < 0 || pin->second >= (int)pinList.size()) return false;
     auto name = traydots::property(pinList[pin->second].exe);
     if (name.empty()) return false;
-    static HWND ours = nullptr;
-    if (!ours || !IsWindow(ours)) { // our own tray window (Explorer's is another process)
-        ours = nullptr;
-        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"Shell_TrayWnd", nullptr)) != nullptr;) {
-            DWORD pid = 0;
-            GetWindowThreadProcessId(w, &pid);
-            if (pid == GetCurrentProcessId()) { ours = w; break; }
-        }
-    }
+    auto ours = ourTrayWindow(); // (Explorer's is another process)
     return ours && GetPropW(ours, name.c_str()) != nullptr;
 }
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {

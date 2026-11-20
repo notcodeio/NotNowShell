@@ -62,25 +62,53 @@ static RECT slideRect(const Panel* p, float out = -1.f) {
     }
     return r;
 }
+// Our own tray window (Explorer's Shell_TrayWnd is another process): the tray and its widgets slide with the bar.
+static HWND ourTrayWindow() {
+    static HWND ours = nullptr;
+    if (!ours || !IsWindow(ours)) {
+        ours = nullptr;
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"Shell_TrayWnd", nullptr)) != nullptr;) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(w, &pid);
+            if (pid == GetCurrentProcessId()) { ours = w; break; }
+        }
+    }
+    return ours;
+}
+// Where the window is against its resting place goes to the tray (tray_screen.hpp), which moves its windows by the same.
+static void publishSlide(Panel* p) {
+    RECT r = slideRect(p);
+    int dx = r.left - p->bandRect.left, dy = r.top - p->bandRect.top;
+    HANDLE now = dx || dy ? (HANDLE)(((ULONG_PTR)(UINT)dy << 32) | (ULONG_PTR)(UINT)dx) : nullptr;
+    if (GetPropW(p->w, L"NotNow.SlideBy") == now) return;
+    if (now) SetPropW(p->w, L"NotNow.SlideBy", now);
+    else RemovePropW(p->w, L"NotNow.SlideBy");
+    if (auto tray = ourTrayWindow()) PostMessageW(tray, trayscreen::slideMessage(), 0, 0);
+}
 static void finishSlide(Panel* p) {
+    bool wasShown = IsWindowVisible(p->w), slid = GetPropW(p->w, L"NotNow.Sliding") != nullptr;
     p->slide = p->concealed ? 1.f : 0.f;
     pauseSlide(p);
     auto r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+    RemovePropW(p->w, L"NotNow.Sliding");
+    publishSlide(p);
     if (p->concealed) {
         ShowWindow(p->w, SW_HIDE);
+        if (wasShown || slid) PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray goes with the bar
     } else {
         RemovePropW(p->w, L"NotNow.Concealed");
-        PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray comes back once the bar is in place
+        PostMessageW(host.window, EV_REFRESH, 0, 0); // the tray is back for good once the bar is in place
     }
 }
-// Starts sliding the panel out (concealed) or in. The tray hides at once and returns after the slide (tray.cpp).
+// Starts sliding the panel out (concealed) or in. The tray and its widgets slide with it (publishSlide; tray.cpp).
 static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
     if (p->concealed == concealed) { if (immediate) finishSlide(p); return; }
     p->concealed = concealed;
     if (concealed) p->preview.hideNow();
     startupLog(host, (std::wstring(concealed ? L"panel auto-hide out at " : L"panel auto-hide in at ") + stamp()).c_str());
     SetPropW(p->w, L"NotNow.Concealed", (HANDLE)1);
+    SetPropW(p->w, L"NotNow.Sliding", (HANDLE)1); // until finishSlide: the tray is not hidden meanwhile, it follows the bar
     if (concealed) PostMessageW(host.window, EV_REFRESH, 0, 0);
     if (immediate) { finishSlide(p); return; }
     if(concealed&&!IsWindowVisible(p->w)){finishSlide(p);return;}
@@ -94,6 +122,8 @@ static void setConcealed(Panel* p, bool concealed, bool immediate = false) {
     }
     p->slideMotion.begin(p->slide, concealed ? 1.f : 0.f, vsync::nowMs(), concealed ? motion::Close : motion::Open);
     if (!p->slideMotion.moving(vsync::nowMs())) { finishSlide(p); return; }
+    publishSlide(p); // the tray shows at the bar's place at once (a hidden bar coming in: it was not shown before)
+    PostMessageW(host.window, EV_REFRESH, 0, 0);
     if (p->slidePump.start(p->w, WM_TIMER, SlideTimer)) p->slidePump.enable(true);
     else SetTimer(p->w, SlideTimer, 15, nullptr);
 }
@@ -107,6 +137,7 @@ static void stepSlide(Panel* p) {
     auto r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
     InvalidateRect(p->w, nullptr, FALSE);
+    publishSlide(p); // the tray and its widgets move by the same, in this frame
 }
 // True when this thread's desktop is the one receiving input (true when that cannot be told).
 static bool onInputDesktop() {
@@ -263,6 +294,7 @@ static void place(Panel* p) {
     p->bandRect = r;
     r = slideRect(p);
     SetWindowPos(p->w, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
+    publishSlide(p);
     updatePanelLayout(p);
     autoHideArm(p);
     keepWorkArea(p); // restored in releaseWorkArea

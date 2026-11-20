@@ -59,7 +59,7 @@ static void showTip(const std::wstring& text, int slot) {
     tip.hover(device, tipStyle, text, anchor, side);
 }
 static void closeDrawer();
-static void placeSatellites(HWND ownPanel, bool covered); // tray_satellite.hpp
+static void placeSatellites(HWND ownPanel, bool covered, bool slideOnly = false); // tray_satellite.hpp
 // Classes are shared by every running copy. Coordinates, z-order and visibility
 // must all come from the same panel in our process on the target monitor.
 static HWND panelOnMonitor(HMONITOR monitor) {
@@ -71,7 +71,8 @@ static HWND panelOnMonitor(HMONITOR monitor) {
     }
     return nullptr;
 }
-static void position() {
+// `slideOnly`: called on every step of the bar's slide; only the places of the windows change then, nothing is repainted.
+static void position(bool slideOnly = false) {
     if (!tray) return;
     HMONITOR home = panelEnabled ? trayscreen::resolve(trayMonitors, trayMonitorKey, trayOffMonitors)
                                  : MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY); // the monitor of the tray icons
@@ -128,20 +129,22 @@ static void position() {
             insertAfter = beforePanel ? beforePanel : HWND_TOPMOST;
         }
     }
-    SetWindowPos(tray, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top,
+    POINT slide = ownPanel ? trayscreen::slideOffset(ownPanel) : POINT{0, 0}; // the bar is on its way in or out: the tray goes along
+    SetWindowPos(tray, nullptr, target.left + slide.x, target.top + slide.y, target.right - target.left, target.bottom - target.top,
                  SWP_NOACTIVATE | SWP_NOZORDER);
     if (insertAfter) SetWindowPos(tray, insertAfter, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     // Hidden while a fullscreen game covers the monitor, and whenever the panel it lives in is hidden.
     bool covered = coveringForeground(home) != nullptr;
     if (ownPanel)
-        // Also while the panel is auto-hidden, sliding or editing, and when the tray is overflowed or a hidden part of the bar.
-        covered = covered || !IsWindowVisible(ownPanel) || GetPropW(ownPanel, L"NotNow.Concealed") != nullptr ||
+        // Also while the panel is auto-hidden (not while it slides: the tray slides with it) or editing, and when the tray is
+        // overflowed or a hidden part of the bar.
+        covered = covered || !IsWindowVisible(ownPanel) || trayscreen::hiddenByPanel(ownPanel) ||
                   GetPropW(ownPanel, L"NotNow.TrayOverflow") != nullptr ||
                   GetPropW(ownPanel, L"NotNow.PanelEditing") != nullptr ||
                   GetPropW(ownPanel, L"NotNow.TrayOff") != nullptr;
     ShowWindow(tray, count && !covered ? SW_SHOWNOACTIVATE : SW_HIDE);
-    placeSatellites(ownPanel, covered);
-    InvalidateRect(tray, nullptr, FALSE);
+    placeSatellites(ownPanel, covered, slideOnly);
+    if (!slideOnly) InvalidateRect(tray, nullptr, FALSE);
     // Let the panel shrink its task area when the tray footprint changes.
     if (!EqualRect(&target, &lastTray) || lastVisible != (count != 0)) {
         lastTray = target;

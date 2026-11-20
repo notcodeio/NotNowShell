@@ -7,6 +7,22 @@
 #include "panel_layout.hpp"
 
 namespace trayscreen {
+// The bar slides in and out when it auto-hides, and the tray and the widgets on it slide with it: the panel keeps the offset
+// of its window from its resting place in the property below (cleared when it is in place), marks a slide in progress with
+// `NotNow.Sliding`, and posts this message to the tray window on every step. Without it the tray stayed hidden for the whole
+// slide and appeared after the bar (owner's video, 20.11.2026).
+inline UINT slideMessage() {
+    static const UINT message = RegisterWindowMessageW(L"NotNow.TraySlide");
+    return message;
+}
+inline POINT slideOffset(HWND panel) {
+    auto packed = panel ? (ULONG_PTR)GetPropW(panel, L"NotNow.SlideBy") : 0;
+    return {(LONG)(INT)(UINT)(packed & 0xFFFFFFFF), (LONG)(INT)(UINT)(packed >> 32)};
+}
+// The bar is hidden away (not sliding): the tray and the widgets are hidden with it.
+inline bool hiddenByPanel(HWND panel) {
+    return GetPropW(panel, L"NotNow.Concealed") != nullptr && GetPropW(panel, L"NotNow.Sliding") == nullptr;
+}
 // The pure choice: `connected` are the keys of the monitors there are now, `primaryKey` the primary one's.
 inline std::wstring choose(const std::wstring& wanted, const std::vector<std::wstring>& connected, const std::vector<std::wstring>& off,
                            const std::wstring& primaryKey) {

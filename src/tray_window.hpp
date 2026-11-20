@@ -234,6 +234,10 @@ static bool drawTray() {
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
+    if (m == trayscreen::slideMessage()) { // the bar slides in or out (panel_hide.hpp): the tray and its widgets follow, frame by frame
+        position(true);
+        return 0;
+    }
     if (m == flyoutAnchorMessage()) { // a hotkey asks where the quick-settings module (or the tray as a whole) is
         RECT window{};
         GetWindowRect(w, &window);

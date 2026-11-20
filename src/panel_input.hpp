@@ -717,6 +717,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             RemovePropW(w, L"NotNow.PanelEditing");
             RemovePropW(w, L"NotNow.Concealed");
+            RemovePropW(w, L"NotNow.Sliding");
+            RemovePropW(w, L"NotNow.SlideBy");
             RemovePropW(w, L"NotNow.TaskAttention");
             RemovePropW(w, L"NotNow.TaskOverlays");
             KillTimer(w, 1);
