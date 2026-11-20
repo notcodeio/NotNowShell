@@ -1501,3 +1501,20 @@ Slides away and fades	Schuift weg en vervaagt
 Fades	Vervaagt
 Layout by number of windows (for example 4:grid;7:columns)	Indeling op basis van aantal vensters (bijv. 4:grid;7:columns)
 Pointer follows focus shortcuts	Aanwijzer volgt focussneltoetsen
+Record the screen	Scherm opnemen
+Window	Venster
+Click a window  ·  W back to an area  ·  Esc cancel	Klik op een venster  ·  W terug naar een gebied  ·  Esc annuleren
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Wat opnemen  ·  sleep een gebied  ·  F hele scherm  ·  W venster  ·  Esc annuleren
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Sleep een gebied  ·  F hele scherm  ·  W venster  ·  Esc annuleren
+Resume	Hervatten
+Paused	Gepauzeerd
+The disk is full: free some space and try again	De schijf is vol: maak ruimte vrij en probeer opnieuw
+Could not write the file: check the folder and access	Bestand kon niet worden geschreven: controleer de map en toegang
+Screen recording (needs the screenshot switch above)	Schermopname (vereist de schakelaar voor schermafbeeldingen hierboven)
+Quality of screen videos	Kwaliteit van schermvideo's
+Frames per second of screen videos	Beelden per seconde van schermvideo's
+Highlight the pointer and clicks in screen videos	Aanwijzer en klikken markeren in schermvideo's
+Folder for screen videos (empty: Videos\\Recordings)	Map voor schermvideo's (leeg: Videos\\Recordings)
+Normal (smaller files)	Normaal (kleinere bestanden)
+High (sharp text)	Hoog (scherpe tekst)
+60 (smooth, bigger files)	60 (vloeiend, grotere bestanden)

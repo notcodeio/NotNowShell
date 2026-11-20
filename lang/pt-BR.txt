@@ -1501,3 +1501,20 @@ Slides away and fades	Desliza para o lado e some
 Fades	Some gradualmente
 Layout by number of windows (for example 4:grid;7:columns)	Layout pelo número de janelas (ex.: 4:grid;7:columns)
 Pointer follows focus shortcuts	O ponteiro segue os atalhos de foco
+Record the screen	Gravar a tela
+Window	Janela
+Click a window  ·  W back to an area  ·  Esc cancel	Clique em uma janela  ·  W voltar a uma área  ·  Esc cancelar
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	O que gravar  ·  arraste uma área  ·  F tela inteira  ·  W janela  ·  Esc cancelar
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Arraste uma área  ·  F tela inteira  ·  W janela  ·  Esc cancelar
+Resume	Continuar
+Paused	Pausado
+The disk is full: free some space and try again	O disco está cheio: libere espaço e tente novamente
+Could not write the file: check the folder and access	Não foi possível gravar o arquivo: verifique a pasta e o acesso
+Screen recording (needs the screenshot switch above)	Gravação de tela (precisa da chave de capturas acima)
+Quality of screen videos	Qualidade dos vídeos de tela
+Frames per second of screen videos	Quadros por segundo dos vídeos de tela
+Highlight the pointer and clicks in screen videos	Destacar o ponteiro e os cliques nos vídeos de tela
+Folder for screen videos (empty: Videos\\Recordings)	Pasta dos vídeos de tela (vazia: Videos\\Recordings)
+Normal (smaller files)	Normal (arquivos menores)
+High (sharp text)	Alta (texto nítido)
+60 (smooth, bigger files)	60 (fluido, arquivos maiores)

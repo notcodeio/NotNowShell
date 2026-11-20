@@ -239,6 +239,8 @@ static void compose() {
     // The screenshot tool by search: its keys belong to Windows by default (3.11.2026, owner), so this is the way in without them.
     apps.push_back({tr::pick(L"Screenshot or screen recording", L"Снимок или запись экрана"), L"action:snip"});
     apps.back().alias = L"Screenshot screen recording GIF video снимок скриншот запись гиф видео"; // found in either language
+    apps.push_back({tr::pick(L"Record the screen", L"Записать экран"), L"action:record"}); // straight to the choice of what to record
+    apps.back().alias = L"Record screen video GIF capture window запись экрана видео гиф окно захват";
     // The phone link window (NotNowPhone.exe --show): pairing, shared things, the Android app.
     apps.push_back({tr::pick(L"Phone", L"Телефон"), L"action:phone"});
     apps.back().alias = L"Phone Android link телефон андроид связь";

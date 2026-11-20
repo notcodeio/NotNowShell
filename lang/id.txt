@@ -1501,3 +1501,20 @@ Slides away and fades	Bergeser ke samping dan memudar
 Fades	Memudar
 Layout by number of windows (for example 4:grid;7:columns)	Tata letak menurut jumlah jendela (mis. 4:grid;7:columns)
 Pointer follows focus shortcuts	Penunjuk mengikuti pintasan fokus
+Record the screen	Rekam layar
+Window	Jendela
+Click a window  ·  W back to an area  ·  Esc cancel	Klik sebuah jendela  ·  W kembali ke area  ·  Esc batal
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Apa yang direkam  ·  seret area  ·  F seluruh layar  ·  W jendela  ·  Esc batal
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Seret area  ·  F seluruh layar  ·  W jendela  ·  Esc batal
+Resume	Lanjutkan
+Paused	Dijeda
+The disk is full: free some space and try again	Disk penuh: kosongkan ruang lalu coba lagi
+Could not write the file: check the folder and access	Berkas tidak dapat ditulis: periksa folder dan akses
+Screen recording (needs the screenshot switch above)	Perekaman layar (memerlukan sakelar tangkapan layar di atas)
+Quality of screen videos	Kualitas video layar
+Frames per second of screen videos	Frame per detik pada video layar
+Highlight the pointer and clicks in screen videos	Sorot penunjuk dan klik pada video layar
+Folder for screen videos (empty: Videos\\Recordings)	Folder untuk video layar (kosong: Videos\\Recordings)
+Normal (smaller files)	Normal (berkas lebih kecil)
+High (sharp text)	Tinggi (teks tajam)
+60 (smooth, bigger files)	60 (mulus, berkas lebih besar)

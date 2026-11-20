@@ -5,6 +5,7 @@
 // WIC (a palette of its own for every frame). The pure helpers are tested in tests/record_tests.hpp; the encoders are fed
 // synthetic frames there.
 #include <windows.h>
+#include <dwmapi.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
@@ -15,6 +16,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <thread>
@@ -35,6 +37,58 @@ inline unsigned bitrate(int w, int h, int fps) { // bits per second: about 0.1 b
     double bits = (double)w * h * fps * 0.10;
     return (unsigned)std::llround(std::clamp(bits, 1.5e6, 20e6));
 }
+// `high`: the quality setting for screens with small text, which a thin stream turns to mush: twice the bits, within 3..40 Mbit.
+inline unsigned bitrate(int w, int h, int fps, bool high) {
+    if (!high) return bitrate(w, h, fps);
+    double bits = (double)w * h * fps * 0.20;
+    return (unsigned)std::llround(std::clamp(bits, 3e6, 40e6));
+}
+// The name of the n-th try for a file that exists already: "NotNow-....mp4" -> "NotNow-... (2).mp4".
+inline std::wstring withNumber(const std::wstring& name, int n) {
+    if (n < 2) return name;
+    auto dot = name.find_last_of(L'.');
+    std::wstring number = L" (" + std::to_wstring(n) + L")";
+    return dot == std::wstring::npos ? name + number : name.substr(0, dot) + number + name.substr(dot);
+}
+// Time of a recording that can be paused: `active` is the recorded time, without the pauses.
+struct PauseClock {
+    long long paused = 0, since = -1;
+    void pause(long long now) {
+        if (since < 0) since = now;
+    }
+    void resume(long long now) {
+        if (since >= 0) paused += now - since;
+        since = -1;
+    }
+    bool isPaused() const { return since >= 0; }
+    long long active(long long now) const { return now - paused - (since >= 0 ? now - since : 0); }
+};
+// Where the recorded rectangle of a window that moves goes: its size stays (an encoder cannot change it), its corner follows the
+// window and the rectangle never leaves the screen (`screen`).
+inline RECT followWindow(const RECT& window, int w, int h, const RECT& screen) {
+    LONG left = std::clamp(window.left, screen.left, std::max(screen.left, screen.right - w));
+    LONG top = std::clamp(window.top, screen.top, std::max(screen.top, screen.bottom - h));
+    return RECT{left, top, left + w, top + h};
+}
+// Blends a colour (0xRRGGBB) over BGRX pixels: a disc of radius `r` around (cx, cy), or with `ring` > 0 only the ring of that width
+// inside the radius. Edges are smoothed by coverage. Used for the pointer halo and the click ripple.
+inline void blendDisc(uint32_t* pixels, int w, int h, float cx, float cy, float r, uint32_t rgb, float alpha, float ring = 0.f) {
+    if (alpha <= 0.f || r <= 0.f) return;
+    int x0 = std::max(0, (int)std::floor(cx - r - 1)), x1 = std::min(w - 1, (int)std::ceil(cx + r + 1));
+    int y0 = std::max(0, (int)std::floor(cy - r - 1)), y1 = std::min(h - 1, (int)std::ceil(cy + r + 1));
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            float d = std::hypot(x + .5f - cx, y + .5f - cy);
+            float cover = std::clamp(r - d + .5f, 0.f, 1.f);
+            if (ring > 0.f) cover = std::min(cover, std::clamp(d - (r - ring) + .5f, 0.f, 1.f));
+            float a = cover * alpha;
+            if (a <= 0.f) continue;
+            uint32_t& p = pixels[(size_t)y * w + x];
+            auto mix = [&](uint32_t from, uint32_t to) { return (uint32_t)std::lround(from + (to - (float)from) * a); };
+            uint32_t red = mix((p >> 16) & 255, (rgb >> 16) & 255), green = mix((p >> 8) & 255, (rgb >> 8) & 255), blue = mix(p & 255, rgb & 255);
+            p = 0xFF000000u | (red << 16) | (green << 8) | blue;
+        }
+}
 // "NotNow-2026-10-22-193005.mp4"
 inline std::wstring fileName(int year, int month, int day, int hour, int minute, int second, Format format) {
     wchar_t text[64];
@@ -47,13 +101,28 @@ inline std::wstring clockText(long long seconds) { // 0:07, 12:30, 1:02:03
     else swprintf(text, 32, L"%lld:%02lld", seconds / 60, seconds % 60);
     return text;
 }
-constexpr int GifMaxWidth = 960, GifFps = 10, Mp4Fps = 30;
+constexpr int GifMaxWidth = 960, GifFps = 10, Mp4Fps = 30, Mp4FpsHigh = 60;
 constexpr long long GifMaxSeconds = 45; // a GIF keeps every frame as a picture: it is stopped here to keep the file reasonable
 // ---- Encoders (frames are top-down BGRX, `size` wide and high) ------------------------------------------------------------------
 struct Encoder {
     virtual ~Encoder() = default;
     virtual bool add(const uint32_t* pixels, long long timeHns, long long durationHns) = 0;
     virtual bool finish() = 0;
+};
+// Takes the pixels of a screen rectangle (record_dup.hpp: the video card; the recorder's own GDI copy is the fallback).
+struct Grabber {
+    virtual ~Grabber() = default;
+    // Fills `dst` (w x h, top-down BGRX) with `region`; leaves it as it is when nothing changed within `waitMs`. False: cannot capture this.
+    virtual bool grab(const RECT& region, uint32_t* dst, int w, int h, DWORD waitMs) = 0;
+};
+// What the recording is asked to do (the [snip] settings and the choice made in the overlay).
+struct Options {
+    bool system = true, microphone = false;
+    bool highQuality = true; // [snip] recordQuality=high
+    int fps = Mp4Fps;        // MP4 only: 30 or 60
+    bool highlight = true;   // a halo round the pointer and a ripple at every click
+    HWND follow = nullptr;   // the rectangle follows this window (recording of a window)
+    double scale = 1.0;      // display scale of the recorded screen: sizes of the halo
 };
 template <class T> inline void releaseCom(T*& p) {
     if (p) p->Release();
@@ -219,7 +288,7 @@ class Mp4Encoder : public Encoder {
         if (started) MFShutdown();
     }
     // `sound`: also an AAC stream (48 kHz, 16 bit, stereo, 128 kbit); if that stream cannot be set up the video goes on without it.
-    bool open(const std::wstring& path, Size size, int fps, bool sound = false) {
+    bool open(const std::wstring& path, Size size, int fps, bool sound = false, bool high = false) {
         if (FAILED(MFStartup(MF_VERSION, MFSTARTUP_LITE))) return false;
         started = true;
         w = size.w;
@@ -238,7 +307,7 @@ class Mp4Encoder : public Encoder {
         if (ok) {
             out->SetGUID(mf::MajorType, mf::Video);
             out->SetGUID(mf::Subtype, mf::H264);
-            out->SetUINT32(mf::AvgBitrate, bitrate(w, h, fps));
+            out->SetUINT32(mf::AvgBitrate, bitrate(w, h, fps, high));
             out->SetUINT32(mf::InterlaceMode, MFVideoInterlace_Progressive);
             out->SetUINT64(mf::FrameSize, mf::pack(w, h));
             out->SetUINT64(mf::FrameRate, mf::pack(fps, 1));
@@ -407,21 +476,35 @@ class GifEncoder : public Encoder {
 };
 // ---- Capture ----------------------------------------------------------------------------------------------------------------
 // One recording: `start` opens the file and the capture thread, `stop` ends it and reports how it went. Everything runs on the thread
-// except the two atomics and `seconds()`.
+// except the atomics and `seconds()`.
 class Recorder {
   public:
     ~Recorder() { stop(); }
+    // The capture of the screen rectangle (record_dup.hpp). Without it, or when it says it cannot, the recorder copies with GDI.
+    void useGrabber(std::function<std::unique_ptr<Grabber>()> make) { makeGrabber = std::move(make); }
     // `system`: the sound the speakers play; `microphone`: the default microphone (both only for MP4).
     bool start(RECT region, Format format, const std::wstring& path, bool system = true, bool microphone = false) {
+        Options o;
+        o.system = system;
+        o.microphone = microphone;
+        o.highQuality = false;
+        o.highlight = false;
+        return start(region, format, path, o);
+    }
+    bool start(RECT region, Format format, const std::wstring& path, const Options& options) {
         if (thread.joinable()) return false;
         this->region = region;
         this->format = format;
         this->path = path;
-        wantSystem = system;
-        wantMic = microphone;
+        this->options = options;
+        wantSystem = options.system;
+        wantMic = options.microphone;
         ok = true;
         reason = 0;
         halt = false;
+        paused = false;
+        pausedMs = 0;
+        pausedSince = 0;
         frames = 0;
         began = GetTickCount64();
         thread = std::thread([this] { run(); });
@@ -433,51 +516,114 @@ class Recorder {
         if (thread.joinable()) thread.join();
         return ok && frames > 0;
     }
-    long long seconds() const { return (long long)((GetTickCount64() - began) / 1000); }
+    // Pause: the picture and the sound stop and the file goes on as if nothing was missed. Called from the window's thread.
+    void pause(bool on) {
+        if (on == paused.load()) return;
+        ULONGLONG now = GetTickCount64();
+        if (on) pausedSince = now;
+        else {
+            pausedMs += now - pausedSince.load();
+            pausedSince = 0;
+        }
+        paused = on;
+    }
+    bool isPaused() const { return paused; }
+    long long seconds() const { // recorded time: the pauses are not counted
+        ULONGLONG now = GetTickCount64(), since = pausedSince;
+        long long gone = (long long)(now - began) - (long long)pausedMs - (since ? (long long)(now - since) : 0);
+        return std::max(0LL, gone) / 1000;
+    }
     bool finished() const { return done; } // the thread ended by itself (the GIF time limit, an encoder error)
     bool failed() const { return !ok; }
-    // Why it failed: nothing known, no encoder for this format, or the file could not be created or written (folder, rights, full disk).
-    enum class Why { Unknown, NoEncoder, File };
+    // Why it failed: nothing known, no encoder for this format, the file could not be created or written (folder, rights), or the disk is full.
+    enum class Why { Unknown, NoEncoder, File, DiskFull };
     Why why() const { return (Why)reason.load(); }
     const std::wstring& file() const { return path; }
 
   private:
+    // Less than this free on the drive of the file: a write that failed is put down to a full disk.
+    bool diskFull() const {
+        auto cut = path.find_last_of(L'\\');
+        std::wstring folder = cut == std::wstring::npos ? L"." : path.substr(0, cut);
+        ULARGE_INTEGER free{};
+        return GetDiskFreeSpaceExW(folder.c_str(), &free, nullptr, nullptr) && free.QuadPart < (64ull << 20);
+    }
+    int failure() const { return (int)(diskFull() ? Why::DiskFull : Why::File); }
+    // A sleep that is exact to a fraction of a millisecond (a high-resolution timer, Windows 10 1803+); a plain Sleep otherwise.
+    struct Waiter {
+        HANDLE timer = nullptr;
+        Waiter() { timer = CreateWaitableTimerExW(nullptr, nullptr, 0x2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, TIMER_ALL_ACCESS); }
+        ~Waiter() {
+            if (timer) CloseHandle(timer);
+        }
+        void wait(long long hns) {
+            if (hns <= 0) return;
+            if (timer) {
+                LARGE_INTEGER due;
+                due.QuadPart = -hns;
+                if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) {
+                    WaitForSingleObject(timer, (DWORD)(hns / 10000 + 20));
+                    return;
+                }
+            }
+            Sleep((DWORD)std::max<long long>(1, hns / 10000));
+        }
+    };
+    struct Ripple {
+        POINT at;
+        ULONGLONG since;
+        uint32_t color;
+    };
     void run() {
         HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         int w = region.right - region.left, h = region.bottom - region.top;
         Size out = format == Format::Gif ? fit(w, h, GifMaxWidth) : fit(w, h, 1 << 30);
-        int fps = format == Format::Gif ? GifFps : Mp4Fps;
+        int fps = format == Format::Gif ? GifFps : std::clamp(options.fps, 10, Mp4FpsHigh);
         Mp4Encoder mp4;
         GifEncoder gif;
         Encoder* encoder = nullptr;
         bool wantSound = format == Format::Mp4 && (wantSystem || wantMic);
-        if (format == Format::Mp4) encoder = mp4.open(path, out, fps, wantSound) ? &mp4 : nullptr;
+        if (format == Format::Mp4) encoder = mp4.open(path, out, fps, wantSound, options.highQuality) ? &mp4 : nullptr;
         else encoder = gif.open(path, out) ? &gif : nullptr;
         HDC screen = GetDC(nullptr);
-        HDC memory = CreateCompatibleDC(screen);
+        // `source` holds the recorded rectangle as it is on the screen; `scaled` (when the picture is made smaller) the picture that is encoded.
+        HDC sourceDc = CreateCompatibleDC(screen), scaledDc = nullptr;
         BITMAPINFO info{};
-        info.bmiHeader = {sizeof(BITMAPINFOHEADER), out.w, -out.h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
-        uint32_t* pixels = nullptr;
-        HBITMAP dib = CreateDIBSection(screen, &info, DIB_RGB_COLORS, (void**)&pixels, nullptr, 0);
-        if (!encoder || !dib || !pixels) ok = false;
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        uint32_t *sourceBits = nullptr, *scaledBits = nullptr;
+        HBITMAP source = CreateDIBSection(screen, &info, DIB_RGB_COLORS, (void**)&sourceBits, nullptr, 0), scaled = nullptr;
+        bool resize = out.w != w || out.h != h;
+        if (resize) {
+            scaledDc = CreateCompatibleDC(screen);
+            info.bmiHeader.biWidth = out.w;
+            info.bmiHeader.biHeight = -out.h;
+            scaled = CreateDIBSection(screen, &info, DIB_RGB_COLORS, (void**)&scaledBits, nullptr, 0);
+        }
+        HDC finalDc = resize ? scaledDc : sourceDc;
+        uint32_t* finalBits = resize ? scaledBits : sourceBits;
+        if (!encoder || !source || !sourceBits || (resize && (!scaled || !scaledBits))) ok = false;
         if (!encoder) { // an encoder that will not open: is the file itself the problem?
             HANDLE probe = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (probe == INVALID_HANDLE_VALUE) reason = (int)Why::File;
+            if (probe == INVALID_HANDLE_VALUE) reason = failure();
             else {
                 CloseHandle(probe);
                 reason = (int)Why::NoEncoder;
             }
         }
-        HGDIOBJ old = dib ? SelectObject(memory, dib) : nullptr;
-        if (ok) SetStretchBltMode(memory, HALFTONE);
+        HGDIOBJ oldSource = source ? SelectObject(sourceDc, source) : nullptr, oldScaled = scaled ? SelectObject(scaledDc, scaled) : nullptr;
+        if (ok) SetStretchBltMode(scaledDc ? scaledDc : sourceDc, HALFTONE);
+        std::unique_ptr<Grabber> grabber = makeGrabber ? makeGrabber() : nullptr;
+        Waiter waiter;
         LARGE_INTEGER frequency, start;
         QueryPerformanceFrequency(&frequency);
         QueryPerformanceCounter(&start);
-        auto nowHns = [&] {
+        auto rawHns = [&] {
             LARGE_INTEGER t;
             QueryPerformanceCounter(&t);
             return (long long)((t.QuadPart - start.QuadPart) * 10000000LL / frequency.QuadPart);
         };
+        PauseClock clock;
+        auto nowHns = [&] { return clock.active(rawHns()); }; // the recorded time: a pause does not count
         long long step = 10000000LL / fps, next = 0, last = 0;
         // Sound: each source is read on demand into a queue; every pass the frames that are due by the clock are cut from the queues
         // (silence where a source delivered nothing) and written with the timestamps of the video clock.
@@ -499,58 +645,126 @@ class Recorder {
             mp4.addSound(chunk.data(), due, soundWritten * 10000000LL / SoundRate);
             soundWritten += due;
         };
+        RECT current = region;
+        std::vector<Ripple> ripples;
+        bool buttonWas[3] = {false, false, false};
+        int misses = 0;
         while (ok && !halt) {
+            bool wantPause = paused;
+            if (wantPause != clock.isPaused()) {
+                if (wantPause) clock.pause(rawHns());
+                else {
+                    clock.resume(rawHns());
+                    next = std::max(next, nowHns());
+                }
+            }
+            if (wantPause) { // nothing is recorded; what the microphone and the speakers hear meanwhile is dropped
+                if (sound && wantSystem) systemSource.drain(systemQueue);
+                if (sound && wantMic) micSource.drain(micQueue);
+                systemQueue.clear();
+                micQueue.clear();
+                waiter.wait(100000);
+                continue;
+            }
             long long now = nowHns();
             pumpSound(now, false);
             if (now < next) {
-                Sleep((DWORD)std::max<long long>(1, (next - now) / 10000 - 1));
+                waiter.wait(std::min<long long>(next - now, 50000)); // at most 5 ms at a time: the sound is pumped between
                 continue;
             }
-            if (out.w == w && out.h == h) BitBlt(memory, 0, 0, w, h, screen, region.left, region.top, SRCCOPY | CAPTUREBLT);
-            else StretchBlt(memory, 0, 0, out.w, out.h, screen, region.left, region.top, w, h, SRCCOPY | CAPTUREBLT);
-            drawPointer(memory, out.w / (double)w);
+            if (options.follow && IsWindow(options.follow) && !IsIconic(options.follow)) {
+                RECT frame{};
+                if (SUCCEEDED(DwmGetWindowAttribute(options.follow, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, &frame, sizeof(frame)))) {
+                    RECT screenBox{GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0};
+                    screenBox.right = screenBox.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+                    screenBox.bottom = screenBox.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+                    current = followWindow(frame, w, h, screenBox);
+                }
+            }
+            bool got = grabber && sourceBits && grabber->grab(current, sourceBits, w, h, 4);
+            if (!got) {
+                if (grabber && ++misses > 600) grabber.reset(); // never worked for this rectangle (a driver, a rotated screen): GDI for good
+                BitBlt(sourceDc, 0, 0, w, h, screen, current.left, current.top, SRCCOPY | CAPTUREBLT);
+            } else
+                misses = 0;
+            if (resize) StretchBlt(scaledDc, 0, 0, out.w, out.h, sourceDc, 0, 0, w, h, SRCCOPY);
+            GdiFlush();
+            double k = out.w / (double)w;
+            if (options.highlight && finalBits) drawHighlight(finalBits, out.w, out.h, current, k, ripples, buttonWas);
+            drawPointer(finalDc, current, k);
+            GdiFlush();
             long long at = nowHns();
             // the duration of a frame is the time until the next one, known one frame late; the first frame just waits
-            if (frames > 0 && !encoder->add(previous.data(), last, at - last)) ok = false, reason = (int)Why::File;
-            previous.assign(pixels, pixels + (size_t)out.w * out.h);
+            if (frames > 0 && !encoder->add(previous.data(), last, at - last)) ok = false, reason = failure();
+            previous.assign(finalBits, finalBits + (size_t)out.w * out.h);
             last = at;
             ++frames;
             next = std::max(next + step, now); // a slow frame does not make the next ones race to catch up
             if (format == Format::Gif && at > GifMaxSeconds * 10000000LL) break;
         }
+        if (clock.isPaused()) clock.resume(rawHns());
         if (ok && frames > 0) { // the last frame lasts one step
             long long at = nowHns();
-            if (!encoder->add(previous.data(), last, std::max(step, at - last))) ok = false;
+            if (!encoder->add(previous.data(), last, std::max(step, at - last))) ok = false, reason = failure();
         }
         pumpSound(nowHns(), true);
-        if (encoder && !encoder->finish()) ok = false, reason = (int)Why::File;
-        if (old) SelectObject(memory, old);
-        if (dib) DeleteObject(dib);
-        DeleteDC(memory);
+        if (encoder && !encoder->finish()) ok = false, reason = failure();
+        grabber.reset();
+        if (oldScaled) SelectObject(scaledDc, oldScaled);
+        if (oldSource) SelectObject(sourceDc, oldSource);
+        if (scaled) DeleteObject(scaled);
+        if (source) DeleteObject(source);
+        if (scaledDc) DeleteDC(scaledDc);
+        DeleteDC(sourceDc);
         ReleaseDC(nullptr, screen);
         if (!ok || frames == 0) DeleteFileW(path.c_str());
         done = true;
         if (SUCCEEDED(com)) CoUninitialize();
     }
-    void drawPointer(HDC memory, double scale) {
+    // The pointer halo and the click ripples, blended into the picture before the pointer itself is drawn on top.
+    void drawHighlight(uint32_t* bits, int w, int h, const RECT& at, double k, std::vector<Ripple>& ripples, bool* buttonWas) {
+        CURSORINFO cursor{sizeof(cursor)};
+        if (!GetCursorInfo(&cursor)) return;
+        ULONGLONG now = GetTickCount64();
+        const int keys[3] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON};
+        const uint32_t colors[3] = {0xFF4D4D, 0x4DA3FF, 0x4DD964};
+        for (int i = 0; i < 3; ++i) {
+            bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+            if (down && !buttonWas[i]) ripples.push_back({cursor.ptScreenPos, now, colors[i]});
+            buttonWas[i] = down;
+        }
+        float unit = (float)(options.scale * k);
+        ripples.erase(std::remove_if(ripples.begin(), ripples.end(), [&](const Ripple& r) { return now - r.since > RippleMs; }), ripples.end());
+        if (cursor.flags & CURSOR_SHOWING)
+            blendDisc(bits, w, h, (float)((cursor.ptScreenPos.x - at.left) * k), (float)((cursor.ptScreenPos.y - at.top) * k), 22.f * unit, 0xFFD400, .32f);
+        for (auto& r : ripples) {
+            float t = (float)(now - r.since) / (float)RippleMs, ease = 1.f - (1.f - t) * (1.f - t);
+            blendDisc(bits, w, h, (float)((r.at.x - at.left) * k), (float)((r.at.y - at.top) * k), (10.f + 32.f * ease) * unit, r.color, .85f * (1.f - t), 3.f * unit);
+        }
+    }
+    void drawPointer(HDC memory, const RECT& at, double scale) {
         CURSORINFO cursor{sizeof(cursor)};
         if (!GetCursorInfo(&cursor) || !(cursor.flags & CURSOR_SHOWING)) return;
         ICONINFO icon{};
         if (!GetIconInfo(cursor.hCursor, &icon)) return;
-        int x = (int)std::lround((cursor.ptScreenPos.x - icon.xHotspot - region.left) * scale);
-        int y = (int)std::lround((cursor.ptScreenPos.y - icon.yHotspot - region.top) * scale);
+        int x = (int)std::lround((cursor.ptScreenPos.x - icon.xHotspot - at.left) * scale);
+        int y = (int)std::lround((cursor.ptScreenPos.y - icon.yHotspot - at.top) * scale);
         DrawIconEx(memory, x, y, cursor.hCursor, 0, 0, 0, nullptr, DI_NORMAL);
         if (icon.hbmMask) DeleteObject(icon.hbmMask);
         if (icon.hbmColor) DeleteObject(icon.hbmColor);
     }
+    static constexpr ULONGLONG RippleMs = 450;
+    std::function<std::unique_ptr<Grabber>()> makeGrabber;
     std::thread thread;
-    std::atomic<bool> halt{false}, done{false};
+    std::atomic<bool> halt{false}, done{false}, paused{false};
     std::atomic<bool> ok{true};
     std::atomic<int> reason{0};
     std::atomic<long long> frames{0};
+    std::atomic<ULONGLONG> pausedMs{0}, pausedSince{0};
     ULONGLONG began = 0;
     RECT region{};
     Format format = Format::Mp4;
+    Options options;
     std::wstring path;
     bool wantSystem = true, wantMic = false;
     std::vector<uint32_t> previous;

@@ -589,6 +589,9 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     // the hook is off or blind: a fullscreen game (the hook is removed on purpose) and windows run as administrator.
     unbind(w, 13);
     if (snipKeys) bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
+    // Recording on a key of its own: the same layer, but it only offers what to record (area, screen, window) and GIF / Video.
+    unbind(w, 17);
+    if (snipKeys) bind(w, 17, config, L"record", L"Mod+Shift+R", shell);
     unbind(w, 14);
     bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // Windows Terminal / PowerShell
     unbind(w, 10);

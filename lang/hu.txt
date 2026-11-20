@@ -1502,3 +1502,20 @@ Slides away and fades	Oldalra csúszik és elhalványul
 Fades	Elhalványul
 Layout by number of windows (for example 4:grid;7:columns)	Elrendezés az ablakok száma szerint (pl. 4:grid;7:columns)
 Pointer follows focus shortcuts	A mutató követi a fókuszgyorsbillentyűket
+Record the screen	Képernyő rögzítése
+Window	Ablak
+Click a window  ·  W back to an area  ·  Esc cancel	Kattintson egy ablakra  ·  W vissza a területhez  ·  Esc mégse
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Mit rögzítsen  ·  jelöljön ki területet  ·  F teljes képernyő  ·  W ablak  ·  Esc mégse
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Jelöljön ki területet  ·  F teljes képernyő  ·  W ablak  ·  Esc mégse
+Resume	Folytatás
+Paused	Szüneteltetve
+The disk is full: free some space and try again	A lemez megtelt: szabadítson fel helyet, és próbálja újra
+Could not write the file: check the folder and access	A fájl nem írható: ellenőrizze a mappát és a hozzáférést
+Screen recording (needs the screenshot switch above)	Képernyőrögzítés (a fenti képernyőkép-kapcsolót igényli)
+Quality of screen videos	A képernyővideók minősége
+Frames per second of screen videos	Képkocka/mp a képernyővideókban
+Highlight the pointer and clicks in screen videos	A mutató és a kattintások kiemelése a képernyővideókban
+Folder for screen videos (empty: Videos\\Recordings)	A képernyővideók mappája (üres: Videos\\Recordings)
+Normal (smaller files)	Normál (kisebb fájlok)
+High (sharp text)	Magas (éles szöveg)
+60 (smooth, bigger files)	60 (folyamatos, nagyobb fájlok)

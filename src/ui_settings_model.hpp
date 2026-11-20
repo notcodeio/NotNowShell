@@ -207,6 +207,11 @@ inline const std::vector<Field>& fields() {
         {ExperimentalGroup, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
         {ExperimentalGroup, L"snip", L"recordSound", L"1", Kind::Toggle},
         {ExperimentalGroup, L"snip", L"recordMic", L"0", Kind::Toggle},
+        {ExperimentalGroup, L"keys", L"record", L"Mod+Shift+R", Kind::Hotkey},
+        {ExperimentalGroup, L"snip", L"recordQuality", L"high", Kind::Choice, 0, 0, {L"high", L"normal"}},
+        {ExperimentalGroup, L"snip", L"recordFps", L"30", Kind::Choice, 0, 0, {L"30", L"60"}},
+        {ExperimentalGroup, L"snip", L"recordHighlight", L"1", Kind::Toggle},
+        {ExperimentalGroup, L"snip", L"recordFolder", L"", Kind::Text},
         // ---- Experimental
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         // ---- Advanced

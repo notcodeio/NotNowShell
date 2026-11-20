@@ -1501,3 +1501,20 @@ Slides away and fades	滑向一侧并淡出
 Fades	淡出
 Layout by number of windows (for example 4:grid;7:columns)	按窗口数量切换布局（例如 4:grid;7:columns）
 Pointer follows focus shortcuts	指针跟随焦点快捷键
+Record the screen	录制屏幕
+Window	窗口
+Click a window  ·  W back to an area  ·  Esc cancel	点击一个窗口  ·  W 返回区域选择  ·  Esc 取消
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	录制什么  ·  拖动选择区域  ·  F 整个屏幕  ·  W 窗口  ·  Esc 取消
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	拖动选择区域  ·  F 整个屏幕  ·  W 窗口  ·  Esc 取消
+Resume	继续
+Paused	已暂停
+The disk is full: free some space and try again	磁盘已满：请释放空间后重试
+Could not write the file: check the folder and access	无法写入文件：请检查文件夹和访问权限
+Screen recording (needs the screenshot switch above)	屏幕录制（需要上方的截图开关）
+Quality of screen videos	屏幕视频的质量
+Frames per second of screen videos	屏幕视频的每秒帧数
+Highlight the pointer and clicks in screen videos	在屏幕视频中突出显示指针和点击
+Folder for screen videos (empty: Videos\\Recordings)	屏幕视频的文件夹（留空：Videos\\Recordings）
+Normal (smaller files)	普通（文件更小）
+High (sharp text)	高（文字清晰）
+60 (smooth, bigger files)	60（流畅，文件更大）

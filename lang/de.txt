@@ -1501,3 +1501,20 @@ Slides away and fades	Gleitet weg und blendet aus
 Fades	Blendet aus
 Layout by number of windows (for example 4:grid;7:columns)	Layout nach Fensteranzahl (z. B. 4:grid;7:columns)
 Pointer follows focus shortcuts	Zeiger folgt Fokus-Tastenkürzeln
+Record the screen	Bildschirm aufnehmen
+Window	Fenster
+Click a window  ·  W back to an area  ·  Esc cancel	Fenster anklicken  ·  W zurück zum Bereich  ·  Esc abbrechen
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Was aufnehmen  ·  Bereich aufziehen  ·  F ganzer Bildschirm  ·  W Fenster  ·  Esc abbrechen
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Bereich aufziehen  ·  F ganzer Bildschirm  ·  W Fenster  ·  Esc abbrechen
+Resume	Fortsetzen
+Paused	Pausiert
+The disk is full: free some space and try again	Der Datenträger ist voll: Speicherplatz freigeben und erneut versuchen
+Could not write the file: check the folder and access	Datei konnte nicht geschrieben werden: Ordner und Zugriff prüfen
+Screen recording (needs the screenshot switch above)	Bildschirmaufnahme (braucht den Screenshot-Schalter oben)
+Quality of screen videos	Qualität der Bildschirmvideos
+Frames per second of screen videos	Bilder pro Sekunde der Bildschirmvideos
+Highlight the pointer and clicks in screen videos	Zeiger und Klicks in Bildschirmvideos hervorheben
+Folder for screen videos (empty: Videos\\Recordings)	Ordner für Bildschirmvideos (leer: Videos\\Recordings)
+Normal (smaller files)	Normal (kleinere Dateien)
+High (sharp text)	Hoch (scharfer Text)
+60 (smooth, bigger files)	60 (flüssig, größere Dateien)

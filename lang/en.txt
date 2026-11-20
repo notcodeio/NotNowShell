@@ -1501,3 +1501,20 @@ Slides away and fades	Slides away and fades
 Fades	Fades
 Layout by number of windows (for example 4:grid;7:columns)	Layout by number of windows (for example 4:grid;7:columns)
 Pointer follows focus shortcuts	Pointer follows focus shortcuts
+Record the screen	Record the screen
+Window	Window
+Click a window  ·  W back to an area  ·  Esc cancel	Click a window  ·  W back to an area  ·  Esc cancel
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel
+Resume	Resume
+Paused	Paused
+The disk is full: free some space and try again	The disk is full: free some space and try again
+Could not write the file: check the folder and access	Could not write the file: check the folder and access
+Screen recording (needs the screenshot switch above)	Screen recording (needs the screenshot switch above)
+Quality of screen videos	Quality of screen videos
+Frames per second of screen videos	Frames per second of screen videos
+Highlight the pointer and clicks in screen videos	Highlight the pointer and clicks in screen videos
+Folder for screen videos (empty: Videos\\Recordings)	Folder for screen videos (empty: Videos\\Recordings)
+Normal (smaller files)	Normal (smaller files)
+High (sharp text)	High (sharp text)
+60 (smooth, bigger files)	60 (smooth, bigger files)

@@ -1502,3 +1502,20 @@ Slides away and fades	Odsuwa się i znika
 Fades	Znika
 Layout by number of windows (for example 4:grid;7:columns)	Układ według liczby okien (np. 4:grid;7:columns)
 Pointer follows focus shortcuts	Kursor podąża za skrótami fokusu
+Record the screen	Nagraj ekran
+Window	Okno
+Click a window  ·  W back to an area  ·  Esc cancel	Kliknij okno  ·  W wróć do obszaru  ·  Esc anuluj
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Co nagrać  ·  zaznacz obszar  ·  F cały ekran  ·  W okno  ·  Esc anuluj
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Zaznacz obszar  ·  F cały ekran  ·  W okno  ·  Esc anuluj
+Resume	Wznów
+Paused	Wstrzymano
+The disk is full: free some space and try again	Dysk jest pełny: zwolnij miejsce i spróbuj ponownie
+Could not write the file: check the folder and access	Nie można zapisać pliku: sprawdź folder i dostęp
+Screen recording (needs the screenshot switch above)	Nagrywanie ekranu (wymaga przełącznika zrzutów powyżej)
+Quality of screen videos	Jakość filmów z ekranu
+Frames per second of screen videos	Klatki na sekundę w filmach z ekranu
+Highlight the pointer and clicks in screen videos	Wyróżnij wskaźnik i kliknięcia w filmach z ekranu
+Folder for screen videos (empty: Videos\\Recordings)	Folder filmów z ekranu (pusty: Videos\\Recordings)
+Normal (smaller files)	Zwykła (mniejsze pliki)
+High (sharp text)	Wysoka (ostry tekst)
+60 (smooth, bigger files)	60 (płynnie, większe pliki)

@@ -167,6 +167,11 @@ inline std::wstring fieldName(const Field& field) {
         {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
         {L"snip/recordSound", {L"Computer sound in screen videos", L"Звук компьютера в видео"}},
         {L"snip/recordMic", {L"Microphone in screen videos", L"Микрофон в видео"}},
+        {L"keys/record", {L"Screen recording (needs the screenshot switch above)", L"Запись экрана (работает вместе с переключателем снимков выше)"}},
+        {L"snip/recordQuality", {L"Quality of screen videos", L"Качество видео с экрана"}},
+        {L"snip/recordFps", {L"Frames per second of screen videos", L"Кадров в секунду в видео с экрана"}},
+        {L"snip/recordHighlight", {L"Highlight the pointer and clicks in screen videos", L"Подсвечивать курсор и клики в видео"}},
+        {L"snip/recordFolder", {L"Folder for screen videos (empty: Videos\\Recordings)", L"Папка для видео с экрана (пусто: Видео\\Recordings)"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
         {L"tray/speed", {L"Network speed (download and upload)", L"Скорость сети (загрузка и отдача)"}},
@@ -347,6 +352,10 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"snip" && field.key == L"recordQuality")
+        return value == L"normal" ? tr::pick(L"Normal (smaller files)", L"Обычное (файлы меньше)") : tr::pick(L"High (sharp text)", L"Высокое (чёткий текст)");
+    if (field.section == L"snip" && field.key == L"recordFps")
+        return value == L"60" ? tr::pick(L"60 (smooth, bigger files)", L"60 (плавно, файлы больше)") : std::wstring(L"30");
     if (field.section == L"windows" && field.key == L"motionStyle") // motion::parseTileStyle
         return value == L"spring" ? tr::pick(L"Springy (a little overshoot)", L"Упруго (лёгкий отскок)")
                : value == L"snap" ? tr::pick(L"Quick and sharp", L"Быстро и резко") : tr::pick(L"Smooth", L"Плавно");

@@ -1502,3 +1502,20 @@ Slides away and fades	Yana kayar ve solar
 Fades	Solar
 Layout by number of windows (for example 4:grid;7:columns)	Pencere sayısına göre düzen (örn. 4:grid;7:columns)
 Pointer follows focus shortcuts	İşaretçi odak kısayollarını izler
+Record the screen	Ekranı kaydet
+Window	Pencere
+Click a window  ·  W back to an area  ·  Esc cancel	Bir pencereye tıklayın  ·  W alana dön  ·  Esc iptal
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Neyi kaydedelim  ·  bir alan seçin  ·  F tüm ekran  ·  W pencere  ·  Esc iptal
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Bir alan seçin  ·  F tüm ekran  ·  W pencere  ·  Esc iptal
+Resume	Devam et
+Paused	Duraklatıldı
+The disk is full: free some space and try again	Disk dolu: yer açıp yeniden deneyin
+Could not write the file: check the folder and access	Dosya yazılamadı: klasörü ve erişimi denetleyin
+Screen recording (needs the screenshot switch above)	Ekran kaydı (yukarıdaki ekran görüntüsü anahtarını gerektirir)
+Quality of screen videos	Ekran videolarının kalitesi
+Frames per second of screen videos	Ekran videolarında saniyedeki kare sayısı
+Highlight the pointer and clicks in screen videos	Ekran videolarında işaretçiyi ve tıklamaları vurgula
+Folder for screen videos (empty: Videos\\Recordings)	Ekran videoları klasörü (boşsa: Videos\\Recordings)
+Normal (smaller files)	Normal (daha küçük dosyalar)
+High (sharp text)	Yüksek (net metin)
+60 (smooth, bigger files)	60 (akıcı, daha büyük dosyalar)

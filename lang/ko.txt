@@ -1501,3 +1501,20 @@ Slides away and fades	옆으로 밀리며 사라짐
 Fades	서서히 사라짐
 Layout by number of windows (for example 4:grid;7:columns)	창 개수에 따른 레이아웃(예: 4:grid;7:columns)
 Pointer follows focus shortcuts	포커스 단축키를 포인터가 따라감
+Record the screen	화면 녹화
+Window	창
+Click a window  ·  W back to an area  ·  Esc cancel	창을 클릭하세요  ·  W 영역 선택으로 돌아가기  ·  Esc 취소
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	녹화할 대상  ·  영역을 드래그  ·  F 전체 화면  ·  W 창  ·  Esc 취소
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	영역을 드래그하세요  ·  F 전체 화면  ·  W 창  ·  Esc 취소
+Resume	계속
+Paused	일시 중지됨
+The disk is full: free some space and try again	디스크가 가득 찼습니다. 공간을 확보한 후 다시 시도하세요
+Could not write the file: check the folder and access	파일을 쓸 수 없습니다. 폴더와 액세스 권한을 확인하세요
+Screen recording (needs the screenshot switch above)	화면 녹화 (위의 스크린샷 스위치가 필요합니다)
+Quality of screen videos	화면 동영상 품질
+Frames per second of screen videos	화면 동영상의 초당 프레임 수
+Highlight the pointer and clicks in screen videos	화면 동영상에서 포인터와 클릭 강조
+Folder for screen videos (empty: Videos\\Recordings)	화면 동영상 폴더 (비우면: Videos\\Recordings)
+Normal (smaller files)	보통 (파일이 작음)
+High (sharp text)	높음 (선명한 텍스트)
+60 (smooth, bigger files)	60 (부드러움, 파일이 큼)

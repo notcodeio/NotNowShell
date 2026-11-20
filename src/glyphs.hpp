@@ -11,7 +11,7 @@ inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:network") return Kind::Network;
     if (target == L"action:power") return Kind::Power;
     if (target == L"action:settings") return Kind::Settings;
-    if (target == L"action:snip") return Kind::Camera;
+    if (target == L"action:snip" || target == L"action:record") return Kind::Camera;
     if (target == L"action:phone") return Kind::Phone;
     if (target == L"action:save-layout" || target == L"action:restore-layout") return Kind::Layout;
     if (target == L"action:ribbon-previous") return Kind::Previous;

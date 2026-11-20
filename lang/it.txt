@@ -1501,3 +1501,20 @@ Slides away and fades	Scorre di lato e sfuma
 Fades	Sfuma
 Layout by number of windows (for example 4:grid;7:columns)	Layout in base al numero di finestre (es. 4:grid;7:columns)
 Pointer follows focus shortcuts	Il puntatore segue le scorciatoie di focus
+Record the screen	Registra lo schermo
+Window	Finestra
+Click a window  ·  W back to an area  ·  Esc cancel	Fai clic su una finestra  ·  W torna a un'area  ·  Esc annulla
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Cosa registrare  ·  trascina un'area  ·  F schermo intero  ·  W finestra  ·  Esc annulla
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Trascina un'area  ·  F schermo intero  ·  W finestra  ·  Esc annulla
+Resume	Riprendi
+Paused	In pausa
+The disk is full: free some space and try again	Il disco è pieno: libera spazio e riprova
+Could not write the file: check the folder and access	Impossibile scrivere il file: controlla la cartella e l'accesso
+Screen recording (needs the screenshot switch above)	Registrazione dello schermo (richiede l'interruttore degli screenshot sopra)
+Quality of screen videos	Qualità dei video dello schermo
+Frames per second of screen videos	Fotogrammi al secondo dei video dello schermo
+Highlight the pointer and clicks in screen videos	Evidenzia il puntatore e i clic nei video dello schermo
+Folder for screen videos (empty: Videos\\Recordings)	Cartella dei video dello schermo (vuota: Videos\\Recordings)
+Normal (smaller files)	Normale (file più piccoli)
+High (sharp text)	Alta (testo nitido)
+60 (smooth, bigger files)	60 (fluido, file più grandi)

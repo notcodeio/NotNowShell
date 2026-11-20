@@ -1502,3 +1502,20 @@ Slides away and fades	Від’їжджає вбік і тане
 Fades	Тане
 Layout by number of windows (for example 4:grid;7:columns)	Розкладка за кількістю вікон (наприклад 4:grid;7:columns)
 Pointer follows focus shortcuts	Курсор слідує за перемиканням фокуса
+Record the screen	Записати екран
+Window	Вікно
+Click a window  ·  W back to an area  ·  Esc cancel	Клацніть вікно  ·  W повернутися до області  ·  Esc скасувати
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Що записати  ·  виділіть область  ·  F весь екран  ·  W вікно  ·  Esc скасувати
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Виділіть область  ·  F весь екран  ·  W вікно  ·  Esc скасувати
+Resume	Продовжити
+Paused	Пауза
+The disk is full: free some space and try again	Диск заповнений: звільніть місце й повторіть
+Could not write the file: check the folder and access	Не вдалося записати файл: перевірте папку та доступ
+Screen recording (needs the screenshot switch above)	Запис екрана (працює разом із перемикачем знімків вище)
+Quality of screen videos	Якість відео з екрана
+Frames per second of screen videos	Кадрів за секунду у відео з екрана
+Highlight the pointer and clicks in screen videos	Підсвічувати курсор і клацання у відео
+Folder for screen videos (empty: Videos\\Recordings)	Папка для відео з екрана (порожньо: Відео\\Recordings)
+Normal (smaller files)	Звичайна (файли менші)
+High (sharp text)	Висока (чіткий текст)
+60 (smooth, bigger files)	60 (плавно, файли більші)
