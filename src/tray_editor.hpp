@@ -117,7 +117,7 @@ static void drawEditor() {
         RECT none{(LONG)(16 * s), (LONG)m.header, r.right - (LONG)(16 * s), (LONG)(m.header + std::max((float)m.row, 64 * s))};
         ui::icons::emptyState(c, none, 0xE718, tr::pick(L"No application icons yet", L"Значков приложений пока нет"));
     }
-    int size = std::max(16, (int)(20 * s + .5f));
+    int size = iconpixels::crispSize(std::max(16, (int)(20 * s + .5f)));
     for (size_t k = 0; k < list.size(); ++k) {
         auto& icon = *list[k];
         editorKeys.push_back(icon.key);

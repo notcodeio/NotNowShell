@@ -568,6 +568,20 @@ inline bool iconPixelData(HICON icon, int size, uint32_t background, uint32_t fo
     for (int standard : {16, 24, 32, 48, 64, 96, 128, 256})
         if (standard >= target) { size = standard; break; }
     if (size < target) size = target;
+    // An icon whose own picture is much larger than the target (a 64 or 256 px image): GDI would throw pixels away when it
+    // shrinks it. Draw it at its own size, where nothing is resampled, and let the area average below shrink it smoothly.
+    {
+        ICONINFO own{};
+        if (GetIconInfo(icon, &own)) {
+            BITMAP measured{};
+            HBITMAP picture = own.hbmColor ? own.hbmColor : own.hbmMask;
+            if (picture && GetObjectW(picture, sizeof measured, &measured) && measured.bmWidth >= target * 3 / 2 && measured.bmWidth <= 256 &&
+                measured.bmWidth == (own.hbmColor ? measured.bmHeight : measured.bmHeight / 2))
+                size = measured.bmWidth;
+            if (own.hbmColor) DeleteObject(own.hbmColor);
+            if (own.hbmMask) DeleteObject(own.hbmMask);
+        }
+    }
     BITMAPINFO info{};
     info.bmiHeader = {sizeof(BITMAPINFOHEADER), size, -size, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     size_t count = (size_t)size * size;

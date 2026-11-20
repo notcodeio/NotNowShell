@@ -4,6 +4,7 @@
 #include "ui_icons.hpp"
 #include "icon_pixels.hpp"
 #include "tray_layout.hpp"
+#include "tray_dots.hpp"
 #include "taskbar.hpp"
 #include "recovery_journal.hpp"
 #include "config_transaction.hpp"
@@ -73,6 +74,7 @@ struct Icon {
     std::wstring tip;
     std::wstring exe; // lower-case name of the owner process
     std::wstring key; // "exe#id": identifies one icon for pinning, ordering and renaming
+    traydots::Watch dot; // its quiet picture and the latest one (tray_dots.hpp)
     // Direct2D copy of `image` for the current device and size; owned by the icons list only.
     ID2D1Bitmap* bitmap = nullptr;
     int bitmapSize = 0;
@@ -438,6 +440,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM) {
                                        return true;
                                    }),
                     icons.end());
+        publishDots();
         position();
         showNotice();
     }
@@ -492,6 +495,7 @@ extern "C" __declspec(dllexport) void Stop() {
         releaseBitmap(i);
     }
     icons.clear();
+    dotted.clear();
     indicators.clear();
     endpoint.close();
     volumeKnown = false;

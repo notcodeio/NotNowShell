@@ -148,7 +148,7 @@ static void syncIcons(Panel* p) {
             entry.fetched = now;
             auto held = (HICON)GetPropW(w, L"NotNow.PinIcon");
             if (!held && pin < (int)pinList.size() && !pins::isDivider(pinList[pin]))
-                if ((held = pins::shell::iconOf(pinList[pin].target, 32))) SetPropW(w, L"NotNow.PinIcon", held);
+                if ((held = pins::shell::iconOf(pinList[pin].target, 48))) SetPropW(w, L"NotNow.PinIcon", held);
             if (auto copy = held ? CopyIcon(held) : nullptr) {
                 render::release(entry.bitmap);
                 if (entry.owned && entry.icon) DestroyIcon(entry.icon);

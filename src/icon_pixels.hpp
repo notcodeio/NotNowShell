@@ -7,6 +7,20 @@
 #include <cstdint>
 #include <cstddef>
 namespace iconpixels {
+// The size to draw an icon at: icons carry real images only at 16, 24, 32, 48 and 64 px, and any other size is a resampled
+// (soft) picture. The nearest of them within 10 % is taken (30 px at 150 % scale becomes 32, 25 px at 125 % becomes 24;
+// 36 px, 20 px and 40 px have none near them and stay as asked, drawn from the next larger image), else `wanted` stays.
+inline int crispSize(int wanted) {
+    int best = wanted, bestDistance = wanted + 1;
+    for (int standard : {16, 24, 32, 48, 64}) {
+        int distance = standard > wanted ? standard - wanted : wanted - standard;
+        if (distance * 100 <= wanted * 10 && distance <= bestDistance) {
+            best = standard;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
 // `onBlack` and `onWhite` hold `count` BGRA pixels; the result is written into `out` (premultiplied BGRA).
 inline void resolve(const uint8_t* onBlack, const uint8_t* onWhite, uint8_t* out, size_t count) {
     for (size_t i = 0; i < count; ++i) {
