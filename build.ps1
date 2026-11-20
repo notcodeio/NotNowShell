@@ -337,6 +337,20 @@ try {
             & "$out\peek-tests.exe" "$out\NotNowPeek.exe"
             if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
         } -Requires @("$out\peek-tests.exe","$out\NotNowPeek.exe")
+        # Regression programs that used to be run by hand (batch2_*, codex_regressions, panel_regressions, seven_header_regressions): panel, tray, index, save and archive
+        # cases. Each one is its own program with its own main(). The probes (media_probe, pdf_probe, phone_harness, batch2_panel_shots) stay manual tools.
+        $regressionLibs = @('-luuid', '-luxtheme', '-lwindowscodecs', '-loleaut32', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp', '-lmfplat', '-lmfreadwrite', '-lcrypt32', '-lbcrypt', '-lws2_32', '-lsetupapi', '-lhid', '-limm32', '-loleacc', '-lpsapi', '-liphlpapi')
+        foreach ($regression in @('batch2_edit', 'batch2_gdi', 'batch2_icons', 'batch2_index', 'batch2_index_server', 'batch2_layout', 'batch2_menu_pages', 'batch2_panel', 'batch2_save', 'batch2_tray', 'codex_regressions', 'panel_regressions', 'seven_header_regressions')) {
+            $program = Join-Path $out (($regression -replace '_', '-') + '-tests.exe')
+            Invoke-TestStep "Regression build failed: $regression" {
+                & $Compiler c++ @common "tests/$regression.cpp" -o $program @(if ($regression -in @('batch2_index_server', 'batch2_tray')) { '-municode' }) @libs @regressionLibs
+                if ($LASTEXITCODE) { throw "Regression build failed: $regression" }
+            } -Produces $program
+            Invoke-TestStep "Regression failed: $regression" {
+                & $program
+                if ($LASTEXITCODE) { throw "Regression failed: $regression" }
+            } -Requires @($program)
+        }
         Invoke-TestStep 'Game idle test build failed' {
             & $Compiler c++ @common tests/game_idle.cpp -o "$out\game-idle-tests.exe" -municode @libs -ldbghelp
             if ($LASTEXITCODE) { throw 'Game idle test build failed' }

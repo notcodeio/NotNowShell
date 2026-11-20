@@ -37,16 +37,6 @@ HFONT controlFont = nullptr;
 HBRUSH controlBrush = nullptr;
 vsync::Pump frames;
 double lastFrame = 0;
-float pageAge = 99.f; // seconds since the welcome page was shown: its parts arrive one after another (Reveal in flow)
-bool recordReveal = false;
-std::vector<std::pair<int, RECT>> revealRects;
-ID2D1Bitmap* revealBitmap = nullptr;
-constexpr float RevealSpan = 1.0f;
-float revealStep = .055f, revealEnd = RevealSpan; // seconds between pieces, and when the last one is in
-float fade = 1.f; // page change 0..1: the old page (a picture) leaves, the new one comes in (reduced motion: at once)
-ID2D1Bitmap* oldPage = nullptr; // the page that is leaving, drawn once into a bitmap when the change starts
-int slideDir = 1;               // +1 forward (the new page comes from the right), -1 back
-bool buttonsHeld = false;       // the setting controls wait until the old page is gone
 float navAmount[64] = {}, tileAmount[64] = {}; // the chosen page in the list, the hover of the welcome tiles: animated 0..1
 motion::Press tilePress;
 int tileDown = -1;               // the tile the mouse button went down on
@@ -81,10 +71,6 @@ bool isSetting(int id) { return id >= SettingBase && id < SettingBase + MaxSetti
 bool unreadNews() { return progress.news < latestNews; }
 const Action* pageAction(); // what the open page can switch on (defined with the footer)
 
-constexpr float SlideDip = 14.f;
-float incoming() { return ui::ease(std::clamp((fade - .25f) / .75f, 0.f, 1.f)); }
-float outgoingLeft() { return 1.f - ui::ease(std::clamp(fade / .45f, 0.f, 1.f)); }
-void releaseOld() { render::release(oldPage); }
 void wake() { // the frame pump runs while anything moves
     if (!frames.running()) frames.start(window, FrameMessage, 0);
     frames.enable(true);
@@ -414,7 +400,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
     }
     frames.stop();
-    releaseOld();
     render::release(mainTarget.target);
     render::release(navTarget.target);
     render::release(bodyTarget.target);

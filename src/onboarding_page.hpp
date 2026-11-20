@@ -24,38 +24,21 @@ Out flow(const ui::Canvas* c) {
     int W = bodyClient().right, m = px(32);
     int maxW = std::max(px(480), W - 2 * m); // every page fills the window (a full-screen window had an empty strip on the right)
     int cw = std::clamp(W - 2 * m, px(480), maxW), x0 = m, y = px(22), dy = -bodyScroll;
-    // Every page arrives piece by piece (the fade-in of the guide): while `recordReveal` is on, each block of the page reports its rectangle here and the
-    // page is drawn once into a picture; paintBody then fades those pieces in one after another (cheap: no Direct2D layers, they made a full-screen window lag).
-    struct Reveal {
-        bool begin(int index, RECT area) {
-            if (recordReveal) revealRects.push_back({index, area});
-            return false;
-        }
-        void end(bool) {}
-    } reveal;
-    int blockIndex = 0;
-    const bool autoMark = page != WelcomePage; // the welcome page numbers its blocks itself
-    auto mark = [&](RECT area) {
-        if (autoMark) reveal.begin(blockIndex++, area);
-    };
     auto height = [&](const std::wstring& t, int w, float size, DWRITE_FONT_WEIGHT wt) {
         return textHeight(device.write, style.face, t, w, size * style.s, wt);
     };
     auto para = [&](const std::wstring& t, int x, int w, float size, DWRITE_FONT_WEIGHT wt, float alpha) {
         int h = height(t, w, size, wt);
-        mark(RECT{x, y, x + w, y + h});
         if (c) wrap(*c, t, shifted(RECT{x, y, x + w, y + h}, dy), size, wt, c->fg(alpha));
         y += h;
         return h;
     };
     auto caption = [&](const std::wstring& t) {
-        mark(RECT{x0, y, x0 + cw, y + px(24)});
         if (c) c->text(t, shifted(RECT{x0 + px(4), y, x0 + cw, y + px(16)}, dy), ui::font::Label, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg(.6f));
         y += px(24);
     };
     auto art = [&](Art kind) {
         RECT card{x0, y, x0 + cw, y + px(176)};
-        mark(card);
         if (c) {
             RECT at = shifted(card, dy);
             ui::card(*c, render::rect(at));
@@ -66,7 +49,6 @@ Out flow(const ui::Canvas* c) {
     auto heading = [&](const std::wstring& t) {
         float size = ui::font::scaled(28);
         int h = height(t, cw, size, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-        mark(RECT{x0, y, x0 + cw, y + h});
         if (c) wrap(*c, t, shifted(RECT{x0, y, x0 + cw, y + h}, dy), size, DWRITE_FONT_WEIGHT_SEMI_BOLD, c->fg());
         y += h + px(12);
     };
@@ -79,7 +61,6 @@ Out flow(const ui::Canvas* c) {
         int total = 0;
         for (auto& r : list) total += r.h;
         RECT card{x0, y, x0 + cw, y + total};
-        mark(card);
         if (c) ui::card(*c, render::rect(shifted(card, dy)));
         int top = y;
         for (size_t i = 0; i < list.size(); ++i) {
@@ -99,12 +80,10 @@ Out flow(const ui::Canvas* c) {
 
     if (page == WelcomePage) {
         {
-            bool shown = reveal.begin(0, RECT{x0, y, x0 + cw, y + px(96)});
             heading(pick(L"Welcome to NotNow Shell", L"Добро пожаловать в NotNow Shell"));
             para(pick(L"A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.",
                       L"Оболочка, которая подстраивается под вас: окна встают на места сами, а всё нужное лежит в одной клавише от вас."),
                  x0, cw, ui::font::Paragraph + 1, DWRITE_FONT_WEIGHT_NORMAL, .8f);
-            reveal.end(shown);
         }
         y += px(22);
         // Four cards that say what NotNow is for (a click opens the section), then a tile for every section: the page is a map, not a wall of text.
@@ -138,7 +117,6 @@ Out flow(const ui::Canvas* c) {
             int target = pageOfId(in.page);
             if (target >= 0) tiles.push_back({card, target});
             if (!c) continue;
-            bool shown = reveal.begin(1 + i, card);
             float press = target >= 0 ? tilePress.of(target) : 0.f;
             auto lifted = ui::pressedBox(render::rect(shifted(card, dy)), press, style.s);
             RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
@@ -168,13 +146,10 @@ Out flow(const ui::Canvas* c) {
             } else
                 ty += px(4);
             wrap(*c, pick(in.bodyEn, in.bodyRu), RECT{at.left + px(14), ty, at.right - px(12), at.bottom - px(8)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.72f));
-            reveal.end(shown);
         }
         y += ((4 + icols - 1) / icols) * (introH + gap) + px(14);
         {
-            bool shown = reveal.begin(5, RECT{x0, y, x0 + cw, y + px(24)});
             caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
-            reveal.end(shown);
         }
         int cols = cw >= px(1320) ? 4 : (cw >= px(840) ? 3 : (cw >= px(520) ? 2 : 1)), tileW = (cw - (cols - 1) * gap) / cols, tileH = px(76), count = pageCount() - FirstSection;
         for (int i = 0; i < count; ++i) {
@@ -185,7 +160,6 @@ Out flow(const ui::Canvas* c) {
             tile.bottom = tile.top + tileH;
             tiles.push_back({tile, p});
             if (!c) continue;
-            bool shownTile = reveal.begin(6 + i / cols, tile);
             float press = tilePress.of(p);
             auto lifted = ui::pressedBox(render::rect(shifted(tile, dy)), press, style.s); // the press rule: smaller and darker while held
             RECT at{(LONG)lifted.left, (LONG)lifted.top, (LONG)lifted.right, (LONG)lifted.bottom};
@@ -206,15 +180,12 @@ Out flow(const ui::Canvas* c) {
             D2D1_COLOR_F arrColor = tileHot == p ? c->accent(chevronAlpha) : c->fg(chevronAlpha);
             c->line(D2D1::Point2F(arrX - a, arrY - a), D2D1::Point2F(arrX, arrY), arrColor, 1.3f * style.s);
             c->line(D2D1::Point2F(arrX, arrY), D2D1::Point2F(arrX - a, arrY + a), arrColor, 1.3f * style.s);
-            reveal.end(shownTile);
         }
         y += ((count + cols - 1) / cols) * (tileH + gap) + px(8);
         {
-            bool shownNote = reveal.begin(6 + (count + cols - 1) / cols, RECT{x0, y, x0 + cw, y + px(30)});
         para(pick(L"Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.",
                   L"Обучение ничего не меняет в ваших файлах и окнах. Открыть его снова можно из меню панели или в настройках, «О программе»."),
              x0, cw, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, .6f);
-            reveal.end(shownNote);
         }
     } else if (page == NewsPage) {
         heading(pick(L"What's new", L"Что нового"));
@@ -237,7 +208,6 @@ Out flow(const ui::Canvas* c) {
                 total += th + xh + 2 * px(12) + (xh ? px(2) : 0);
             }
             RECT card{x0, y, x0 + cw, y + total};
-            mark(card);
             if (c) ui::card(*c, render::rect(shifted(card, dy)));
             int top = y;
             for (size_t i = 0; i < r->items.size(); ++i) {
@@ -256,7 +226,6 @@ Out flow(const ui::Canvas* c) {
         }
     } else if (auto s = sectionOf(page)) {
         int icon = px(44), titleH = (int)(ui::font::scaled(21) * style.s * 1.35f), givesH = (int)(ui::font::Text * style.s * 1.45f), block = std::max(icon, titleH + givesH);
-        mark(RECT{x0, y, x0 + cw, y + block});
         int openW = std::max(px(120), (int)ceilf(ui::measure(device.write, title(buttons[PageSettings]), style.face, ui::font::Text * style.s)) + px(36)), textRight = x0 + cw - openW - px(16);
         out.open = RECT{x0 + cw - openW, y + (block - px(36)) / 2, x0 + cw, y + (block - px(36)) / 2 + px(36)};
         out.hasOpen = true;
@@ -320,7 +289,6 @@ Out flow(const ui::Canvas* c) {
                 total += sizes.back().h;
             }
             RECT card{x0, y, x0 + cw, y + total};
-            mark(card);
             if (c) ui::card(*c, render::rect(shifted(card, dy)));
             int top = y;
             for (size_t i = 0; i < fields.size(); ++i) {
@@ -418,14 +386,14 @@ void placeBody() {
     bodyScroll = clampScroll(bodyScroll, bodyContent, r.bottom);
     bodyGoal = (float)clampScroll((int)bodyGoal, bodyContent, r.bottom);
     for (int j = 0; j < MaxSettings; ++j) {
-        bool on = j < (int)fields.size() && j < (int)controlRects.size() && !buttonsHeld && pageAge >= revealEnd - .5f; // the controls wait for their page: no empty boxes on a card that is still fading in
+        bool on = j < (int)fields.size() && j < (int)controlRects.size();
         if (on) {
             RECT b = shifted(controlRects[j], -bodyScroll);
             placeButton(SettingBase + j, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
         } else
             placeButton(SettingBase + j, 0, 0, 1, 1, false);
     }
-    if (openShown && !buttonsHeld) {
+    if (openShown) {
         RECT b = shifted(openRect, -bodyScroll);
         placeButton(PageSettings, b.left, b.top, b.right - b.left, b.bottom - b.top, true);
     } else
@@ -490,74 +458,8 @@ void arrange() {
     updateFooter();
     InvalidateRect(window, nullptr, FALSE);
 }
-// Draws the open page (as it is now) into a bitmap: it fades out while the new one comes in.
-[[maybe_unused]] void snapshotPage() {
-    releaseOld();
-    RECT r = bodyClient();
-    if (!bodyTarget.target || r.right <= 0 || r.bottom <= 0) return;
-    ID2D1BitmapRenderTarget* offscreen = nullptr;
-    if (FAILED(bodyTarget.target->CreateCompatibleRenderTarget(D2D1::SizeF((float)r.right, (float)r.bottom), &offscreen)) || !offscreen) return;
-    offscreen->BeginDraw();
-    offscreen->Clear(render::color(style.chrome));
-    ui::Canvas c{offscreen, device.write, style};
-    flow(&c);
-    if (SUCCEEDED(offscreen->EndDraw())) offscreen->GetBitmap(&oldPage);
-    render::release(offscreen);
-}
-// The page, drawn once as it will stand, to be faded in piece by piece (revealRects are the pieces; see Reveal in flow).
-void snapshotReveal(ID2D1RenderTarget* rt) {
-    render::release(revealBitmap);
-    RECT r = bodyClient();
-    if (!rt || r.right <= 0 || r.bottom <= 0) return;
-    ID2D1BitmapRenderTarget* offscreen = nullptr;
-    if (FAILED(rt->CreateCompatibleRenderTarget(D2D1::SizeF((float)r.right, (float)r.bottom), &offscreen)) || !offscreen) return;
-    float savedAge = pageAge;
-    pageAge = 99.f;
-    recordReveal = true;
-    revealRects.clear();
-    offscreen->BeginDraw();
-    offscreen->Clear(render::color(style.chrome));
-    ui::Canvas c{offscreen, device.write, style};
-    flow(&c);
-    HRESULT hr = offscreen->EndDraw();
-    recordReveal = false;
-    pageAge = savedAge;
-    if (SUCCEEDED(hr)) offscreen->GetBitmap(&revealBitmap);
-    render::release(offscreen);
-    int last = 0;
-    for (auto& piece : revealRects) last = std::max(last, piece.first);
-    revealStep = std::min(.055f, .5f / (float)std::max(1, last));
-    revealEnd = last * revealStep + .45f;
-}
-// One frame of the fade-in: every piece comes up from nothing, lifting and growing a little into place.
-void drawRevealPieces(ID2D1RenderTarget* rt) {
-    D2D1_SIZE_F size = revealBitmap->GetSize();
-    for (auto& [index, area] : revealRects) {
-        float t = ui::ease(std::clamp((pageAge - index * revealStep) / .4f, 0.f, 1.f));
-        if (t <= .002f) continue;
-        D2D1_RECT_F source = D2D1::RectF((float)std::max<LONG>(0, area.left), (float)std::max<LONG>(0, area.top), std::min((float)area.right, size.width), std::min((float)area.bottom, size.height));
-        if (source.right <= source.left || source.bottom <= source.top) continue;
-        float w = source.right - source.left, h = source.bottom - source.top, k = .97f + .03f * t, cx = (source.left + source.right) / 2, cy = (source.top + source.bottom) / 2 + (1.f - t) * 12.f * style.s;
-        rt->DrawBitmap(revealBitmap, D2D1::RectF(cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2), t, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, source);
-    }
-}
-void startFade(int from) {
-    buttonsHeld = false;
-    if (!oldPage || ui::reducedMotion() || from == page || !IsWindowVisible(window)) {
-        releaseOld();
-        fade = 1.f;
-        return;
-    }
-    fade = 0.f;
-    lastFrame = 0;
-    slideDir = page > from ? 1 : -1;
-    buttonsHeld = true;
-    wake();
-}
 void showPage(int next) {
     next = std::clamp(next, 0, pageCount() - 1);
-    int from = page;
-    releaseOld();
     page = next;
     if (page >= FirstSection) visited |= 1u << (page - FirstSection);
     if (page == NewsPage && progress.news != latestNews) {
@@ -572,8 +474,6 @@ void showPage(int next) {
         SetWindowTextW(buttons[SettingBase + (int)j], label.c_str());
     }
     SetWindowTextW(bodyView, (pageName(page) + L". " + (sectionOf(page) ? pick(sectionOf(page)->gives) : std::wstring())).c_str());
-    pageAge = 99.f; // the page appears at once (the piece-by-piece fade-in was taken out: it showed late and lagged)
-    startFade(from);
     rebuildNav();
     layoutBody();
     updateFooter();
@@ -598,7 +498,6 @@ static UINT_PTR lastConfigRev = 0;
 static std::filesystem::file_time_type lastConfigTime{};
 
 void retheme() {
-    releaseOld();
     style.init(config.c_str(), GetDpiForWindow(window));
     applyChrome();
     if (controlBrush) DeleteObject(controlBrush);

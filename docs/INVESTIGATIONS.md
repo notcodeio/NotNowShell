@@ -1,5 +1,11 @@
 # NotNow: расследования и замеры
 
+## Clean-up, recording, phone - 20.11.2026
+- Dead code removed (commit "Remove dead code"): unused helpers in agents, desktop icons, media, peek, toast, strings, panel editor and quick; the guide's two switched-off effects (the cross-fade of the leaving page and the piece-by-piece fade-in, taken out on the owner's wish in 11616e0) with their state (`fade`, `oldPage`, `revealRects`, ...). Test-only helpers (`matchScore`, `selectWordAt`, `isSealed`, `memoryText`, `hinted`, `clockformat::presets`, `changeDraftHeight`) are kept: removing them means editing their tests.
+- Regression programs that nobody ran (`tests/batch2_*.cpp`, `codex_regressions`, `panel_regressions`, `seven_header_regressions`) are now steps of `build.ps1 -Tests`. Two were out of date and were updated: `panel_regressions` called `destroyBackdrops` (the blur is gone), `batch2_gdi` expected the GDI panel to hide "Edit panel" (since 17.11.2026 it is always listed and the click explains). The probes (`media_probe`, `pdf_probe`, `phone_harness`, `batch2_panel_shots`) stay manual tools.
+- Screen recording: Desktop Duplication, pause, window, highlight, key (docs/ARCHITECTURE.md "Screen recording").
+- Phone app 1.3.0 / 1.4.0: Wake-on-LAN, power sheet, tiles, haptics, status card (docs/PHONE.md). Not checked: waking a PC that is really switched off, the real shutdown/restart.
+
 ## Version 1.1 small items: R65, R92, R62, R53 - 18.11.2026
 Done, one commit each, live-checked on the owner's desktop with a temporary ini copy (`--config`), screenshots in `docs/qa/shots/r65-*`, `r92-*`, `r62-*`, `r53-*`:
 - R65 tray drawer from the keyboard: `[keys] trayDrawer` (Mod+B, off when empty; shown on the Keys page), arrows / Home / End / Tab, Enter = left click, Shift+F10 or the menu key = right click, Esc closes and gives the focus back; the pointer is moved onto the icon first (programs open their menu at the pointer). Suite: `tests/tray_drawer_keys.cpp` (17 checks, private desktop). Checked live by posting the hotkey message and key messages to our own windows (the focus went to the drawer and back to the browser on Esc). NOT checked: the real Win+B keypress (the hook path), a screen reader, an empty drawer live (only the code path: a short "No hidden icons" card).

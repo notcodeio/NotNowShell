@@ -31,8 +31,9 @@ int main() {
     HWND window = CreateWindowExW(0, wc.lpszClassName, L"", WS_POPUP, 0, 0, 800, 60, nullptr, nullptr, wc.hInstance, &p);
     device.failed = true;
     menu(window);
-    bool ok = !offered;
-    if (!ok) printf("FAIL GDI fallback offers an editor it cannot draw\n");
+    // Since 17.11.2026 the entry is always listed: without graphics acceleration the click says why the editor does not open (panel_menus.hpp).
+    bool ok = offered;
+    if (!ok) printf("FAIL the panel menu does not list Edit panel in the GDI fallback\n");
     DestroyWindow(window);
     p.theme.free();
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
