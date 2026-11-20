@@ -75,7 +75,6 @@ static ui::SliderState seekState, volumeState;
 static Content content;
 static peekmedia::Player player;
 static bool mediaPending = false, mediaFailed = false, seekDrag = false, volumeDrag = false;
-static std::vector<uint32_t> framePixels;
 static std::wstring currentPath, pendingPath;
 static std::vector<peek::Neighbour> neighbours;
 static int neighbourIndex = -1;

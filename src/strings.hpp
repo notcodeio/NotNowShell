@@ -742,20 +742,6 @@ inline bool english() {
 inline const std::wstring& code() {
     return current().code;
 }
-// The Windows locale name of the language in use (month and day names, calendar rules).
-inline std::wstring localeName() {
-    const std::wstring& c = current().code;
-    if (forced() == 1) return L"en-US";
-    if (forced() == 2) return L"ru-RU";
-    static const struct { const wchar_t* code; const wchar_t* locale; } map[] = {{L"en", L"en-US"}, {L"ru", L"ru-RU"},
-        {L"uk", L"uk-UA"}, {L"de", L"de-DE"}, {L"fr", L"fr-FR"}, {L"es", L"es-ES"}, {L"pt-BR", L"pt-BR"}, {L"it", L"it-IT"},
-        {L"pl", L"pl-PL"}, {L"tr", L"tr-TR"}, {L"nl", L"nl-NL"}, {L"sv", L"sv-SE"}, {L"cs", L"cs-CZ"}, {L"hu", L"hu-HU"},
-        {L"ro", L"ro-RO"}, {L"id", L"id-ID"}, {L"vi", L"vi-VN"}, {L"zh-CN", L"zh-CN"}, {L"zh-TW", L"zh-TW"},
-        {L"ja", L"ja-JP"}, {L"ko", L"ko-KR"}};
-    for (auto& m : map)
-        if (c == m.code) return m.locale;
-    return L"en-US";
-}
 // Applies `[ui] language`: "auto" (the Windows language) or one of languageCodes().
 inline void setLanguage(const std::wstring& value) {
     Catalog& c = catalog();

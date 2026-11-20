@@ -58,23 +58,4 @@ inline bool plan(std::vector<Item>& items, SIZE cell, const RECT& band, const RE
     }
     return any;
 }
-// The state file keeps the last edge+thickness that was handled, so the shift happens once, not on every start.
-inline std::wstring statePath() {
-    wchar_t base[MAX_PATH]{};
-    GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
-    std::wstring dir = std::wstring(base) + L"\\NotNow";
-    CreateDirectoryW(dir.c_str(), nullptr);
-    return dir + L"\\desktop-icons.ini";
-}
-inline std::wstring stateKey(panel::Edge edge, int thickness) {
-    return std::to_wstring((int)edge) + L":" + std::to_wstring(thickness);
-}
-inline bool alreadyDone(const std::wstring& key) {
-    wchar_t text[64]{};
-    GetPrivateProfileStringW(L"nudge", L"done", L"", text, 64, statePath().c_str());
-    return key == text;
-}
-inline void remember(const std::wstring& key) {
-    WritePrivateProfileStringW(L"nudge", L"done", key.c_str(), statePath().c_str());
-}
 } // namespace desktopicons
