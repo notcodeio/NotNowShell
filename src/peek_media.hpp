@@ -24,7 +24,6 @@ static const GUID AttrOutputFormat = {0x5066893c, 0x8cf9, 0x42bc, {0x8b, 0x8a, 0
 static const GUID ClassFactory = {0xb44392da, 0x499b, 0x446b, {0xa4, 0xcb, 0x00, 0x5f, 0xea, 0xd0, 0xe6, 0xd5}};
 static const GUID IidClassFactory = {0x4d645ace, 0x26aa, 0x4688, {0x9b, 0xe1, 0xdf, 0x35, 0x16, 0x99, 0x0b, 0x93}};
 static const GUID IidNotify = {0xfee7c112, 0xe776, 0x42b5, {0x9b, 0xbf, 0x00, 0x48, 0x52, 0x4e, 0x2b, 0xd5}};
-static const GUID IidEngine = {0x98a1b0bb, 0x03eb, 0x4935, {0xae, 0x7c, 0x93, 0xc1, 0xfa, 0x0e, 0x1c, 0x93}};
 static const GUID IidMultithread = {0x9b7e4e00, 0x342c, 0x4106, {0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0}};
 // Events of the engine that reach the window: `wParam` is the MF_MEDIA_ENGINE_EVENT code.
 class Notifier final : public IMFMediaEngineNotify {
@@ -172,7 +171,6 @@ class Player {
     void loop(bool on) {
         if (engine_) engine_->SetLoop(on ? TRUE : FALSE);
     }
-    bool hasVideo() const { return engine_ && engine_->HasVideo(); }
     // The next video frame as BGRA, when the engine has one newer than the last asked for.
     bool frame(std::vector<uint32_t>& pixels, int& width, int& height) {
         if (!engine_ || !video_ || !device_ || !engine_->HasVideo()) return false;
@@ -214,13 +212,6 @@ class Player {
         for (auto& p : pixels) p |= 0xFF000000u;
         width = (int)w;
         height = (int)h;
-        return true;
-    }
-    bool videoNativeSize(int& w, int& h) const {
-        DWORD cx = 0, cy = 0;
-        if (!engine_ || FAILED(engine_->GetNativeVideoSize(&cx, &cy)) || !cx || !cy) return false;
-        w = (int)cx;
-        h = (int)cy;
         return true;
     }
 

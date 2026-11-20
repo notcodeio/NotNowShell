@@ -377,8 +377,6 @@ inline std::vector<CustomAgent> parseCustomAgents(const std::string& text) {
     }
     return list;
 }
-// The old name of the Claude Code list (kept for the tests and callers that only know Claude).
-inline const std::vector<HookEvent>& hookEvents() { return specOf(Agent::Claude).events; }
 constexpr const char* ProgramName = "NotNowAgent.exe";
 constexpr const char* AliasName = "notnow-agent.exe"; // the Store copy's execution alias (store_package.hpp)
 inline bool mentionsUs(const std::string& command) { return command.find(ProgramName) != std::string::npos || command.find(AliasName) != std::string::npos; }

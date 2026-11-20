@@ -285,10 +285,6 @@ class Service {
     void refresh() {
         if (wake_) SetEvent(wake_);
     }
-    void setNotify(HWND notify, UINT message) { // the window that gets the messages changed (panels were rebuilt)
-        notify_ = notify;
-        message_ = message;
-    }
 
   private:
     void run() {

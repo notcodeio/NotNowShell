@@ -584,12 +584,7 @@ static void changeDraftHidden(int part) {
     if(panel::parseMask(panel::formatMask(next))!=next)return; // the last part on the bar cannot be hidden
     rememberEdit(); partsHidden=next; repaintAll();
 }
-[[maybe_unused]] static void changeDraftLength(bool content,int percent) {
-    if(lengthContent==content && lengthPercent==percent)return;
-    rememberEdit(); lengthContent=content; lengthPercent=percent; repaintAll();
-}
 static void changeDraftAlign(int align) { if(panelAlign==align)return; rememberEdit(); panelAlign=align; repaintAll(); }
-[[maybe_unused]] static void changeDraftRadius(int radius) { if(panelRadius==radius)return; rememberEdit(); panelRadius=radius; repaintAll(); }
 // Another side of the screen: the bar moves there at once (the work area follows, like the thickness slider); Cancel and Undo bring it back.
 static void changeDraftEdge(int side) {
     auto next=(panel::Edge)std::clamp(side,0,3);

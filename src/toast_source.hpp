@@ -136,7 +136,6 @@ public:
         if (sql.dll) FreeLibrary(sql.dll);
         sql = Sqlite{};
     }
-    bool isOpen() const { return db && listener; }
     // Toasts that arrived since the last call.
     std::vector<Item> poll() {
         std::vector<Item> out;

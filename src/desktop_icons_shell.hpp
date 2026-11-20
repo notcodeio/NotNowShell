@@ -139,7 +139,4 @@ inline void nudgePanel(const RECT& monitor, const RECT& barRect, int thickness, 
         delete request;
     }
 }
-inline void nudgeOnce(const RECT& monitor, int thickness, panel::Edge edge) {
-    nudgePanel(monitor, RECT{}, thickness, edge);
-}
 } // namespace desktopicons

@@ -134,7 +134,6 @@ static bool nightAny = false;     // some monitor has its night light on ([night
 static double themeSwitchedAt = -1e9; // the Theme tile was pressed: Windows takes a moment to write and announce the new mode
 static int nightTemp = 3400, powerMode = -1, batteryPercent = -1;
 static int colorFilter = quick::FilterNone; // [quick] colorFilter: none, gray, invert (the Display page)
-static std::wstring wifiName;
 // The whole-desktop light is on (a monitor that cannot warm itself asked for it): it already warms every screen, so the
 // monitors that warm themselves give their colours back meanwhile instead of warming twice.
 static std::atomic<bool> wholeDesktopNight{false};
