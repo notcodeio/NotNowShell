@@ -451,6 +451,14 @@ static bool isGame(HWND w) {
 // Window effects (window_effects.hpp): corner style and see-through windows not in front, on every managed window.
 static effects::Settings windowEffects;
 static effects::Worker effectsWorker;
+// The window's rectangle reaches every edge of its monitor (whatever its caption style says).
+static bool coversWholeMonitor(HWND w) {
+    RECT bounds{};
+    MONITORINFO monitor{sizeof(monitor)};
+    if (IsIconic(w) || !GetWindowRect(w, &bounds) || !GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
+    return bounds.left <= monitor.rcMonitor.left && bounds.top <= monitor.rcMonitor.top && bounds.right >= monitor.rcMonitor.right &&
+           bounds.bottom >= monitor.rcMonitor.bottom;
+}
 static void paintEffects() {
     if (!windowEffects.any() && effectsWorker.idle()) return;
     auto front = GetForegroundWindow();
@@ -467,7 +475,7 @@ static void paintEffects() {
         facts.layeredByApp = (style & WS_EX_LAYERED) && !((UINT_PTR)GetPropW(c.w, effects::MarkProp) & effects::MarkLayer);
         facts.noRedirection = (style & WS_EX_NOREDIRECTIONBITMAP) != 0;
         facts.game = c.floatSource == whyhere::SourceGame;
-        facts.fullscreen = borderlessFullscreen(c.w);
+        facts.fullscreen = borderlessFullscreen(c.w) || coversWholeMonitor(c.w); // a game window may still carry a caption style
         effectsWorker.want(c.w, effects::want(windowEffects, facts));
     }
     effectsWorker.release([](HWND window) { return find(window) != nullptr; });
