@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	La cas
 The saved history is readable only from your Windows account.	La cronologia salvata è leggibile solo dal tuo account Windows.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Spunta i quadratini a sinistra delle voci, poi premi Elimina per rimuoverne diverse insieme.
 Your passwords behind one master password.	Le tue password dietro un'unica password principale.
+How windows glide into place	Come scorrono le finestre
+A new window appears	Comparsa di una nuova finestra
+Switching workspaces	Cambio di desktop
+Springy (a little overshoot)	Elastico (leggero rimbalzo)
+Quick and sharp	Rapido e netto
+Smooth	Fluido
+Just there	Subito al suo posto
+Grows out of its tile	Cresce al suo posto
+Slides away and fades	Scorre di lato e sfuma
+Fades	Sfuma

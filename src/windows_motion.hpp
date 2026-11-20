@@ -11,6 +11,11 @@ static int tileFramesTotal = 0, tileRunsTotal = 0; // since start, published for
 static bool tileMotionOn = true;
 static bool tileOverlaysHidden = false; // the active-window frame waits while windows glide, then fades in on the settled window
 static int tileMotionLimit = motion::DefaultLimit;
+static motion::TileStyle tileStyle = motion::TileStyle::Smooth; // [windows] motionStyle=smooth|spring|snap
+static bool tileGrowOn = true;       // [windows] appearMotion=grow|none: a new window grows out of its tile
+static bool switchSlideOn = false;   // [windows] switchMotion=fade|slide: the old workspace slides away while it fades
+static const ULONGLONG shellStartedAt = GetTickCount64();
+constexpr int GrowFromPercent = 88;  // a new window starts at this part of its tile, centred
 static vsync::Pump tilePump;
 static vsync::Pump resizePump; // paces the live resize by the display's vblank (a plain 16 ms timer drifts against the refresh)
 static void resizeTicksStart(HWND target) {
@@ -46,12 +51,19 @@ static bool tileInputBusy(HWND w) {
     return under == w; // the pointer is pressed on this window: it may be being resized from its edge
 }
 // Moves `w` to `expected` (outer rectangle). Returns false only when SetWindowPos itself failed.
-static bool placeTile(HWND w, const RECT& expected) {
+// `fresh`: the first placement of a window that opened while the shell runs; with [windows] appearMotion=grow it grows out of
+// the middle of its tile instead of sliding in from wherever the application put it.
+static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     RECT now{};
     GetWindowRect(w, &now);
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
+    if (fresh && tileGrowOn && GetTickCount64() - shellStartedAt > 4000) { // not for the windows that were open before the shell started
+        int dx = (expected.right - expected.left) * GrowFromPercent / 200, dy = (expected.bottom - expected.top) * GrowFromPercent / 200;
+        now = RECT{expected.left + dx, expected.top + dy, expected.right - dx, expected.bottom - dy};
+    }
     motion::TilePolicy policy;
+    policy.style = tileStyle;
     policy.enabled = tileMotionOn && !liveResizing && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
@@ -236,6 +248,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
         }
         group[i]->positionAttempts = 0;
         group[i]->positionedAt = 0;
+        bool fresh = !group[i]->placed;
         group[i]->placed = true;
         group[i]->zoomFitted = false;
         group[i]->nativeMaximized = false;
@@ -262,7 +275,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                      outer.bottom - outer.top, x, y, width, height, (int)IsZoomed(w));
             trace(detail, w);
         }
-        placeTile(w, RECT{x, y, x + width, y + height});
+        placeTile(w, RECT{x, y, x + width, y + height}, fresh);
     }
     return TRUE;
 }
@@ -291,12 +304,15 @@ static void switchFadeEnd() {
     switchFadeBitmap = nullptr;
     switchFadeOld = nullptr;
 }
-static void switchFadeDraw(BYTE alpha) {
+static int switchFadeShift = 0; // [windows] switchMotion=slide: how far the old windows travel (negative = to the left) while they fade
+static void switchFadeDraw(BYTE alpha, int dx = 0) {
     POINT origin{0, 0};
+    POINT at{switchFadeAt.x + dx, switchFadeAt.y};
     BLENDFUNCTION blend{AC_SRC_OVER, 0, alpha, AC_SRC_ALPHA};
-    UpdateLayeredWindow(switchFadeWindow, nullptr, &switchFadeAt, &switchFadeSize, switchFadeDc, &origin, 0, &blend, ULW_ALPHA);
+    UpdateLayeredWindow(switchFadeWindow, nullptr, &at, &switchFadeSize, switchFadeDc, &origin, 0, &blend, ULW_ALPHA);
 }
-static void switchFadeBegin(const std::vector<RECT>& rects) {
+// `direction`: -1 the new workspace lies to the right (the old windows leave to the left), 1 the other way, 0 none.
+static void switchFadeBegin(const std::vector<RECT>& rects, int direction = 0) {
     if (rects.empty() || !tileMotionOn || motion::reducedMotion()) return;
     bool busy = switchFadeDc != nullptr;
     switchFadeEnd(); // a switch inside the previous fade: that one ends at once, this one is not animated
@@ -348,6 +364,7 @@ static void switchFadeBegin(const std::vector<RECT>& rects) {
     }
     switchFadeAt = POINT{bounds.left, bounds.top};
     switchFadeSize = SIZE{width, height};
+    switchFadeShift = switchSlideOn ? direction * std::max(24, width / 10) : 0;
     switchFadeDraw(255);
     ShowWindow(switchFadeWindow, SW_SHOWNOACTIVATE);
     SetWindowPos(switchFadeWindow, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); // own window: not a cross-process call
@@ -359,12 +376,13 @@ static void switchFadeTick() {
         switchFadeEnd();
         return;
     }
-    float t = (float)(GetTickCount64() - switchFadeStart) / (motion::Fast * 1000.f);
+    // Sliding takes a little longer than the plain fade: the travel needs to be seen.
+    float t = (float)(GetTickCount64() - switchFadeStart) / (motion::Fast * 1000.f * (switchFadeShift ? 1.6f : 1.f));
     if (t >= 1.f) {
         switchFadeEnd();
         return;
     }
-    switchFadeDraw((BYTE)std::lround(255.f * (1.f - motion::ease(t))));
+    switchFadeDraw((BYTE)std::lround(255.f * (1.f - motion::ease(t))), (int)std::lround(switchFadeShift * motion::ease(t)));
 }
 static void followForeground(HWND window, HWND foreground);
 static void refresh() {
@@ -431,7 +449,10 @@ static void refresh() {
                 RECT rect;
                 if (GetWindowRect(c.w, &rect)) leaving.push_back(rect);
             }
-        switchFadeBegin(leaving);
+        static int lastWorkspace = -1;
+        int direction = lastWorkspace >= 0 && lastWorkspace != current ? (current > lastWorkspace ? -1 : 1) : 0;
+        lastWorkspace = current;
+        switchFadeBegin(leaving, direction);
     }
     for (auto& c : clients) {
         if (c.scratchpad) {

@@ -173,14 +173,35 @@ inline Edges blendEdges(const Edges& a, const Edges& b, float t) {
     auto mix = [&](int x, int y) { return (int)std::lround(lerp((float)x, (float)y, t)); };
     return {mix(a.left, b.left), mix(a.top, b.top), mix(a.right, b.right), mix(a.bottom, b.bottom)};
 }
+// ---- Glide styles ([windows] motionStyle=smooth|spring|snap) ------------------------------------------------------------
+// smooth: the ease-out curve above (the default). spring: a little past the target, then back (about 4 %), a bit slower.
+// snap: a sharp start and a quick stop, about a third faster. Every style ends exactly on the target.
+enum class TileStyle { Smooth, Spring, Snap };
+inline TileStyle parseTileStyle(const std::wstring& name) { return name == L"spring" ? TileStyle::Spring : name == L"snap" ? TileStyle::Snap : TileStyle::Smooth; }
+inline float styleCurve(TileStyle style, float t) {
+    t = std::clamp(t, 0.f, 1.f);
+    if (style == TileStyle::Spring) {
+        constexpr float c1 = 1.2f, c3 = c1 + 1.f; // ease-out-back
+        float u = t - 1.f;
+        return 1.f + c3 * u * u * u + c1 * u * u;
+    }
+    if (style == TileStyle::Snap) {
+        float u = 1.f - t;
+        return 1.f - u * u * u * u * u;
+    }
+    return ease(t);
+}
+inline double styleDurationScale(TileStyle style) { return style == TileStyle::Spring ? 1.4 : style == TileStyle::Snap ? .65 : 1.0; }
 struct TilePolicy {
     bool enabled = true; // false for [windows] motion=off, reduced motion and high contrast
     int limit = DefaultLimit;
+    TileStyle style = TileStyle::Smooth;
 };
 struct TileTrack {
     uintptr_t id = 0;
     Edges from, to;
     double start = 0, ms = 0;
+    TileStyle style = TileStyle::Smooth;
 };
 struct TileFrame {
     uintptr_t id;
@@ -199,7 +220,7 @@ class TileMotion {
             return false;
         }
         if (it == tracks_.end() && (int)tracks_.size() >= std::max(0, policy.limit)) return false;
-        TileTrack track{id, current, target, now, tileDuration(distance(current, target))};
+        TileTrack track{id, current, target, now, tileDuration(distance(current, target)) * styleDurationScale(policy.style), policy.style};
         if (it == tracks_.end())
             tracks_.push_back(track);
         else
@@ -227,7 +248,7 @@ class TileMotion {
                 frames.push_back({it->id, it->to, true, it->to});
                 it = tracks_.erase(it);
             } else {
-                frames.push_back({it->id, blendEdges(it->from, it->to, ease(t)), false, it->to});
+                frames.push_back({it->id, blendEdges(it->from, it->to, styleCurve(it->style, t)), false, it->to});
                 ++it;
             }
         }

@@ -131,6 +131,33 @@ template <class Check> void runMotionTests(Check check) {
     auto end = tiles.sample(tileDuration(200) + 1);
     check(end.size() == 1 && end[0].done && end[0].at == b && tiles.empty(), "a glide ends exactly on the target and is dropped");
     check(tiles.sample(1000).empty(), "finished glides report nothing more");
+    // glide styles
+    check(parseTileStyle(L"spring") == TileStyle::Spring && parseTileStyle(L"snap") == TileStyle::Snap && parseTileStyle(L"smooth") == TileStyle::Smooth &&
+              parseTileStyle(L"") == TileStyle::Smooth && parseTileStyle(L"nonsense") == TileStyle::Smooth,
+          "unknown or missing glide style means smooth");
+    for (auto style : {TileStyle::Smooth, TileStyle::Spring, TileStyle::Snap})
+        check(styleCurve(style, 0.f) == 0.f && std::fabs(styleCurve(style, 1.f) - 1.f) < 1e-6f && styleCurve(style, -3.f) == 0.f &&
+                  std::fabs(styleCurve(style, 9.f) - 1.f) < 1e-6f,
+              "every glide style starts at 0 and ends at 1");
+    float springMax = 0.f;
+    for (int i = 0; i <= 100; ++i) springMax = std::max(springMax, styleCurve(TileStyle::Spring, i / 100.f));
+    check(springMax > 1.01f && springMax < 1.08f, "spring goes a little past the target (1-8 %)");
+    float smoothMax = 0.f;
+    for (int i = 0; i <= 100; ++i) smoothMax = std::max(smoothMax, styleCurve(TileStyle::Smooth, i / 100.f));
+    check(smoothMax <= 1.f, "smooth never passes the target");
+    check(styleCurve(TileStyle::Snap, .3f) > styleCurve(TileStyle::Smooth, .3f), "snap is ahead of smooth early on");
+    {
+        TileMotion styled;
+        TilePolicy spring, snap;
+        spring.style = TileStyle::Spring;
+        snap.style = TileStyle::Snap;
+        styled.begin(1, a, b, 0, snap);
+        styled.begin(2, a, b, 0, spring);
+        auto at = styled.sample(tileDuration(200) * .8);
+        check(at.size() == 2 && at[0].done && !at[1].done, "snap finishes sooner than spring");
+        auto last = styled.sample(tileDuration(200) * 2);
+        check(last.size() == 1 && last[0].done && last[0].at == b && styled.empty(), "a spring glide still ends exactly on the target");
+    }
     // interruption: a new target continues from the window's current position
     tiles.begin(1, a, b, 0, policy);
     auto flying = tiles.sample(40)[0].at;

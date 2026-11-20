@@ -219,6 +219,7 @@ int wmain(int argc, wchar_t** argv) {
     WritePrivateProfileStringW(L"keys", L"emergency", L"Ctrl+Alt+Shift+F12", config.c_str());
     WritePrivateProfileStringW(L"windows", L"floatClasses", L"", config.c_str());
     WritePrivateProfileStringW(L"windows", L"layout", L"master", config.c_str());
+    WritePrivateProfileStringW(L"windows", L"activeBorder", L"1", config.c_str()); // the frame is off by default; the checks below route it
     WritePrivateProfileStringW(L"windows", L"motion", L"off", config.c_str()); // checks below sample geometry right after commands
     WritePrivateProfileStringW(L"windows", L"tiling", L"1", config.c_str());
     original = GetThreadDesktop(GetCurrentThreadId());

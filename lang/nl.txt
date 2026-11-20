@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	De klu
 The saved history is readable only from your Windows account.	De opgeslagen geschiedenis is alleen leesbaar vanuit uw Windows-account.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Vink de vakjes links van de items aan en druk op Verwijderen om er meerdere tegelijk te wissen.
 Your passwords behind one master password.	Uw wachtwoorden achter één hoofdwachtwoord.
+How windows glide into place	Hoe vensters op hun plek glijden
+A new window appears	Nieuw venster verschijnt
+Switching workspaces	Bureaublad wisselen
+Springy (a little overshoot)	Veerkrachtig (lichte terugslag)
+Quick and sharp	Snel en scherp
+Smooth	Vloeiend
+Just there	Meteen op zijn plek
+Grows out of its tile	Groeit op zijn plek
+Slides away and fades	Schuift weg en vervaagt
+Fades	Vervaagt

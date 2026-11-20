@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	The sa
 The saved history is readable only from your Windows account.	The saved history is readable only from your Windows account.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Tick the squares at the left of the entries, then press Delete to remove several at once.
 Your passwords behind one master password.	Your passwords behind one master password.
+How windows glide into place	How windows glide into place
+A new window appears	A new window appears
+Switching workspaces	Switching workspaces
+Springy (a little overshoot)	Springy (a little overshoot)
+Quick and sharp	Quick and sharp
+Smooth	Smooth
+Just there	Just there
+Grows out of its tile	Grows out of its tile
+Slides away and fades	Slides away and fades
+Fades	Fades

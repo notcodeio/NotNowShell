@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	Branka
 The saved history is readable only from your Windows account.	Riwayat yang disimpan hanya bisa dibaca dari akun Windows Anda.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	Centang kotak di kiri entri, lalu tekan Hapus untuk menghapus beberapa sekaligus.
 Your passwords behind one master password.	Kata sandi Anda di balik satu kata sandi utama.
+How windows glide into place	Cara jendela meluncur ke tempatnya
+A new window appears	Munculnya jendela baru
+Switching workspaces	Berpindah desktop
+Springy (a little overshoot)	Lentur (sedikit memantul)
+Quick and sharp	Cepat dan tegas
+Smooth	Halus
+Just there	Langsung di tempat
+Grows out of its tile	Tumbuh di tempatnya
+Slides away and fades	Bergeser ke samping dan memudar
+Fades	Memudar

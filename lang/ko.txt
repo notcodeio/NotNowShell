@@ -1489,3 +1489,13 @@ The safe locks itself after three idle minutes and when the shelf closes.	금고
 The saved history is readable only from your Windows account.	저장된 기록은 사용 중인 Windows 계정에서만 읽을 수 있습니다.
 Tick the squares at the left of the entries, then press Delete to remove several at once.	항목 왼쪽의 네모 칸에 표시한 뒤 삭제를 누르면 여러 개를 한꺼번에 지울 수 있습니다.
 Your passwords behind one master password.	여러 비밀번호를 하나의 마스터 비밀번호 뒤에.
+How windows glide into place	창이 제자리로 이동하는 방식
+A new window appears	새 창 나타나기
+Switching workspaces	작업 공간 전환
+Springy (a little overshoot)	탄력 있게(살짝 튕김)
+Quick and sharp	빠르고 날렵하게
+Smooth	부드럽게
+Just there	바로 제자리에
+Grows out of its tile	제자리에서 커지기
+Slides away and fades	옆으로 밀리며 사라짐
+Fades	서서히 사라짐
