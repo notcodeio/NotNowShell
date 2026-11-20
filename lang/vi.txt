@@ -1501,3 +1501,20 @@ Slides away and fades	Trượt sang bên và mờ dần
 Fades	Mờ dần
 Layout by number of windows (for example 4:grid;7:columns)	Bố cục theo số cửa sổ (vd. 4:grid;7:columns)
 Pointer follows focus shortcuts	Con trỏ theo phím tắt chuyển tiêu điểm
+Record the screen	Quay màn hình
+Window	Cửa sổ
+Click a window  ·  W back to an area  ·  Esc cancel	Bấm vào một cửa sổ  ·  W quay lại vùng chọn  ·  Esc hủy
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Quay gì  ·  kéo chọn vùng  ·  F toàn màn hình  ·  W cửa sổ  ·  Esc hủy
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Kéo để chọn vùng  ·  F toàn màn hình  ·  W cửa sổ  ·  Esc hủy
+Resume	Tiếp tục
+Paused	Đã tạm dừng
+The disk is full: free some space and try again	Ổ đĩa đã đầy: hãy giải phóng dung lượng rồi thử lại
+Could not write the file: check the folder and access	Không thể ghi tệp: hãy kiểm tra thư mục và quyền truy cập
+Screen recording (needs the screenshot switch above)	Quay màn hình (cần công tắc chụp màn hình ở trên)
+Quality of screen videos	Chất lượng video màn hình
+Frames per second of screen videos	Số khung hình mỗi giây của video màn hình
+Highlight the pointer and clicks in screen videos	Làm nổi bật con trỏ và các lần bấm trong video màn hình
+Folder for screen videos (empty: Videos\\Recordings)	Thư mục cho video màn hình (để trống: Videos\\Recordings)
+Normal (smaller files)	Thường (tệp nhỏ hơn)
+High (sharp text)	Cao (chữ sắc nét)
+60 (smooth, bigger files)	60 (mượt, tệp lớn hơn)

@@ -1501,3 +1501,20 @@ Slides away and fades	Уезжает в сторону и тает
 Fades	Тает
 Layout by number of windows (for example 4:grid;7:columns)	Раскладка по числу окон (например 4:grid;7:columns)
 Pointer follows focus shortcuts	Курсор следует за переключением фокуса
+Record the screen	Записать экран
+Window	Окно
+Click a window  ·  W back to an area  ·  Esc cancel	Нажмите на окно  ·  W вернуться к области  ·  Esc отмена
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Что записать  ·  выделите область  ·  F весь экран  ·  W окно  ·  Esc отмена
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Выделите область  ·  F весь экран  ·  W окно  ·  Esc отмена
+Resume	Продолжить
+Paused	Пауза
+The disk is full: free some space and try again	Диск заполнен: освободите место и повторите
+Could not write the file: check the folder and access	Не удалось записать файл: проверьте папку и доступ
+Screen recording (needs the screenshot switch above)	Запись экрана (работает вместе с переключателем снимков выше)
+Quality of screen videos	Качество видео с экрана
+Frames per second of screen videos	Кадров в секунду в видео с экрана
+Highlight the pointer and clicks in screen videos	Подсвечивать курсор и клики в видео
+Folder for screen videos (empty: Videos\\Recordings)	Папка для видео с экрана (пусто: Видео\\Recordings)
+Normal (smaller files)	Обычное (файлы меньше)
+High (sharp text)	Высокое (чёткий текст)
+60 (smooth, bigger files)	60 (плавно, файлы больше)

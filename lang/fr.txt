@@ -1501,3 +1501,20 @@ Slides away and fades	Glisse sur le côté et s’estompe
 Fades	S’estompe
 Layout by number of windows (for example 4:grid;7:columns)	Disposition selon le nombre de fenêtres (ex. 4:grid;7:columns)
 Pointer follows focus shortcuts	Le pointeur suit les raccourcis de focus
+Record the screen	Enregistrer l'écran
+Window	Fenêtre
+Click a window  ·  W back to an area  ·  Esc cancel	Cliquez sur une fenêtre  ·  W retour à une zone  ·  Échap annuler
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Quoi enregistrer  ·  tracez une zone  ·  F tout l'écran  ·  W fenêtre  ·  Échap annuler
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Tracez une zone  ·  F tout l'écran  ·  W fenêtre  ·  Échap annuler
+Resume	Reprendre
+Paused	En pause
+The disk is full: free some space and try again	Le disque est plein : libérez de l'espace et réessayez
+Could not write the file: check the folder and access	Impossible d'écrire le fichier : vérifiez le dossier et l'accès
+Screen recording (needs the screenshot switch above)	Enregistrement d'écran (nécessite l'interrupteur de capture ci-dessus)
+Quality of screen videos	Qualité des vidéos d'écran
+Frames per second of screen videos	Images par seconde des vidéos d'écran
+Highlight the pointer and clicks in screen videos	Mettre en évidence le pointeur et les clics dans les vidéos d'écran
+Folder for screen videos (empty: Videos\\Recordings)	Dossier des vidéos d'écran (vide : Videos\\Recordings)
+Normal (smaller files)	Normale (fichiers plus petits)
+High (sharp text)	Haute (texte net)
+60 (smooth, bigger files)	60 (fluide, fichiers plus gros)

@@ -1502,3 +1502,20 @@ Slides away and fades	Odjede stranou a zmizí
 Fades	Zmizí
 Layout by number of windows (for example 4:grid;7:columns)	Rozložení podle počtu oken (např. 4:grid;7:columns)
 Pointer follows focus shortcuts	Ukazatel sleduje zkratky fokusu
+Record the screen	Nahrát obrazovku
+Window	Okno
+Click a window  ·  W back to an area  ·  Esc cancel	Klikněte na okno  ·  W zpět k oblasti  ·  Esc zrušit
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Co nahrát  ·  vyberte oblast  ·  F celá obrazovka  ·  W okno  ·  Esc zrušit
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Vyberte oblast  ·  F celá obrazovka  ·  W okno  ·  Esc zrušit
+Resume	Pokračovat
+Paused	Pozastaveno
+The disk is full: free some space and try again	Disk je plný: uvolněte místo a zkuste to znovu
+Could not write the file: check the folder and access	Soubor se nepodařilo zapsat: zkontrolujte složku a přístup
+Screen recording (needs the screenshot switch above)	Nahrávání obrazovky (vyžaduje přepínač snímků výše)
+Quality of screen videos	Kvalita videí z obrazovky
+Frames per second of screen videos	Snímků za sekundu u videí z obrazovky
+Highlight the pointer and clicks in screen videos	Zvýraznit ukazatel a kliknutí ve videích z obrazovky
+Folder for screen videos (empty: Videos\\Recordings)	Složka pro videa z obrazovky (prázdné: Videos\\Recordings)
+Normal (smaller files)	Běžná (menší soubory)
+High (sharp text)	Vysoká (ostrý text)
+60 (smooth, bigger files)	60 (plynule, větší soubory)

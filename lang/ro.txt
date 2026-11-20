@@ -1501,3 +1501,20 @@ Slides away and fades	Alunecă într-o parte și dispare
 Fades	Dispare treptat
 Layout by number of windows (for example 4:grid;7:columns)	Aranjare după numărul de ferestre (ex. 4:grid;7:columns)
 Pointer follows focus shortcuts	Cursorul urmează comenzile rapide de focus
+Record the screen	Înregistrează ecranul
+Window	Fereastră
+Click a window  ·  W back to an area  ·  Esc cancel	Faceți clic pe o fereastră  ·  W înapoi la o zonă  ·  Esc anulare
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Ce să înregistrez  ·  trageți o zonă  ·  F tot ecranul  ·  W fereastră  ·  Esc anulare
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Trageți o zonă  ·  F tot ecranul  ·  W fereastră  ·  Esc anulare
+Resume	Reluare
+Paused	În pauză
+The disk is full: free some space and try again	Discul este plin: eliberați spațiu și încercați din nou
+Could not write the file: check the folder and access	Fișierul nu a putut fi scris: verificați dosarul și accesul
+Screen recording (needs the screenshot switch above)	Înregistrarea ecranului (necesită comutatorul de capturi de mai sus)
+Quality of screen videos	Calitatea videoclipurilor de ecran
+Frames per second of screen videos	Cadre pe secundă în videoclipurile de ecran
+Highlight the pointer and clicks in screen videos	Evidențiază cursorul și clicurile în videoclipurile de ecran
+Folder for screen videos (empty: Videos\\Recordings)	Dosar pentru videoclipurile de ecran (gol: Videos\\Recordings)
+Normal (smaller files)	Normală (fișiere mai mici)
+High (sharp text)	Înaltă (text clar)
+60 (smooth, bigger files)	60 (fluid, fișiere mai mari)

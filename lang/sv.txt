@@ -1501,3 +1501,20 @@ Slides away and fades	Glider bort och tonas ut
 Fades	Tonas ut
 Layout by number of windows (for example 4:grid;7:columns)	Layout efter antal fönster (t.ex. 4:grid;7:columns)
 Pointer follows focus shortcuts	Pekaren följer fokusgenvägar
+Record the screen	Spela in skärmen
+Window	Fönster
+Click a window  ·  W back to an area  ·  Esc cancel	Klicka på ett fönster  ·  W tillbaka till ett område  ·  Esc avbryt
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Vad ska spelas in  ·  dra ett område  ·  F hela skärmen  ·  W fönster  ·  Esc avbryt
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Dra ett område  ·  F hela skärmen  ·  W fönster  ·  Esc avbryt
+Resume	Fortsätt
+Paused	Pausad
+The disk is full: free some space and try again	Disken är full: frigör utrymme och försök igen
+Could not write the file: check the folder and access	Filen kunde inte skrivas: kontrollera mappen och åtkomsten
+Screen recording (needs the screenshot switch above)	Skärminspelning (kräver skärmbildsreglaget ovan)
+Quality of screen videos	Kvalitet på skärmvideor
+Frames per second of screen videos	Bildrutor per sekund i skärmvideor
+Highlight the pointer and clicks in screen videos	Markera pekaren och klick i skärmvideor
+Folder for screen videos (empty: Videos\\Recordings)	Mapp för skärmvideor (tom: Videos\\Recordings)
+Normal (smaller files)	Normal (mindre filer)
+High (sharp text)	Hög (skarp text)
+60 (smooth, bigger files)	60 (mjukt, större filer)

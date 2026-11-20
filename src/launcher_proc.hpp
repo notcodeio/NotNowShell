@@ -154,6 +154,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 6) openFlyout(L"NotNowClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
             else if (a == 8) open();
             else if (a == 9 || a == 13) openFlyout(L"NotNowSnip.exe", L"");
+            else if (a == 17) openFlyout(L"NotNowSnip.exe", L"--record");
             else if (a == 14) openTerminal(false);
             else if (a == 10) command(host, OpenFiles);
             else if (a == 11) openPeekForExplorer();

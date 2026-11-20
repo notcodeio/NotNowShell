@@ -13,6 +13,44 @@ template <class Check> void runRecordTests(Check check) {
     check(bitrate(1920, 1080, 30) == 6220800 && bitrate(100, 100, 30) == 1500000 && bitrate(7680, 4320, 60) == 20000000, "record: bitrate follows the area within 1.5..20 Mbit");
     check(fileName(2026, 10, 22, 19, 30, 5, Format::Mp4) == L"NotNow-2026-10-22-193005.mp4" && fileName(2026, 1, 2, 3, 4, 5, Format::Gif) == L"NotNow-2026-01-02-030405.gif", "record: file names carry the date and the format");
     check(clockText(7) == L"0:07" && clockText(750) == L"12:30" && clockText(3723) == L"1:02:03", "record: the clock text");
+    check(bitrate(1920, 1080, 30, true) == 12441600 && bitrate(1920, 1080, 30, false) == bitrate(1920, 1080, 30) && bitrate(100, 100, 30, true) == 3000000 && bitrate(7680, 4320, 60, true) == 40000000,
+          "record: the high quality setting doubles the bits within 3..40 Mbit, the normal one is the old rule");
+    check(withNumber(L"a.mp4", 1) == L"a.mp4" && withNumber(L"a.mp4", 2) == L"a (2).mp4" && withNumber(L"a", 3) == L"a (3)", "record: a taken file name gets a number before the extension");
+    {   // a pause is not recorded time
+        PauseClock clock;
+        check(clock.active(5000) == 5000, "record: the clock runs when not paused");
+        clock.pause(1000);
+        check(clock.isPaused() && clock.active(4000) == 1000, "record: the clock stands while paused");
+        clock.resume(4000);
+        check(!clock.isPaused() && clock.active(6000) == 3000, "record: the paused time is left out afterwards");
+        clock.pause(7000);
+        clock.pause(8000); // a second pause call does not move the start
+        clock.resume(9000);
+        check(clock.active(9000) == 4000, "record: a repeated pause keeps the first start");
+    }
+    {   // a recorded window that moves
+        RECT screenBox{0, 0, 1920, 1080};
+        auto r = followWindow(RECT{100, 50, 900, 650}, 800, 600, screenBox);
+        check(r.left == 100 && r.top == 50 && r.right == 900 && r.bottom == 650, "record: the rectangle goes to the corner of the window");
+        r = followWindow(RECT{1800, 1000, 2600, 1600}, 800, 600, screenBox);
+        check(r.right == 1920 && r.bottom == 1080 && r.right - r.left == 800 && r.bottom - r.top == 600, "record: it never leaves the screen and keeps its size");
+        r = followWindow(RECT{-300, -200, 500, 400}, 800, 600, screenBox);
+        check(r.left == 0 && r.top == 0, "record: nor on the other side");
+    }
+    {   // the pointer halo and the click ripple
+        std::vector<uint32_t> px(21 * 21, 0xFF000000u);
+        blendDisc(px.data(), 21, 21, 10.5f, 10.5f, 6.f, 0xFFFFFF, 1.f);
+        check((px[10 * 21 + 10] & 255) == 255 && (px[0] & 255) == 0 && (px[10 * 21 + 17] & 255) == 0, "record: a full disc covers its inside and nothing outside");
+        std::vector<uint32_t> ring(21 * 21, 0xFF000000u);
+        blendDisc(ring.data(), 21, 21, 10.5f, 10.5f, 8.f, 0xFFFFFF, 1.f, 2.f);
+        check((ring[10 * 21 + 10] & 255) == 0 && (ring[10 * 21 + 17] & 255) > 200, "record: a ring leaves its middle alone");
+        std::vector<uint32_t> half(21 * 21, 0xFF000000u);
+        blendDisc(half.data(), 21, 21, 10.5f, 10.5f, 6.f, 0xFF0000, .5f);
+        uint32_t centre = half[10 * 21 + 10];
+        check(((centre >> 16) & 255) >= 126 && ((centre >> 16) & 255) <= 129 && (centre & 255) == 0 && (centre >> 24) == 0xFF, "record: half opacity mixes half of the colour");
+        blendDisc(half.data(), 21, 21, -50.f, -50.f, 5.f, 0xFFFFFF, 1.f); // wholly outside: no write outside the buffer
+        check(true, "record: a disc outside the picture is skipped");
+    }
     constexpr int W = 320, H = 180, Frames = 24;
     std::vector<uint32_t> pixels((size_t)W * H);
     auto paint = [&](int n) {
@@ -133,5 +171,29 @@ template <class Check> void runRecordTests(Check check) {
         DeleteFileW(path.c_str());
     }
 
+    {   // the recorder: a pause is not part of the recording (a small GIF of the corner of the screen)
+        std::wstring path = std::wstring(temp) + L"aui-record-pause.gif";
+        Recorder recorder;
+        bool started = recorder.start(RECT{0, 0, 64, 64}, Format::Gif, path, Options{false, false, false, GifFps, false, nullptr, 1.0});
+        Sleep(700);
+        recorder.pause(true);
+        Sleep(1300);
+        long long inPause = recorder.seconds();
+        recorder.pause(false);
+        Sleep(500);
+        bool saved = recorder.stop();
+        long long total = recorder.seconds();
+        check(started && saved, "record: the recorder writes a GIF of a screen rectangle");
+        check(inPause == 0 && total <= 1 && recorder.isPaused() == false, "record: the clock stood still during the pause (about 1.2 s recorded of 2.5 s)");
+        FILE* file = _wfopen(path.c_str(), L"rb");
+        long size = 0;
+        if (file) {
+            fseek(file, 0, SEEK_END);
+            size = ftell(file);
+            fclose(file);
+        }
+        check(size > 100, "record: the file of the recorder has content");
+        DeleteFileW(path.c_str());
+    }
     if (SUCCEEDED(com)) CoUninitialize();
 }

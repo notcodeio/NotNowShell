@@ -1501,3 +1501,20 @@ Slides away and fades	横に滑って消える
 Fades	フェードアウト
 Layout by number of windows (for example 4:grid;7:columns)	ウィンドウ数でレイアウトを切り替え（例: 4:grid;7:columns）
 Pointer follows focus shortcuts	フォーカス操作にポインターが追従
+Record the screen	画面を録画
+Window	ウィンドウ
+Click a window  ·  W back to an area  ·  Esc cancel	ウィンドウをクリック  ·  W 領域選択に戻る  ·  Esc キャンセル
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	録画する対象  ·  領域をドラッグ  ·  F 画面全体  ·  W ウィンドウ  ·  Esc キャンセル
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	領域をドラッグして選択  ·  F 画面全体  ·  W ウィンドウ  ·  Esc キャンセル
+Resume	再開
+Paused	一時停止中
+The disk is full: free some space and try again	ディスクがいっぱいです。空き容量を確保してもう一度お試しください
+Could not write the file: check the folder and access	ファイルを書き込めませんでした。フォルダーとアクセス権を確認してください
+Screen recording (needs the screenshot switch above)	画面録画（上のスクリーンショットのスイッチが必要です）
+Quality of screen videos	画面動画の画質
+Frames per second of screen videos	画面動画のフレームレート（毎秒）
+Highlight the pointer and clicks in screen videos	画面動画でポインターとクリックを強調表示
+Folder for screen videos (empty: Videos\\Recordings)	画面動画のフォルダー（空欄：Videos\\Recordings）
+Normal (smaller files)	標準（ファイルが小さい）
+High (sharp text)	高（文字が鮮明）
+60 (smooth, bigger files)	60（滑らか、ファイルが大きい）

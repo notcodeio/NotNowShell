@@ -1501,3 +1501,20 @@ Slides away and fades	滑向一側並淡出
 Fades	淡出
 Layout by number of windows (for example 4:grid;7:columns)	依視窗數量切換版面（例如 4:grid;7:columns）
 Pointer follows focus shortcuts	指標跟隨焦點快速鍵
+Record the screen	錄製螢幕
+Window	視窗
+Click a window  ·  W back to an area  ·  Esc cancel	按一下視窗  ·  W 返回區域選取  ·  Esc 取消
+Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	錄製什麼  ·  拖曳選取區域  ·  F 整個螢幕  ·  W 視窗  ·  Esc 取消
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	拖曳選取區域  ·  F 整個螢幕  ·  W 視窗  ·  Esc 取消
+Resume	繼續
+Paused	已暫停
+The disk is full: free some space and try again	磁碟已滿：請釋出空間後再試一次
+Could not write the file: check the folder and access	無法寫入檔案：請檢查資料夾和存取權限
+Screen recording (needs the screenshot switch above)	螢幕錄製（需要上方的螢幕擷取開關）
+Quality of screen videos	螢幕影片的品質
+Frames per second of screen videos	螢幕影片的每秒影格數
+Highlight the pointer and clicks in screen videos	在螢幕影片中醒目提示指標和點擊
+Folder for screen videos (empty: Videos\\Recordings)	螢幕影片的資料夾（留空：Videos\\Recordings）
+Normal (smaller files)	一般（檔案較小）
+High (sharp text)	高（文字清晰）
+60 (smooth, bigger files)	60（流暢，檔案較大）
