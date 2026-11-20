@@ -291,7 +291,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             if (p->dragging && p->tasks[i] == p->dragWindow) // the icon being carried
                 render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, .14f));
             if (held > .001f) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
-            int size = std::max(16, side * 2 / 3); // 20 dp in the default 30 dp tile; grows with a thicker panel
+            int size = iconpixels::crispSize(std::max(16, side * 2 / 3)); // 20 dp in the default 30 dp tile; grows with a thicker panel
             auto found = p->icons.find(p->tasks[i]);
             ID2D1Bitmap* bitmap = nullptr;
             if (found != p->icons.end()) {
@@ -347,6 +347,11 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 render::fillRound(dc, D2D1::RectF(px - 1.7f * s, py - 4.f * s, px + 1.7f * s, py - 0.6f * s), .7f * s, ink); // head
                 render::fillRound(dc, D2D1::RectF(px - 3.f * s, py - 0.6f * s, px + 3.f * s, py + .7f * s), .5f * s, ink);    // bar
                 render::fillRound(dc, D2D1::RectF(px - .55f * s, py + .7f * s, px + .55f * s, py + 3.8f * s), .5f * s, ink); // needle
+            }
+            if (trayDot(p, p->tasks[i])) { // closed to the tray, something new: a dot on the corner of the tile
+                float r = 4.5f * s, px = tile.right - r - 2.f * s, py = tile.top + r + 2.f * s;
+                render::fillRound(dc, D2D1::RectF(px - r - 1.5f * s, py - r - 1.5f * s, px + r + 1.5f * s, py + r + 1.5f * s), r + 1.5f * s, render::color(t.bg));
+                render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
             }
             if (auto state = groupEntry(p, p->tasks[i])) {
                 if (state->attention && !focused) {
@@ -589,6 +594,12 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                       DT_CENTER | DT_SINGLELINE | DT_VCENTER);
             if (GetPropW(p->tasks[i], L"NotNow.Pinned")) {
                 RECT dot{row.right - 9, row.top + 4, row.right - 4, row.top + 9};
+                auto accent = CreateSolidBrush(p->theme.accent);
+                FillRect(dc, &dot, accent);
+                DeleteObject(accent);
+            }
+            if (trayDot(p, p->tasks[i])) {
+                RECT dot{row.right - 9, row.top + 4, row.right - 3, row.top + 10};
                 auto accent = CreateSolidBrush(p->theme.accent);
                 FillRect(dc, &dot, accent);
                 DeleteObject(accent);

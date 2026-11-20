@@ -1,5 +1,45 @@
 #pragma once
 // Part of tray.cpp: shell tray icon messages, callbacks, pinning and rename
+// A hash of the icon's pixels (colour and mask), 0 when they cannot be read; `badge` tells a small red patch on it
+// (tray_dots.hpp). The icon is our own copy.
+static uint64_t imageHash(HICON icon, bool& badge) {
+    badge = false;
+    ICONINFO info{};
+    if (!icon || !GetIconInfo(icon, &info)) return 0;
+    uint64_t h = 0;
+    for (HBITMAP bitmap : {info.hbmColor, info.hbmMask}) {
+        BITMAP bm{};
+        if (!bitmap || !GetObjectW(bitmap, sizeof bm, &bm) || bm.bmWidth <= 0 || bm.bmHeight <= 0 || bm.bmWidth > 256 || bm.bmHeight > 256) continue;
+        BITMAPINFO header{};
+        header.bmiHeader = {sizeof(BITMAPINFOHEADER), bm.bmWidth, -bm.bmHeight, 1, 32, BI_RGB};
+        std::vector<uint8_t> bits((size_t)bm.bmWidth * bm.bmHeight * 4);
+        HDC dc = GetDC(nullptr);
+        int rows = GetDIBits(dc, bitmap, 0, bm.bmHeight, bits.data(), &header, DIB_RGB_COLORS);
+        ReleaseDC(nullptr, dc);
+        if (rows == bm.bmHeight) {
+            h = h * 31 + traydots::hash(bits.data(), bits.size());
+            if (bitmap == info.hbmColor) badge = traydots::redBadge(bits.data(), (size_t)bm.bmWidth * bm.bmHeight);
+        }
+    }
+    if (info.hbmColor) DeleteObject(info.hbmColor);
+    if (info.hbmMask) DeleteObject(info.hbmMask);
+    return h;
+}
+// Programs whose tray icon changed from its quiet picture carry a property on the tray window; the panel draws a dot on
+// their pinned button while the program has no window (panel_taskbuttons.hpp).
+static std::set<std::wstring> dotted;
+static void publishDots() {
+    if (!tray) return;
+    std::set<std::wstring> now;
+    for (auto& i : icons)
+        if (!i.exe.empty() && traydots::lit(i.dot)) now.insert(i.exe);
+    if (now == dotted) return;
+    for (auto& exe : dotted)
+        if (!now.count(exe)) RemovePropW(tray, traydots::property(exe).c_str());
+    for (auto& exe : now) SetPropW(tray, traydots::property(exe).c_str(), (HANDLE)1);
+    dotted = now;
+    PostMessageW(host.window, EV_REFRESH, 0, 0); // the panel draws the dots
+}
 static bool receive(DWORD message, const WireIcon& n) {
     if (n.size < 24) return false;
     auto it = std::find_if(icons.begin(), icons.end(), [&](auto& i) { return same(i, n); });
@@ -10,6 +50,7 @@ static bool receive(DWORD message, const WireIcon& n) {
             releaseBitmap(*it);
             icons.erase(it);
         }
+        publishDots();
         position();
         return true;
     }
@@ -48,6 +89,9 @@ static bool receive(DWORD message, const WireIcon& n) {
         if (it->image) DestroyIcon(it->image);
         it->image = CopyIcon((HICON)(UINT_PTR)n.icon);
         releaseBitmap(*it);
+        bool badge = false;
+        if (auto picture = imageHash(it->image, badge)) traydots::see(it->dot, picture, badge);
+        publishDots();
     }
     if (n.flags & NIF_TIP) it->tip = std::wstring(n.tip, wcsnlen(n.tip, 128));
     if (n.flags & NIF_STATE)

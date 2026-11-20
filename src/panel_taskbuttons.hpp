@@ -56,7 +56,7 @@ static HWND pinProxy(Panel* p, int index) {
     if (proxy) {
         SetPropW(proxy, L"NotNow.PinIndex", (HANDLE)(INT_PTR)(index + 1));
         if (divider) return proxy;
-        if (auto icon = pins::shell::iconOf(pinList[index].target, 32)) SetPropW(proxy, L"NotNow.PinIcon", icon);
+        if (auto icon = pins::shell::iconOf(pinList[index].target, 48)) SetPropW(proxy, L"NotNow.PinIcon", icon);
     }
     return proxy;
 }
@@ -221,6 +221,25 @@ static const tasknotify::Entry* groupEntry(Panel* p, HWND button) {
             if (!combined.progress && e->progress) { combined.progress = e->progress; combined.value = e->value; }
         }
     return any ? &combined : nullptr;
+}
+// A pinned program with no window (closed to the tray) whose tray icon changed from its quiet picture: "something new".
+// The tray publishes it as a property on its window (tray_dots.hpp); a program with a window shows its own badge.
+static bool trayDot(Panel* p, HWND button) {
+    if (!isPinProxy(button)) return false;
+    auto pin = p->pinOf.find(button);
+    if (pin == p->pinOf.end() || pin->second < 0 || pin->second >= (int)pinList.size()) return false;
+    auto name = traydots::property(pinList[pin->second].exe);
+    if (name.empty()) return false;
+    static HWND ours = nullptr;
+    if (!ours || !IsWindow(ours)) { // our own tray window (Explorer's is another process)
+        ours = nullptr;
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"Shell_TrayWnd", nullptr)) != nullptr;) {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(w, &pid);
+            if (pid == GetCurrentProcessId()) { ours = w; break; }
+        }
+    }
+    return ours && GetPropW(ours, name.c_str()) != nullptr;
 }
 static BOOL CALLBACK collect(HWND w, LPARAM arg) {
     auto p = (Panel*)arg;

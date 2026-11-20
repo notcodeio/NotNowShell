@@ -12,6 +12,7 @@
 #include "ui_panel_editor.hpp"
 #include "panel_pins.hpp"
 #include "tray_layout.hpp"
+#include "tray_dots.hpp"
 #include "agents_install.hpp"
 #include "logo_icon.hpp"
 #include "panel_spaces.hpp"

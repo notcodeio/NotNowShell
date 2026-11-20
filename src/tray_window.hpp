@@ -168,7 +168,7 @@ static bool drawTray() {
         auto c = slotCenter(slot, r);
         return D2D1::RectF(c.x - slotHalf + inset, c.y - slotHalf + inset, c.x + slotHalf - inset, c.y + slotHalf - inset);
     };
-    int size = std::max(16, (int)(20 * s + .5f)), j = 0;
+    int size = iconpixels::crispSize(std::max(16, (int)(20 * s + .5f))), j = 0;
     for (int k = 0; k < lead(); ++k) {
         auto c = slotCenter(k, r, indicators[k].cells() > 1 ? 0.f : -1.f);
         auto t = slotCenter(k, r, indicators[k].cells() > 1 ? 1.f : -1.f);
