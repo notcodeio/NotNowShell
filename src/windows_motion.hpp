@@ -58,9 +58,11 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     GetWindowRect(w, &now);
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
+    bool grown = false;
     if (fresh && tileGrowOn && GetTickCount64() - shellStartedAt > 4000) { // not for the windows that were open before the shell started
         int dx = (expected.right - expected.left) * (100 - GrowFromPercent) / 200, dy = (expected.bottom - expected.top) * (100 - GrowFromPercent) / 200;
         now = RECT{expected.left + dx, expected.top + dy, expected.right - dx, expected.bottom - dy};
+        grown = true;
     }
     motion::TilePolicy policy;
     policy.style = tileStyle;
@@ -68,6 +70,13 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
         if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
+        if (grown) {
+            // The window is on screen at the place its application chose: put it at the start of the growth now instead of
+            // when the first frame comes, otherwise it shows there for one more frame and then jumps.
+            if (SetWindowPos(w, nullptr, now.left, now.top, now.right - now.left, now.bottom - now.top,
+                             SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE))
+                if (auto client = find(w)) { client->motionQueued = now; client->motionPending = true; }
+        }
         if (tilePump.start(sink, WM_TIMER, TileTimer)) {
             tilePump.follow(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)); // pace frames by the display the window is on
             tilePump.enable(true);
