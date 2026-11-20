@@ -249,7 +249,7 @@ static std::vector<HWND> ownPanels() {
 // Called by position(): one window per widget on every bar, on the rectangle that bar published. `trayPanel` is the bar the
 // tray lives in (tray_screen.hpp: [tray] monitor) and `trayCovered` its state: the widgets there are hidden with the tray, the ones on
 // another monitor with their own bar (a fullscreen game on that monitor, the bar auto-hidden, sliding or being edited).
-static void placeSatellites(HWND trayPanel, bool trayCovered) {
+static void placeSatellites(HWND trayPanel, bool trayCovered, bool slideOnly) {
     auto panels = ownPanels();
     for (auto it = satellites.begin(); it != satellites.end();) { // a widget put back into the tray (or switched off), or a bar that is gone
         bool wanted = std::find(detachedKinds.begin(), detachedKinds.end(), (*it)->kind) != detachedKinds.end();
@@ -263,7 +263,7 @@ static void placeSatellites(HWND trayPanel, bool trayCovered) {
         bool covered = trayCovered;
         if (panel != trayPanel)
             covered = coveringForeground(MonitorFromWindow(panel, MONITOR_DEFAULTTONEAREST)) != nullptr || !IsWindowVisible(panel) ||
-                      GetPropW(panel, L"NotNow.Concealed") != nullptr || GetPropW(panel, L"NotNow.PanelEditing") != nullptr;
+                      trayscreen::hiddenByPanel(panel) || GetPropW(panel, L"NotNow.PanelEditing") != nullptr;
         for (auto kind : detachedKinds) {
             Satellite* s = nullptr;
             for (auto& each : satellites)
@@ -292,6 +292,9 @@ static void placeSatellites(HWND trayPanel, bool trayCovered) {
                 s->dropping = true;
             }
             int x = (int)(UINT)(at & 0xFFFFFFFF), y = (int)(UINT)(at >> 32), width = (int)(UINT)(size & 0xFFFFFFFF), height = (int)(UINT)(size >> 32);
+            POINT slide = trayscreen::slideOffset(panel); // the bar slides in or out: the widget goes along
+            x += slide.x;
+            y += slide.y;
             RECT was{};
             GetWindowRect(s->window, &was);
             bool moved = was.left != x || was.top != y || was.right - was.left != width || was.bottom - was.top != height;
@@ -305,7 +308,7 @@ static void placeSatellites(HWND trayPanel, bool trayCovered) {
                              SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
             if (!IsWindowVisible(s->window)) ShowWindow(s->window, SW_SHOWNOACTIVATE);
-            InvalidateRect(s->window, nullptr, FALSE);
+            if (!slideOnly) InvalidateRect(s->window, nullptr, FALSE);
         }
     }
 }
