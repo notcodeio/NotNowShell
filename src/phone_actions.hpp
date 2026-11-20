@@ -322,6 +322,13 @@ public:
         }
         PostMessageW(window_, StateMessage, 0, 0);
     }
+    // Charge of the first connected phone that has told it, for the Phone tile: level + 1 (+ 1000 while charging), 0 when no phone said.
+    int tileCharge() {
+        std::lock_guard<std::mutex> l(m_);
+        for (auto& entry : online_)
+            if (entry.second.first >= 0) return entry.second.first + 1 + (entry.second.second ? 1000 : 0);
+        return 0;
+    }
     // The text pushed to the window: "pair|name|number", "phone|id|name|online|battery|charging" per paired phone, "pc|name".
     std::wstring stateText(Store& store, const std::string& pcName, bool pairingOpen) {
         std::lock_guard<std::mutex> l(m_);

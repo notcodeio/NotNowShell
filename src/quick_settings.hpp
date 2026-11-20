@@ -134,6 +134,13 @@ static int phoneOnline() {
     auto count = (INT_PTR)GetPropW(serve, L"NotNow.Phone.Online");
     return count <= 0 ? 0 : (int)count - 1;
 }
+// The charge of the connected phone, as the serving window publishes it (level + 1, + 1000 while charging; 0: unknown). Text for the tile.
+static std::wstring phoneChargeText() {
+    HWND serve = FindWindowExW(HWND_MESSAGE, nullptr, L"NotNow.PhoneServe", nullptr);
+    int value = serve ? (int)(INT_PTR)GetPropW(serve, L"NotNow.Phone.Charge") : 0;
+    if (value <= 0) return {};
+    return std::to_wstring((value % 1000) - 1) + L"%"; // charging is told on the Phone page
+}
 struct TileInfo {
     std::wstring label, state;
     bool on = false, available = true;
@@ -226,6 +233,8 @@ static TileInfo tileInfo(int id) {
             int online = phoneOnline();
             t.on = online > 0;
             t.state = online < 0 ? tr::pick(L"Off", L"Выключено") : online > 0 ? tr::pick(L"Connected", L"Подключён") : tr::pick(L"Connect", L"Подключить");
+            if (online > 0)
+                if (auto charge = phoneChargeText(); !charge.empty()) t.state += L" · " + charge;
             break;
         }
         case TileTheme:
