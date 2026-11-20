@@ -4,6 +4,7 @@
 //
 // Transport: TCP, frames are "u32 length (big endian) + bytes". The first two frames (hello) are plain; everything after is
 // "u64 counter (big endian) + AES-256-GCM(ciphertext + 16 byte tag)" with one key per direction (phone_crypto.hpp).
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -51,6 +52,8 @@ enum : uint8_t {
     FileData = 31,   // bytes
     FileEnd = 32,    // u8 ok
     Info = 40,       // name, battery percent (i32, -1 unknown), charging (u8)
+    ComputerRequest = 41, // phone -> PC: "which network cards can wake you?" (asked after Ready, so a PC that is off can be switched on later)
+    Computer = 42,   // PC -> phone: u32 count (at most 3), then that many hardware addresses of 6 bytes each (Wake-on-LAN)
 };
 
 class Writer {
@@ -130,6 +133,39 @@ inline std::string pairingNumber(const unsigned char hash[32]) {
     char text[8];
     snprintf(text, sizeof text, "%06u", v % 1000000u);
     return text;
+}
+// ---- Wake-on-LAN -----------------------------------------------------------------------------------------------------------
+// The network cards of the PC that can switch it on (the phone remembers them and sends a "magic packet" when the PC is off).
+struct WakeAdapter {
+    int type = 0;         // IANA ifType: 6 Ethernet, 71 Wi-Fi
+    bool up = false;      // connected now
+    bool gateway = false; // has a default gateway: it is the card the PC uses to reach the network
+    bool isVirtual = false; // Hyper-V, VPN, VMware, Bluetooth...: cannot wake a PC
+    unsigned char mac[6] = {0, 0, 0, 0, 0, 0};
+};
+// At most three 6-byte addresses, the best first: a wired card with a gateway, other wired cards, then Wi-Fi with a gateway.
+inline std::vector<std::string> wakeAddresses(const std::vector<WakeAdapter>& adapters) {
+    std::vector<std::string> out;
+    auto usable = [](const WakeAdapter& a) {
+        bool zero = true;
+        for (unsigned char b : a.mac) zero = zero && b == 0;
+        return a.up && !a.isVirtual && !zero && (a.type == 6 || a.type == 71);
+    };
+    auto add = [&](const WakeAdapter& a) {
+        std::string mac((const char*)a.mac, 6);
+        if (out.size() < 3 && std::find(out.begin(), out.end(), mac) == out.end()) out.push_back(mac);
+    };
+    for (auto& a : adapters) if (usable(a) && a.type == 6 && a.gateway) add(a);
+    for (auto& a : adapters) if (usable(a) && a.type == 6) add(a);
+    for (auto& a : adapters) if (usable(a) && a.type == 71 && a.gateway) add(a);
+    return out;
+}
+// The magic packet: six 0xFF bytes, then the hardware address sixteen times (102 bytes), sent as a UDP broadcast.
+inline std::string magicPacket(const std::string& mac) {
+    std::string packet(6, (char)0xFF);
+    if (mac.size() != 6) return {};
+    for (int i = 0; i < 16; ++i) packet += mac;
+    return packet;
 }
 // A file name from the phone becomes a plain name inside one folder: no path, no reserved device names, no trailing dot or space.
 inline std::string safeFileName(const std::string& raw) {

@@ -4,6 +4,7 @@
 // `NOTNOW_PHONE_FAKE_INPUT=<file>` (tests): the actions that would touch the desktop (keys, mouse, lock, sleep, links, programs) are
 // written to that file instead of being done.
 #include <winsock2.h>
+#include <iphlpapi.h>
 #include <shellapi.h>
 #include <powrprof.h>
 #include <shlobj.h>
@@ -72,9 +73,55 @@ public:
         if (fake("key " + name)) return;
         if (name == "lock") { LockWorkStation(); return; }
         if (name == "sleep") { SetSuspendState(FALSE, FALSE, FALSE); return; }
+        if (name == "shutdown" || name == "restart" || name == "logoff") { // [phone] power=0 keeps a phone from doing these
+            if (setting(L"power")) powerOff(name);
+            return;
+        }
         WORD vk = name == "playpause" ? VK_MEDIA_PLAY_PAUSE : name == "next" ? VK_MEDIA_NEXT_TRACK : name == "prev" ? VK_MEDIA_PREV_TRACK
                 : name == "volup" ? VK_VOLUME_UP : name == "voldown" ? VK_VOLUME_DOWN : name == "mute" ? VK_VOLUME_MUTE : 0;
         if (vk) tap(vk, false);
+    }
+    // Shut down, restart or sign out like the Start menu does: programs with unsaved work may still stop it (no force).
+    static void powerOff(const std::string& what) {
+        HANDLE token = nullptr;
+        if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+            TOKEN_PRIVILEGES tp{};
+            tp.PrivilegeCount = 1;
+            tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+            if (LookupPrivilegeValueW(nullptr, L"SeShutdownPrivilege", &tp.Privileges[0].Luid)) AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr);
+            CloseHandle(token);
+        }
+        UINT flag = what == "restart" ? EWX_REBOOT : what == "logoff" ? EWX_LOGOFF : EWX_SHUTDOWN;
+        ExitWindowsEx(flag, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_MINOR_OTHER | SHTDN_REASON_FLAG_PLANNED);
+    }
+    // The network cards that can switch this PC on: the phone keeps their addresses and sends a magic packet when the PC is off.
+    std::vector<std::string> wakeAddresses() override {
+        std::vector<WakeAdapter> cards;
+        ULONG size = 32 * 1024;
+        std::vector<char> buffer(size);
+        ULONG flags = GAA_FLAG_INCLUDE_GATEWAYS | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+        auto first = (IP_ADAPTER_ADDRESSES*)buffer.data();
+        ULONG result = GetAdaptersAddresses(AF_UNSPEC, flags, nullptr, first, &size);
+        if (result == ERROR_BUFFER_OVERFLOW) {
+            buffer.resize(size);
+            first = (IP_ADAPTER_ADDRESSES*)buffer.data();
+            result = GetAdaptersAddresses(AF_UNSPEC, flags, nullptr, first, &size);
+        }
+        if (result != NO_ERROR) return {};
+        for (auto a = first; a; a = a->Next) {
+            if (a->PhysicalAddressLength != 6) continue;
+            WakeAdapter card;
+            card.type = (int)a->IfType;
+            card.up = a->OperStatus == IfOperStatusUp;
+            card.gateway = a->FirstGatewayAddress != nullptr;
+            std::wstring words = std::wstring(a->Description ? a->Description : L"") + L" " + (a->FriendlyName ? a->FriendlyName : L"");
+            for (auto& c : words) c = (wchar_t)towlower(c);
+            for (auto bad : {L"virtual", L"vethernet", L"hyper-v", L"vmware", L"vpn", L"tap-", L"wintun", L"tunnel", L"bluetooth", L"loopback", L"wan miniport", L"wireguard"})
+                if (words.find(bad) != std::wstring::npos) card.isVirtual = true;
+            memcpy(card.mac, a->PhysicalAddress, 6);
+            cards.push_back(card);
+        }
+        return phone::wakeAddresses(cards);
     }
     void mouse(int dx, int dy) override {
         if (fake("mouse " + std::to_string(dx) + "," + std::to_string(dy))) return;

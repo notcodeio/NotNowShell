@@ -43,7 +43,7 @@ public final class Link {
     // messages
     public static final int READY = 1, PAIR_CONFIRM = 2, PAIR_DENIED = 3, PING = 4, CLIP_TEXT = 10, NOTIFY = 11, NOTIFY_GONE = 12, KEY = 20, MOUSE = 21,
             CLICK = 22, SCROLL = 23, TYPE_TEXT = 24, TYPE_KEY = 25, OPEN_URL = 26, LAUNCH = 27, APPS_REQUEST = 28, APPS = 29, APP_ICON_REQUEST = 33, APP_ICON = 34, PC_FILE_BEGIN = 35, PC_FILE_DATA = 36, PC_FILE_END = 37, FILE_BEGIN = 30,
-            FILE_DATA = 31, FILE_END = 32, INFO = 40;
+            FILE_DATA = 31, FILE_END = 32, INFO = 40, COMPUTER_REQUEST = 41, COMPUTER = 42;
 
     /** Where the link writes what it does (the phone app shows it; null on a desktop). */
     public interface Logger { void log(String line); }

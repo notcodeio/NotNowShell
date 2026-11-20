@@ -56,6 +56,9 @@ public final class MainActivity extends Activity {
     private TextView findButton;
     private int tab = 0, shownApps = 0;
     private boolean searching = false;
+    private LinearLayout wakeCard;
+    private TextView wakeHint, wakeState;
+    private long wakeSentAt = 0; // when "Turn on" was last sent; 0 once the computer answered
 
     /**
      * The one kind of pop-up of the app: a rounded card in the same style as the pages (title, optional text, optional body view, buttons
@@ -103,6 +106,72 @@ public final class MainActivity extends Activity {
     }
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
     private int px(float v) { return (int) dp(v); }
+
+    // ---- feel: a short tick and a small press animation on every button (the Windows side has the same rule) ----
+    /** Off when the phone's "animation scale" is 0 (the system switch for people who do not want movement). */
+    private boolean animationsOn() {
+        try {
+            return Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+    /** A light tick on the phone: only when the option is on (More). */
+    void feel(View v) {
+        if (prefs != null && prefs.haptic()) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+    /** `v` shrinks a little while held and comes back (60 ms down, 120 ms up); the click gives the tick, then runs `l`. */
+    @SuppressWarnings("ClickableViewAccessibility")
+    private void on(final View v, final View.OnClickListener l) {
+        v.setClickable(true);
+        v.setOnTouchListener((view, e) -> {
+            if (!animationsOn()) return false;
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(.96f).scaleY(.96f).alpha(.88f).setDuration(60).start();
+                    break;
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(120).start();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        });
+        v.setOnClickListener(view -> {
+            feel(view);
+            l.onClick(view);
+        });
+    }
+    /** Shows or hides a page; a page that appears fades in and rises 10 dp (instantly without animations). */
+    private void setPage(View page, boolean wanted) {
+        if (!wanted) {
+            if (page.getVisibility() != View.GONE) page.setVisibility(View.GONE);
+            return;
+        }
+        if (page.getVisibility() == View.VISIBLE) return;
+        page.setVisibility(View.VISIBLE);
+        if (!animationsOn()) return;
+        page.setAlpha(0f);
+        page.setTranslationY(px(10));
+        page.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+    }
+    private android.animation.ObjectAnimator pulse;
+    /** The state dot breathes while the app is looking for the computer. */
+    private void pulseDot(boolean on) {
+        if (on && pulse == null && animationsOn()) {
+            pulse = android.animation.ObjectAnimator.ofFloat(pillDot, "alpha", 1f, .3f);
+            pulse.setDuration(700);
+            pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            pulse.start();
+        } else if (!on && pulse != null) {
+            pulse.cancel();
+            pulse = null;
+            pillDot.setAlpha(1f);
+        }
+    }
 
     // ---- small building blocks ----
     private GradientDrawable rounded(int color, float radius) {
@@ -156,7 +225,7 @@ public final class MainActivity extends Activity {
         TextView b = text(label, 15, primary ? ON_ACCENT : TEXT, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(rounded(primary ? ACCENT : CARD2, 16));
-        b.setOnClickListener(click);
+        on(b, click);
         b.setLayoutParams(wide(0, 6, 0, 4));
         b.setMinHeight(px(52));
         return b;
@@ -168,7 +237,7 @@ public final class MainActivity extends Activity {
         ImageView i = icon(res, 24, main ? ON_ACCENT : 0xFFC9D1E6);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(24), px(24), Gravity.CENTER);
         f.addView(i, lp);
-        f.setOnClickListener(click);
+        on(f, click);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, px(50), 1f);
         rp.setMargins(px(3), px(3), px(3), px(3));
         f.setLayoutParams(rp);
@@ -189,7 +258,7 @@ public final class MainActivity extends Activity {
         TextView l = text(label, 13, TEXT, false);
         l.setPadding(0, px(6), 0, 0);
         t.addView(l);
-        t.setOnClickListener(click);
+        on(t, click);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         lp.setMargins(px(3), px(3), px(3), px(3));
         t.setLayoutParams(lp);
@@ -210,7 +279,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         r.addView(words, wp);
         r.addView(icon(R.drawable.ic_chevron, 20, 0xFF5B6273));
-        r.setOnClickListener(click);
+        on(r, click);
         return r;
     }
     private Switch toggle(String label, boolean on, final String key) {
@@ -367,6 +436,17 @@ public final class MainActivity extends Activity {
         offlineView = text("", 13, WARN, false);
         offlineView.setPadding(px(4), 0, 0, px(8));
         p.addView(offlineView);
+        // The computer is off or asleep: switch it on over the home network (Wake-on-LAN).
+        wakeCard = card();
+        wakeCard.addView(text(S.t("Computer is off?", "Компьютер выключен?"), 15, TEXT, true));
+        wakeHint = text("", 12, MUTED, false);
+        wakeHint.setPadding(0, px(2), 0, px(4));
+        wakeCard.addView(wakeHint);
+        wakeCard.addView(bigButton(S.t("Turn on the computer", "Включить компьютер"), true, v -> wakeNow()));
+        wakeState = text("", 13, MUTED, false);
+        wakeCard.addView(wakeState);
+        wakeCard.setVisibility(View.GONE);
+        p.addView(wakeCard);
         TouchPad pad = new TouchPad(this);
         LinearLayout.LayoutParams tp = wide(0, 0, 0, 8);
         tp.height = px(200);
@@ -393,9 +473,7 @@ public final class MainActivity extends Activity {
         LinearLayout r3 = row();
         r3.addView(tile(R.drawable.ic_sleep, S.t("Sleep", "Сон"), v -> sheet(S.t("Sleep", "Сон"), S.t("Put the computer to sleep?", "Перевести компьютер в сон?"), null,
                 S.t("Sleep", "Сон"), () -> key("sleep"), S.t("Cancel", "Отмена"))));
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
-        r3.addView(spacer);
+        r3.addView(tile(R.drawable.ic_power, S.t("Power", "Питание"), v -> powerSheet()));
         p.addView(r3);
         remotePage = page(p);
         content.addView(remotePage);
@@ -418,7 +496,7 @@ public final class MainActivity extends Activity {
         TextView dd = text(S.t("They arrive in Downloads on the computer", "Придут в «Загрузки» на компьютере"), 12, MUTED, false);
         dd.setGravity(Gravity.CENTER);
         drop.addView(dd);
-        drop.setOnClickListener(v -> {
+        on(drop, v -> {
             if (!LinkService.connected()) { offline(); return; }
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -466,6 +544,7 @@ public final class MainActivity extends Activity {
         notifyState = text("", 12, MUTED, false);
         opts.addView(notifyState);
         opts.addView(bigButton(S.t("Allow reading notifications", "Разрешить чтение уведомлений"), false, v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        opts.addView(toggle(S.t("Vibration on taps", "Вибрация при нажатиях"), prefs.haptic(), "haptic"));
         opts.addView(toggle(S.t("Connect after the phone restarts", "Подключаться после перезагрузки телефона"), prefs.autoStart(), "auto"));
         p.addView(opts);
         TextView safe = text(S.t("Everything stays between your phone and your computer on the same network, encrypted. Nothing goes to the internet.", "Всё остаётся между вашим телефоном и компьютером в одной сети и шифруется. В интернет ничего не уходит."), 12, MUTED, false);
@@ -493,7 +572,7 @@ public final class MainActivity extends Activity {
             ip.gravity = Gravity.CENTER_HORIZONTAL;
             tabIcons[i].setLayoutParams(ip);
             t.addView(tabIcons[i]);
-            t.setOnClickListener(v -> { tab = index; refresh(); });
+            on(t, v -> { tab = index; refresh(); });
             tabs[i] = t;
             { LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f); tl.setMargins(px(6), 0, px(6), 0); bar.addView(t, tl); }
         }
@@ -523,6 +602,38 @@ public final class MainActivity extends Activity {
     private void typeKey(String name) { if (!LinkService.send(Link.TYPE_KEY, new Link.Writer().str(name).toBytes())) offline(); }
     private void offline() { Toast.makeText(this, S.t("Not connected to the computer", "Нет связи с компьютером"), Toast.LENGTH_SHORT).show(); }
 
+    /** Restart, shut down or sign out of the computer: each asks once more, so a stray tap cannot switch the computer off. */
+    private void powerSheet() {
+        final Dialog[] box = new Dialog[1];
+        LinearLayout l = column();
+        String[][] items = {{"restart", S.t("Restart", "Перезагрузить"), S.t("Restart the computer?", "Перезагрузить компьютер?")},
+                {"shutdown", S.t("Shut down", "Выключить"), S.t("Shut the computer down? You can turn it on again with “Turn on the computer”.", "Выключить компьютер? Включить его снова можно кнопкой «Включить компьютер».")},
+                {"logoff", S.t("Sign out", "Выйти из системы"), S.t("Sign out of Windows?", "Выйти из Windows?")}};
+        for (final String[] it : items)
+            l.addView(bigButton(it[1], false, v -> {
+                box[0].dismiss();
+                sheet(it[1], it[2], null, it[1], () -> key(it[0]), S.t("Cancel", "Отмена"));
+            }));
+        box[0] = sheet(S.t("Power", "Питание"), S.t("Programs with unsaved work can still stop this.", "Программы с несохранёнными данными могут не дать это сделать."), l, null, null, S.t("Close", "Закрыть"));
+    }
+    /** "Turn on the computer": the magic packet over the home network. */
+    private void wakeNow() {
+        java.util.List<byte[]> macs = prefs.wakeAddresses();
+        if (macs.isEmpty()) {
+            Toast.makeText(this, S.t("Connect once while the computer is on: it tells the phone how to wake it", "Подключитесь один раз при включённом компьютере: он сообщит телефону, как его будить"), Toast.LENGTH_LONG).show();
+            return;
+        }
+        wakeState.setText(S.t("Sending…", "Отправка…"));
+        Wake.send(this, macs, count -> runOnUiThread(() -> {
+            if (count > 0) {
+                wakeSentAt = System.currentTimeMillis();
+                wakeState.setText(S.t("Signal sent. The computer needs up to a minute to start.", "Сигнал отправлен. Компьютеру нужна минута, чтобы включиться."));
+            } else {
+                wakeState.setText(S.t("Could not send: is the phone on the home Wi-Fi?", "Не удалось отправить: телефон в домашней сети Wi-Fi?"));
+            }
+        }));
+    }
+
     private void keyboardDialog() {
         LinearLayout l = column();
         l.setPadding(px(20), px(12), px(20), 0);
@@ -544,7 +655,7 @@ public final class MainActivity extends Activity {
         TextView b = text(label, 15, TEXT, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(rounded(0xFF3A4050, 10));
-        b.setOnClickListener(v -> typeKey(name));
+        on(b, v -> typeKey(name));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(44), 1f);
         lp.setMargins(px(3), px(6), px(3), 0);
         b.setLayoutParams(lp);
@@ -625,14 +736,21 @@ public final class MainActivity extends Activity {
         else if (pairing || s == LinkService.Status.PAIRING) setPill(S.t("Pairing…", "Подключение…"), WARN);
         else if (paired) setPill(s == LinkService.Status.SEARCHING ? S.t("Searching…", "Поиск…") : S.t("Waiting", "Ожидание"), WARN);
         else setPill(S.t("Not connected", "Не подключено"), 0xFF6E7585);
+        pulseDot(!connected && (pairing || s == LinkService.Status.PAIRING || (paired && s != LinkService.Status.IDLE)));
+        if (connected && wakeSentAt != 0) { // the computer answered after "Turn on": say so once
+            wakeSentAt = 0;
+            wakeState.setText("");
+            Toast.makeText(this, S.t("The computer is on", "Компьютер включился"), Toast.LENGTH_SHORT).show();
+            feel(pillDot);
+        }
         // which page
         boolean showTabs = paired && !pairing;
         tabBar.setVisibility(showTabs ? View.VISIBLE : View.GONE);
-        connectPage.setVisibility(!paired && !pairing ? View.VISIBLE : View.GONE);
-        pairPage.setVisibility(pairing ? View.VISIBLE : View.GONE);
-        remotePage.setVisibility(showTabs && tab == 0 ? View.VISIBLE : View.GONE);
-        sendPage.setVisibility(showTabs && tab == 1 ? View.VISIBLE : View.GONE);
-        morePage.setVisibility(showTabs && tab == 2 ? View.VISIBLE : View.GONE);
+        setPage(connectPage, !paired && !pairing);
+        setPage(pairPage, pairing);
+        setPage(remotePage, showTabs && tab == 0);
+        setPage(sendPage, showTabs && tab == 1);
+        setPage(morePage, showTabs && tab == 2);
         title.setText(!showTabs ? "NotNow" : tab == 0 ? S.t("Remote", "Пульт") : tab == 1 ? S.t("Send", "Отправить") : S.t("More", "Ещё"));
         for (int i = 0; i < 3; ++i) {
             int c = tab == i ? ACCENT : MUTED;
@@ -651,6 +769,12 @@ public final class MainActivity extends Activity {
         problem.setText(p == null ? "" : p);
         offlineView.setText(connected ? "" : S.t("No connection with the computer: the app is looking for it.", "Нет связи с компьютером: приложение ищет его."));
         offlineView.setVisibility(connected ? View.GONE : View.VISIBLE);
+        wakeCard.setVisibility(connected || !paired ? View.GONE : View.VISIBLE);
+        wakeHint.setText(prefs.wakeAddresses().isEmpty()
+                ? S.t("To turn it on from here, connect once while it is on: it tells the phone how to wake it.", "Чтобы включать отсюда, подключитесь один раз при включённом компьютере: он сообщит телефону, как его будить.")
+                : S.t("Works over the home network when the computer is on a cable.", "Работает в домашней сети, если компьютер подключён кабелем."));
+        if (wakeSentAt != 0 && System.currentTimeMillis() - wakeSentAt > 150000)
+            wakeState.setText(S.t("The computer did not answer. Check Wake-on-LAN in its BIOS and in the network card settings.", "Компьютер не ответил. Проверьте «Wake-on-LAN» в BIOS и в настройках сетевой карты."));
         transferView.setText(LinkService.transfer);
         StringBuilder recent = new StringBuilder();
         for (String line : LinkService.recent) recent.append(line).append('\n');
@@ -691,7 +815,7 @@ public final class MainActivity extends Activity {
             TextView t = text(name, 15, TEXT, false);
             t.setPadding(px(14), 0, px(4), 0);
             r.addView(t);
-            r.setOnClickListener(v -> {
+            on(r, v -> {
                 box[0].dismiss();
                 LinkService.send(Link.LAUNCH, new Link.Writer().str(name).toBytes());
             });

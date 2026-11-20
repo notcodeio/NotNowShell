@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_wake">Turn on PC</string>
+    <string name="tile_lock">Lock PC</string>
+</resources>
