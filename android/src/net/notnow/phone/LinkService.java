@@ -38,6 +38,15 @@ public final class LinkService extends Service {
     static volatile String pcName = "", pairNumber = "", problem = "", transfer = "";
     static volatile List<String> apps = Collections.emptyList();
     static volatile int appsVersion = 0;
+    /** What the PC said about itself (the status card of the Remote page); null until the first answer. */
+    static final class PcStatus {
+        int battery = -1, cpu = -1, memory = -1, gpu = -1, media = 0;
+        boolean charging;
+        String app = "", title = "", artist = "";
+        long at;
+    }
+    static volatile PcStatus pcStatus;
+    static void requestStatus() { send(Link.STATUS_REQUEST); }
     static volatile int iconsVersion = 0; // grows when an icon of a program arrives
     private static volatile java.io.File iconDir;
     /** The saved icon of a program of the list (a PNG), or null. */
@@ -343,6 +352,21 @@ public final class LinkService extends Service {
                         if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("NotNow", text));
                     }
                 });
+                break;
+            }
+            case Link.STATUS: {
+                PcStatus s = new PcStatus();
+                s.battery = r.i32();
+                s.charging = r.u8() != 0;
+                s.cpu = r.i32();
+                s.memory = r.i32();
+                s.gpu = r.i32();
+                s.media = r.u8();
+                s.app = r.str(200);
+                s.title = r.str(600);
+                s.artist = r.str(600);
+                s.at = System.currentTimeMillis();
+                if (r.ok()) pcStatus = s;
                 break;
             }
             case Link.COMPUTER: {

@@ -54,6 +54,8 @@ enum : uint8_t {
     Info = 40,       // name, battery percent (i32, -1 unknown), charging (u8)
     ComputerRequest = 41, // phone -> PC: "which network cards can wake you?" (asked after Ready, so a PC that is off can be switched on later)
     Computer = 42,   // PC -> phone: u32 count (at most 3), then that many hardware addresses of 6 bytes each (Wake-on-LAN)
+    StatusRequest = 43, // phone -> PC: "how are you?" (asked every few seconds while the Remote page is open)
+    Status = 44,     // PC -> phone: see PcStatus
 };
 
 class Writer {
@@ -133,6 +135,36 @@ inline std::string pairingNumber(const unsigned char hash[32]) {
     char text[8];
     snprintf(text, sizeof text, "%06u", v % 1000000u);
     return text;
+}
+// ---- What the PC tells the phone about itself ----------------------------------------------------------------------------------
+// Battery (a laptop; -1 when there is none or it is unknown), the load of the processor, memory and graphics card (-1 = not known),
+// and what plays (0 nothing, 1 stopped or paused, 2 playing).
+struct PcStatus {
+    int battery = -1;
+    bool charging = false;
+    int cpu = 0, memory = 0, gpu = -1;
+    int media = 0;
+    std::string app, title, artist;
+};
+inline std::string encodeStatus(const PcStatus& s) {
+    auto clip = [](int v) { return std::max(-1, std::min(100, v)); };
+    Writer w;
+    w.i32(clip(s.battery)).u8(s.charging ? 1 : 0).i32(clip(s.cpu)).i32(clip(s.memory)).i32(clip(s.gpu)).u8((uint8_t)std::max(0, std::min(2, s.media)));
+    w.bytes(s.app.substr(0, 100)).bytes(s.title.substr(0, 300)).bytes(s.artist.substr(0, 300));
+    return w.out;
+}
+inline bool decodeStatus(const std::string& payload, PcStatus& s) {
+    Reader r(payload);
+    s.battery = r.i32();
+    s.charging = r.u8() != 0;
+    s.cpu = r.i32();
+    s.memory = r.i32();
+    s.gpu = r.i32();
+    s.media = r.u8();
+    s.app = r.bytes(200);
+    s.title = r.bytes(600);
+    s.artist = r.bytes(600);
+    return r.ok() && s.media <= 2;
 }
 // ---- Wake-on-LAN -----------------------------------------------------------------------------------------------------------
 // The network cards of the PC that can switch it on (the phone remembers them and sends a "magic packet" when the PC is off).

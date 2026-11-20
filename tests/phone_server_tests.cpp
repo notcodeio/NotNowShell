@@ -37,6 +37,7 @@ struct Fake : Actions {
     bool openUrl(const std::string& u) override { add("url:" + u); return true; }
     bool launch(const std::string& n) override { add("launch:" + n); return true; }
     std::vector<std::string> apps() override { return {"Notepad", "Calculator"}; }
+    PcStatus status() override { PcStatus s; s.battery = 55; s.cpu = 20; s.memory = 30; s.gpu = 10; s.media = 2; s.title = "Song"; return s; }
     std::vector<std::string> wakeAddresses() override { return {std::string(" 0@P`", 6), std::string("", 6)}; }
     bool fileOpen(const std::string& n, uint64_t) override { std::lock_guard<std::mutex> l(m); fileName = n; fileData.clear(); fileClosed = false; return fileAccept; }
     bool fileWrite(const std::string& b) override { std::lock_guard<std::mutex> l(m); fileData += b; return true; }
@@ -205,6 +206,10 @@ int wmain() {
             check(paired.hear(p) == Apps, "the programs come back");
             Reader r(p);
             check(r.u32() == 2 && r.bytes() == "Notepad" && r.bytes() == "Calculator", "the program names are right");
+            check(paired.tell(StatusRequest), "the phone asks how the PC is");
+            check(paired.hear(p) == Status, "the status comes back");
+            PcStatus gotStatus;
+            check(decodeStatus(p, gotStatus) && gotStatus.battery == 55 && gotStatus.cpu == 20 && gotStatus.memory == 30 && gotStatus.gpu == 10 && gotStatus.media == 2 && gotStatus.title == "Song", "the status is right");
             check(paired.tell(ComputerRequest), "the phone asks which network cards can wake the PC");
             check(paired.hear(p) == Computer, "the answer comes back");
             Reader cards(p);

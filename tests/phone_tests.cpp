@@ -48,6 +48,30 @@ int wmain() {
         Reader r(w.out);
         check(r.u32() == 1 && r.raw(6) == mac && r.ok(), "wake: the answer to ComputerRequest carries raw six-byte addresses");
     }
+    // ---- the status of the PC ----
+    {
+        PcStatus s;
+        s.battery = 76;
+        s.charging = true;
+        s.cpu = 12;
+        s.memory = 41;
+        s.gpu = -1;
+        s.media = 2;
+        s.app = "Spotify";
+        s.title = "Song ÐÐµÑÐ½Ñ";
+        s.artist = "Artist";
+        PcStatus got;
+        check(decodeStatus(encodeStatus(s), got) && got.battery == 76 && got.charging && got.cpu == 12 && got.memory == 41 && got.gpu == -1 && got.media == 2 && got.app == "Spotify" && got.title == s.title && got.artist == "Artist", "status: every field comes back");
+        PcStatus wild;
+        wild.cpu = 900;
+        wild.memory = -50;
+        wild.media = 9;
+        wild.title = std::string(5000, 'x');
+        PcStatus wildBack;
+        check(decodeStatus(encodeStatus(wild), wildBack) && wildBack.cpu == 100 && wildBack.memory == -1 && wildBack.media == 2 && wildBack.title.size() == 300, "status: percentages are held to -1..100 and the texts are cut");
+        PcStatus bad;
+        check(!decodeStatus("short", bad), "status: a cut message is refused");
+    }
     // ---- Writer / Reader ----
     {
         Writer w;
