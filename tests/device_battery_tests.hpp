@@ -31,6 +31,22 @@ template<class Check> void runDeviceBatteryTests(Check check) {
     for (int i = 0; i < 16; ++i) sum += charger[i];
     charger[16] = (unsigned char)((0x55 - sum) & 0xFF);
     check(compxAnswer(charger, percent, charging, millivolts) && percent == 100 && charging == 1, "battery: Compx 'full on the charger' counts as charging");
+    // Razer: the question is the power class with the xor checksum; an answer needs status 2, the same command and a good checksum
+    auto razer = razerRequest(0x1F, 0x80);
+    check(razer.size() == 90 && razer[1] == 0x1F && razer[5] == 2 && razer[6] == 7 && razer[7] == 0x80 && razer[88] == (0x02 ^ 0x07 ^ 0x80), "battery: the Razer question is class 7 command 0x80 with the xor of bytes 2..87");
+    unsigned char razerReply[90]{2, 0x1F, 0, 0, 0, 2, 7, 0x80, 0, 128};
+    unsigned char xorSum = 0;
+    for (int i = 2; i < 88; ++i) xorSum ^= razerReply[i];
+    razerReply[88] = xorSum;
+    int razerValue = -1;
+    check(razerAnswer(razerReply, 0x80, razerValue) && razerValue == 128 && percentFromRazer(128) == 50 && percentFromRazer(255) == 100 && percentFromRazer(0) == 0, "battery: a Razer answer of 128 is half full");
+    razerReply[0] = 3;
+    check(!razerAnswer(razerReply, 0x80, razerValue), "battery: a Razer answer that is not 'success' is refused");
+    razerReply[0] = 2;
+    razerReply[88] ^= 1;
+    check(!razerAnswer(razerReply, 0x80, razerValue), "battery: a Razer answer with a wrong checksum is refused");
+    razerReply[88] ^= 1;
+    check(!razerAnswer(razerReply, 0x84, razerValue), "battery: the answer to another Razer command is refused");
     check(percentFromXInputLevel(0) < percentFromXInputLevel(1) && percentFromXInputLevel(1) < percentFromXInputLevel(2) && percentFromXInputLevel(3) == 100, "battery: controller levels grow from empty to full");
     {   // memory of devices that sleep
         Device mouse; mouse.name = L"Maya"; mouse.kind = Kind::Mouse; mouse.percent = 70; mouse.charging = 0;

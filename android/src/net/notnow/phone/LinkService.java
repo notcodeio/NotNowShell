@@ -292,6 +292,8 @@ public final class LinkService extends Service {
                 Diag.add("connected to " + l.pcName);
                 refreshNotification();
                 sendInfo();
+                main.removeCallbacks(infoTick);
+                main.postDelayed(infoTick, 60000);
             }
             public void onMessage(int type, Link.Reader r) { handle(type, r); }
             public void onClosed(String reason) {
@@ -306,6 +308,15 @@ public final class LinkService extends Service {
         if (status != Status.IDLE || prefs.paired()) status = prefs.paired() ? Status.SEARCHING : Status.IDLE;
         refreshNotification();
     }
+
+    // The charge goes to the PC again every minute while connected (it was sent once, at connect, and went stale).
+    private final Runnable infoTick = new Runnable() {
+        public void run() {
+            if (status != Status.CONNECTED || link == null) return;
+            sendInfo();
+            main.postDelayed(this, 60000);
+        }
+    };
 
     private void sendInfo() {
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));

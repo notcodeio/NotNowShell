@@ -1,13 +1,14 @@
 #pragma once
 // Charge of the wireless keyboard, mouse, game controller and headset, for the "Devices" card of the quick settings.
-// Four sources, tried in this order; a device that none of them can read is not listed:
+// Five sources, tried in this order; a device that none of them can read is not listed:
 //  * Logitech devices behind a receiver (Bolt, Unifying, Lightspeed) or connected directly: HID++ 2.0 (features 0x1004 unified
 //    battery and 0x1000 battery level status), read-only questions to the receiver's vendor interface. Checked on a MX Keys.
 //  * Mice of the Compx family (LAMZU Maya, Thorn, Atlantis, vendor 0x3554): the read-only battery query (report 8, command 4)
 //    of the community's reverse engineering; the answer holds a coarse percentage, a charging state and the voltage. Checked
 //    on a Maya with the 1K receiver.
+//  * Razer mice and keyboards (vendor 0x1532, wireless or on a cable): the read-only power commands of the feature report that
+//    the open-source drivers use (class 7, commands 0x80 level and 0x84 charging).
 //  * Bluetooth devices that tell Windows their charge (the property the Settings app reads): any keyboard, mouse or headset.
-//    Not checked on hardware here (no Bluetooth adapter on the test machine).
 //  * Xbox-style controllers through XInput (level in four steps).
 // Everything blocks on the device, so it must run on a worker thread, never on a UI thread. The pure parts are tested in
 // tests/device_battery_tests.hpp.
@@ -84,6 +85,30 @@ inline bool compxAnswer(const unsigned char* in, int& percent, int& charging, in
     millivolts = (in[8] << 8) | in[9];
     return true;
 }
+// Razer (vendor 0x1532): a 90-byte feature report: status, transaction id, 2 bytes of remaining packets, protocol type, data size,
+// command class, command id, 80 bytes of arguments, a checksum (xor of bytes 2..87), a reserved byte. Battery level is class 7 command 0x80
+// (argument 1, 0..255), charging is class 7 command 0x84 (argument 1). Both are read-only questions. The transaction id depends on the model.
+inline std::vector<unsigned char> razerRequest(int transaction, int commandId) {
+    std::vector<unsigned char> out(90, 0);
+    out[1] = (unsigned char)transaction;
+    out[5] = 2;    // data size
+    out[6] = 0x07; // command class: power
+    out[7] = (unsigned char)commandId;
+    unsigned char crc = 0;
+    for (int i = 2; i < 88; ++i) crc ^= out[i];
+    out[88] = crc;
+    return out;
+}
+// A successful answer (status 2) to this command; `value` is argument 1.
+inline bool razerAnswer(const unsigned char* in, int commandId, int& value) {
+    if (in[0] != 2 || in[6] != 0x07 || in[7] != (unsigned char)commandId) return false;
+    unsigned char crc = 0;
+    for (int i = 2; i < 88; ++i) crc ^= in[i];
+    if (in[88] != crc) return false;
+    value = in[9];
+    return true;
+}
+inline int percentFromRazer(int value) { return std::clamp((value * 100 + 127) / 255, 0, 100); }
 // XInput reports a level in four steps: nothing better than a representative percentage.
 inline int percentFromXInputLevel(int level) {
     switch (level) {
@@ -295,6 +320,53 @@ inline void readCompx(const Interface& face, std::vector<Device>& found) {
     entry.name = entry.name.empty() ? L"Mouse" : (space == std::wstring::npos ? entry.name : entry.name.substr(0, space)) + L" mouse";
     found.push_back(entry);
 }
+// One question as a feature report (report id 0 first); the answer is read back after the device has had time to compute it.
+inline bool razerAsk(HANDLE handle, int transaction, int commandId, int& value) {
+    auto request = razerRequest(transaction, commandId);
+    std::vector<unsigned char> out(91, 0), in(91, 0);
+    memcpy(out.data() + 1, request.data(), 90);
+    if (!HidD_SetFeature(handle, out.data(), (ULONG)out.size())) return false;
+    for (int wait = 0; wait < 4; ++wait) {
+        Sleep(wait ? 40 : 60);
+        if (!HidD_GetFeature(handle, in.data(), (ULONG)in.size())) return false;
+        if (razerAnswer(in.data() + 1, commandId, value)) return true;
+    }
+    return false;
+}
+inline void readRazer(const Interface& face, std::vector<Device>& found) {
+    HANDLE handle = CreateFileW(face.path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return;
+    int level = 0;
+    int transaction = 0;
+    for (int candidate : {0x1F, 0x3F, 0xFF, 0x9F}) { // the id a model answers to
+        if (razerAsk(handle, candidate, 0x80, level)) {
+            transaction = candidate;
+            break;
+        }
+    }
+    if (!transaction) {
+        CloseHandle(handle);
+        return;
+    }
+    int charging = 0;
+    bool known = razerAsk(handle, transaction, 0x84, charging);
+    CloseHandle(handle);
+    Device entry;
+    entry.percent = percentFromRazer(level);
+    entry.charging = known ? (charging ? 1 : 0) : -1;
+    entry.name = productOf(face.path);
+    if (entry.name.empty()) entry.name = L"Razer";
+    // A receiver and a cable show the same mouse twice under different names: what answers last under the same name is kept.
+    std::wstring lower = entry.name;
+    std::transform(lower.begin(), lower.end(), lower.begin(), towlower);
+    entry.kind = lower.find(L"keyboard") != std::wstring::npos || lower.find(L"blackwidow") != std::wstring::npos || lower.find(L"huntsman") != std::wstring::npos ? Kind::Keyboard
+                 : lower.find(L"kraken") != std::wstring::npos || lower.find(L"headset") != std::wstring::npos                                                       ? Kind::Headset
+                                                                                                                                                                       : Kind::Mouse;
+    entry.key = L"razer:" + face.path;
+    std::transform(entry.key.begin(), entry.key.end(), entry.key.begin(), towlower);
+    bool twin = std::any_of(found.begin(), found.end(), [&](const Device& other) { return other.name == entry.name && other.kind == entry.kind; });
+    if (!twin) found.push_back(entry);
+}
 inline void readBluetooth(std::vector<Device>& found) {
     auto set = SetupDiGetClassDevsW(nullptr, L"BTHENUM", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
     auto low = SetupDiGetClassDevsW(nullptr, L"BTHLE", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
@@ -352,6 +424,7 @@ inline std::vector<Device> read() {
     for (const auto& face : detail::interfaces()) {
         if (face.attributes.VendorID == 0x046D && face.caps.UsagePage == 0xFF00 && face.caps.OutputReportByteLength == 20) detail::readLogitech(face, found);
         else if (face.attributes.VendorID == 0x3554 && face.caps.UsagePage == 0xFF02 && face.caps.OutputReportByteLength == 17) detail::readCompx(face, found);
+        else if (face.attributes.VendorID == 0x1532 && face.caps.FeatureReportByteLength == 91) detail::readRazer(face, found);
     }
     detail::readBluetooth(found);
     detail::readXInput(found);

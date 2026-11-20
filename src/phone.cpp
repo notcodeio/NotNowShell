@@ -48,6 +48,7 @@ static void publishState() {
         if (map) view = (volatile uint32_t*)MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, 16384);
     }
     if (hwnd && server) SetPropW(hwnd, L"NotNow.Phone.Online", (HANDLE)(INT_PTR)(server->connections() + 1));
+    if (hwnd && actions) SetPropW(hwnd, L"NotNow.Phone.Charge", (HANDLE)(INT_PTR)actions->tileCharge());
     if (!view || !actions || !store || !server) return;
     auto text = actions->stateText(*store, pcName, server->pairingOpen());
     bool upload = false;
