@@ -56,7 +56,10 @@ public final class MainActivity extends Activity {
     private TextView findButton;
     private int tab = 0, shownApps = 0;
     private boolean searching = false;
-    private LinearLayout wakeCard;
+    private LinearLayout wakeCard, statusCard;
+    private Meter cpuMeter, memMeter, gpuMeter;
+    private TextView batteryLine, nowLine;
+    private long statusAskedAt = 0;
     private TextView wakeHint, wakeState;
     private long wakeSentAt = 0; // when "Turn on" was last sent; 0 once the computer answered
 
@@ -436,6 +439,28 @@ public final class MainActivity extends Activity {
         offlineView = text("", 13, WARN, false);
         offlineView.setPadding(px(4), 0, 0, px(8));
         p.addView(offlineView);
+        // How the computer is doing: load, battery and what plays (asked every few seconds while this page is open).
+        statusCard = card();
+        LinearLayout meters = row();
+        cpuMeter = new Meter(this, S.t("Processor", "Процессор"));
+        memMeter = new Meter(this, S.t("Memory", "Память"));
+        gpuMeter = new Meter(this, S.t("Graphics", "Видеокарта"));
+        for (Meter m : new Meter[] {cpuMeter, memMeter, gpuMeter}) {
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            mp.setMargins(px(4), 0, px(4), 0);
+            meters.addView(m, mp);
+        }
+        statusCard.addView(meters);
+        batteryLine = text("", 13, MUTED, false);
+        batteryLine.setPadding(px(4), px(8), 0, 0);
+        statusCard.addView(batteryLine);
+        nowLine = text("", 14, TEXT, false);
+        nowLine.setPadding(px(4), px(6), px(4), 0);
+        nowLine.setSingleLine(true);
+        nowLine.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        statusCard.addView(nowLine);
+        statusCard.setVisibility(View.GONE);
+        p.addView(statusCard);
         // The computer is off or asleep: switch it on over the home network (Wake-on-LAN).
         wakeCard = card();
         wakeCard.addView(text(S.t("Computer is off?", "Компьютер выключен?"), 15, TEXT, true));
@@ -770,6 +795,7 @@ public final class MainActivity extends Activity {
         offlineView.setText(connected ? "" : S.t("No connection with the computer: the app is looking for it.", "Нет связи с компьютером: приложение ищет его."));
         offlineView.setVisibility(connected ? View.GONE : View.VISIBLE);
         wakeCard.setVisibility(connected || !paired ? View.GONE : View.VISIBLE);
+        showStatus(connected);
         wakeHint.setText(prefs.wakeAddresses().isEmpty()
                 ? S.t("To turn it on from here, connect once while it is on: it tells the phone how to wake it.", "Чтобы включать отсюда, подключитесь один раз при включённом компьютере: он сообщит телефону, как его будить.")
                 : S.t("Works over the home network when the computer is on a cable.", "Работает в домашней сети, если компьютер подключён кабелем."));
@@ -790,6 +816,40 @@ public final class MainActivity extends Activity {
             shownApps = LinkService.appsVersion;
             showApps();
         }
+    }
+
+    /** The status card: filled from the last answer of the PC, asked again every 3 s while the Remote page is in front. */
+    private void showStatus(boolean connected) {
+        long now = System.currentTimeMillis();
+        if (connected && tab == 0 && hasWindowFocus() && now - statusAskedAt > 3000) {
+            statusAskedAt = now;
+            LinkService.requestStatus();
+        }
+        LinkService.PcStatus s = LinkService.pcStatus;
+        boolean show = connected && s != null && s.cpu >= 0 && now - s.at < 12000;
+        if (statusCard.getVisibility() != (show ? View.VISIBLE : View.GONE)) {
+            if (show && animationsOn()) {
+                statusCard.setAlpha(0f);
+                statusCard.setVisibility(View.VISIBLE);
+                statusCard.animate().alpha(1f).setDuration(180).start();
+            } else
+                statusCard.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (!show) return;
+        cpuMeter.set(s.cpu);
+        memMeter.set(s.memory);
+        gpuMeter.set(s.gpu);
+        if (s.battery >= 0) {
+            batteryLine.setText(S.t("Computer battery: ", "Заряд компьютера: ") + s.battery + "%" + (s.charging ? S.t(" · charging", " · заряжается") : ""));
+            batteryLine.setVisibility(View.VISIBLE);
+        } else
+            batteryLine.setVisibility(View.GONE);
+        if (s.media > 0 && !(s.title.isEmpty() && s.artist.isEmpty())) {
+            String who = s.artist.isEmpty() ? s.title : s.artist + " — " + s.title;
+            nowLine.setText((s.media == 2 ? "▶  " : "❚❚  ") + who + (s.app.isEmpty() ? "" : "  ·  " + s.app));
+            nowLine.setVisibility(View.VISIBLE);
+        } else
+            nowLine.setVisibility(View.GONE);
     }
 
     private void showApps() {

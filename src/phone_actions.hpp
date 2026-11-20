@@ -17,6 +17,8 @@
 #include "notify_history.hpp"
 #include "phone_client.hpp"
 #include "phone_programs.hpp"
+#include "sysmon.hpp"
+#include "media.hpp"
 
 namespace phone {
 
@@ -352,13 +354,59 @@ public:
         }
         PostMessageW(window_, StateMessage, 0, 0);
     }
+    // What the phone's status card shows: the PC's battery, the load of the processor, memory and graphics card, and what plays. The
+    // samplers (load once a second, the media sessions) run only while a phone is connected and has asked. `[phone] status=0` answers "nothing".
+    PcStatus status() override {
+        PcStatus s;
+        if (!setting(L"status")) {
+            s.cpu = s.memory = -1; // the phone hides the card
+            return s;
+        }
+        startMonitors();
+        SYSTEM_POWER_STATUS power{};
+        if (GetSystemPowerStatus(&power) && !(power.BatteryFlag & 128) && power.BatteryLifePercent <= 100) {
+            s.battery = power.BatteryLifePercent;
+            s.charging = power.ACLineStatus == 1 && (power.BatteryFlag & 8);
+        }
+        auto load = sampler_.snapshot();
+        s.cpu = load.cpu;
+        s.memory = load.memory;
+        s.gpu = load.gpuKnown ? load.gpu : -1;
+        auto playing = player_.snapshot();
+        s.media = !playing.present() ? 0 : playing.playing() ? 2 : 1;
+        if (playing.present()) {
+            s.app = utf8Of(playing.app);
+            s.title = utf8Of(playing.title);
+            s.artist = utf8Of(playing.artist);
+        }
+        return s;
+    }
+    void startMonitors() {
+        std::lock_guard<std::mutex> l(m_);
+        if (monitors_) return;
+        monitors_ = true;
+        sampler_.start();
+        player_.start(nullptr, 0);
+    }
+    void stopMonitors() { // the last phone went away
+        {
+            std::lock_guard<std::mutex> l(m_);
+            if (!monitors_) return;
+            monitors_ = false;
+        }
+        sampler_.stop();
+        player_.stop();
+    }
     void connected(const std::string& deviceId, const std::string&, bool yes) override {
+        bool none = false;
         {
             std::lock_guard<std::mutex> l(m_);
             auto id = wideOf(hexOf(deviceId));
             if (yes) online_[id] = {-1, false};
             else online_.erase(id);
+            none = online_.empty();
         }
+        if (!yes && none) stopMonitors();
         PostMessageW(window_, StateMessage, 0, 0);
     }
     void phoneInfo(const std::string& deviceId, int battery, bool charging) override {
@@ -423,6 +471,9 @@ private:
     HWND window_;
     std::wstring fakeFile_;
     std::mutex m_;
+    sysmon::Sampler sampler_;
+    media::Service player_;
+    bool monitors_ = false;
     std::string lastClip_;
     std::wstring pairName_, pairNumber_, filePath_;
     std::map<std::wstring, std::pair<int, bool>> online_;
