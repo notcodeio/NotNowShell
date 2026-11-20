@@ -1,6 +1,6 @@
 #pragma once
 // Charge of the wireless keyboard, mouse, game controller and headset, for the "Devices" card of the quick settings.
-// Five sources, tried in this order; a device that none of them can read is not listed:
+// Six sources, tried in this order; a device that none of them can read is not listed:
 //  * Logitech devices behind a receiver (Bolt, Unifying, Lightspeed) or connected directly: HID++ 2.0 (features 0x1004 unified
 //    battery and 0x1000 battery level status), read-only questions to the receiver's vendor interface. Checked on a MX Keys.
 //  * Mice of the Compx family (LAMZU Maya, Thorn, Atlantis, vendor 0x3554): the read-only battery query (report 8, command 4)
@@ -8,6 +8,7 @@
 //    on a Maya with the 1K receiver.
 //  * Razer mice and keyboards (vendor 0x1532, wireless or on a cable): the read-only power commands of the feature report that
 //    the open-source drivers use (class 7, commands 0x80 level and 0x84 charging).
+//  * Sony DualSense and DualSense Edge, by cable or Bluetooth: the battery byte of the input report (Windows does not list it).
 //  * Bluetooth devices that tell Windows their charge (the property the Settings app reads): any keyboard, mouse or headset.
 //  * Xbox-style controllers through XInput (level in four steps).
 // Everything blocks on the device, so it must run on a worker thread, never on a UI thread. The pure parts are tested in
@@ -109,6 +110,18 @@ inline bool razerAnswer(const unsigned char* in, int commandId, int& value) {
     return true;
 }
 inline int percentFromRazer(int value) { return std::clamp((value * 100 + 127) / 255, 0, 100); }
+// Sony DualSense (0x054C: 0x0CE6, Edge 0x0DF2): the battery is the low nibble of one byte of the input report (0..10, tens of percent),
+// the high nibble its state (0 discharging, 1 charging, 2 full). By cable the report is 0x01 (byte 53); by Bluetooth the full report is
+// 0x31 (byte 54), which the controller sends once the "calibration" feature report 0x05 has been read (a plain read-only question).
+inline bool dualsenseBattery(const unsigned char* in, int length, int& percent, int& charging) {
+    int at = in[0] == 0x01 ? 53 : in[0] == 0x31 ? 54 : -1;
+    if (at < 0 || length <= at) return false;
+    int level = in[at] & 0x0F, state = in[at] >> 4;
+    if (state > 2) return false; // an error state of the gauge
+    percent = state == 2 ? 100 : std::min(level * 10 + 5, 100);
+    charging = state == 0 ? 0 : 1;
+    return true;
+}
 // XInput reports a level in four steps: nothing better than a representative percentage.
 inline int percentFromXInputLevel(int level) {
     switch (level) {
@@ -367,6 +380,48 @@ inline void readRazer(const Interface& face, std::vector<Device>& found) {
     bool twin = std::any_of(found.begin(), found.end(), [&](const Device& other) { return other.name == entry.name && other.kind == entry.kind; });
     if (!twin) found.push_back(entry);
 }
+inline void readDualSense(const Interface& face, std::vector<Device>& found) {
+    HANDLE handle = CreateFileW(face.path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) handle = CreateFileW(face.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return;
+    int length = face.caps.InputReportByteLength;
+    if (length > 64) { // Bluetooth: the controller sends the short report until this question is asked
+        std::vector<unsigned char> feature(std::max<int>(face.caps.FeatureReportByteLength, 41), 0);
+        feature[0] = 0x05;
+        HidD_GetFeature(handle, feature.data(), (ULONG)feature.size());
+    }
+    int percent = 0, charging = 0;
+    bool ok = false;
+    DWORD end = GetTickCount() + 1500;
+    while (!ok && (int)(end - GetTickCount()) > 0) {
+        std::vector<unsigned char> in(std::max(length, 64), 0);
+        OVERLAPPED read{};
+        read.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        DWORD done = 0;
+        BOOL started = ReadFile(handle, in.data(), (DWORD)in.size(), &done, &read);
+        bool got = started != 0;
+        if (!started && GetLastError() == ERROR_IO_PENDING) {
+            got = WaitForSingleObject(read.hEvent, std::max(1, (int)(end - GetTickCount()))) == WAIT_OBJECT_0;
+            if (got) GetOverlappedResult(handle, &read, &done, FALSE);
+            else CancelIo(handle);
+        }
+        CloseHandle(read.hEvent);
+        if (!got) break;
+        ok = dualsenseBattery(in.data(), (int)done, percent, charging);
+    }
+    CloseHandle(handle);
+    if (!ok) return;
+    Device entry;
+    entry.name = face.attributes.ProductID == 0x0DF2 ? L"DualSense Edge" : L"DualSense";
+    entry.kind = Kind::Gamepad;
+    entry.percent = percent;
+    entry.charging = charging;
+    entry.key = L"dualsense:" + face.path;
+    std::transform(entry.key.begin(), entry.key.end(), entry.key.begin(), towlower);
+    // on a cable and over Bluetooth at once the same controller answers twice: the first answer is kept
+    bool twin = std::any_of(found.begin(), found.end(), [&](const Device& other) { return other.name == entry.name && other.kind == Kind::Gamepad; });
+    if (!twin) found.push_back(entry);
+}
 inline void readBluetooth(std::vector<Device>& found) {
     auto set = SetupDiGetClassDevsW(nullptr, L"BTHENUM", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
     auto low = SetupDiGetClassDevsW(nullptr, L"BTHLE", nullptr, DIGCF_PRESENT | DIGCF_ALLCLASSES);
@@ -425,6 +480,7 @@ inline std::vector<Device> read() {
         if (face.attributes.VendorID == 0x046D && face.caps.UsagePage == 0xFF00 && face.caps.OutputReportByteLength == 20) detail::readLogitech(face, found);
         else if (face.attributes.VendorID == 0x3554 && face.caps.UsagePage == 0xFF02 && face.caps.OutputReportByteLength == 17) detail::readCompx(face, found);
         else if (face.attributes.VendorID == 0x1532 && face.caps.FeatureReportByteLength == 91) detail::readRazer(face, found);
+        else if (face.attributes.VendorID == 0x054C && (face.attributes.ProductID == 0x0CE6 || face.attributes.ProductID == 0x0DF2) && face.caps.UsagePage == 1 && face.caps.Usage == 5) detail::readDualSense(face, found);
     }
     detail::readBluetooth(found);
     detail::readXInput(found);
