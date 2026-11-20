@@ -37,6 +37,7 @@ struct Fake : Actions {
     bool openUrl(const std::string& u) override { add("url:" + u); return true; }
     bool launch(const std::string& n) override { add("launch:" + n); return true; }
     std::vector<std::string> apps() override { return {"Notepad", "Calculator"}; }
+    std::vector<std::string> wakeAddresses() override { return {std::string(" 0@P`", 6), std::string("", 6)}; }
     bool fileOpen(const std::string& n, uint64_t) override { std::lock_guard<std::mutex> l(m); fileName = n; fileData.clear(); fileClosed = false; return fileAccept; }
     bool fileWrite(const std::string& b) override { std::lock_guard<std::mutex> l(m); fileData += b; return true; }
     void fileClose(bool ok) override { std::lock_guard<std::mutex> l(m); fileClosed = true; fileResult = ok; cv.notify_all(); }
@@ -204,6 +205,10 @@ int wmain() {
             check(paired.hear(p) == Apps, "the programs come back");
             Reader r(p);
             check(r.u32() == 2 && r.bytes() == "Notepad" && r.bytes() == "Calculator", "the program names are right");
+            check(paired.tell(ComputerRequest), "the phone asks which network cards can wake the PC");
+            check(paired.hear(p) == Computer, "the answer comes back");
+            Reader cards(p);
+            check(cards.u32() == 2 && cards.raw(6) == std::string(" 0@P`", 6) && cards.raw(6) == std::string("", 6) && cards.ok(), "the two hardware addresses are right");
             check(server.broadcast(ClipText, Writer().bytes("from pc").out), "the PC can send to the phone");
             check(paired.hear(p) == ClipText && Reader(p).bytes() == "from pc", "the phone receives the PC's text");
             // a file from the PC to the phone: begin (name, size), the data, the end

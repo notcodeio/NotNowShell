@@ -147,6 +147,7 @@ struct Actions {
     virtual bool launch(const std::string& name) = 0;
     virtual std::vector<std::string> apps() = 0;
     virtual std::string appIcon(const std::string&) { return {}; } // a small PNG of the program's icon ("" = none)
+    virtual std::vector<std::string> wakeAddresses() { return {}; } // 6-byte hardware addresses of the cards that can switch this PC on (Wake-on-LAN)
     virtual bool fileOpen(const std::string& safeName, uint64_t size) = 0;
     virtual bool fileWrite(const std::string& bytes) = 0;
     virtual void fileClose(bool ok) = 0;
@@ -620,6 +621,13 @@ private:
             w.u32((uint32_t)std::min<size_t>(apps.size(), 200));
             for (size_t i = 0; i < apps.size() && i < 200; ++i) w.bytes(apps[i].substr(0, 100));
             return link.send(Apps, w.out);
+        }
+        case ComputerRequest: {
+            Writer w;
+            auto cards = actions_.wakeAddresses();
+            w.u32((uint32_t)std::min<size_t>(cards.size(), 3));
+            for (size_t i = 0; i < cards.size() && i < 3; ++i) w.raw(cards[i].data(), 6);
+            return link.send(Computer, w.out);
         }
         case AppIconRequest: {
             auto name = r.bytes(200);

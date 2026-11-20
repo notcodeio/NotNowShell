@@ -18,6 +18,36 @@ static std::string hex(const std::string& s) {
 }
 int wmain() {
     using namespace phone;
+    // ---- Wake-on-LAN ----
+    {
+        auto card = [](int type, bool up, bool gateway, bool isVirtual, unsigned char last) {
+            WakeAdapter a;
+            a.type = type;
+            a.up = up;
+            a.gateway = gateway;
+            a.isVirtual = isVirtual;
+            unsigned char mac[6] = {0x10, 0x20, 0x30, 0x40, 0x50, last};
+            memcpy(a.mac, mac, 6);
+            return a;
+        };
+        std::vector<WakeAdapter> cards = {card(71, true, true, false, 1), card(6, true, false, false, 2), card(6, true, true, false, 3), card(6, true, true, true, 4), card(6, false, true, false, 5), card(24, true, true, false, 6)};
+        auto list = wakeAddresses(cards);
+        check(list.size() == 3 && (unsigned char)list[0][5] == 3 && (unsigned char)list[1][5] == 2 && (unsigned char)list[2][5] == 1, "wake: the wired card with a gateway first, then other wired, then Wi-Fi; virtual, down and other kinds are left out");
+        WakeAdapter zero = card(6, true, true, false, 0);
+        memset(zero.mac, 0, 6);
+        check(wakeAddresses({zero}).empty() && wakeAddresses({}).empty(), "wake: an empty or all-zero address is no card");
+        check(wakeAddresses({card(6, true, true, false, 7), card(6, true, false, false, 7)}).size() == 1, "wake: the same address is listed once");
+        std::string mac = " 0@P";
+        auto packet = magicPacket(mac);
+        bool whole = packet.size() == 102;
+        for (int i = 0; i < 6; ++i) whole = whole && (unsigned char)packet[i] == 0xFF;
+        for (int i = 0; i < 16; ++i) whole = whole && packet.substr(6 + i * 6, 6) == mac;
+        check(whole && magicPacket("short").empty(), "wake: the magic packet is six FF bytes and sixteen copies of the address");
+        Writer w;
+        w.u32(1).raw(mac.data(), 6);
+        Reader r(w.out);
+        check(r.u32() == 1 && r.raw(6) == mac && r.ok(), "wake: the answer to ComputerRequest carries raw six-byte addresses");
+    }
     // ---- Writer / Reader ----
     {
         Writer w;

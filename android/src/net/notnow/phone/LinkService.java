@@ -292,6 +292,7 @@ public final class LinkService extends Service {
                 Diag.add("connected to " + l.pcName);
                 refreshNotification();
                 sendInfo();
+                send(Link.COMPUTER_REQUEST); // which network cards can switch the computer on: kept for the "Turn on" button
                 main.removeCallbacks(infoTick);
                 main.postDelayed(infoTick, 60000);
             }
@@ -342,6 +343,13 @@ public final class LinkService extends Service {
                         if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("NotNow", text));
                     }
                 });
+                break;
+            }
+            case Link.COMPUTER: {
+                long n = r.u32();
+                List<byte[]> macs = new ArrayList<byte[]>();
+                for (long i = 0; i < n && i < 3 && r.ok(); ++i) macs.add(r.raw(6));
+                if (r.ok() && !macs.isEmpty()) prefs.saveWakeAddresses(macs);
                 break;
             }
             case Link.APPS: {

@@ -90,6 +90,7 @@ final class TouchPad extends View {
             case MotionEvent.ACTION_UP:
                 if (!moved && System.currentTimeMillis() - downTime < 260) {
                     LinkService.send(Link.CLICK, new Link.Writer().u8(maxPointers >= 2 ? 1 : 0).u8(1).toBytes());
+                    if (new Prefs(getContext()).haptic()) performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                     performClick();
                 }
                 return true;
