@@ -15,7 +15,7 @@ static motion::TileStyle tileStyle = motion::TileStyle::Smooth; // [windows] mot
 static bool tileGrowOn = true;       // [windows] appearMotion=grow|none: a new window grows out of its tile
 static bool switchSlideOn = false;   // [windows] switchMotion=fade|slide: the old workspace slides away while it fades
 static const ULONGLONG shellStartedAt = GetTickCount64();
-constexpr int GrowFromPercent = 88;  // a new window starts at this part of its tile, centred
+constexpr int GrowFromPercent = 60;  // a new window starts at this part of its tile, centred
 static vsync::Pump tilePump;
 static vsync::Pump resizePump; // paces the live resize by the display's vblank (a plain 16 ms timer drifts against the refresh)
 static void resizeTicksStart(HWND target) {
@@ -59,7 +59,7 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
     if (fresh && tileGrowOn && GetTickCount64() - shellStartedAt > 4000) { // not for the windows that were open before the shell started
-        int dx = (expected.right - expected.left) * GrowFromPercent / 200, dy = (expected.bottom - expected.top) * GrowFromPercent / 200;
+        int dx = (expected.right - expected.left) * (100 - GrowFromPercent) / 200, dy = (expected.bottom - expected.top) * (100 - GrowFromPercent) / 200;
         now = RECT{expected.left + dx, expected.top + dy, expected.right - dx, expected.bottom - dy};
     }
     motion::TilePolicy policy;
