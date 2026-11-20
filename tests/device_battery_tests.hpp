@@ -47,6 +47,24 @@ template<class Check> void runDeviceBatteryTests(Check check) {
     check(!razerAnswer(razerReply, 0x80, razerValue), "battery: a Razer answer with a wrong checksum is refused");
     razerReply[88] ^= 1;
     check(!razerAnswer(razerReply, 0x84, razerValue), "battery: the answer to another Razer command is refused");
+    // DualSense: the battery byte of the cable report (53) and of the Bluetooth report (54)
+    {
+        unsigned char usb[64]{0x01};
+        usb[53] = 0x07;
+        int dsPercent = -1, dsCharging = -1;
+        check(dualsenseBattery(usb, 64, dsPercent, dsCharging) && dsPercent == 75 && dsCharging == 0, "battery: DualSense by cable, level 7 is 75 percent, discharging");
+        usb[53] = 0x17;
+        check(dualsenseBattery(usb, 64, dsPercent, dsCharging) && dsPercent == 75 && dsCharging == 1, "battery: DualSense state 1 is charging");
+        usb[53] = 0x2A;
+        check(dualsenseBattery(usb, 64, dsPercent, dsCharging) && dsPercent == 100 && dsCharging == 1, "battery: DualSense state 2 is full, on the charger");
+        usb[53] = 0x3A;
+        check(!dualsenseBattery(usb, 64, dsPercent, dsCharging), "battery: a DualSense gauge in an error state gives no value");
+        unsigned char bt[78]{0x31};
+        bt[54] = 0x09;
+        check(dualsenseBattery(bt, 78, dsPercent, dsCharging) && dsPercent == 95 && dsCharging == 0, "battery: DualSense by Bluetooth, byte 54, level 9 is 95 percent");
+        unsigned char shortBt[78]{0x01, 0x7F};
+        check(!dualsenseBattery(shortBt, 10, dsPercent, dsCharging), "battery: the short Bluetooth report has no battery");
+    }
     check(percentFromXInputLevel(0) < percentFromXInputLevel(1) && percentFromXInputLevel(1) < percentFromXInputLevel(2) && percentFromXInputLevel(3) == 100, "battery: controller levels grow from empty to full");
     {   // memory of devices that sleep
         Device mouse; mouse.name = L"Maya"; mouse.kind = Kind::Mouse; mouse.percent = 70; mouse.charging = 0;
