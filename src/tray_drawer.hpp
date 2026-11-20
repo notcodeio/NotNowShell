@@ -214,7 +214,7 @@ static bool drawDrawer() {
     render::fillRound(dc, card, radius, render::color(theme.bg, skin::cardAlpha(popupOpacity)));
     render::strokeRound(dc, D2D1::RectF(card.left + .5f, card.top + .5f, card.right - .5f, card.bottom - .5f), radius,
                         render::color(theme.fg, .10f), 1.f);
-    int size = iconpixels::crispSize(std::max(16, (int)(20 * s + .5f)));
+    int size = iconpixels::crispSize(std::max(16, (int)(16 * s + .5f)));
     for (size_t k = 0; k < list.size(); ++k) {
         float x = margin + pad + (k % d.columns) * (float)cell, y = margin + pad + (k / d.columns) * (float)cell;
         // The icons come with the card (one movement, like every other popup); the hovered one swells a little.
