@@ -1499,3 +1499,5 @@ Just there	Xuất hiện ngay tại chỗ
 Grows out of its tile	Lớn dần tại vị trí
 Slides away and fades	Trượt sang bên và mờ dần
 Fades	Mờ dần
+Layout by number of windows (for example 4:grid;7:columns)	Bố cục theo số cửa sổ (vd. 4:grid;7:columns)
+Pointer follows focus shortcuts	Con trỏ theo phím tắt chuyển tiêu điểm

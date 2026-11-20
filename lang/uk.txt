@@ -1500,3 +1500,5 @@ Just there	Одразу на місці
 Grows out of its tile	Виростає на своєму місці
 Slides away and fades	Від’їжджає вбік і тане
 Fades	Тане
+Layout by number of windows (for example 4:grid;7:columns)	Розкладка за кількістю вікон (наприклад 4:grid;7:columns)
+Pointer follows focus shortcuts	Курсор слідує за перемиканням фокуса

@@ -1499,3 +1499,5 @@ Just there	Сразу на месте
 Grows out of its tile	Вырастает на своём месте
 Slides away and fades	Уезжает в сторону и тает
 Fades	Тает
+Layout by number of windows (for example 4:grid;7:columns)	Раскладка по числу окон (например 4:grid;7:columns)
+Pointer follows focus shortcuts	Курсор следует за переключением фокуса

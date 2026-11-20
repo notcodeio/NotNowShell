@@ -1499,3 +1499,5 @@ Just there	Sofort an Ort und Stelle
 Grows out of its tile	Wächst an seinem Platz
 Slides away and fades	Gleitet weg und blendet aus
 Fades	Blendet aus
+Layout by number of windows (for example 4:grid;7:columns)	Layout nach Fensteranzahl (z. B. 4:grid;7:columns)
+Pointer follows focus shortcuts	Zeiger folgt Fokus-Tastenkürzeln

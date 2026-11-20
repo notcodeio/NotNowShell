@@ -1500,3 +1500,5 @@ Just there	Od razu na miejscu
 Grows out of its tile	Rośnie na swoim miejscu
 Slides away and fades	Odsuwa się i znika
 Fades	Znika
+Layout by number of windows (for example 4:grid;7:columns)	Układ według liczby okien (np. 4:grid;7:columns)
+Pointer follows focus shortcuts	Kursor podąża za skrótami fokusu

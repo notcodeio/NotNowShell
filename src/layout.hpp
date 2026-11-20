@@ -2,6 +2,8 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
+#include <cwctype>
+#include <string>
 namespace layout {
 struct Rect {
     int x, y, w, h;
@@ -10,6 +12,49 @@ struct Size {
     int w, h;
 };
 enum class Mode { Master, Grid, Columns, Monocle };
+// `[windows] layoutRules=4:grid;7:columns`: from that many windows on a monitor the layout changes by itself (the base layout
+// applies below the first number). The rule with the largest number that fits wins; unknown names and numbers are ignored.
+struct Rule {
+    int from;
+    Mode mode;
+};
+inline std::vector<Rule> parseRules(const std::wstring& text) {
+    std::vector<Rule> rules;
+    size_t at = 0;
+    while (at <= text.size()) {
+        size_t end = text.find_first_of(L";,", at);
+        if (end == std::wstring::npos) end = text.size();
+        std::wstring item = text.substr(at, end - at);
+        at = end + 1;
+        size_t colon = item.find(L':');
+        if (colon == std::wstring::npos) continue;
+        auto trim = [](std::wstring s) {
+            while (!s.empty() && iswspace(s.front())) s.erase(s.begin());
+            while (!s.empty() && iswspace(s.back())) s.pop_back();
+            std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return (wchar_t)towlower(c); });
+            return s;
+        };
+        std::wstring number = trim(item.substr(0, colon)), name = trim(item.substr(colon + 1));
+        if (number.empty() || number.size() > 2 || !std::all_of(number.begin(), number.end(), [](wchar_t c) { return c >= L'0' && c <= L'9'; })) continue;
+        int from = std::stoi(number);
+        if (from < 1) continue;
+        Mode mode;
+        if (name == L"master") mode = Mode::Master;
+        else if (name == L"grid") mode = Mode::Grid;
+        else if (name == L"columns") mode = Mode::Columns;
+        else if (name == L"monocle") mode = Mode::Monocle;
+        else continue;
+        rules.push_back({from, mode});
+    }
+    std::sort(rules.begin(), rules.end(), [](const Rule& a, const Rule& b) { return a.from < b.from; });
+    return rules;
+}
+inline Mode modeForCount(Mode base, const std::vector<Rule>& rules, int count) {
+    Mode result = base;
+    for (auto& rule : rules)
+        if (count >= rule.from) result = rule.mode;
+    return result;
+}
 inline const wchar_t* name(Mode mode) {
     switch (mode) {
         case Mode::Grid: return L"GRID";

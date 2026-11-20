@@ -138,6 +138,13 @@ struct Pad {
 };
 static Pad pads[scratchpad::Count];
 static layout::Mode mode = layout::Mode::Master;
+// [windows] layoutRules: with rules the layout of a monitor follows the number of its windows (layout.hpp); `shownMode` is what the
+// monitor tiled last, and drags and previews work with it. Without rules it is the layout in force.
+static std::vector<layout::Rule> layoutRules;
+static layout::Mode shownMode = layout::Mode::Master;
+static layout::Mode activeMode() { return layoutRules.empty() ? mode : shownMode; }
+static bool mouseFollowsFocus = false; // [windows] mouseFollowsFocus=1: after a focus shortcut the pointer moves into that window
+constexpr UINT_PTR MouseFollowTimer = 14;
 static HWND dragging = nullptr;
 static ULONGLONG dragStartedAt = 0;
 static RECT dragBefore{};
@@ -808,6 +815,18 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         switchFadeTick();
         return 0;
     }
+    if (m == WM_TIMER && a == MouseFollowTimer) {
+        KillTimer(w, MouseFollowTimer);
+        HWND front = foregroundWindow();
+        auto client = front ? find(front) : nullptr;
+        RECT box{};
+        POINT pointer{};
+        // Only a window the shell manages on this workspace, never a game, and not when the pointer is already inside it.
+        if (mouseFollowsFocus && client && client->space == current && !client->hidden && !isGame(*client) && IsWindowVisible(front) && !IsIconic(front) &&
+            GetWindowRect(front, &box) && GetCursorPos(&pointer) && !PtInRect(&box, pointer))
+            SetCursorPos((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+        return 0;
+    }
     if (m == WM_TIMER && a == 3) {
         padTick();
         return 0;
@@ -919,6 +938,8 @@ static void configure() {
            : configured == L"columns" ? layout::Mode::Columns
            : configured == L"monocle" ? layout::Mode::Monocle
                                       : layout::Mode::Master;
+    layoutRules = layout::parseRules(ini(h->config, L"windows", L"layoutRules", L""));
+    mouseFollowsFocus = GetPrivateProfileIntW(L"windows", L"mouseFollowsFocus", 0, h->config) != 0;
     windowRules.clear();
     loadRules();
     for (int index = 0; index < scratchpad::Count; ++index) {
@@ -1089,8 +1110,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_REFRESH || m == EV_DISPLAY)
         refresh();
-    else if (m == EV_COMMAND)
+    else if (m == EV_COMMAND) {
         action((int)a, (HWND)b);
+        // Only the keyboard shortcuts that change focus bring the pointer along; a click never does.
+        if (mouseFollowsFocus && !b && ((a >= FocusLeft && a <= FocusDown) || a == FocusNext || a == FocusPrevious))
+            SetTimer(sink, MouseFollowTimer, 80, nullptr); // the new window is in front a moment later
+    }
     else if (m == EV_DRAG)
         dragEvent((DWORD)a, (HWND)b);
     else if (m == EV_CONFIG) {
