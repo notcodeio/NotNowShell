@@ -1500,3 +1500,5 @@ Just there	Hemen yerinde
 Grows out of its tile	Kendi yerinde büyür
 Slides away and fades	Yana kayar ve solar
 Fades	Solar
+Layout by number of windows (for example 4:grid;7:columns)	Pencere sayısına göre düzen (örn. 4:grid;7:columns)
+Pointer follows focus shortcuts	İşaretçi odak kısayollarını izler

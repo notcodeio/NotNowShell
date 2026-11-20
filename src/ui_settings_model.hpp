@@ -88,6 +88,8 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"motionStyle", L"smooth", Kind::Choice, 0, 0, {L"smooth", L"spring", L"snap"}}, // motion::parseTileStyle
         {1, L"windows", L"appearMotion", L"grow", Kind::Choice, 0, 0, {L"grow", L"none"}},                // a new window grows out of its tile
         {1, L"windows", L"switchMotion", L"fade", Kind::Choice, 0, 0, {L"fade", L"slide"}},               // the old workspace fades or slides away
+        {1, L"windows", L"layoutRules", L"", Kind::Text},                                                  // "4:grid;7:columns": the layout follows the number of windows (layout::parseRules)
+        {1, L"windows", L"mouseFollowsFocus", L"0", Kind::Toggle},                                         // the pointer follows a focus shortcut into the window
         {1, L"appearance", L"motionSpeed", L"normal", Kind::Choice, 0, 0, {L"calm", L"normal", L"snappy"}}, // motion::useSpeed
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
@@ -279,7 +281,7 @@ inline bool secondary(const Field& field) {
     return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
                                                 L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
            fieldIs(field, L"wallpapers", {L"livePause"}) ||
-           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"motionStyle", L"appearMotion", L"switchMotion", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
+           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"motionStyle", L"appearMotion", L"switchMotion", L"layoutRules", L"mouseFollowsFocus", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
            fieldIs(field, L"launcher", {L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
            fieldIs(field, L"tray", {L"collapse"});

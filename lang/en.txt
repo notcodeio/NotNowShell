@@ -1499,3 +1499,5 @@ Just there	Just there
 Grows out of its tile	Grows out of its tile
 Slides away and fades	Slides away and fades
 Fades	Fades
+Layout by number of windows (for example 4:grid;7:columns)	Layout by number of windows (for example 4:grid;7:columns)
+Pointer follows focus shortcuts	Pointer follows focus shortcuts

@@ -1499,3 +1499,5 @@ Just there	바로 제자리에
 Grows out of its tile	제자리에서 커지기
 Slides away and fades	옆으로 밀리며 사라짐
 Fades	서서히 사라짐
+Layout by number of windows (for example 4:grid;7:columns)	창 개수에 따른 레이아웃(예: 4:grid;7:columns)
+Pointer follows focus shortcuts	포커스 단축키를 포인터가 따라감

@@ -1500,3 +1500,5 @@ Just there	Rovnou na místě
 Grows out of its tile	Vyroste na svém místě
 Slides away and fades	Odjede stranou a zmizí
 Fades	Zmizí
+Layout by number of windows (for example 4:grid;7:columns)	Rozložení podle počtu oken (např. 4:grid;7:columns)
+Pointer follows focus shortcuts	Ukazatel sleduje zkratky fokusu

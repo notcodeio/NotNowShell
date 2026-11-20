@@ -1499,3 +1499,5 @@ Just there	Langsung di tempat
 Grows out of its tile	Tumbuh di tempatnya
 Slides away and fades	Bergeser ke samping dan memudar
 Fades	Memudar
+Layout by number of windows (for example 4:grid;7:columns)	Tata letak menurut jumlah jendela (mis. 4:grid;7:columns)
+Pointer follows focus shortcuts	Penunjuk mengikuti pintasan fokus

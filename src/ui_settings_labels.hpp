@@ -191,6 +191,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/motionStyle", {L"How windows glide into place", L"Как окна скользят на место"}},
         {L"windows/appearMotion", {L"A new window appears", L"Появление нового окна"}},
         {L"windows/switchMotion", {L"Switching workspaces", L"Смена рабочего стола"}},
+        {L"windows/layoutRules", {L"Layout by number of windows (for example 4:grid;7:columns)", L"Раскладка по числу окон (например 4:grid;7:columns)"}},
+        {L"windows/mouseFollowsFocus", {L"Pointer follows focus shortcuts", L"Курсор следует за переключением фокуса"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
         {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},

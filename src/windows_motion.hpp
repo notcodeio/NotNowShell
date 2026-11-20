@@ -220,7 +220,8 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                     client->overlapping = true;
                     return true;
                 }), group.end());
-    auto rects = layout::constrained(area, scaledGap, ratio, mode, minimums, &gridColumns, &gridRows);
+    shownMode = layout::modeForCount(mode, layoutRules, (int)group.size());
+    auto rects = layout::constrained(area, scaledGap, ratio, shownMode, minimums, &gridColumns, &gridRows);
     for (size_t i = 0; i < group.size(); ++i) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;

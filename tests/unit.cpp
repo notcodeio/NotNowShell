@@ -249,6 +249,21 @@ int main() {
     auto one = layout::tile({-1920, 42, 1920, 1038}, 1, 10, 58);
     check(one.size() == 1 && one[0].x == -1910 && one[0].y == 52 && one[0].w == 1900 && one[0].h == 1018,
           "single window and negative monitor origin");
+    { // [windows] layoutRules: the layout follows the number of windows
+        auto rules = layout::parseRules(L"4:grid; 7 : Columns ;bad;0:grid;3:nonsense;x:grid;123:grid;,");
+        check(rules.size() == 2 && rules[0].from == 4 && rules[0].mode == layout::Mode::Grid && rules[1].from == 7 && rules[1].mode == layout::Mode::Columns,
+              "layout rules: valid pairs kept in order, bad ones ignored");
+        check(layout::parseRules(L"").empty() && layout::parseRules(L";;").empty(), "no rules is fine");
+        auto reversed = layout::parseRules(L"7:columns,4:grid");
+        check(reversed.size() == 2 && reversed[0].from == 4, "layout rules are sorted by number");
+        check(layout::modeForCount(layout::Mode::Master, rules, 1) == layout::Mode::Master && layout::modeForCount(layout::Mode::Master, rules, 3) == layout::Mode::Master,
+              "below the first rule the base layout applies");
+        check(layout::modeForCount(layout::Mode::Master, rules, 4) == layout::Mode::Grid && layout::modeForCount(layout::Mode::Master, rules, 6) == layout::Mode::Grid,
+              "a rule applies from its number on");
+        check(layout::modeForCount(layout::Mode::Master, rules, 7) == layout::Mode::Columns && layout::modeForCount(layout::Mode::Master, rules, 40) == layout::Mode::Columns,
+              "the rule with the largest fitting number wins");
+        check(layout::modeForCount(layout::Mode::Monocle, {}, 9) == layout::Mode::Monocle, "no rules keeps the base layout");
+    }
     for (auto mode : {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns})
         for (int count = 2; count <= 50; ++count)
             for (int width : {800, 1920, 3840})

@@ -1500,3 +1500,5 @@ Just there	Azonnal a helyén
 Grows out of its tile	A helyén nő ki
 Slides away and fades	Oldalra csúszik és elhalványul
 Fades	Elhalványul
+Layout by number of windows (for example 4:grid;7:columns)	Elrendezés az ablakok száma szerint (pl. 4:grid;7:columns)
+Pointer follows focus shortcuts	A mutató követi a fókuszgyorsbillentyűket

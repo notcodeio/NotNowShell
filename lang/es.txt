@@ -1499,3 +1499,5 @@ Just there	Directamente en su sitio
 Grows out of its tile	Crece en su sitio
 Slides away and fades	Se desliza y se desvanece
 Fades	Se desvanece
+Layout by number of windows (for example 4:grid;7:columns)	Disposición según el número de ventanas (p. ej. 4:grid;7:columns)
+Pointer follows focus shortcuts	El puntero sigue los atajos de foco
