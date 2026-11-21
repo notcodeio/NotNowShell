@@ -85,4 +85,9 @@ template <class Check> void runLicenseTests(Check check) {
         p.reads = {Info{}};
         check(trialEnded(p, [] { return true; }) == Next::Resume, "trial ended: a licence that turns unknown fails open");
     }
+    {
+        check(query().state == State::Trial || query().state == State::Expired || query().state == State::Full,
+              "trial: query evaluates valid local state");
+        check(buyUrl().find(L"https://t.me/") != std::wstring::npos, "trial: buyUrl returns default telegram link");
+    }
 }

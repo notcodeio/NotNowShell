@@ -20,22 +20,18 @@ inline void log(const std::wstring& config, const std::wstring& text) {
 struct StoreProvider : license::Provider {
     HWND owner = nullptr;
     std::wstring config;
-    bool store = license::storeIdentity();
     license::Info read() override {
-        license::Info real = store ? license::query(owner, 30000, true) : license::Info{}, fake;
+        license::Info real = license::wanted() ? license::query(owner, 30000, true) : license::Info{}, fake;
         return license::fake(fake) ? license::stricter(real, fake) : real;
     }
     int purchase() override {
-        if (!store) { // the test fake only: nothing to buy, nothing granted (the real licence was never stricter)
-            log(config, L"fake licence, purchase simulated");
-            return 0;
-        }
-        std::wstring note;
-        int status = license::purchase(owner, note);
-        log(config, L"purchase status " + std::to_wstring(status) + (note.empty() ? L"" : L" (" + note + L")"));
-        return status;
+        openPage();
+        return -1;
     }
-    void openPage() override { ShellExecuteW(owner, L"open", license::StorePage, nullptr, nullptr, SW_SHOWNORMAL); }
+    void openPage() override {
+        std::wstring target = license::buyUrl(config);
+        ShellExecuteW(owner, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
 };
 inline int run(const std::wstring& config) {
     HMODULE instance = nullptr;
@@ -62,8 +58,8 @@ inline int run(const std::wstring& config) {
     ui::Style st;
     st.init(config.c_str(), GetDpiForSystem());
     filesdialog::Spec spec{tr::pick(L"Your free trial has ended", L"Бесплатный пробный период закончился"),
-                           tr::pick(L"Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.",
-                                    L"Спасибо, что попробовали NotNow Shell. Чтобы пользоваться им дальше, купите его в Microsoft Store. Ваши настройки сохранятся."),
+                           tr::pick(L"Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.",
+                                    L"Спасибо, что попробовали NotNow Shell. Чтобы пользоваться им дальше, оформите полную версию через Telegram. Ваши настройки сохранятся."),
                            tr::pick(L"Buy NotNow Shell", L"Купить NotNow Shell"), tr::pick(L"Exit", L"Выйти")};
     spec.primary = true;
     auto ask = [&] {
