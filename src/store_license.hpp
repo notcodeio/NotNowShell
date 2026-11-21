@@ -1,21 +1,25 @@
 #pragma once
-// The licence of the Microsoft Store copy (paid, with a 7-day free trial: docs/DECISIONS.md, 14.11.2026).
-// Only the copy with the Store identity asks (package family NotNow.NotNowShell_n8qzvpev0sh7j); the dev-identity package,
-// the setup installer and build/ runs never do. Windows itself keeps an expired trial from starting ("If the trial expires
-// before the user launches the app, your app won't launch", learn.microsoft.com/windows/uwp/monetize/implement-a-trial-version-of-your-app);
-// this check covers a trial that ends while the shell runs (it runs for days) and anything Windows lets through.
-// Every error, no Store, no network or an unknown licence = run normally (fail open), one line in <ini>.log.
-// Windows.Services.Store is declared by hand like radios.hpp (no SDK projection; clang ignores __declspec(uuid)).
-// NOTNOW_FAKE_LICENSE=expired|trial:<days>|full pretends a licence for tests and screenshots. It can only make things look
-// stricter than the real licence (the stricter of the two wins), so it never grants anything.
-#include "radios.hpp"
-#include "store_package.hpp"
+// The licence and trial system for NotNow Shell.
+// Proprietary commercial build: supports a local offline 3-day trial encrypted via Windows DPAPI.
+// After the 3-day trial expires, NotNow shows the trial-ended window with Telegram purchase info.
+// In the full version (-DNOTNOW_FULL_VERSION), the trial check is disabled and the app runs without limits.
+// NOTNOW_FAKE_LICENSE=expired|trial:<days>|full allows simulating license states for tests.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <wincrypt.h>
+#include <shlobj.h>
 #include <cwchar>
 #include <string>
+#include <vector>
+#include <cstdint>
+#include "store_package.hpp"
+
 namespace license {
 inline const wchar_t* StoreFamily = L"NotNow.NotNowShell_n8qzvpev0sh7j";
 inline const wchar_t* StoreId = L"9NJM75WF4LQM";
-inline const wchar_t* StorePage = L"ms-windows-store://pdp/?ProductId=9NJM75WF4LQM";
+inline const wchar_t* StorePage = L"https://t.me/notnowshell";
 inline const wchar_t* Prop = L"NotNow.Licence"; // on NotNow.Controller: encode(Info), read by the About page
 inline const wchar_t* FakeVariable = L"NOTNOW_FAKE_LICENSE";
 constexpr int QuitCode = 17; // exit code of `NotNowOnboarding.exe --trial-ended` when the user chose Exit; anything else = go on
@@ -26,6 +30,7 @@ struct Info {
     int days = 0;      // whole days left of the trial (at least 1 while it runs)
     std::wstring note; // why the licence is unknown, for the log
 };
+
 inline Action decide(const Info& info) {
     switch (info.state) {
         case State::Trial: return Action::TrialLine;
@@ -33,9 +38,20 @@ inline Action decide(const Info& info) {
         default: return Action::Nothing; // a full licence, or unknown: fail open
     }
 }
+
 constexpr long long Day = 864000000000LL; // 100 ns ticks
-// StoreAppLicense -> Info. `remaining` = TrialTimeRemaining, `expiration` and `now` in FILETIME ticks (the DateTime of WinRT).
-// An inactive licence without a SKU is no answer of the Store (a sideloaded package, a cache never filled): unknown.
+constexpr int DefaultTrialDays = 3;
+
+inline std::wstring buyUrl(const std::wstring& configPath = L"") {
+    if (!configPath.empty()) {
+        wchar_t buf[1024]{};
+        GetPrivateProfileStringW(L"general", L"buyUrl", L"", buf, 1024, configPath.c_str());
+        if (buf[0]) return buf;
+    }
+    return L"https://t.me/notnowshell";
+}
+
+// StoreAppLicense -> Info (kept for unit test compatibility)
 inline Info fromStore(bool active, bool trial, bool hasSku, long long remaining, long long expiration, long long now) {
     Info info;
     if (active && !trial) info.state = State::Full;
@@ -48,15 +64,18 @@ inline Info fromStore(bool active, bool trial, bool hasSku, long long remaining,
     else info.note = L"inactive licence without a SKU";
     return info;
 }
+
 inline int rank(const Info& info) {
     return info.state == State::Expired ? 3 : info.state == State::Trial ? 2 : info.state == State::Full ? 1 : 0;
 }
+
 // The real licence and the test fake: the stricter one (fewer trial days among two trials).
 inline Info stricter(const Info& real, const Info& fake) {
     if (rank(fake) > rank(real)) return fake;
     if (rank(fake) == rank(real) && fake.state == State::Trial && fake.days < real.days) return fake;
     return real;
 }
+
 inline bool parseFake(const std::wstring& text, Info& out) {
     out = Info{};
     if (text == L"expired") out.state = State::Expired;
@@ -69,11 +88,13 @@ inline bool parseFake(const std::wstring& text, Info& out) {
     } else return false;
     return true;
 }
+
 inline bool fake(Info& out) {
     wchar_t text[32]{};
     DWORD got = GetEnvironmentVariableW(FakeVariable, text, 32);
     return got && got < 32 && parseFake(text, out);
 }
+
 // Encoded for a window property (0 = nothing known): 1 full, 2 expired, 0x100 + days a running trial.
 inline LONG_PTR encode(const Info& info) {
     if (info.state == State::Full) return 1;
@@ -81,6 +102,7 @@ inline LONG_PTR encode(const Info& info) {
     if (info.state == State::Trial) return 0x100 + (info.days > 0xFFFF ? 0xFFFF : info.days);
     return 0;
 }
+
 inline Info decode(LONG_PTR value) {
     Info info;
     if (value == 1) info.state = State::Full;
@@ -91,6 +113,7 @@ inline Info decode(LONG_PTR value) {
     }
     return info;
 }
+
 inline std::wstring familyName() {
     if (!storepkg::packaged()) return L"";
     using Fn = LONG(WINAPI*)(UINT32*, PWSTR);
@@ -99,22 +122,194 @@ inline std::wstring familyName() {
     UINT32 length = 256;
     return fn && fn(&length, family) == ERROR_SUCCESS ? family : L"";
 }
+
 inline bool storeIdentity() { return familyName() == StoreFamily; }
-// The check runs at all: the Store copy, or a test fake.
+
+inline bool isFull() {
+#ifdef NOTNOW_FULL_VERSION
+    return true;
+#else
+    return false;
+#endif
+}
+
 inline bool wanted() {
     Info ignored;
-    return storeIdentity() || fake(ignored);
+    if (fake(ignored)) return true;
+    if (isFull()) return false;
+    return true;
 }
+
+// Local offline trial storage protected with DPAPI
+#pragma pack(push, 1)
+struct LocalTrialRecord {
+    uint32_t magic;         // 0x544E4E54 'NNTR'
+    uint32_t version;       // 1
+    uint64_t firstRunTime;  // FILETIME ticks
+    uint64_t lastSeenTime;  // FILETIME ticks
+    uint64_t checksum;      // firstRunTime ^ lastSeenTime ^ 0xA55A3C4D5E6F1029ULL
+};
+#pragma pack(pop)
+
+inline std::wstring localTrialPath() {
+    wchar_t localAppData[MAX_PATH]{};
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, localAppData))) {
+        std::wstring dir = std::wstring(localAppData) + L"\\NotNow";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        return dir + L"\\trial.dat";
+    }
+    return L"";
+}
+
+inline bool saveTrialRecord(const LocalTrialRecord& rec) {
+    DATA_BLOB inBlob{(DWORD)sizeof(rec), (BYTE*)&rec};
+    BYTE entropyBytes[] = "NotNow.Shell.License.v1";
+    DATA_BLOB entropy{(DWORD)(sizeof(entropyBytes) - 1), entropyBytes};
+
+    DATA_BLOB outBlob{};
+    if (!CryptProtectData(&inBlob, L"NotNowTrial", &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &outBlob)) {
+        return false;
+    }
+
+    std::wstring path = localTrialPath();
+    if (!path.empty()) {
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(file, outBlob.pbData, outBlob.cbData, &written, nullptr);
+            CloseHandle(file);
+        }
+    }
+
+    HKEY key = nullptr;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\NotNow", 0, nullptr, 0, KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(key, L"TrialData", 0, REG_BINARY, outBlob.pbData, outBlob.cbData);
+        RegCloseKey(key);
+    }
+
+    LocalFree(outBlob.pbData);
+    return true;
+}
+
+inline bool loadTrialRecord(LocalTrialRecord& outRec) {
+    std::vector<BYTE> encrypted;
+
+    std::wstring path = localTrialPath();
+    if (!path.empty()) {
+        HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (file != INVALID_HANDLE_VALUE) {
+            DWORD size = GetFileSize(file, nullptr);
+            if (size > 0 && size < 4096) {
+                encrypted.resize(size);
+                DWORD read = 0;
+                if (!ReadFile(file, encrypted.data(), size, &read, nullptr) || read != size) {
+                    encrypted.clear();
+                }
+            }
+            CloseHandle(file);
+        }
+    }
+
+    if (encrypted.empty()) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\NotNow", 0, KEY_QUERY_VALUE, &key) == ERROR_SUCCESS) {
+            DWORD type = 0, size = 0;
+            if (RegQueryValueExW(key, L"TrialData", nullptr, &type, nullptr, &size) == ERROR_SUCCESS && type == REG_BINARY && size > 0 && size < 4096) {
+                encrypted.resize(size);
+                if (RegQueryValueExW(key, L"TrialData", nullptr, &type, encrypted.data(), &size) != ERROR_SUCCESS) {
+                    encrypted.clear();
+                }
+            }
+            RegCloseKey(key);
+        }
+    }
+
+    if (encrypted.empty()) return false;
+
+    DATA_BLOB inBlob{(DWORD)encrypted.size(), encrypted.data()};
+    BYTE entropyBytes[] = "NotNow.Shell.License.v1";
+    DATA_BLOB entropy{(DWORD)(sizeof(entropyBytes) - 1), entropyBytes};
+
+    DATA_BLOB outBlob{};
+    if (!CryptUnprotectData(&inBlob, nullptr, &entropy, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &outBlob)) {
+        return false;
+    }
+
+    if (outBlob.cbData != sizeof(LocalTrialRecord)) {
+        LocalFree(outBlob.pbData);
+        return false;
+    }
+
+    LocalTrialRecord rec{};
+    memcpy(&rec, outBlob.pbData, sizeof(rec));
+    LocalFree(outBlob.pbData);
+
+    if (rec.magic != 0x544E4E54 || rec.version != 1) return false;
+    if (rec.checksum != (rec.firstRunTime ^ rec.lastSeenTime ^ 0xA55A3C4D5E6F1029ULL)) return false;
+
+    outRec = rec;
+    return true;
+}
+
+inline Info evaluateLocalTrial(int trialDays = DefaultTrialDays) {
+    Info info;
+    FILETIME ftNow{};
+    GetSystemTimeAsFileTime(&ftNow);
+    uint64_t now = (((uint64_t)ftNow.dwHighDateTime) << 32) | ftNow.dwLowDateTime;
+
+    LocalTrialRecord rec{};
+    if (!loadTrialRecord(rec)) {
+        rec.magic = 0x544E4E54;
+        rec.version = 1;
+        rec.firstRunTime = now;
+        rec.lastSeenTime = now;
+        rec.checksum = rec.firstRunTime ^ rec.lastSeenTime ^ 0xA55A3C4D5E6F1029ULL;
+        saveTrialRecord(rec);
+
+        info.state = State::Trial;
+        info.days = trialDays;
+        info.note = L"first run, trial started";
+        return info;
+    }
+
+    if (now + 3600ULL * 10000000ULL < rec.lastSeenTime) {
+        now = rec.lastSeenTime;
+    }
+    if (now > rec.lastSeenTime) {
+        rec.lastSeenTime = now;
+        rec.checksum = rec.firstRunTime ^ rec.lastSeenTime ^ 0xA55A3C4D5E6F1029ULL;
+        saveTrialRecord(rec);
+    }
+
+    uint64_t elapsed = (rec.lastSeenTime > rec.firstRunTime) ? (rec.lastSeenTime - rec.firstRunTime) : 0;
+    uint64_t totalTrialTicks = (uint64_t)trialDays * Day;
+
+    if (elapsed >= totalTrialTicks) {
+        info.state = State::Expired;
+        info.days = 0;
+        info.note = L"trial expired";
+    } else {
+        info.state = State::Trial;
+        uint64_t left = totalTrialTicks - elapsed;
+        int days = (int)((left + Day - 1) / Day);
+        if (days < 1) days = 1;
+        info.days = days;
+        info.note = L"trial active";
+    }
+    return info;
+}
+
 // The source of the licence for the trial-ended flow (tests pass a fake).
 struct Provider {
     virtual ~Provider() = default;
     virtual Info read() = 0;
-    virtual int purchase() = 0; // StorePurchaseStatus: 0 Succeeded, 1 AlreadyPurchased, 2 NotPurchased, 3 NetworkError, 4 ServerError; -1 no Store
-    virtual void openPage() = 0; // the product page in the Store app
+    virtual int purchase() = 0; // -1 opens external purchase page
+    virtual void openPage() = 0; // opens the purchase link (e.g. Telegram)
 };
+
 enum class Next { Resume, Quit };
-// The "Your free trial has ended" card: `ask` shows it and returns true for Buy. Bought (or already owned) = go on. A Store
-// that cannot sell from here opens the product page; the card comes back, and a licence bought meanwhile (or unknown) goes on.
+
+// The "Your free trial has ended" card: `ask` shows it and returns true for Buy.
 template <class Ask> Next trialEnded(Provider& provider, Ask&& ask) {
     for (int round = 0;; ++round) {
         if (round > 0 && decide(provider.read()) != Action::Ended) return Next::Resume;
@@ -125,152 +320,22 @@ template <class Ask> Next trialEnded(Provider& provider, Ask&& ask) {
     }
 }
 
-// ---- Windows.Services.Store (WinRT ABI by hand) ----
-// IStoreContextStatics {9C06EE5F-15C0-4E72-9330-D6191CEBD19C}: 6 GetDefault, 7 GetForUser.
-// IStoreContext {AC98B6BE-F4FD-4912-BABD-5035E5E8BCAB}: 11 GetAppLicenseAsync, 21 RequestPurchaseAsync(storeId).
-// IStoreAppLicense {F389F9DE-73C0-45CE-9BAB-B2FE3E5EAFD3}: 6 SkuStoreId, 7 IsActive, 8 IsTrial, 9 ExpirationDate, 12 TrialTimeRemaining.
-// IStorePurchaseResult {ADD28552-F96A-463D-A7BB-C20B4FCA6952}: 6 Status, 7 ExtendedError.
-// IInitializeWithWindow {3E68D4BD-7135-4D10-8018-9FB6D9F33FA1}: 3 Initialize(HWND) (a desktop app names its window).
-// IAsyncOperation<T> is awaited here, not with radios::await: the purchase can take minutes and its owner window must keep
-// answering messages (`pump`), and the licence may need more than 4 s on a slow network.
-inline bool awaitOperation(void* operation, void** result, DWORD timeoutMs, bool pump, std::wstring& note) {
-    using radios::slot, radios::release;
-    if (!operation) return false;
-    static const GUID iidAsyncInfo = {0x00000036, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
-    void* info = nullptr;
-    if (FAILED(((HRESULT(STDMETHODCALLTYPE*)(void*, REFIID, void**))slot(operation, 0))(operation, iidAsyncInfo, &info)) || !info) {
-        note = L"no IAsyncInfo";
-        return false;
+inline Info query(HWND window = nullptr, DWORD timeoutMs = 30000, bool pump = false) {
+    (void)window; (void)timeoutMs; (void)pump;
+    if (isFull()) {
+        Info info;
+        info.state = State::Full;
+        return info;
     }
-    int status = 0;
-    ULONGLONG started = GetTickCount64();
-    while (SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, int*))slot(info, 7))(info, &status)) && status == 0 &&
-           GetTickCount64() - started < timeoutMs) {
-        if (!pump) {
-            Sleep(20);
-            continue;
-        }
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
-        MSG message;
-        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&message);
-            DispatchMessageW(&message);
-        }
-    }
-    if (status != 1) {
-        HRESULT code = 0; // IAsyncInfo: 8 get_ErrorCode
-        if (status == 3) ((HRESULT(STDMETHODCALLTYPE*)(void*, HRESULT*))slot(info, 8))(info, &code);
-        wchar_t text[64];
-        swprintf(text, 64, status == 0 ? L"timed out" : L"async status %d, 0x%08lX", status, (unsigned long)code);
-        note = text;
-    }
-    release(info);
-    if (status != 1) return false;
-    if (FAILED(((HRESULT(STDMETHODCALLTYPE*)(void*, void**))slot(operation, 8))(operation, result)) || !*result) {
-        note = L"GetResults failed";
-        return false;
-    }
-    return true;
+    return evaluateLocalTrial(DefaultTrialDays);
 }
-// StoreContext.GetDefault(), tied to `window`. Null with `note` set when WinRT refuses. The caller called RoInitialize.
-inline void* storeContext(HWND window, std::wstring& note) {
-    using radios::slot, radios::release;
-    auto& c = radios::combase();
-    if (!c.ok()) {
-        note = L"combase.dll unavailable";
-        return nullptr;
-    }
-    static const GUID iidStatics = {0x9C06EE5F, 0x15C0, 0x4E72, {0x93, 0x30, 0xD6, 0x19, 0x1C, 0xEB, 0xD1, 0x9C}};
-    static const GUID iidInitialize = {0x3E68D4BD, 0x7135, 0x4D10, {0x80, 0x18, 0x9F, 0xB6, 0xD9, 0xF3, 0x3F, 0xA1}};
-    const wchar_t* classText = L"Windows.Services.Store.StoreContext";
-    radios::HSTR className = nullptr;
-    if (FAILED(c.create(classText, (UINT32)wcslen(classText), &className))) {
-        note = L"WindowsCreateString failed";
-        return nullptr;
-    }
-    void* statics = nullptr;
-    HRESULT hr = c.factory(className, iidStatics, &statics);
-    c.destroy(className);
-    if (FAILED(hr) || !statics) {
-        wchar_t text[64];
-        swprintf(text, 64, L"no StoreContext factory 0x%08lX", (unsigned long)hr);
-        note = text;
-        return nullptr;
-    }
-    void* context = nullptr;
-    hr = ((HRESULT(STDMETHODCALLTYPE*)(void*, void**))slot(statics, 6))(statics, &context);
-    release(statics);
-    if (FAILED(hr) || !context) {
-        note = L"GetDefault failed";
-        return nullptr;
-    }
-    void* initialize = nullptr;
-    if (window && SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, REFIID, void**))slot(context, 0))(context, iidInitialize, &initialize)) && initialize) {
-        ((HRESULT(STDMETHODCALLTYPE*)(void*, HWND))slot(initialize, 3))(initialize, window);
-        release(initialize);
-    }
-    return context;
-}
-// The licence from the Store (cached offline by Windows). Unknown with a note on any failure. `pump`: called on a UI
-// (single-threaded apartment) thread, which keeps answering its messages meanwhile.
-inline Info query(HWND window, DWORD timeoutMs = 30000, bool pump = false) {
-    using radios::slot, radios::release;
-    Info info;
-    auto& c = radios::combase();
-    if (c.ok()) c.initialize(1); // multithreaded; an apartment set up before stays as it is
-    void* context = storeContext(window, info.note);
-    if (!context) return info;
-    void* operation = nullptr;
-    void* licence = nullptr;
-    if (FAILED(((HRESULT(STDMETHODCALLTYPE*)(void*, void**))slot(context, 11))(context, &operation)) || !operation) info.note = L"GetAppLicenseAsync failed";
-    else if (awaitOperation(operation, &licence, timeoutMs, pump, info.note)) {
-        unsigned char active = 0, trial = 0;
-        long long expiration = 0, remaining = 0;
-        radios::HSTR sku = nullptr;
-        bool ok = SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, unsigned char*))slot(licence, 7))(licence, &active)) &&
-                  SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, unsigned char*))slot(licence, 8))(licence, &trial));
-        ((HRESULT(STDMETHODCALLTYPE*)(void*, radios::HSTR*))slot(licence, 6))(licence, &sku);
-        ((HRESULT(STDMETHODCALLTYPE*)(void*, long long*))slot(licence, 9))(licence, &expiration);
-        ((HRESULT(STDMETHODCALLTYPE*)(void*, long long*))slot(licence, 12))(licence, &remaining);
-        UINT32 skuLength = 0;
-        if (sku) c.buffer(sku, &skuLength);
-        if (sku) c.destroy(sku);
-        if (ok) {
-            FILETIME now{};
-            GetSystemTimeAsFileTime(&now);
-            info = fromStore(active != 0, trial != 0, skuLength > 0, remaining, expiration,
-                             (long long)(((ULONGLONG)now.dwHighDateTime << 32) | now.dwLowDateTime));
-        } else info.note = L"licence properties unreadable";
-    }
-    release(licence);
-    release(operation);
-    release(context);
-    return info;
-}
-// RequestPurchaseAsync for this app, its dialog owned by `window` (pumped while it is open). StorePurchaseStatus, -1 = no Store.
+
 inline int purchase(HWND window, std::wstring& note) {
-    using radios::slot, radios::release;
-    auto& c = radios::combase();
-    if (c.ok()) c.initialize(1);
-    void* context = storeContext(window, note);
-    if (!context) return -1;
-    int result = -1;
-    radios::HSTR id = nullptr;
-    if (SUCCEEDED(c.create(StoreId, (UINT32)wcslen(StoreId), &id))) {
-        void* operation = nullptr;
-        void* answer = nullptr;
-        if (FAILED(((HRESULT(STDMETHODCALLTYPE*)(void*, radios::HSTR, void**))slot(context, 21))(context, id, &operation)) || !operation) note = L"RequestPurchaseAsync failed";
-        else if (awaitOperation(operation, &answer, 30 * 60 * 1000, true, note)) {
-            int status = -1;
-            if (SUCCEEDED(((HRESULT(STDMETHODCALLTYPE*)(void*, int*))slot(answer, 6))(answer, &status))) result = status;
-        }
-        release(answer);
-        release(operation);
-        c.destroy(id);
-    }
-    release(context);
-    return result;
+    (void)window;
+    note = L"redirect to telegram purchase";
+    return -1;
 }
+
 inline const wchar_t* name(State state) {
     return state == State::Full ? L"full" : state == State::Trial ? L"trial" : state == State::Expired ? L"expired" : L"unknown";
 }

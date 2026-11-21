@@ -480,7 +480,7 @@
     void openAbout(const std::wstring& key) {
         std::wstring target;
         if (key == L"privacy") target = L"https://marksheindes.github.io/notnow-privacy/";
-        else if (key == L"buy") target = license::StorePage; // the product page in the Store app: Buy is there
+        else if (key == L"buy") target = license::buyUrl(host.config); // link to buy full version (Telegram)
         else if (key == L"data") target = storepkg::realFolder(parentFolder(host.config)); // a Store copy keeps it in the package's private AppData
         else if (key == L"save") return saveSettingsFile();
         else if (key == L"load") return loadSettingsFile();

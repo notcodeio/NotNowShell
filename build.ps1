@@ -1,4 +1,4 @@
-param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[switch]$ContinueOnFailure,[switch]$DebugInfo,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30)
+param([string]$Compiler = "$PSScriptRoot\tools\compiler\ziglang\zig.exe", [switch]$Tests,[switch]$ContinueOnFailure,[switch]$DebugInfo,[string]$OutputDirectory='build',[switch]$ElevateClipboardTests,[switch]$Performance,[switch]$Applications,[string]$Browser='',[ValidateRange(3,20)][int]$ApplicationWindows=3,[ValidateRange(1,120)][int]$ApplicationIdleSeconds=30, [switch]$FullVersion)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Compiler)) { throw 'Compiler missing. Run ./setup-toolchain.ps1 or pass -Compiler with the path to zig.exe.' }
 if ($Applications -and (!(Test-Path -LiteralPath $Browser -PathType Leaf))) { throw 'Pass -Browser with an explicitly selected installed Chromium browser executable.' }
@@ -7,7 +7,8 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $common = @('-std=c++17', '-O2', '-flto', '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wall', '-Wextra', '-Wno-missing-field-initializers', '-Wno-cast-function-type-mismatch', '-DUNICODE', '-D_UNICODE', '-target', 'x86_64-windows-gnu')
 # -DebugInfo: the same code plus a .pdb next to every exe/dll (the exe itself is not changed), so a crash dump of this build can be read with dev/dumpinfo.cpp
 if ($DebugInfo) { $common += '-g' } else { $common += '-Wl,-s' } # a release build drops the symbol table (about a fifth of every binary); the -DebugInfo build keeps it with the .pdb
-$libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32')
+if ($FullVersion) { $common += '-DNOTNOW_FULL_VERSION' }
+$libs = @('-luser32', '-lgdi32', '-lshell32', '-lole32', '-ldwmapi', '-ladvapi32', '-lcomctl32', '-lcrypt32')
 $testFailures = [Collections.Generic.List[string]]::new()
 $failedArtifacts = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 function Invoke-TestStep {
@@ -71,6 +72,8 @@ try {
     if ((Test-Path $sdkJar) -and (!(Test-Path $apkFile) -or ($apkSources | Where-Object { $_.LastWriteTime -gt (Get-Item $apkFile).LastWriteTime }))) {
         & (Join-Path $PSScriptRoot 'dev\build-android.ps1') -OutputDirectory $out
         if ($LASTEXITCODE) { throw 'Android app build failed' }
+    } elseif (!(Test-Path $apkFile) -and (Test-Path (Join-Path $PSScriptRoot 'build\NotNowPhone.apk'))) {
+        Copy-Item (Join-Path $PSScriptRoot 'build\NotNowPhone.apk') $apkFile -Force
     }
     & $Compiler c++ @common src/onboarding.cpp assets/icons/NotNowOnboarding.rc -o "$out\NotNowOnboarding.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleaut32 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp
     if ($LASTEXITCODE) { throw 'Learning centre build failed' }

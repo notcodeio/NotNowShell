@@ -1,12 +1,11 @@
 NotNow Shell
 Copyright (c) 2026 NotNow. All rights reserved.
 
-NotNow Shell is commercial software. It is licensed, not sold, to the person who obtained it through the Microsoft Store (or
-another channel authorised by NotNow), under the terms of that channel (for the Microsoft Store: the Microsoft Store
-terms of use and the standard application licence terms).
+NotNow Shell is commercial software. It is licensed, not sold, to the person who obtained it through official channels
+authorised by NotNow.
 
-Without written permission of NotNow you may not copy, redistribute, sell, rent, or publish this software or its
-parts, except as the law of your country allows. The source code is not public.
+Without written permission of NotNow you may not copy, reverse-engineer, redistribute, sell, rent, or publish this
+software or its parts, except as the law of your country allows. The source code is proprietary and not public.
 
 The software is provided "as is", without warranty of any kind, to the extent permitted by law.
 
