@@ -14,52 +14,17 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
-    outputs:
-      published: ${{ steps.release.outputs.published }}
-      tag: ${{ steps.release.outputs.tag }}
-      version: ${{ steps.release.outputs.version }}
-      sha: ${{ steps.release.outputs.sha }}
-      notes: ${{ steps.release.outputs.notes }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          fetch-tags: true
-          ref: main
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Выпуск
-        id: release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TOOLS: ${{ runner.temp }}/release-tools
-        run: node scripts/release.mjs
-
-      - uses: actions/upload-artifact@v4
-        if: steps.release.outputs.notes == 'true'
-        with:
-          name: release-notes
-          path: release-notes.md
-
-  installer:
-    needs: release
-    if: needs.release.outputs.published == 'true'
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
 
-      - uses: actions/download-artifact@v4
-        if: needs.release.outputs.notes == 'true'
+      - uses: actions/setup-node@v4
         with:
-          name: release-notes
+          node-version: 22
 
       - uses: actions/setup-java@v4
         with:
@@ -116,38 +81,13 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $signing 'notnow-phone.jks'), $bytes)
           [IO.File]::WriteAllText((Join-Path $signing 'notnow-phone.pass'), $env:NOTNOW_PHONE_KEY_PASSWORD.Trim())
 
-      - name: Сборка
-        shell: powershell
+      - name: Выпуск
+        shell: cmd
         env:
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $ProgressPreference = 'SilentlyContinue'
-          .\setup-toolchain.ps1
-          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version: $env:RELEASE_VERSION" }
-          $found = Select-String -LiteralPath src\version.hpp -Pattern 'Version\[\] = L"([0-9.]+)"'
-          $got = $found.Matches[0].Groups[1].Value
-          if ($got -ne $env:RELEASE_VERSION) { throw "Built version $got does not match release $env:RELEASE_VERSION" }
-          .\build.ps1
-          .\package-setup.ps1 -Output "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
-
-      - name: Прикрепить установщик
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.tag }}
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
-          RELEASE_SHA: ${{ needs.release.outputs.sha }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $exe = "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
-          if (!(Test-Path -LiteralPath $exe)) { throw "Installer was not built: $exe" }
-          gh release view $env:RELEASE_TAG --json tagName 1>$null 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:RELEASE_TAG --clobber $exe
-            if ($LASTEXITCODE) { throw "Failed to attach installer ($LASTEXITCODE)" }
-          } else {
-            if (!(Test-Path -LiteralPath release-notes.md)) { throw 'Release notes are missing' }
-            gh release create $env:RELEASE_TAG $exe --target $env:RELEASE_SHA --title $env:RELEASE_VERSION --notes-file release-notes.md
-            if ($LASTEXITCODE) { throw "Failed to publish release ($LASTEXITCODE)" }
-          }
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TOOLS: ${{ runner.temp }}\release-tools
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: node scripts/release.mjs
