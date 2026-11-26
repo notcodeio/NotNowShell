@@ -545,8 +545,8 @@ int main() {
                                  start >= previousEnd && end >= start;
                             previousEnd = end;
                         }
-                        ok = ok && (editing == (l.done.right > l.done.left)) && (int)l.tasks.size() == 6 && (int)l.spaces.size() == 5;
-                        if (editing) ok = ok && (vertical ? l.done.top : l.done.left) >= previousEnd;
+                        ok = ok && l.done.right <= l.done.left && l.cancel.right <= l.cancel.left && l.reset.right <= l.reset.left &&
+                             (int)l.tasks.size() == 6 && (int)l.spaces.size() == 5;
                         for (auto& t : l.tasks) {
                             const RECT& area = l.block[(int)panel::Block::Tasks];
                             ok = ok && t.left >= area.left && t.right <= area.right && t.top >= area.top && t.bottom <= area.bottom;
@@ -684,7 +684,6 @@ int main() {
                                         panel::classicZones(order, b.zone);
                                         auto la = panel::compute(a), lb = panel::compute(b);
                                         ++cases;
-                                        if (editing) continue; // edit mode places Done, Cancel and Reset itself (checked below)
                                         for (int i = 0; i < panel::BlockCount; ++i) same &= EqualRect(&la.block[i], &lb.block[i]) != 0;
                                         same &= la.tasks.size() == lb.tasks.size() && la.spaces.size() == lb.spaces.size() && la.islands.size() == lb.islands.size() &&
                                                 EqualRect(&la.bar, &lb.bar) != 0 && la.overflow == lb.overflow;
@@ -722,12 +721,12 @@ int main() {
             for (auto& r : ln.block)
                 if (r.right > r.left) inside &= r.left >= ln.bar.left && r.right <= ln.bar.right;
             check(inside, "zones: a bar too short for its zones still keeps every part inside");
-            // Edit mode on a zoned bar: Done, Cancel and Reset close the bar, the parts keep out of them.
+            // Edit mode on a zoned bar: Done, Cancel and Reset stay on the settings card, so the parts keep the end of the bar.
             m.width = 1600; m.editing = true;
             auto le = panel::compute(m);
-            check(!le.overfull && le.done.right > le.done.left && le.cancel.left > le.done.right && le.reset.left > le.cancel.right && le.reset.right <= le.bar.right &&
-                      le.block[(int)Block::Clock].right < le.done.left,
-                  "zones: edit mode puts Done, Cancel and Reset at the end of a zoned bar");
+            check(!le.overfull && le.done.right <= le.done.left && le.cancel.right <= le.cancel.left && le.reset.right <= le.reset.left &&
+                      le.block[(int)Block::Clock].right >= le.bar.right - 12,
+                  "zones: edit mode leaves Done, Cancel and Reset off the bar");
             { // free places: room before a part of the left zone moves it from the start, room after one of the right zone from the end, a centred one by half
                 panel::Metrics f = m;
                 f.editing = false; f.width = 1600; f.tasks = 3;

@@ -16,7 +16,7 @@ int main() {
             auto l = panel::compute(m);
 #ifdef NOTNOW_PANEL_OVERFLOW
             auto old=panel::computeLegacy(m);
-            bool usable=!edit;
+            bool usable=true;
             for (auto r:old.block) usable &= inside(r,old.bar);
             for (auto r:old.tasks) usable &= (vertical?r.bottom-r.top:r.right-r.left)>=panel::scale(24,dpi);
             if (usable) {
@@ -28,9 +28,8 @@ int main() {
 #endif
             std::vector<RECT> boxes;
             for (auto r : l.block) if (nonempty(r)) boxes.push_back(r);
-            if (edit) boxes.push_back(l.done);
+            ok &= !nonempty(l.done) && !nonempty(l.cancel) && !nonempty(l.reset);
 #ifdef NOTNOW_PANEL_OVERFLOW
-            if (edit) { boxes.push_back(l.cancel); boxes.push_back(l.reset); }
             if (nonempty(l.more)) boxes.push_back(l.more);
 #endif
             for (auto r : boxes) ok &= nonempty(r) && inside(r, l.bar);
