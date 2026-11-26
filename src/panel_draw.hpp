@@ -602,11 +602,6 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         if (glyph) ui::icons::draw(buttons, glyph, render::rect(r), render::color(buttons.st.fg), text);
     };
     button(l.more, vertical ? L"…" : tr::pick(L"More", L"Ещё"), PressMore, false, vertical ? ui::icons::More : 0);
-    if (editingOn(p)) {
-        button(l.cancel, vertical ? L"×" : tr::pick(L"Cancel", L"Отмена"), PressCancel, false, vertical ? ui::icons::Close : 0);
-        button(l.reset, L"↺", PressReset);
-        button(l.done, vertical ? tr::pick(L"OK", L"ОК") : tr::pick(L"Done", L"Готово"), PressDone, true);
-    }
     p->surface.end();
     return true;
 }
