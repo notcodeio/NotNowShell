@@ -1,0 +1,112 @@
+name: Выпуск
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  installer:
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
+          $cliLatest = Join-Path $sdk 'cmdline-tools\latest'
+          New-Item -ItemType Directory -Force -Path (Split-Path $cliLatest) | Out-Null
+          $zip = Join-Path $env:RUNNER_TEMP 'android-cmdline-tools.zip'
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/commandlinetools-win-13114758_latest.zip' -OutFile $zip
+          $extract = Join-Path $env:RUNNER_TEMP 'android-cmdline-tools'
+          New-Item -ItemType Directory -Force -Path $extract | Out-Null
+          tar -xf $zip -C $extract
+          Move-Item -LiteralPath (Join-Path $extract 'cmdline-tools') -Destination $cliLatest
+          $sdkmanager = Join-Path $cliLatest 'bin\sdkmanager.bat'
+          $cmd = Join-Path $env:RUNNER_TEMP 'android-sdk.cmd'
+          @(
+            '@echo off',
+            "(for /l %%i in (1,1,100) do @echo y) | `"$sdkmanager`" --sdk_root=`"$sdk`" --licenses",
+            "`"$sdkmanager`" --sdk_root=`"$sdk`" `"platforms;android-36`" `"build-tools;36.0.0`"",
+            'if errorlevel 1 exit /b 1'
+          ) | Set-Content -LiteralPath $cmd -Encoding ASCII
+          cmd /c $cmd
+          if ($LASTEXITCODE) { throw "sdkmanager failed ($LASTEXITCODE)" }
+          $jar = Join-Path $sdk 'platforms\android-36\android.jar'
+          $aapt = Join-Path $sdk 'build-tools\36.0.0\aapt2.exe'
+          if (!(Test-Path -LiteralPath $jar)) { throw "Android platform missing: $jar" }
+          if (!(Test-Path -LiteralPath $aapt)) { throw "Android build-tools missing: $aapt" }
+
+      - name: Ключ подписи телефона
+        shell: powershell
+        env:
+          NOTNOW_PHONE_JKS_BASE64: ${{ secrets.NOTNOW_PHONE_JKS_BASE64 }}
+          NOTNOW_PHONE_KEY_PASSWORD: ${{ secrets.NOTNOW_PHONE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_JKS_BASE64)) { throw 'В секретах репозитория нет NOTNOW_PHONE_JKS_BASE64' }
+          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_KEY_PASSWORD)) { throw 'В секретах репозитория нет NOTNOW_PHONE_KEY_PASSWORD' }
+          $signing = Join-Path $env:LOCALAPPDATA 'NotNow\signing'
+          New-Item -ItemType Directory -Force -Path $signing | Out-Null
+          $bytes = [Convert]::FromBase64String($env:NOTNOW_PHONE_JKS_BASE64.Trim())
+          [IO.File]::WriteAllBytes((Join-Path $signing 'notnow-phone.jks'), $bytes)
+          [IO.File]::WriteAllText((Join-Path $signing 'notnow-phone.pass'), $env:NOTNOW_PHONE_KEY_PASSWORD.Trim())
+
+      - name: Сборка
+        shell: powershell
+        env:
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          .\setup-toolchain.ps1
+          .\build.ps1
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Непонятная версия: $env:RELEASE_VERSION" }
+          .\package-setup.ps1 -Output "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
+
+      - name: Прикрепить установщик
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
+          if (!(Test-Path -LiteralPath $exe)) { throw "Installer missing: $exe" }
+          gh release upload $env:RELEASE_TAG --clobber $exe
