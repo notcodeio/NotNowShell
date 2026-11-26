@@ -19,6 +19,8 @@ jobs:
       published: ${{ steps.release.outputs.published }}
       tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+      notes: ${{ steps.release.outputs.notes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +48,12 @@ jobs:
           RELEASE_TOOLS: ${{ runner.temp }}/release-tools
         run: node scripts/release.mjs
 
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.notes == 'true'
+        with:
+          name: release-notes
+          path: release-notes.md
+
   installer:
     needs: release
     if: needs.release.outputs.published == 'true'
@@ -54,7 +62,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: ${{ needs.release.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        if: needs.release.outputs.notes == 'true'
+        with:
+          name: release-notes
 
       - uses: actions/setup-java@v4
         with:
@@ -76,10 +89,16 @@ jobs:
           tar -xf $zip -C $extract
           Move-Item -LiteralPath (Join-Path $extract 'cmdline-tools') -Destination $cliLatest
           $sdkmanager = Join-Path $cliLatest 'bin\sdkmanager.bat'
+          $licenses = Join-Path $sdk 'licenses'
+          New-Item -ItemType Directory -Force -Path $licenses | Out-Null
+          @(
+            '8933bad161af4178b1185d1a37fbf41ea5269c55'
+            'd56f5187479451eabf01fb78af6dfcb131a6481e'
+            '24333f8a63b6825ea9c5514f83c2829b004d1fee'
+          ) | Set-Content -LiteralPath (Join-Path $licenses 'android-sdk-license') -Encoding ascii
           $cmd = Join-Path $env:RUNNER_TEMP 'android-sdk.cmd'
           @(
             '@echo off',
-            "(for /l %%i in (1,1,100) do @echo y) | `"$sdkmanager`" --sdk_root=`"$sdk`" --licenses",
             "`"$sdkmanager`" --sdk_root=`"$sdk`" `"platforms;android-36`" `"build-tools;36.0.0`"",
             'if errorlevel 1 exit /b 1'
           ) | Set-Content -LiteralPath $cmd -Encoding ASCII
@@ -126,8 +145,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_SHA: ${{ needs.release.outputs.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
-          if (!(Test-Path -LiteralPath $exe)) { throw "Installer missing: $exe" }
-          gh release upload $env:RELEASE_TAG --clobber $exe
+          if (!(Test-Path -LiteralPath $exe)) { throw "Установщик не собран: $exe" }
+          gh release view $env:RELEASE_TAG --json tagName 1>$null 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG --clobber $exe
+            if ($LASTEXITCODE) { throw "Не удалось прикрепить установщик ($LASTEXITCODE)" }
+          } else {
+            if (!(Test-Path -LiteralPath release-notes.md)) { throw 'Нет текста выпуска' }
+            gh release create $env:RELEASE_TAG $exe --target $env:RELEASE_SHA --title $env:RELEASE_VERSION --notes-file release-notes.md
+            if ($LASTEXITCODE) { throw "Не удалось опубликовать выпуск ($LASTEXITCODE)" }
+          }
