@@ -59,9 +59,25 @@ function writeChangelog(notes) {
     fs.writeFileSync(file, `${title}${body}\n\n${previous}`.trimEnd() + '\n');
 }
 
-const tools = process.env.RELEASE_TOOLS;
-if (!tools) throw new Error('Не задан RELEASE_TOOLS');
-const semanticRelease = (await import(pathToFileURL(path.join(tools, 'node_modules/semantic-release/index.js')))).default;
+function ensureTools() {
+    const tools = process.env.RELEASE_TOOLS;
+    if (!tools) throw new Error('Не задан RELEASE_TOOLS');
+    fs.mkdirSync(tools, {recursive: true});
+    if (!fs.existsSync(path.join(tools, 'node_modules/semantic-release/package.json'))) {
+        fs.writeFileSync(path.join(tools, 'package.json'), JSON.stringify({
+            private: true,
+            overrides: {'@octokit/graphql': '9.0.5'},
+        }));
+        execFileSync('npm', [
+            'install', '--prefix', tools, '--no-audit', '--no-fund',
+            'semantic-release@24.2.7',
+            '@semantic-release/commit-analyzer@13.0.1',
+            '@semantic-release/release-notes-generator@14.0.3',
+            'conventional-changelog-conventionalcommits@8.0.0',
+        ], {stdio: 'inherit'});
+    }
+    return tools;
+}
 
 const branch = git(['branch', '--show-current']);
 if (branch !== 'main') {
@@ -73,6 +89,9 @@ if (branch !== 'main') {
     git(['checkout', '-B', 'main']);
 }
 ensureBaseline();
+if (publish && publishExistingWithoutInstaller()) process.exit(0);
+const tools = ensureTools();
+const semanticRelease = (await import(pathToFileURL(path.join(tools, 'node_modules/semantic-release/index.js')))).default;
 const result = await semanticRelease(
     {
         dryRun: true,
@@ -132,7 +151,6 @@ function publishExistingWithoutInstaller() {
 }
 
 if (!result?.nextRelease) {
-    if (publish && publishExistingWithoutInstaller()) process.exit(0);
     output('published', 'false');
     console.log('Нет коммитов для выпуска');
     process.exit(0);
