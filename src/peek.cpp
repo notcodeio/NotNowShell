@@ -78,10 +78,17 @@ static bool mediaPending = false, mediaFailed = false, seekDrag = false, volumeD
 static std::wstring currentPath, pendingPath;
 static std::vector<peek::Neighbour> neighbours;
 static int neighbourIndex = -1;
-static std::mutex lock;
-static Content ready;
-static bool haveReady = false;
-static unsigned long long generation = 0;
+struct LoadState {
+    std::mutex lock;
+    Content ready;
+    bool haveReady = false;
+    unsigned long long generation = 0;
+    std::atomic<bool> stopping{false};
+};
+static LoadState& loadState() {
+    static auto* state = new LoadState();
+    return *state;
+}
 static int scrollLine = 0, scrollRow = 0;
 static double zoom = 1.0;
 static float panX = 0.f, panY = 0.f;
@@ -493,6 +500,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    loadState().stopping = true;
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }

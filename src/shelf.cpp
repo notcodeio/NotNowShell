@@ -51,7 +51,7 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 static bool safeTab = false;  // the Safe tab shows (shelf_safe.hpp), not the files
 static bool modalUp = false;  // a file dialog of the Safe is open: the card must not close under it
-static float tabPillX = -1, tabHot[2]{};
+static float tabPillX = -1, tabHot[2]{}, cardH = 0.f;
 constexpr UINT_PTR SafeTimer = 3;
 #include "shelf_safe.hpp"
 static int listHeight() { return items.empty() ? px(EmptyH) : px(RowDip) * std::min<int>((int)items.size(), MaxRows); }
@@ -84,9 +84,9 @@ static RECT freeArea(HMONITOR monitor) {
 }
 static POINT anchorAt{};     // where the card was opened from (the panel icon), kept so it can stay next to it when it changes size
 static bool anchorOn = false; // opened from the panel icon (not by a drag at the edge)
-static RECT placeAt(POINT at, bool anchored) {
+static RECT placeAt(POINT at, bool anchored, int overrideH = -1) {
     RECT area = freeArea(MonitorFromPoint(at, MONITOR_DEFAULTTONEAREST));
-    int w = px(CardW), h = cardHeight(), margin = px(12), gap = px(8);
+    int w = px(CardW), h = overrideH > 0 ? overrideH : cardHeight(), margin = px(12), gap = px(8);
     if (!anchored) return shelf::card(area, leftEdge, at.y, w, h, margin);
     // from the panel icon: just beside the panel's band, on its side (top, bottom, left or right)
     auto edge = panel::parseEdge(ini(configPath.c_str(), L"appearance", L"panelPosition", L"top"));
@@ -101,8 +101,18 @@ static RECT restRect{};
 static float visibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
 static void applyFrame() {
     float v = std::clamp(visibility(), 0.f, 1.f);
+    int h = cardH > 0.f ? (int)lroundf(cardH) : cardHeight();
+    if (anchorOn) {
+        restRect = placeAt(anchorAt, true, h);
+    } else {
+        RECT r = restRect;
+        r.bottom = r.top + h;
+        RECT area = freeArea(MonitorFromRect(&restRect, MONITOR_DEFAULTTONEAREST));
+        if (r.bottom > area.bottom - px(8)) OffsetRect(&r, 0, area.bottom - px(8) - r.bottom);
+        restRect = r;
+    }
     int slide = (int)lroundf((1.f - ui::ease(v)) * px(24)) * (leftEdge ? -1 : 1);
-    SetWindowPos(card, HWND_TOPMOST, restRect.left + slide, restRect.top, restRect.right - restRect.left, cardHeight(), SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(card, HWND_TOPMOST, restRect.left + slide, restRect.top, restRect.right - restRect.left, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     SetLayeredWindowAttributes(card, 0, (BYTE)lroundf(v * 255.f), LWA_ALPHA);
 }
 // `focus`: the card opened by a click takes the keyboard; the one opened while a file is dragged over the panel icon does not (it goes by itself afterwards).
@@ -111,7 +121,8 @@ static void open(POINT at, bool anchored, bool focus = true) {
     style.init(configPath.c_str(), dpi);
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     dropMissing();
-    restRect = placeAt(at, anchored);
+    cardH = (float)cardHeight();
+    restRect = placeAt(at, anchored, (int)lroundf(cardH));
     anchorAt = at;
     anchorOn = anchored;
     if (!shown || closing) {
@@ -362,6 +373,13 @@ static void step() {
         if (tabPillX < 0 || ui::reducedMotion()) tabPillX = goal;
         else tabPillX += (goal - tabPillX) * (1.f - expf(-22.f * dt));
         if (fabsf(tabPillX - goal) < .5f) tabPillX = goal;
+        else busy = true;
+    }
+    {   // the card height glides smoothly when switching tabs or editing entries
+        float goalH = (float)cardHeight();
+        if (cardH <= 0.f || ui::reducedMotion()) cardH = goalH;
+        else cardH += (goalH - cardH) * (1.f - expf(-22.f * dt));
+        if (fabsf(cardH - goalH) < .5f) cardH = goalH;
         else busy = true;
     }
     if (safeTab) busy |= shelfsafe::step(dt);

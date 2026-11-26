@@ -486,7 +486,7 @@ static void drawQuick(ID2D1RenderTarget* rt, const RECT& r) {
             state.pressed = dragging == item.id ? 1.f : 0.f;
             ui::slider(c, render::rect(pageTrack(item.id, row)), std::max(0, value) / 100.f, state);
             RECT percent{row.right - px(68), row.top, row.right - px(16), row.bottom};
-            c.text(std::to_wstring(std::max(0, value)), percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
+            c.text(std::to_wstring(std::max(0, value)) + L" %", percent, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim), DWRITE_TEXT_ALIGNMENT_TRAILING);
         } else if (isScreenNight(item.id)) {
             bool canWarm = false;
             auto night = screenNight(item.id - ScreenNight, &canWarm);

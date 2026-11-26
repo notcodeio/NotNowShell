@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 $files = New-Object System.Collections.Generic.List[object] # @{ Name = relative name in the install folder; Path = source }
 foreach ($file in @('NotNow.exe', 'NotNowControl.exe', 'NotNowMixer.exe', 'NotNowApps.exe', 'NotNowIndex.exe', 'NotNowQuick.exe',
                     'NotNowOverview.exe', 'NotNowClip.exe', 'NotNowPhone.exe', 'NotNowPhone.apk','NotNowShelf.exe','NotNowAgent.exe','NotNowAgents.exe', 'NotNowKeys.exe', 'NotNowSnip.exe', 'NotNowPeek.exe',
-                    'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
+                    'NotNowOnboarding.exe', 'NotNowVaultHost.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
     $source = Join-Path $build $file
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     $files.Add(@{ Name = $file; Path = $source })
@@ -30,9 +30,9 @@ $files.Add(@{ Name = 'licenses\LICENSE.txt'; Path = (Join-Path $root 'LICENSE.tx
 foreach ($notice in Get-ChildItem -LiteralPath (Join-Path $root 'docs\licenses') -Filter '*.txt') { # compiler runtime notices
     $files.Add(@{ Name = (Join-Path 'licenses' $notice.Name); Path = $notice.FullName })
 }
-foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding' }, @{ From = 'config\themes'; To = 'themes' }, @{ From = 'lang'; To = 'lang' })) {
+foreach ($folder in @(@{ From = 'assets\onboarding'; To = 'onboarding'; Filter = '*' }, @{ From = 'config\themes'; To = 'themes'; Filter = '*' }, @{ From = 'lang'; To = 'lang'; Filter = '*.txt' })) {
     $base = Join-Path $root $folder.From
-    foreach ($item in Get-ChildItem -LiteralPath $base -Recurse -File) {
+    foreach ($item in Get-ChildItem -LiteralPath $base -Filter $folder.Filter -Recurse -File) {
         $relative = $item.FullName.Substring($base.Length).TrimStart('\')
         $files.Add(@{ Name = (Join-Path $folder.To $relative); Path = $item.FullName })
     }

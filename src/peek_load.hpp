@@ -603,25 +603,28 @@ static Content load(const std::wstring& path, UINT32 pageIndex) {
 }
 static UINT32 pdfPage = 0;
 static void requestLoad(const std::wstring& path) {
+    auto& state = loadState();
     unsigned long long mine;
     {
-        std::lock_guard<std::mutex> guard(lock);
-        mine = ++generation;
-        haveReady = false;
+        std::lock_guard<std::mutex> guard(state.lock);
+        mine = ++state.generation;
+        state.haveReady = false;
     }
     pendingPath = path;
     UINT32 page = pdfPage;
     std::thread([path, mine, page] {
+        auto& state = loadState();
         auto com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         auto result = load(path, page);
         if (SUCCEEDED(com)) CoUninitialize();
+        if (state.stopping) return;
         {
-            std::lock_guard<std::mutex> guard(lock);
-            if (mine != generation) return; // another file was asked for meanwhile
-            ready = std::move(result);
-            haveReady = true;
+            std::lock_guard<std::mutex> guard(state.lock);
+            if (mine != state.generation) return; // another file was asked for meanwhile
+            state.ready = std::move(result);
+            state.haveReady = true;
         }
-        if (IsWindow(window)) PostMessageW(window, WM_LOADED, 0, 0);
+        if (!state.stopping && IsWindow(window)) PostMessageW(window, WM_LOADED, 0, 0);
     }).detach();
 }
 static void listNeighbours(const std::wstring& path) {

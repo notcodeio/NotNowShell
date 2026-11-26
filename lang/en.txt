@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Clear finished
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.
 Your free trial has ended	Your free trial has ended
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.
 Buy NotNow Shell	Buy NotNow Shell
 Exit	Exit
 Free trial	Free trial
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Folder for screen videos (e
 Normal (smaller files)	Normal (smaller files)
 High (sharp text)	High (sharp text)
 60 (smooth, bigger files)	60 (smooth, bigger files)
+Panel wallpaper	Panel wallpaper
+Panel wallpaper dim, %	Panel wallpaper dim, %
+Wallpaper dim	Wallpaper dim
+Desktop	Desktop
+File…	File…
+Desktop wallpaper	Desktop wallpaper
+Choose picture…	Choose picture…

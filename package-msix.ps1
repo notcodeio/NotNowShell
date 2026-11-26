@@ -49,7 +49,8 @@ Copy-Item -LiteralPath (Join-Path $root 'LICENSE.txt') -Destination (Join-Path $
 Copy-Item -Path (Join-Path $root 'docs\licenses\*.txt') -Destination (Join-Path $stage 'licenses')
 Copy-Item -LiteralPath (Join-Path $root 'assets\onboarding') -Destination (Join-Path $stage 'onboarding') -Recurse
 Copy-Item -LiteralPath (Join-Path $root 'config\themes') -Destination (Join-Path $stage 'themes') -Recurse
-Copy-Item -LiteralPath (Join-Path $root 'lang') -Destination (Join-Path $stage 'lang') -Recurse
+New-Item -ItemType Directory -Force -Path (Join-Path $stage 'lang') | Out-Null
+Copy-Item -Path (Join-Path $root 'lang\*.txt') -Destination (Join-Path $stage 'lang')
 Copy-Item -LiteralPath (Join-Path $root 'packaging\msix\Assets') -Destination (Join-Path $stage 'Assets') -Recurse
 
 $manifest = Get-Content -LiteralPath (Join-Path $root 'packaging\msix\AppxManifest.xml') -Raw -Encoding UTF8

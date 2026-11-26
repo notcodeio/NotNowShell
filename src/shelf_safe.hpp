@@ -40,6 +40,7 @@ static int hoverId = 0, pressId = 0;
 static std::map<int, float> hotAmount;
 static std::vector<int> visible; // indices in `records` that the search keeps
 static std::wstring path() { return configPath + L".safe"; }
+static bool passwordless() { return GetPrivateProfileIntW(L"safe", L"masterPassword", 1, configPath.c_str()) == 0; }
 static bool vaultExists() { return GetFileAttributesW(path().c_str()) != INVALID_FILE_ATTRIBUTES; }
 static bool unlocked() { return screen == Screen::List || screen == Screen::Edit || screen == Screen::Change; }
 static unsigned long long fileTimeNow() {
@@ -134,12 +135,40 @@ static void lock() {
     screen = vaultExists() ? Screen::Locked : Screen::Create;
     message.clear();
 }
-// The Safe tab was chosen: a locked safe asks for its password (a new one for a master password to be made).
+// The Safe tab was chosen: a locked safe asks for its password unless `[safe] masterPassword=0` uses Windows DPAPI alone.
 static void enter() {
     touch();
     if (!entered || !unlocked()) {
         entered = true;
         lock();
+        if (passwordless()) {
+            if (!vaultExists()) {
+                master.clear();
+                records.clear();
+                if (save()) {
+                    screen = Screen::List;
+                    message.clear();
+                    filter();
+                    touch();
+                }
+            } else {
+                auto file = readAll(path());
+                std::string plain;
+                auto result = safe::decrypt(file, L"", plain);
+                if (result == safe::Open::Ok) {
+                    master.clear();
+                    records = safe::parse(plain);
+                    safe::wipe(plain);
+                    clearFields();
+                    screen = Screen::List;
+                    message.clear();
+                    filter();
+                    touch();
+                } else if (result == safe::Open::Damaged) {
+                    say(tr::pick(L"The safe file cannot be opened: it is damaged or belongs to another Windows user.", L"Файл сейфа не открывается: он повреждён или создан другим пользователем Windows."), true);
+                }
+            }
+        }
     }
 }
 static void unlockWith() {
@@ -374,7 +403,7 @@ static void tick() {
             CloseClipboard();
         }
     }
-    if (unlocked() && now - lastActivity > IdleLockSeconds * 1000.0) lock();
+    if (unlocked() && !(passwordless() && master.empty()) && now - lastActivity > IdleLockSeconds * 1000.0) lock();
     if (!message.empty() && now - messageAt > 6000.0 && importedFile.empty()) message.clear();
 }
 // ---- Import of a browser's CSV -------------------------------------------------------------------------------------------------------
@@ -574,18 +603,19 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
         return;
     }
     if (screen == Screen::List) {
-        // the toolbar: search, add, import, lock
+        // the toolbar: search, add, import, lock (lock hidden in DPAPI-only mode)
+        bool noPass = passwordless() && master.empty();
         int button = px(32), gap = px(4);
         RECT lockBox{right - button, y + px(12), right, y + px(12) + px(FieldH)};
-        RECT importBox{lockBox.left - gap - button, lockBox.top, lockBox.left - gap, lockBox.bottom};
-        RECT addBox{importBox.left - gap - button, lockBox.top, importBox.left - gap, lockBox.bottom};
-        RECT search{left, lockBox.top, addBox.left - px(6), lockBox.bottom};
+        RECT importBox = noPass ? lockBox : RECT{lockBox.left - gap - button, lockBox.top, lockBox.left - gap, lockBox.bottom};
+        RECT addBox{importBox.left - gap - button, importBox.top, importBox.left - gap, importBox.bottom};
+        RECT search{left, addBox.top, addBox.left - px(6), addBox.bottom};
         if (picked.empty()) {
             addHit(search, Field0);
             drawField(c, search, 0, tr::pick(L"Search", L"Поиск"), false);
             drawIconButton(c, addBox, Add, 0xE710);
             drawIconButton(c, importBox, Import, 0xE896);
-            drawIconButton(c, lockBox, Lock, 0xE72E);
+            if (!noPass) drawIconButton(c, lockBox, Lock, 0xE72E);
         } else { // entries are ticked: the toolbar turns into the bulk bar
             RECT clearBox{right - button, lockBox.top, right, lockBox.bottom};
             RECT delBox{clearBox.left - gap - px(92), lockBox.top, clearBox.left - gap, lockBox.bottom};
@@ -663,7 +693,7 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
             drawButton(c, keep, KeepFile, tr::pick(L"Keep", L"Оставить"), ui::Kind::Normal);
             y += px(60);
         }
-        {   // the footer's right end: the master password
+        if (!(passwordless() && master.empty())) { // the footer's right end: the master password
             std::wstring caption = tr::pick(L"Change password", L"Сменить пароль");
             float w = ui::measure(c.write, caption, style.face, ui::font::Caption * s) + px(16);
             RECT changeBox{(LONG)(right - w), y + px(8), right, y + px(32)};
@@ -672,7 +702,7 @@ static void drawBody(const ui::Canvas& c, const RECT& client, int top) {
             if (amountOf(ChangePassword) > .01f) c.fill(cb, ui::radius::Base, c.fg(ui::alpha::Hover * amountOf(ChangePassword)));
             c.text(caption, changeBox, ui::font::Caption, DWRITE_FONT_WEIGHT_MEDIUM, c.accent(.85f + .15f * amountOf(ChangePassword)), DWRITE_TEXT_ALIGNMENT_CENTER);
         }
-        RECT status{left, y, right - px(110), y + px(40)};
+        RECT status{left, y, (passwordless() && master.empty()) ? right : right - px(110), y + px(40)};
         if (!message.empty()) drawMessage(c, status);
         else c.text(entriesText(records.size()), status, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.55f));
         return;

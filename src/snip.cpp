@@ -1077,10 +1077,10 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                 if ((!front || !wcsncmp(cls, L"NotNow Shell.", 11)) && reclaimed < 6) {
                     ++reclaimed;
                     DWORD frontThread = front ? GetWindowThreadProcessId(front, nullptr) : 0, mine = GetCurrentThreadId();
-                    if (frontThread && frontThread != mine) AttachThreadInput(mine, frontThread, TRUE);
+                    bool joined = frontThread && frontThread != mine && !IsHungAppWindow(front) && AttachThreadInput(mine, frontThread, TRUE);
                     BringWindowToTop(w);
                     SetForegroundWindow(w);
-                    if (frontThread && frontThread != mine) AttachThreadInput(mine, frontThread, FALSE);
+                    if (joined) AttachThreadInput(mine, frontThread, FALSE);
                     SetTimer(w, FocusTimer, 150, nullptr); // check again that it stayed
                 } else
                     startClose();

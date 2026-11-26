@@ -242,6 +242,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case MSG_CHOOSE_LOGO:
             chooseLogoIcon(w);
             return 0;
+        case MSG_CHOOSE_WALLPAPER:
+            choosePanelWallpaper(w);
+            return 0;
         case WM_CANCELMODE:
             if(editing && choosingIcon) return 0;
             if(editing) {setEditing(false);return 0;}
@@ -427,6 +430,20 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     busy = true;
                 }
                 for (auto& item : p->hoverAmounts) ease(item.second, item.first == p->hoverKey);
+                for (auto it = p->taskFocus.begin(); it != p->taskFocus.end();) {
+                    if (std::find(p->tasks.begin(), p->tasks.end(), it->first) == p->tasks.end()) {
+                        it = p->taskFocus.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                for (HWND taskWin : p->tasks) {
+                    if (dividerButton(p, taskWin)) continue;
+                    bool isFoc = buttonFocused(p, taskWin);
+                    auto it = p->taskFocus.find(taskWin);
+                    if (it == p->taskFocus.end()) p->taskFocus[taskWin] = isFoc ? 1.f : 0.f;
+                    else ease(it->second, isFoc);
+                }
                 busy |= p->press.step(dt, ui::reducedMotion());
                 for (auto& shift : p->blockShift) // parts that changed place in the editor glide in (about 60 ms to settle)
                     if (shift != 0.f) {

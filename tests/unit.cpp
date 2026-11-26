@@ -42,6 +42,7 @@
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
 #include "../src/logo_icon.hpp"
+#include "../src/panel_wallpaper.hpp"
 #include "snip_tests.hpp"
 #include "winsettings_tests.hpp"
 #include "keyboard_tests.hpp"
@@ -1994,5 +1995,53 @@ int main() {
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     runAutoMinimizeGamesTests(check);
+    { // Panel wallpaper helpers: classification, cover math, fit scaling, and WIC decode of a temporary BMP
+        check(panelwallpaper::validSetting(L"desktop") && !panelwallpaper::validSetting(L"bad\npath") &&
+                  !panelwallpaper::validSetting(std::wstring(1025, L'a')),
+              "panel wallpaper: validates length and control characters");
+        check(panelwallpaper::isDesktop(L"Desktop") && !panelwallpaper::isDesktop(L"custom.png"),
+              "panel wallpaper: recognizes desktop keyword case-insensitively");
+        check(panelwallpaper::pictureName(L"hero.webp") && panelwallpaper::pictureName(L"F:\\Art\\fox.PNG") &&
+                  !panelwallpaper::pictureName(L"readme.txt"),
+              "panel wallpaper: accepts supported picture extensions only");
+        check(panelwallpaper::displayName(L"C:\\Pictures\\furry-fox.png") == L"furry-fox.png",
+              "panel wallpaper: displays file basename");
+        UINT fw = 0, fh = 0;
+        panelwallpaper::fit(1280, 720, 2560, 1440, fw, fh);
+        check(fw == 1280 && fh == 720, "panel wallpaper: smaller images are not upscaled");
+        panelwallpaper::fit(5120, 2880, 2560, 1440, fw, fh);
+        check(fw == 2560 && fh == 1440, "panel wallpaper: large 16:9 image scales proportionally to max bounds");
+        panelwallpaper::fit(1000, 4000, 2560, 1440, fw, fh);
+        check(fw == 360 && fh == 1440, "panel wallpaper: tall image fits max height preserving aspect ratio");
+        float cx = 0.f, cy = 0.f, cs = 0.f;
+        check(panelwallpaper::coverRect(1000.f, 1000.f, 0.f, 0.f, 1000.f, 44.f, cx, cy, cs) &&
+                  cs == 1.f && cx == 0.f && std::abs(cy - (-478.f)) < 0.01f,
+              "panel wallpaper: cover crop fills horizontal bar and centers vertically");
+        std::wstring cached;
+        ULONGLONG cachedAt = 0;
+        check(panelwallpaper::resolveSourcePath(L"C:\\custom.png", cached, cachedAt, 5000) == L"C:\\custom.png",
+              "panel wallpaper: custom file path resolves directly without touching desktop cache");
+        wchar_t tempDir[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, tempDir);
+        auto bmpPath = std::wstring(tempDir) + L"notnow_panel_wallpaper_test.bmp";
+        // Minimal 24-bit 4x2 BMP (12 bytes/row = 4-byte aligned, total 54 + 24 = 78 bytes).
+        uint8_t bmp[78]{
+            'B', 'M', 78, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+            40, 0, 0, 0, 4, 0, 0, 0, 2, 0, 0, 0, 1, 0, 24, 0,
+            0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        for (int i = 54; i < 78; i += 3) { bmp[i] = 20; bmp[i + 1] = 140; bmp[i + 2] = 250; }
+        HANDLE h = CreateFileW(bmpPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD wrote = 0;
+        bool wroteOk = h != INVALID_HANDLE_VALUE && WriteFile(h, bmp, sizeof(bmp), &wrote, nullptr) && wrote == sizeof(bmp);
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        UINT lw = 0, lh = 0;
+        std::vector<uint8_t> pixels;
+        check(wroteOk && !panelwallpaper::cacheKey(bmpPath).empty() &&
+                  panelwallpaper::load(bmpPath, panelwallpaper::MaxDimW, panelwallpaper::MaxDimH, lw, lh, pixels) &&
+                  lw == 4 && lh == 2 && pixels.size() == 32 && pixels[0] == 20 && pixels[2] == 250 && pixels[3] == 255,
+              "panel wallpaper: WIC decodes valid bitmap to 32bpp PBGRA");
+        DeleteFileW(bmpPath.c_str());
+        check(panelwallpaper::cacheKey(bmpPath).empty(), "panel wallpaper: missing file produces empty cache key");
+    }
     std::cout << checks << " checks passed\n";
 }

@@ -18,13 +18,14 @@ template<class Identity> static bool sameIconWindow(HWND window, const Identity&
 static HICON windowIcon(HWND w, bool& owned, ULONGLONG deadline, const PanelIconState& state) {
     owned = false;
     DWORD_PTR icon = 0;
-    for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL}) {
-        auto now = GetTickCount64();
-        if (state.cancelled || now >= deadline) return nullptr;
-        if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                                (UINT)std::min<ULONGLONG>(8, deadline - now), &icon) && icon)
-            return (HICON)icon;
-    }
+    if (!IsHungAppWindow(w))
+        for (WPARAM kind : {(WPARAM)ICON_BIG, (WPARAM)ICON_SMALL2, (WPARAM)ICON_SMALL}) {
+            auto now = GetTickCount64();
+            if (state.cancelled || now >= deadline) return nullptr;
+            if (SendMessageTimeoutW(w, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                    (UINT)std::min<ULONGLONG>(8, deadline - now), &icon) && icon)
+                return (HICON)icon;
+        }
     if (state.cancelled || GetTickCount64() >= deadline) return nullptr;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return h;
     if (auto h = (HICON)GetClassLongPtrW(w, GCLP_HICONSM)) return h;
@@ -62,6 +63,8 @@ static void freeIcons(Panel* p) {
     p->iconOwner = {};
     render::release(p->logoBitmap);
     p->logoBitmapKey.clear();
+    render::release(p->bgBitmap);
+    p->bgBitmapKey.clear();
 }
 static void acceptIcons(Panel* p) {
     std::vector<std::unique_ptr<PanelIconAnswer>> ready;

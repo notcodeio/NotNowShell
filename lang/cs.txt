@@ -1282,7 +1282,6 @@ Nothing missed.	Nic nezmeškáno.
  more — Windows mixer	 dalších — mixážní pult Windows
 Previous	Předchozí
 Customize	Přizpůsobit
-
 Lang	Jazyk
 Speed	Rychlost
 Quick	Rychlé
@@ -1310,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Odebrat dokončené
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Přetáhněte ostrůvek do levé, střední nebo pravé třetiny panelu: ostrůvky se rozloží po celém okraji.
 Your free trial has ended	Bezplatná zkušební verze skončila
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Děkujeme, že jste vyzkoušeli NotNow Shell. Chcete-li ho dál používat, kupte si ho v Microsoft Storu. Vaše nastavení zůstane zachováno.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Děkujeme, že jste vyzkoušeli NotNow Shell. Chcete-li ho dál používat, pořiďte si plnou verzi na Telegramu. Vaše nastavení zůstane zachováno.
 Buy NotNow Shell	Koupit NotNow Shell
 Exit	Ukončit
 Free trial	Bezplatná zkušební verze
@@ -1519,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Složka pro videa z obrazov
 Normal (smaller files)	Běžná (menší soubory)
 High (sharp text)	Vysoká (ostrý text)
 60 (smooth, bigger files)	60 (plynule, větší soubory)
+Panel wallpaper	Tapeta panelu
+Panel wallpaper dim, %	Ztmavení tapety panelu, %
+Wallpaper dim	Ztmavení tapety
+Desktop	Plocha
+File…	Soubor…
+Desktop wallpaper	Tapeta plochy
+Choose picture…	Vybrat obrázek…

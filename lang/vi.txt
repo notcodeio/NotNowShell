@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Xóa phiên đã xong
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Kéo một đảo vào một phần ba bên trái, giữa hoặc bên phải của thanh: các đảo trải khắp cạnh màn hình.
 Your free trial has ended	Thời gian dùng thử miễn phí đã kết thúc
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Cảm ơn bạn đã dùng thử NotNow Shell. Để tiếp tục sử dụng, hãy mua trong Microsoft Store. Cài đặt của bạn được giữ nguyên.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Cảm ơn bạn đã dùng thử NotNow Shell. Để tiếp tục sử dụng, hãy nhận bản đầy đủ qua Telegram. Cài đặt của bạn được giữ nguyên.
 Buy NotNow Shell	Mua NotNow Shell
 Exit	Thoát
 Free trial	Dùng thử miễn phí
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Thư mục cho video màn h
 Normal (smaller files)	Thường (tệp nhỏ hơn)
 High (sharp text)	Cao (chữ sắc nét)
 60 (smooth, bigger files)	60 (mượt, tệp lớn hơn)
+Panel wallpaper	Hình nền thanh
+Panel wallpaper dim, %	Làm tối hình nền thanh, %
+Wallpaper dim	Làm tối hình nền
+Desktop	Màn hình
+File…	Tệp…
+Desktop wallpaper	Hình nền máy tính
+Choose picture…	Chọn ảnh…

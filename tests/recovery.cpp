@@ -149,6 +149,8 @@ static void seed(const workarea::Monitor& m, int taskbarFlags) {
     DeleteFileW(journalFile.c_str());
     DeleteFileW((journalFile + L".tmp").c_str());
     snapSeed(L"1", nullptr, L"1", L"0");
+    for (const auto& other : workarea::all())
+        if (other.device != m.device) workarea::set(other, other.bounds, false);
     workarea::set(m, beside(m, 48), false);
     setFlags(taskbarFlags);
 }

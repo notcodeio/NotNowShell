@@ -1028,7 +1028,7 @@ static void step() {
     }
 }
 // ---- Putting an entry back on the clipboard and pasting it --------------------------------------------------------------
-static bool setClipboard(const clip::Entry& e) {
+static bool setClipboard(const clip::Entry& e, bool plain = false) {
     static const UINT own = RegisterClipboardFormatW(L"NotNow.Clip.Own");
     bool opened = false;
     for (int i = 0; i < 12 && !opened; ++i) {
@@ -1053,8 +1053,8 @@ static bool setClipboard(const clip::Entry& e) {
     };
     if (e.type == clip::Type::Text) {
         ok = put(CF_UNICODETEXT, e.text.c_str(), (e.text.size() + 1) * sizeof(wchar_t));
-        // The formatting that was copied with it (R53) goes back too: a program that understands it takes it, any other takes the plain text.
-        if (ok) {
+        // The formatting that was copied with it (R53) goes back too unless plain text was requested.
+        if (ok && !plain) {
             static const UINT rtfFormat = RegisterClipboardFormatW(L"Rich Text Format");
             static const UINT htmlFormat = RegisterClipboardFormatW(L"HTML Format");
             if (e.formats & clip::FormatRtf) {
@@ -1103,10 +1103,10 @@ static void sendPaste() {
     SendInput(4, keys, sizeof(INPUT));
 }
 // `keys` false: only the clipboard is set (scripts and tests).
-static void paste(int pos, bool keys = true) {
+static void paste(int pos, bool keys = true, bool plain = false) {
     if (pos < 0 || pos >= (int)shown.size()) return;
     auto e = list[shown[pos]];
-    if (!setClipboard(e)) return;
+    if (!setClipboard(e, plain)) return;
     sendCommand(CmdPromote, e.id);
     if (keys && previous && IsWindow(previous) && uipi::blocksInput(previous)) {
         adminNote = true; // Windows blocks keys into it: say so, the window stays open
@@ -1297,7 +1297,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
                     } else
                         startClose();
                     break;
-                case VK_RETURN: paste(selected); break;
+                case VK_RETURN: paste(selected, true, shift); break;
                 case VK_TAB:
                     if (clearingAt == 0) setTab((int)tab + (shift ? -1 : 1));
                     break;

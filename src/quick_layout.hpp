@@ -62,7 +62,7 @@ static void startDeviceRead() {
             deviceList = list;
         }
         deviceBusy = false;
-        PostMessageW(target, DevicesReady, 0, 0);
+        if (!quickStopping && IsWindow(target)) PostMessageW(target, DevicesReady, 0, 0);
     }).detach();
 }
 // ---- Layout --

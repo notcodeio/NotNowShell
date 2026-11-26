@@ -411,9 +411,14 @@ static const rules::Rule* ruleFor(HWND w, const std::wstring& process) {
     auto index = rules::firstMatch(windowRules, process, cls, text);
     return index < 0 ? nullptr : &windowRules[index];
 }
+static bool isDialogClass(HWND w) {
+    wchar_t cls[64]{};
+    return GetClassNameW(w, cls, 64) && !wcscmp(cls, L"#32770");
+}
 static bool excluded(HWND w) {
     wchar_t cls[128];
     GetClassNameW(w, cls, 128);
+    if (!wcscmp(cls, L"#32770")) return true; // native dialogs and NSIS/installer wizards keep their own size and layout
     if (!wcscmp(cls, L"NotNow.Onboarding")) return true; // the guide: floats until its "Start tiling" button puts it into the layout
     if (!wcscmp(cls, L"NotNow.Keys")) return true; // the on-screen keyboard: always floating (it is an ordinary window while minimized, so the panel lists it)
     auto list = L";" + floatClasses + L";";
@@ -613,6 +618,7 @@ static void applyRule(Client& client, const rules::Rule& rule) {
 }
 // Starts managing a window. `forced` (a scratchpad claiming its window) ignores the process scope and the rules.
 static Client* adopt(HWND w, bool forced = false) {
+    if (!forced && (isDialogClass(w) || outOfReach(w))) return nullptr; // native dialogs/installers and elevated windows are left to Windows
     DWORD pid;
     GetWindowThreadProcessId(w, &pid);
     WINDOWPLACEMENT p{sizeof(p)};
@@ -769,7 +775,8 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
         limits.ptMinTrackSize = {GetSystemMetricsForDpi(SM_CXMINTRACK, dpi),
                                 GetSystemMetricsForDpi(SM_CYMINTRACK, dpi)};
         DWORD_PTR reply = 0;
-        if (query && SendMessageTimeoutW(client.w, WM_GETMINMAXINFO, 0, (LPARAM)&limits,
+        if (query && !IsHungAppWindow(client.w) &&
+            SendMessageTimeoutW(client.w, WM_GETMINMAXINFO, 0, (LPARAM)&limits,
                                 SMTO_ABORTIFHUNG | SMTO_BLOCK, adaptive ? 8 : 20, &reply)) {
             client.minimumTrack = limits.ptMinTrackSize;
             if (dpi) {

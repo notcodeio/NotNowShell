@@ -132,6 +132,8 @@
         }
         else if (field.kind == Kind::Font) {
             if (activate) choose(field, pane());
+        } else if (wallpaperField(field)) {
+            if (activate) chooseWallpaper(field, pane());
         } else if (field.kind == Kind::Choice || field.kind == Kind::Preset) {
             auto found = std::find(field.options.begin(), field.options.end(), current);
             int index = found == field.options.end() ? 0 : (int)(found - field.options.begin());
@@ -325,6 +327,7 @@
                 notice.clear(); noticeBad = false;
                 if (ruleRowClick(*field, x, client)) return;
             }
+            if (wallpaperField(*field)) { chooseWallpaper(*field, client); return; }
             if (listed(field->kind)) { choose(*field, client); return; }
             if (field->kind == Kind::Indicator && x > client.right - (int)style.px(88)) {
                 adjust(x > client.right - (int)style.px(48) ? 1 : -1); return;
@@ -472,6 +475,8 @@
             if (group < 0) selectGroup(rootGroup(index));
             else if (listed(rows[index]->kind)) {
                 choose(*rows[index], pane());
+            } else if (wallpaperField(*rows[index])) {
+                chooseWallpaper(*rows[index], pane());
             } else adjust(1, true);
             return TRUE;
         }

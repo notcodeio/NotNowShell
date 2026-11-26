@@ -339,6 +339,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     if (!RegisterClassW(&wc)) {
         startupLog(host, (L"Tray: RegisterClass failed error=" + std::to_wstring(GetLastError())).c_str());
+        theme.free();
         return FALSE;
     }
     // Composition windows have no redirection bitmap, so they are only used when Direct2D can draw.
@@ -348,6 +349,10 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
                            L"NotNow Shell Tray", WS_POPUP, 0, 0, 30, 30, nullptr, nullptr, wc.hInstance, nullptr);
     if (!tray) {
         startupLog(host, (L"Tray: CreateWindow failed error=" + std::to_wstring(GetLastError())).c_str());
+        UnregisterClassW(L"Shell_TrayWnd", wc.hInstance);
+        device.reset();
+        device.failed = false;
+        theme.free();
         return FALSE;
     }
     pump.start(tray, FrameMsg);

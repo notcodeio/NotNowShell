@@ -1282,7 +1282,6 @@ Nothing missed.	Kaçırılan yok.
  more — Windows mixer	 daha — Windows karıştırıcı
 Previous	Önceki
 Customize	Özelleştir
-
 Lang	Dil
 Speed	Hız
 Quick	Hızlı
@@ -1310,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Bitenleri kaldır
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Bir adayı çubuğun sol, orta veya sağ üçte birine sürükleyin: adalar tüm kenara yayılır.
 Your free trial has ended	Ücretsiz deneme süreniz sona erdi
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Microsoft Store’dan satın alın. Ayarlarınız olduğu gibi kalır.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Telegram üzerinden tam sürümü edinin. Ayarlarınız olduğu gibi kalır.
 Buy NotNow Shell	NotNow Shell’i satın al
 Exit	Çıkış
 Free trial	Ücretsiz deneme
@@ -1519,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Ekran videoları klasörü 
 Normal (smaller files)	Normal (daha küçük dosyalar)
 High (sharp text)	Yüksek (net metin)
 60 (smooth, bigger files)	60 (akıcı, daha büyük dosyalar)
+Panel wallpaper	Panel duvar kâğıdı
+Panel wallpaper dim, %	Panel duvar kâğıdı karartma, %
+Wallpaper dim	Duvar kâğıdı karartma
+Desktop	Masaüstü
+File…	Dosya…
+Desktop wallpaper	Masaüstü duvar kâğıdı
+Choose picture…	Resim seç…

@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	完了分を消去
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	アイランドをバーの左・中央・右の3分の1にドラッグすると、アイランドが端全体に広がります。
 Your free trial has ended	無料試用期間が終了しました
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	NotNow Shell をお試しいただきありがとうございます。引き続き使用するには、Microsoft Store で購入してください。設定はそのまま保持されます。
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell をお試しいただきありがとうございます。引き続き使用するには、Telegram でフルバージョンを入手してください。設定はそのまま保持されます。
 Buy NotNow Shell	NotNow Shell を購入
 Exit	終了
 Free trial	無料試用版
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	画面動画のフォルダ
 Normal (smaller files)	標準（ファイルが小さい）
 High (sharp text)	高（文字が鮮明）
 60 (smooth, bigger files)	60（滑らか、ファイルが大きい）
+Panel wallpaper	パネルの壁紙
+Panel wallpaper dim, %	パネル壁紙の暗さ, %
+Wallpaper dim	壁紙の暗さ
+Desktop	デスクトップ
+File…	ファイル…
+Desktop wallpaper	デスクトップ壁紙
+Choose picture…	画像を選択…

@@ -31,10 +31,17 @@ class TilingOverlay {
     vsync::Pump frames_; // follows the pointer and animates once per display refresh while dragging
     bool direct_ = false;
 
+    static HMODULE module() {
+        HMODULE result = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&proc), &result);
+        return result;
+    }
+
     bool ensure() {
         if (window_) return true;
         WNDCLASSW definition{};
-        definition.hInstance = GetModuleHandleW(nullptr);
+        definition.hInstance = module();
         definition.lpfnWndProc = proc;
         definition.lpszClassName = L"NotNow.TilingDrop";
         RegisterClassW(&definition);
@@ -244,7 +251,7 @@ public:
         surface_.detach();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;
-        UnregisterClassW(L"NotNow.TilingDrop", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"NotNow.TilingDrop", module());
     }
 };
 

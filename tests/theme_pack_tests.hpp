@@ -340,5 +340,37 @@ template <class Check> void runThemePackTests(Check check) {
         check(ok, "contrast: text, 72 % text, muted, accent, danger and warning reach 4.5:1 on the background, the accent keeps its hue");
     }
 
+    write(root / L"wall" / L"desk" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nwallpaper=Desktop\nwallpaperDim=40\n");
+    write(root / L"wall" / L"img" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nwallpaper=panel-wallpaper.webp\nwallpaperDim=25\n");
+    write(root / L"wall" / L"img" / L"panel-wallpaper.webp", "RIFF");
+    write(root / L"wall" / L"badpath" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nwallpaper=../escape.png\n");
+    write(root / L"wall" / L"missing" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nwallpaper=missing.png\n");
+    write(root / L"wall" / L"baddim" / L"theme.ini",
+          "[theme]\nformat=2\n[panel]\nwallpaper=desktop\nwallpaperDim=95\n");
+    auto wall = tp::scan({{root / L"wall", true}});
+    auto findWall = [&](const wchar_t* id) -> const tp::Pack* {
+        for (const auto& p : wall) if (p.id == id) return &p;
+        return nullptr;
+    };
+    auto* wpDesk = findWall(L"desk");
+    auto* wpImg = findWall(L"img");
+    auto* wpBadPath = findWall(L"badpath");
+    auto* wpMissing = findWall(L"missing");
+    auto* wpBadDim = findWall(L"baddim");
+    check(wpDesk && wpDesk->problem.empty() && wpDesk->value(L"appearance", L"panelWallpaper") == L"desktop" &&
+              wpDesk->value(L"appearance", L"panelWallpaperDim") == L"40",
+          "theme pack: panel wallpaper=desktop and wallpaperDim=0-90 load cleanly");
+    check(wpImg && wpImg->problem.empty() &&
+              wpImg->value(L"appearance", L"panelWallpaper") == (root / L"wall" / L"img" / L"panel-wallpaper.webp").wstring() &&
+              wpImg->value(L"appearance", L"panelWallpaperDim") == L"25",
+          "theme pack: pack-local panel wallpaper resolves to absolute file inside pack folder");
+    check(wpBadPath && !wpBadPath->problem.empty() && wpMissing && !wpMissing->problem.empty() &&
+              wpBadDim && !wpBadDim->problem.empty(),
+          "theme pack: refuses traversing wallpaper paths, missing wallpaper files, and out-of-range dim");
+
     fs::remove_all(root, error);
 }

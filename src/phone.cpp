@@ -36,6 +36,21 @@ static ui::Osd osd;
 static std::string pcName;
 static phoneweb::Web* web = nullptr;
 static bool linkStarted = false;
+static std::atomic<bool> stopping{false};
+struct ShareJob {
+    std::thread thread;
+    std::atomic<bool> done{false};
+};
+static std::vector<std::unique_ptr<ShareJob>> shareJobs;
+static void reapShareJobs() {
+    for (auto it = shareJobs.begin(); it != shareJobs.end();) {
+        if ((*it)->done.load()) {
+            if ((*it)->thread.joinable()) (*it)->thread.join();
+            it = shareJobs.erase(it);
+        } else
+            ++it;
+    }
+}
 static bool startLink();
 enum : UINT_PTR { ClipTimer = 1, ParentTimer = 2 };
 // The state the Phone page draws, in a block of shared memory (u32 sequence, odd while writing; u32 length; UTF-16 text): the page reads it
@@ -179,9 +194,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                         }
                     }
                     if (!files.empty() && server && server->connections() > 0) { // the phone with the app is connected: the files go to it over the link
-                        std::thread([files, srv = server, target = w]() {
+                        reapShareJobs();
+                        auto job = std::make_unique<ShareJob>();
+                        ShareJob* raw = job.get();
+                        job->thread = std::thread([files, srv = server, target = w, raw]() {
                             int sentFiles = 0;
                             for (auto& f : files) {
+                                if (stopping.load()) break;
                                 HANDLE h = CreateFileW(f.path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
                                 if (h == INVALID_HANDLE_VALUE) continue;
                                 Writer begin;
@@ -189,7 +208,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                                 bool ok = srv->broadcast(PcFileBegin, begin.out);
                                 uint64_t sent = 0;
                                 std::string buffer(48 * 1024, '\0');
-                                while (ok) {
+                                while (ok && !stopping.load()) {
                                     DWORD got = 0;
                                     if (!ReadFile(h, buffer.data(), (DWORD)buffer.size(), &got, nullptr) || got == 0) break;
                                     Writer part;
@@ -199,14 +218,18 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                                 }
                                 CloseHandle(h);
                                 Writer end;
-                                end.u8(ok && sent == f.size ? 1 : 0);
+                                end.u8(!stopping.load() && ok && sent == f.size ? 1 : 0);
                                 srv->broadcast(PcFileEnd, end.out);
-                                if (!ok) break;
+                                if (!ok || stopping.load()) break;
                                 ++sentFiles;
                             }
-                            auto text = tr::pick(L"Sent to the phone: ", L"Отправлено на телефон: ") + std::to_wstring(sentFiles);
-                            PostMessageW(target, RealActions::CardMessage, 0, (LPARAM) new std::wstring(text));
-                        }).detach();
+                            if (!stopping.load()) {
+                                auto* msg = new std::wstring(tr::pick(L"Sent to the phone: ", L"Отправлено на телефон: ") + std::to_wstring(sentFiles));
+                                if (!PostMessageW(target, RealActions::CardMessage, 0, (LPARAM)msg)) delete msg;
+                            }
+                            raw->done.store(true);
+                        });
+                        shareJobs.push_back(std::move(job));
                         return TRUE;
                     }
                     if (!files.empty() && web) web->closeAll(), web->addDownload(std::move(files));
@@ -262,7 +285,6 @@ static int run(HINSTANCE instance, bool webOnly) {
     RegisterClassW(&wc);
     hwnd = CreateWindowExW(0, ServeClass, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
     if (!hwnd) return 1;
-    ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, nullptr);
     pcName = computerName();
     Store phones(configPath + L".phone");
     RealActions real(configPath, hwnd);
@@ -286,9 +308,13 @@ static int run(HINSTANCE instance, bool webOnly) {
         DispatchMessageW(&message);
     }
     if (linkStarted) RemoveClipboardFormatListener(hwnd);
+    stopping.store(true);
     web = nullptr;
     shares.stop();
     link.stop();
+    for (auto& job : shareJobs)
+        if (job->thread.joinable()) job->thread.join();
+    shareJobs.clear();
     osd.destroy();
     device.reset();
     return 0;

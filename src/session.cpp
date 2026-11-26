@@ -54,6 +54,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     root.resize(root.find_last_of(L"\\/"));
     auto report = root + L"\\session-start.log";
     auto state = stateDirectory(), failureFile = state + L"\\session-failures.txt", trippedFile = state + L"\\session-tripped.txt";
+    CreateDirectoryW(state.c_str(), nullptr);
     log(report, L"entry", 0);
     auto core = root + L"\\NotNow.exe", command = L"\"" + core + L"\" --shell";
     auto now = (long long)time(nullptr);
