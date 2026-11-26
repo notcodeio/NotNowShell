@@ -61,8 +61,13 @@ function ensureTools() {
         private: true,
         overrides: {'@octokit/graphql': '9.0.5'},
     }))
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-    execFileSync(npm, ['install', '--prefix', tools, '--no-audit', '--no-fund', ...packages], {stdio: 'inherit'})
+    const args = ['install', '--prefix', tools, '--no-audit', '--no-fund', ...packages]
+    const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js')
+    if (fs.existsSync(npmCli)) {
+        execFileSync(process.execPath, [npmCli, ...args], {stdio: 'inherit'})
+    } else {
+        execFileSync('npm', args, {stdio: 'inherit', shell: true})
+    }
     return tools
 }
 
