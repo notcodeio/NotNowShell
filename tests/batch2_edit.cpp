@@ -68,10 +68,11 @@ int main() {
     check(p.tasks==std::vector<HWND>{first,second},"Undo restores transient task icon order");
     rememberEdit();std::swap(p.tasks[0],p.tasks[1]);p.order=p.tasks;setEditing(false);
     check(p.tasks==std::vector<HWND>{first,second} && bytes(name)==original,"Cancel restores transient tasks without writing INI");
-    setEditing(true);auto r=p.layout.cancel;auto at=MAKELPARAM((r.left+r.right)/2,(r.top+r.bottom)/2);
-    SendMessageW(p.w,WM_LBUTTONUP,0,at);check(editing,"stray release does not activate Cancel");
-    SendMessageW(p.w,WM_LBUTTONDOWN,MK_LBUTTON,at);SendMessageW(p.w,WM_LBUTTONUP,0,at);
-    check(!editing && bytes(name)==original,"pressed Cancel button cancels the draft");
+    setEditing(true);
+    check(p.layout.done.right<=p.layout.done.left && p.layout.cancel.right<=p.layout.cancel.left && p.layout.reset.right<=p.layout.reset.left,
+          "edit mode keeps Done, Cancel and Reset off the bar");
+    setEditing(false);
+    check(!editing && bytes(name)==original,"leaving edit mode still restores the draft");
     p.tasks.clear();p.order.clear();DestroyWindow(first);DestroyWindow(second);
     panels.clear(); DestroyWindow(p.w); p.theme.free(); device.reset(); UnregisterClassW(wc.lpszClassName,wc.hInstance);
     DeleteFileW(name); SetThreadDesktop(originalDesktop); CloseDesktop(desk);

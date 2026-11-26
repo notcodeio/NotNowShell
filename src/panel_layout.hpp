@@ -105,7 +105,7 @@ struct Metrics {
     int cellPercent = 100; // `[appearance] density`: the size of the workspace and task cells along the bar (86 compact, 100 normal, 114 roomy)
     bool vertical = false;
     std::vector<Block> order; // empty = the default order; a part that is not listed is not placed
-    bool editing = false; // edit mode adds the "Done" button at the end of the bar
+    bool editing = false; // edit mode shows hidden parts; Done, Cancel and Reset stay on the settings card
     // Length of the bar along the edge: the whole edge (the classic bar), exactly what the parts need ("content"), or a percentage of the
     // edge. A shorter bar sits at the start, the middle or the end of the edge (align 0, 1, 2); the band the window covers does not change.
     bool lengthContent = false;
@@ -315,23 +315,14 @@ inline Layout computeLegacy(const Metrics& m) {
     // The free place of a part (zoned bars): room before it (positive) or after it (negative), in px. The window strip stretches, so it has none.
     auto padBefore = [&](Block b) { return m.zoned && b != Block::Tasks && m.pad[(int)b] > 0 ? scale(std::min(m.pad[(int)b], MaxPad), m.dpi) : 0; };
     auto padAfter = [&](Block b) { return m.zoned && b != Block::Tasks && m.pad[(int)b] < 0 ? scale(std::min(-m.pad[(int)b], MaxPad), m.dpi) : 0; };
-    int shown = 0, fixed = 0;
+    int fixed = 0;
     bool tasksShown = false;
     for (auto b : order) {
         if (skip(b)) continue;
-        ++shown;
         fixed += lengthOf(b);
         tasksShown |= b == Block::Tasks;
     }
     const bool zoned = m.zoned;
-    // A zoned bar closes with Done, Cancel and Reset after the zones (the one-run bar gets them from compute()).
-    const int editDone = m.editing ? scale(v ? 24 : 72, m.dpi) : 0, editReset = m.editing ? scale(28, m.dpi) : 0;
-    if (zoned) fixed += 2 * editDone + editReset;
-    int doneLength = m.editing && !zoned ? (v ? pill : scale(88, m.dpi)) : 0;
-    if (doneLength) {
-        ++shown;
-        fixed += doneLength;
-    }
     // Islands: every block sits on its own plate when m.islands is true. The plates reach `grow` past their parts, so
     // the gap between the parts grows by twice that and the see-through gap between two plates stays the usual 8 dp.
     const bool islands = m.islands;
@@ -353,7 +344,6 @@ inline Layout computeLegacy(const Metrics& m) {
     }
     std::vector<Block> zl[3]; // zoned: the shown parts of each zone, in order
     const int zoneGap = islands ? gap + 2 * grow : gap;
-    const int buttonSep = islands ? gap + 2 * grow : gap;
     int zoneWidth[3]{}; // fixed lengths and the gaps between them, without the window strip
     if (zoned) {
         for (auto b : order)
@@ -372,15 +362,11 @@ inline Layout computeLegacy(const Metrics& m) {
                 ++nonEmpty;
             }
         }
-        gaps += std::max(0, nonEmpty - 1) * zoneGap + (m.editing ? 2 * gap + buttonSep : 0);
-    } else if (m.editing)
-        gaps = std::max(0, shown - 1) * gap; // (the Done button counts as a part)
+        gaps += std::max(0, nonEmpty - 1) * zoneGap;
+    }
     // The length of the bar: what the parts need at the least, what they need to show every window, or a share of the edge.
     int fullLength = fullTo - fullFrom, least = startPad + fixed + gaps + endPad;
     int natural = least + (tasksShown ? std::max(m.tasks, m.editing ? 2 : 0) * (cell + small) + scale(8, m.dpi) + small : 0);
-    // Edit mode lays out Cancel and Reset after Done (see compute): a bar that fits its content needs room for them, or it would
-    // show a "More" button and look different from the finished bar.
-    if (m.editing && !zoned) natural += scale(v ? 24 : 72, m.dpi) + scale(28, m.dpi) + 2 * gap + (v ? 0 : scale(40, m.dpi));
     int wanted = m.lengthContent ? natural : (int)((long long)fullLength * std::clamp(m.lengthPercent, 10, 100) / 100);
     int barLength = std::clamp(wanted, std::min(least, fullLength), fullLength);
     int barFrom = fullFrom + (int)((long long)(fullLength - barLength) * std::clamp(m.align, 0, 2) / 2);
@@ -448,11 +434,6 @@ inline Layout computeLegacy(const Metrics& m) {
             put(b, at, length);
             at += length;
         }
-        if (doneLength) {
-            int btnStart = at + (islands ? gap + 2 * grow : gap);
-            l.done = pillRect(btnStart, doneLength);
-            if (islands) runs.push_back({btnStart, btnStart + doneLength});
-        }
     } else {
         // Where each zone starts. The window strip (flexible) fills what lies between its zone and the neighbour; the middle zone is
         // centred on the bar unless it holds the strip. Zones that cannot stand side by side mark the layout overfull.
@@ -460,7 +441,7 @@ inline Layout computeLegacy(const Metrics& m) {
         for (int z = 0; z < 3; ++z)
             if (std::find(zl[z].begin(), zl[z].end(), Block::Tasks) != zl[z].end()) tz = z;
         const bool has[3] = {!zl[0].empty(), !zl[1].empty(), !zl[2].empty()};
-        const int buttons = m.editing ? 2 * editDone + editReset + 2 * gap + buttonSep : 0, to2 = to - buttons, centre = (from + to2) / 2;
+        const int centre = (from + to) / 2;
         bool over = false;
         auto between = [&](int ideal, int lo, int hi) {
             if (hi < lo) { over = true; return lo; }
@@ -470,24 +451,24 @@ inline Layout computeLegacy(const Metrics& m) {
         const int afterLeft = from + (has[0] ? zoneWidth[0] + zoneGap : 0);
         if (tz == 1) {
             start[1] = afterLeft;
-            start[2] = to2 - zoneWidth[2];
+            start[2] = to - zoneWidth[2];
             extent[1] = start[2] - (has[2] ? zoneGap : 0) - start[1];
         } else if (tz == 0) {
-            start[2] = to2 - zoneWidth[2];
+            start[2] = to - zoneWidth[2];
             if (has[1]) {
                 start[1] = between(centre - zoneWidth[1] / 2, afterLeft, start[2] - (has[2] ? zoneGap : 0) - zoneWidth[1]);
                 extent[0] = start[1] - zoneGap - from;
             } else
-                extent[0] = (has[2] ? start[2] - zoneGap : to2) - from;
+                extent[0] = (has[2] ? start[2] - zoneGap : to) - from;
         } else if (tz == 2) {
             if (has[1]) {
-                start[1] = between(centre - zoneWidth[1] / 2, afterLeft, to2 - zoneWidth[2] - zoneGap - zoneWidth[1]);
+                start[1] = between(centre - zoneWidth[1] / 2, afterLeft, to - zoneWidth[2] - zoneGap - zoneWidth[1]);
                 start[2] = start[1] + zoneWidth[1] + zoneGap;
             } else
                 start[2] = afterLeft;
-            extent[2] = to2 - start[2];
+            extent[2] = to - start[2];
         } else {
-            start[2] = to2 - zoneWidth[2];
+            start[2] = to - zoneWidth[2];
             start[1] = between(centre - zoneWidth[1] / 2, afterLeft, start[2] - (has[2] ? zoneGap : 0) - zoneWidth[1]);
         }
         int taskLength = tz >= 0 ? extent[tz] - zoneWidth[tz] : 0;
@@ -511,19 +492,6 @@ inline Layout computeLegacy(const Metrics& m) {
             }
             if (!islands) {
                 runs.push_back({start[z], atZone - gap});
-            }
-        }
-        if (m.editing) {
-            int atButton = to2 + buttonSep;
-            int btnStart = atButton;
-            l.done = pillRect(atButton, editDone);
-            atButton += editDone + gap;
-            l.cancel = pillRect(atButton, editDone);
-            atButton += editDone + gap;
-            l.reset = pillRect(atButton, editReset);
-            atButton += editReset;
-            if (islands) {
-                runs.push_back({btnStart, atButton});
             }
         }
         l.overfull = over;
@@ -550,7 +518,7 @@ inline Layout compute(const Metrics& m) {
     const bool v = m.vertical;
     const int minimum = scale(24, m.dpi), gap = scale(8, m.dpi), small = scale(4, m.dpi);
     auto length = [v](RECT r) { return v ? r.bottom - r.top : r.right - r.left; };
-    bool fits = m.zoned || !m.editing;
+    bool fits = true;
     for (auto r : legacy.block) {
         if (r.right <= r.left || r.bottom <= r.top) continue;
         fits &= r.left >= legacy.bar.left && r.top >= legacy.bar.top && r.right <= legacy.bar.right && r.bottom <= legacy.bar.bottom;
@@ -575,8 +543,6 @@ inline Layout compute(const Metrics& m) {
     int title = 0; // the name of the window in front lives inside its task button: no room of its own
     int sizes[BlockCount]{};
     bool hidden[BlockCount]{};
-    const int done = m.editing ? scale(v ? 24 : 72,m.dpi) : 0;
-    const int cancel = done, reset = m.editing ? scale(28,m.dpi) : 0;
     const int more = scale(v ? 24 : 40,m.dpi);
     auto masked = [&](Block b) { return !m.editing && (m.hidden & (1u << (int)b)); }; // parts the user hid: no room, not in More
     auto update = [&] {
@@ -608,11 +574,6 @@ inline Layout compute(const Metrics& m) {
             if (!first) sum += gapBetween(before,b)-gap;
             first = false;
             before = b;
-        }
-        if (m.editing) {
-            sum += done+cancel+reset;
-            count += 3;
-            if (m.islands) sum += 2*grow;
         }
         if (overflow) {
             sum += more;
@@ -686,16 +647,6 @@ inline Layout compute(const Metrics& m) {
         l.more=cell(at,more);
         at+=more+gap;
         if (m.islands) runs.push_back({moreStart, moreStart + more});
-    }
-    if (m.editing) {
-        if (m.islands && (placed || overflow)) at += 2 * grow;
-        int btnStart = at;
-        l.done=cell(at,done); at+=done+gap;
-        l.cancel=cell(at,cancel); at+=cancel+gap;
-        l.reset=cell(at,reset);
-        int btnEnd = at + reset;
-        at += reset+gap;
-        if (m.islands) runs.push_back({btnStart, btnEnd});
     }
     if (m.islands && runs.size() > 1) {
         const int barFrom = v ? l.bar.top : l.bar.left, barTo = v ? l.bar.bottom : l.bar.right;
