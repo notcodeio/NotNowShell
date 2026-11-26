@@ -121,6 +121,8 @@ if (publish) {
         headPlugin,
         [github, {
             assets: [{path: 'dist/NotNow-Setup-x64-*.exe', label: 'Установщик Windows'}],
+            successCommentCondition: false,
+            failCommentCondition: false,
         }],
     )
 }
