@@ -63,7 +63,7 @@ struct Menu {
     // Submenus open on hover. A nested menu knows its parent and the row it came from: pointing at another row of
     // the parent closes it and hands that row back (`returnRow`), as in the Windows menus.
     Menu* parent = nullptr;
-    int parentRow = -1, returnRow = -1, hoverRow = -1;
+    int parentRow = -1, returnRow = -1, hoverRow = -1, childRow = -1;
     POINT lastOnParentRow{-1, -1}; // screen: where the pointer last was on the parent row that opened this submenu (the safe triangle starts there)
     a11y::Bridge accessible;
 };
@@ -193,6 +193,11 @@ inline int rowAt(const Menu& m, int x, int y) {
         if (PtInRect(&m.rows[i], p) && selectable((*m.items)[i])) return (int)i;
     return -1;
 }
+inline bool onParentRow(const Menu& m, POINT client) {
+    if (!m.parent || m.parentRow < 0) return false;
+    MapWindowPoints(m.window, m.parent->window, &client, 1);
+    return rowAt(*m.parent, client.x, client.y) == m.parentRow;
+}
 inline int run(render::Device& device, const Style& st, HWND owner, const std::vector<MenuItem>& items,
                const MenuPlacement& where, bool* closeAll, Menu* parent = nullptr, int parentRow = -1);
 constexpr UINT_PTR HoverTimer = 2;
@@ -230,11 +235,13 @@ inline void activate(Menu& m, int index) {
     KillTimer(m.window, HoverTimer);
     m.hoverRow = -1;
     m.childOpen = true;
+    m.childRow = index;
     m.returnRow = -1;
     accessibilitySync(m);
     bool all = false;
     int id = run(*m.device, m.st, m.window, item.sub, where, &all, &m, index);
     m.childOpen = false;
+    m.childRow = -1;
     if (id < 0) id = 0;
     if (id || all) {
         m.result = id;
@@ -328,11 +335,12 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             GetClientRect(w, &client);
             POINT p{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
             if (!PtInRect(&m->card, p)) {
+                if (onParentRow(*m, p)) return 0;
                 m->done = true;
                 m->closeAll = true;
             } else if (msg == WM_LBUTTONDOWN && !m->closing) {
                 int index = rowAt(*m, p.x, p.y);
-                if (index >= 0) {
+                if (index >= 0 && !(m->childOpen && index == m->childRow)) {
                     m->press.down(index);
                     wake(*m);
                 }
@@ -346,7 +354,7 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
                 wake(*m);
             }
             int index = rowAt(*m, GET_X_LPARAM(b), GET_Y_LPARAM(b));
-            if (index >= 0) activate(*m, index);
+            if (index >= 0 && !(m->childOpen && index == m->childRow)) activate(*m, index);
             return 0;
         }
         case WM_KEYDOWN: {
@@ -379,9 +387,9 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             else wake(*m);
             return 0;
         }
-        case WM_MOUSEACTIVATE: return MA_ACTIVATE;
+        case WM_MOUSEACTIVATE: return m->childOpen ? MA_NOACTIVATE : MA_ACTIVATE;
         case WM_ACTIVATE:
-            if (LOWORD(a) == WA_INACTIVE && !m->childOpen) {
+            if (LOWORD(a) == WA_INACTIVE && !m->childOpen && !(m->parent && (HWND)b == m->parent->window)) {
                 m->done = true;
                 m->closeAll = true;
             }
@@ -390,7 +398,8 @@ inline LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM a, LPARAM b) {
             m->press.up();
             // Losing the capture to someone else dismisses the whole chain. Once this menu is done it releases the
             // capture itself (run): a submenu closed by Esc, Left or a move back to the parent must not take the parent with it.
-            if (!m->childOpen && !m->done && (HWND)b != w) {
+            if (!m->childOpen && !m->done && (HWND)b != w &&
+                !(m->parent && ((HWND)b == m->parent->window || GetForegroundWindow() == m->parent->window))) {
                 m->done = true;
                 m->closeAll = true;
             }
