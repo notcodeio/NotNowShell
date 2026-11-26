@@ -11,32 +11,50 @@ concurrency:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   release:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
+      published: ${{ steps.release.outputs.published }}
+      tag: ${{ steps.release.outputs.tag }}
       version: ${{ steps.release.outputs.version }}
-      sha: ${{ steps.release.outputs.sha }}
     steps:
-      - uses: googleapis/release-please-action@v4
-        id: release
+      - uses: actions/checkout@v4
         with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+          fetch-depth: 0
+          fetch-tags: true
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Инструменты выпуска
+        run: |
+          npm install --prefix "$RUNNER_TEMP/release-tools" --silent \
+            semantic-release@24.2.7 \
+            @semantic-release/commit-analyzer@13.0.1 \
+            @semantic-release/release-notes-generator@14.0.3 \
+            conventional-changelog-conventionalcommits@8.0.0
+
+      - name: Выпуск
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TOOLS: ${{ runner.temp }}/release-tools
+        run: node scripts/release.mjs
 
   installer:
     needs: release
-    if: needs.release.outputs.release_created == 'true'
+    if: needs.release.outputs.published == 'true'
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.release.outputs.sha }}
+          ref: ${{ needs.release.outputs.tag }}
 
       - uses: actions/setup-java@v4
         with:
@@ -95,15 +113,18 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           .\setup-toolchain.ps1
-          .\build.ps1
           if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Непонятная версия: $env:RELEASE_VERSION" }
+          $found = Select-String -LiteralPath src\version.hpp -Pattern 'Version\[\] = L"([0-9.]+)"'
+          $got = $found.Matches[0].Groups[1].Value
+          if ($got -ne $env:RELEASE_VERSION) { throw "В сборке версия $got, а выпуск $env:RELEASE_VERSION" }
+          .\build.ps1
           .\package-setup.ps1 -Output "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
 
       - name: Прикрепить установщик
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
