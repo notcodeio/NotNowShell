@@ -108,8 +108,8 @@ jobs:
           NOTNOW_PHONE_KEY_PASSWORD: ${{ secrets.NOTNOW_PHONE_KEY_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
-          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_JKS_BASE64)) { throw 'В секретах репозитория нет NOTNOW_PHONE_JKS_BASE64' }
-          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_KEY_PASSWORD)) { throw 'В секретах репозитория нет NOTNOW_PHONE_KEY_PASSWORD' }
+          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_JKS_BASE64)) { throw 'Missing secret NOTNOW_PHONE_JKS_BASE64' }
+          if ([string]::IsNullOrWhiteSpace($env:NOTNOW_PHONE_KEY_PASSWORD)) { throw 'Missing secret NOTNOW_PHONE_KEY_PASSWORD' }
           $signing = Join-Path $env:LOCALAPPDATA 'NotNow\signing'
           New-Item -ItemType Directory -Force -Path $signing | Out-Null
           $bytes = [Convert]::FromBase64String($env:NOTNOW_PHONE_JKS_BASE64.Trim())
@@ -124,10 +124,10 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           .\setup-toolchain.ps1
-          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Непонятная версия: $env:RELEASE_VERSION" }
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+$') { throw "Bad version: $env:RELEASE_VERSION" }
           $found = Select-String -LiteralPath src\version.hpp -Pattern 'Version\[\] = L"([0-9.]+)"'
           $got = $found.Matches[0].Groups[1].Value
-          if ($got -ne $env:RELEASE_VERSION) { throw "В сборке версия $got, а выпуск $env:RELEASE_VERSION" }
+          if ($got -ne $env:RELEASE_VERSION) { throw "Built version $got does not match release $env:RELEASE_VERSION" }
           .\build.ps1
           .\package-setup.ps1 -Output "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
 
@@ -141,13 +141,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = "dist\NotNow-Setup-x64-$env:RELEASE_VERSION.exe"
-          if (!(Test-Path -LiteralPath $exe)) { throw "Установщик не собран: $exe" }
+          if (!(Test-Path -LiteralPath $exe)) { throw "Installer was not built: $exe" }
           gh release view $env:RELEASE_TAG --json tagName 1>$null 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $env:RELEASE_TAG --clobber $exe
-            if ($LASTEXITCODE) { throw "Не удалось прикрепить установщик ($LASTEXITCODE)" }
+            if ($LASTEXITCODE) { throw "Failed to attach installer ($LASTEXITCODE)" }
           } else {
-            if (!(Test-Path -LiteralPath release-notes.md)) { throw 'Нет текста выпуска' }
+            if (!(Test-Path -LiteralPath release-notes.md)) { throw 'Release notes are missing' }
             gh release create $env:RELEASE_TAG $exe --target $env:RELEASE_SHA --title $env:RELEASE_VERSION --notes-file release-notes.md
-            if ($LASTEXITCODE) { throw "Не удалось опубликовать выпуск ($LASTEXITCODE)" }
+            if ($LASTEXITCODE) { throw "Failed to publish release ($LASTEXITCODE)" }
           }
