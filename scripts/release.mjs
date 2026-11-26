@@ -1,6 +1,5 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
@@ -102,7 +101,38 @@ const result = await semanticRelease(
     {cwd: process.cwd(), env: process.env},
 );
 
+function releaseHasInstaller(tag) {
+    const raw = execFileSync('gh', ['release', 'view', tag, '--json', 'assets'], {encoding: 'utf8'});
+    const assets = JSON.parse(raw).assets || [];
+    return assets.some((asset) => String(asset.name).toLowerCase().endsWith('.exe'));
+}
+
+function publishExistingWithoutInstaller() {
+    let tag = '';
+    try {
+        tag = git(['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*']);
+    } catch {
+        return false;
+    }
+    if (!/^\d+\.\d+\.\d+$/.test(tag.slice(1))) return false;
+    let hasInstaller = false;
+    try {
+        hasInstaller = releaseHasInstaller(tag);
+    } catch {
+        return false;
+    }
+    if (hasInstaller) return false;
+    output('published', 'true');
+    output('version', tag.slice(1));
+    output('tag', tag);
+    output('sha', git(['rev-parse', `${tag}^{}`]));
+    output('notes', 'false');
+    console.log(`У ${tag} нет установщика`);
+    return true;
+}
+
 if (!result?.nextRelease) {
+    if (publish && publishExistingWithoutInstaller()) process.exit(0);
     output('published', 'false');
     console.log('Нет коммитов для выпуска');
     process.exit(0);
@@ -130,19 +160,9 @@ if (dirty) {
 }
 const sha = git(['rev-parse', 'HEAD']);
 const tag = `v${version}`;
-const notesPath = path.join(os.tmpdir(), 'notnow-release-notes.md');
-fs.writeFileSync(notesPath, notes);
-let releaseExists = true;
-try {
-    execFileSync('gh', ['release', 'view', tag], {stdio: 'ignore'});
-} catch {
-    releaseExists = false;
-}
-if (!releaseExists) {
-    execFileSync('gh', ['release', 'create', tag, '--target', sha, '--title', version, '--notes-file', notesPath], {
-        stdio: 'inherit',
-    });
-}
+fs.writeFileSync('release-notes.md', notes);
 output('published', 'true');
 output('version', version);
 output('tag', tag);
+output('sha', sha);
+output('notes', 'true');
