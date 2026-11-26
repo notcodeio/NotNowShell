@@ -131,13 +131,28 @@ inline FILE* openLog(const std::wstring& path) {
         MoveFileExW(path.c_str(), (path + L".1").c_str(), MOVEFILE_REPLACE_EXISTING);
     return _wfopen(path.c_str(), L"a");
 }
-inline void startupLog(const Host& host, const wchar_t* message) {
-    auto path = std::wstring(host.config) + L".log";
-    auto f = openLog(path);
-    if (f) {
-        fwprintf(f, L"%lu %ls\n", GetCurrentProcessId(), message);
-        fclose(f);
+inline void logLine(const std::wstring& path, const std::wstring& line) {
+    static SRWLOCK lock = SRWLOCK_INIT;
+    AcquireSRWLockExclusive(&lock);
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) && data.nFileSizeHigh == 0 && data.nFileSizeLow > (1u << 20))
+        MoveFileExW(path.c_str(), (path + L".1").c_str(), MOVEFILE_REPLACE_EXISTING);
+    HANDLE file = CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        std::wstring text = line + L"\r\n";
+        int bytes = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
+        if (bytes > 0) {
+            std::string utf8((size_t)bytes, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), utf8.data(), bytes, nullptr, nullptr);
+            DWORD wrote = 0;
+            WriteFile(file, utf8.data(), (DWORD)utf8.size(), &wrote, nullptr);
+        }
+        CloseHandle(file);
     }
+    ReleaseSRWLockExclusive(&lock);
+}
+inline void startupLog(const Host& host, const wchar_t* message) {
+    logLine(std::wstring(host.config) + L".log", std::to_wstring(GetCurrentProcessId()) + L" " + message);
 }
 using StartFn = BOOL (*)(const Host*);
 using StopFn = void (*)();
@@ -429,8 +444,9 @@ inline void activate(HWND w, bool userChoice = false) {
     if (userChoice && !front) {
         // A resident background program (the Alt+Tab strip) has no right to take the focus: Windows hands it only to the program
         // that got the last input. Joining the input queue of the window that has the focus borrows that right for a moment.
-        DWORD mine = GetCurrentThreadId(), theirs = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-        bool joined = theirs && theirs != mine && AttachThreadInput(mine, theirs, TRUE);
+        HWND currentFront = GetForegroundWindow();
+        DWORD mine = GetCurrentThreadId(), theirs = currentFront ? GetWindowThreadProcessId(currentFront, nullptr) : 0;
+        bool joined = theirs && theirs != mine && !IsHungAppWindow(currentFront) && AttachThreadInput(mine, theirs, TRUE);
         BringWindowToTop(w);
         SetForegroundWindow(w);
         if (joined) AttachThreadInput(mine, theirs, FALSE);
@@ -1005,21 +1021,23 @@ inline DWORD WINAPI launchWorker(void* value) {
         if (!launchFailureNotice || !launchFailureNotice(text)) MessageBoxW(nullptr, text.c_str(), L"NotNow Shell", MB_OK | MB_ICONERROR | MB_TOPMOST);
     };
     // A slow start (a dead network drive): after about a second "Launching ...", after about 15 s an error instead of silence.
-    launchwatch::Watch watch(
-        launchwatch::HintAfterMs, launchwatch::GiveUpMs,
-        [&]() { if (launchProgressNotice) launchProgressNotice(launchingText(job->target)); },
-        [&]() {
-            auto text = std::wstring(launchwatch::networkTarget(job->target) ? tr::pick(L"Drive not available: ", L"Диск недоступен: ")
-                                                                             : tr::pick(L"Did not start in time: ", L"Не запустилось вовремя: ")) + job->target;
-            report(WAIT_TIMEOUT, text);
-        });
-    bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
-                        job->hasArguments ? job->arguments.c_str() : nullptr, &error, job->verb.c_str());
-    bool alreadyReported = watch.gaveUp(); // the error of the wait was shown already
-    launchwatch::inflight().end(job->key);
-    if (!ok && error != ERROR_CANCELLED && !alreadyReported) // "No" at the elevation prompt is the user's answer, not a failure
-        report(error, std::wstring(tr::pick(L"Could not launch: ", L"Не удалось запустить: ")) + job->target);
-    watch.finish();
+    {
+        launchwatch::Watch watch(
+            launchwatch::HintAfterMs, launchwatch::GiveUpMs,
+            [&]() { if (launchProgressNotice) launchProgressNotice(launchingText(job->target)); },
+            [&]() {
+                auto text = std::wstring(launchwatch::networkTarget(job->target) ? tr::pick(L"Drive not available: ", L"Диск недоступен: ")
+                                                                                 : tr::pick(L"Did not start in time: ", L"Не запустилось вовремя: ")) + job->target;
+                report(WAIT_TIMEOUT, text);
+            });
+        bool ok = launchNow(job->owner && IsWindow(job->owner) ? job->owner : nullptr, job->target,
+                            job->hasArguments ? job->arguments.c_str() : nullptr, &error, job->verb.c_str());
+        bool alreadyReported = watch.gaveUp(); // the error of the wait was shown already
+        launchwatch::inflight().end(job->key);
+        if (!ok && error != ERROR_CANCELLED && !alreadyReported) // "No" at the elevation prompt is the user's answer, not a failure
+            report(error, std::wstring(tr::pick(L"Could not launch: ", L"Не удалось запустить: ")) + job->target);
+        watch.finish();
+    }
     HMODULE self = job->self;
     job.reset();
     if (SUCCEEDED(com)) CoUninitialize();

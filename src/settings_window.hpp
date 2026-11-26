@@ -19,6 +19,7 @@ static HBRUSH editBrush = nullptr;
 static ui::Press press; // the held section or found setting
 static std::vector<float> hot;
 static int hoverRow = -1, navScroll = 0;
+static float navScrollF = 0.f;
 static bool trackingLeave = false;
 struct Hit {
     int group;
@@ -52,15 +53,17 @@ static RECT client() {
 }
 static void clampScroll() {
     int room = client().bottom - listTop() - px(8);
-    navScroll = std::clamp(navScroll, 0, std::max(0, listSpan() - room));
+    int limit = std::max(0, listSpan() - room);
+    navScroll = std::clamp(navScroll, 0, limit);
+    navScrollF = std::clamp(navScrollF, 0.f, (float)limit);
 }
 static RECT rowBox(int index) {
-    int top = listTop() + index * rowStep() - navScroll;
+    int top = listTop() + index * rowStep() - (int)std::lround(navScrollF);
     return RECT{px(8), top, navWidth() - px(8), top + (searching() ? hitHeight() : itemHeight())};
 }
 static int rowAt(int x, int y) {
     if (x < 0 || x >= navWidth() || y < listTop()) return -1;
-    int index = (y - listTop() + navScroll) / rowStep();
+    int index = (y - listTop() + (int)std::lround(navScrollF)) / rowStep();
     return index >= 0 && index < rowCount() ? index : -1;
 }
 static void kick() {
@@ -147,6 +150,7 @@ static void buildHits() {
 static void onSearch() {
     buildHits();
     navScroll = 0;
+    navScrollF = 0.f;
     hoverRow = -1;
     hot.assign(rowCount(), 0.f);
     kick();
@@ -283,7 +287,7 @@ static void drawList(ID2D1RenderTarget* rt, const RECT& r) {
     rt->PopAxisAlignedClip();
     if (listSpan() > r.bottom - listTop()) { // thin scroll thumb, as in the pages
         float track = (float)(r.bottom - listTop() - px(8)), size = std::max(st.px(24), track * track / (float)listSpan());
-        float offset = (track - size) * std::clamp((float)navScroll / std::max(1, listSpan() - (int)track), 0.f, 1.f);
+        float offset = (track - size) * std::clamp(navScrollF / std::max(1, listSpan() - (int)track), 0.f, 1.f);
         float x = width - st.px(6);
         canvas.fill(D2D1::RectF(x, listTop() + offset, x + st.px(2), listTop() + offset + size), 1, canvas.fg(.28f));
     }
@@ -305,6 +309,14 @@ static void frame() {
     float dt = (float)std::min(now - lastFrame, 50.0) / 1000.f;
     lastFrame = now;
     bool busy = page->step(dt);
+    if (ui::reducedMotion()) {
+        navScrollF = (float)navScroll;
+    } else if (std::fabs(navScrollF - (float)navScroll) >= .5f) {
+        navScrollF += ((float)navScroll - navScrollF) * (1.f - std::exp(-22.f * dt));
+        busy = true;
+    } else {
+        navScrollF = (float)navScroll;
+    }
     hot.resize(rowCount(), 0.f);
     for (int index = 0; index < rowCount(); ++index) busy |= ui::approach(hot[index], hoverRow == index ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= press.step(dt, ui::reducedMotion());
@@ -575,6 +587,12 @@ static void bringForward() {
     else ShowWindow(hwnd, SW_SHOW);
     SetForegroundWindow(hwnd);
 }
+static HMODULE module() {
+    HMODULE mod = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&module, &mod);
+    return mod ? mod : GetModuleHandleW(nullptr);
+}
 // Opens the window (a second call brings the first one forward); `group` is a section id of the old settings tree (-1: the first).
 static void open(int group = -1) {
     startupLog(host, hwnd ? L"Settings window: already open" : L"Settings window: opening");
@@ -587,14 +605,14 @@ static void open(int group = -1) {
         run(nullptr, L"notepad.exe", (L"\"" + std::wstring(host.config) + L"\"").c_str());
         return;
     }
-    auto instance = GetModuleHandleW(nullptr);
+    auto instance = module();
     if (!classRegistered) {
         WNDCLASSW wc{};
         wc.hInstance = instance;
         wc.lpfnWndProc = proc;
         wc.lpszClassName = L"NotNow.SettingsWindow";
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
+        wc.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
         classRegistered = RegisterClassW(&wc) != 0;
     }
     // Size and place: what the user left, else the middle of the monitor the pointer is on.
@@ -663,7 +681,7 @@ static void destroy() {
         page.reset();
     }
     if (classRegistered) {
-        UnregisterClassW(L"NotNow.SettingsWindow", GetModuleHandleW(nullptr));
+        UnregisterClassW(L"NotNow.SettingsWindow", module());
         classRegistered = false;
     }
 }

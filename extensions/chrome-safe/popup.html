@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>NotNow Сейф</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <span>NotNow Сейф</span>
+    </div>
+    <div class="top-actions" id="topActions" hidden>
+      <button id="addBtn" class="btn small primary" title="Добавить запись">+ Добавить</button>
+      <button id="importCsvBtn" class="btn small" title="Импортировать CSV браузера">CSV</button>
+      <button id="dedupeBtn" class="btn small" title="Удалить полные дубликаты записей" hidden>Дубли</button>
+      <button id="lockBtn" class="btn small" title="Запереть сейф">Запереть</button>
+      <input id="csvFileInput" type="file" accept=".csv,text/csv" hidden>
+    </div>
+  </header>
+
+  <main>
+    <section id="errorView" class="card" hidden>
+      <h2>Хост сейфа недоступен</h2>
+      <p id="hostErrorText" class="muted"></p>
+      <p class="hint">Запустите <code>extensions\chrome-safe\install-host.ps1</code>, чтобы привязать расширение к <code>NotNowVaultHost.exe</code>.</p>
+      <button id="retryBtn" class="btn primary full">Повторить</button>
+    </section>
+
+    <section id="unlockView" class="card" hidden>
+      <h2 id="unlockTitle">Сейф закрыт</h2>
+      <p id="vaultPathText" class="path"></p>
+      <form id="unlockForm">
+        <label class="field-label" for="masterInput">Мастер-пароль</label>
+        <input id="masterInput" type="password" autocomplete="off" placeholder="Введите мастер-пароль" required>
+        <div id="repeatWrap" hidden>
+          <label class="field-label" for="masterRepeat">Повторите мастер-пароль</label>
+          <input id="masterRepeat" type="password" autocomplete="off" placeholder="Не менее 8 символов">
+        </div>
+        <button id="unlockSubmit" type="submit" class="btn primary full">Открыть сейф</button>
+      </form>
+      <div id="unlockStatus" class="status bad" hidden></div>
+      <button id="resetVaultBtn" type="button" class="btn danger full" style="margin-top:8px" hidden>Сбросить и создать новый сейф (.bak)</button>
+    </section>
+
+    <section id="listView" hidden>
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="Поиск по названию, логину или сайту...">
+      </div>
+      <div id="listStatus" class="status" hidden></div>
+      <div id="entriesContainer" class="entries"></div>
+    </section>
+
+    <section id="editView" class="card" hidden>
+      <h2 id="editTitle">Новая запись</h2>
+      <form id="editForm">
+        <input type="hidden" id="editId">
+        <label class="field-label" for="fTitle">Название</label>
+        <input id="fTitle" type="text" placeholder="Например, GitHub">
+        <label class="field-label" for="fUrl">Сайт (URL)</label>
+        <input id="fUrl" type="text" placeholder="https://example.com">
+        <label class="field-label" for="fUser">Логин / Email</label>
+        <input id="fUser" type="text" autocomplete="off">
+        <label class="field-label" for="fPass">Пароль</label>
+        <div class="pass-row">
+          <input id="fPass" type="password" autocomplete="off" placeholder="Оставьте пустым, чтобы не менять">
+          <button type="button" id="toggleEye" class="btn small" title="Показать/скрыть">👁</button>
+          <button type="button" id="genPassBtn" class="btn small" title="Сгенерировать пароль">⚡</button>
+        </div>
+        <label class="field-label" for="fNote">Заметка</label>
+        <input id="fNote" type="text" autocomplete="off">
+        <div id="editStatus" class="status bad" hidden></div>
+        <div class="edit-actions">
+          <button type="button" id="cancelEditBtn" class="btn">Отмена</button>
+          <button type="button" id="deleteEntryBtn" class="btn danger" hidden>Удалить</button>
+          <button type="submit" class="btn primary">Сохранить</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

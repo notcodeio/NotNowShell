@@ -1282,7 +1282,6 @@ Nothing missed.	Nic nie ominięto.
  more — Windows mixer	 więcej — mikser Windows
 Previous	Poprzedni
 Customize	Dostosuj
-
 Lang	Język
 Speed	Prędkość
 Quick	Szybkie
@@ -1310,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Usuń zakończone
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Przeciągnij wyspę do lewej, środkowej lub prawej trzeciej części panelu: wyspy rozłożą się wzdłuż całej krawędzi.
 Your free trial has ended	Bezpłatny okres próbny się zakończył
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Dziękujemy za wypróbowanie NotNow Shell. Aby nadal z niego korzystać, kup go w Microsoft Store. Twoje ustawienia pozostaną bez zmian.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Dziękujemy za wypróbowanie NotNow Shell. Aby nadal z niego korzystać, uzyskaj pełną wersję na Telegramie. Twoje ustawienia pozostaną bez zmian.
 Buy NotNow Shell	Kup NotNow Shell
 Exit	Zakończ
 Free trial	Bezpłatny okres próbny
@@ -1519,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Folder filmów z ekranu (pu
 Normal (smaller files)	Zwykła (mniejsze pliki)
 High (sharp text)	Wysoka (ostry tekst)
 60 (smooth, bigger files)	60 (płynnie, większe pliki)
+Panel wallpaper	Tapeta paska
+Panel wallpaper dim, %	Przyciemnienie tapety paska, %
+Wallpaper dim	Przyciemnienie tapety
+Desktop	Pulpit
+File…	Plik…
+Desktop wallpaper	Tapeta pulpitu
+Choose picture…	Wybierz obraz…

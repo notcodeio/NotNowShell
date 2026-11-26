@@ -564,6 +564,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (int waited = 0; launchwatch::workers() > 0 && waited < 600; ++waited) Sleep(100);
     // A monitor half way through its colour change (night light: preset, then gains) must not be left like that.
     for (int waited = 0; nightApplying && waited < 100; ++waited) Sleep(100);
+    stopQuickWorkers();
     if (SUCCEEDED(com)) CoUninitialize();
     return 0;
 }

@@ -104,7 +104,7 @@ static void focusDrawer() {
     // The hook path of a Win chord gives no right to the foreground: borrow the input queue of the window in front for the moment.
     HWND front = GetForegroundWindow();
     DWORD mine = GetCurrentThreadId(), theirs = front ? GetWindowThreadProcessId(front, nullptr) : 0;
-    bool joined = theirs && theirs != mine && AttachThreadInput(mine, theirs, TRUE);
+    bool joined = theirs && theirs != mine && !IsHungAppWindow(front) && AttachThreadInput(mine, theirs, TRUE);
     SetForegroundWindow(drawer);
     if (joined) AttachThreadInput(mine, theirs, FALSE);
 }

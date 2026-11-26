@@ -49,8 +49,9 @@ try {
     & $Compiler c++ @common src/quick.cpp assets/icons/NotNowQuick.rc -o "$out\NotNowQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
     if ($LASTEXITCODE) { throw 'Quick settings build failed' }
     & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lcrypt32 -lbcrypt
     if ($LASTEXITCODE) { throw 'Window overview build failed' }
+    & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lcrypt32 -lbcrypt
+    if ($LASTEXITCODE) { throw 'Clipboard history build failed' }
     & $Compiler c++ @common src/shelf.cpp -o "$out\NotNowShelf.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lbcrypt -lcrypt32
     if ($LASTEXITCODE) { throw 'File shelf build failed' }
     & $Compiler c++ @common src/agent.cpp -o "$out\NotNowAgent.exe" -municode '-Wl,--subsystem,windows' -luser32 -lshell32
@@ -65,6 +66,8 @@ try {
     if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
     & $Compiler c++ @common src/phone.cpp -o "$out\NotNowPhone.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lws2_32 -lbcrypt -lcrypt32 -lpowrprof -liphlpapi
     if ($LASTEXITCODE) { throw 'Phone link build failed' }
+    & $Compiler c++ @common src/vault_host.cpp -o "$out\NotNowVaultHost.exe" -municode -lbcrypt -lcrypt32 -luser32 -ladvapi32
+    if ($LASTEXITCODE) { throw 'Vault host build failed' }
     # The Android app of the phone link (android/): built only when its sources are newer than the apk (and an Android SDK is installed).
     $sdkJar = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platforms\android-36\android.jar'
     $apkFile = Join-Path $out 'NotNowPhone.apk'
@@ -88,7 +91,7 @@ try {
     Copy-Item -Path (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $out 'themes') -Recurse -Force
     # Language packs: the catalog reads <exe folder>\lang\<code>.txt
     New-Item -ItemType Directory -Force -Path (Join-Path $out 'lang') | Out-Null
-    Copy-Item -Path (Join-Path $PSScriptRoot 'lang\*') -Destination (Join-Path $out 'lang') -Recurse -Force
+    Copy-Item -Path (Join-Path $PSScriptRoot 'lang\*.txt') -Destination (Join-Path $out 'lang') -Force
     # Seed only: an existing notnow.ini in the output folder is the owner's and is never overwritten.
     if (!(Test-Path -LiteralPath (Join-Path $out 'notnow.ini'))) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destination (Join-Path $out 'notnow.ini') }
     if ($Tests) {

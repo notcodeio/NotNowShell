@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Rensa avslutade
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Dra en ö till vänster, mittre eller höger tredjedel av fältet: öarna sprids över hela kanten.
 Your free trial has ended	Din kostnadsfria provperiod har tagit slut
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Tack för att du provade NotNow Shell. Köp det i Microsoft Store för att fortsätta använda det. Dina inställningar finns kvar.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Tack för att du provade NotNow Shell. Skaffa den fullständiga versionen via Telegram för att fortsätta använda det. Dina inställningar finns kvar.
 Buy NotNow Shell	Köp NotNow Shell
 Exit	Avsluta
 Free trial	Kostnadsfri provperiod
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Mapp för skärmvideor (tom
 Normal (smaller files)	Normal (mindre filer)
 High (sharp text)	Hög (skarp text)
 60 (smooth, bigger files)	60 (mjukt, större filer)
+Panel wallpaper	Panelens bakgrundsbild
+Panel wallpaper dim, %	Nedtoning av panelbakgrund, %
+Wallpaper dim	Nedtoning av bakgrund
+Desktop	Skrivbord
+File…	Fil…
+Desktop wallpaper	Skrivbordsbakgrund
+Choose picture…	Välj bild…

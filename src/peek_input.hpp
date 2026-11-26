@@ -58,10 +58,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_LOADED: {
-            std::lock_guard<std::mutex> guard(lock);
-            if (haveReady) {
-                content = std::move(ready);
-                haveReady = false;
+            auto& state = loadState();
+            std::lock_guard<std::mutex> guard(state.lock);
+            if (state.haveReady) {
+                content = std::move(state.ready);
+                state.haveReady = false;
                 render::release(picture);
                 pictureOwner = {};
                 if (content.kind == Kind::Media && !content.failed) {

@@ -170,8 +170,13 @@ public:
     bool start() {
         WSADATA wsa;
         if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+        wsaStarted_ = true;
         listener_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (listener_ == INVALID_SOCKET) return false;
+        if (listener_ == INVALID_SOCKET) {
+            WSACleanup();
+            wsaStarted_ = false;
+            return false;
+        }
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_port = htons(port_);
@@ -181,6 +186,8 @@ public:
         if (bind(listener_, (sockaddr*)&a, sizeof a) != 0 || listen(listener_, 4) != 0) {
             closesocket(listener_);
             listener_ = INVALID_SOCKET;
+            WSACleanup();
+            wsaStarted_ = false;
             return false;
         }
         running_ = true;
@@ -190,6 +197,7 @@ public:
     }
     void stop() {
         if (!running_.exchange(false)) return;
+        closePairing();
         if (listener_ != INVALID_SOCKET) closesocket(listener_);
         listener_ = INVALID_SOCKET;
         if (discovery_ != INVALID_SOCKET) closesocket(discovery_);
@@ -200,8 +208,14 @@ public:
             std::lock_guard<std::mutex> lock(m_);
             for (auto& s : sessions_) shutdown(s.second, SD_BOTH);
         }
-        for (int i = 0; i < 300 && live_ > 0; ++i) Sleep(10);
-        WSACleanup();
+        {
+            std::unique_lock<std::mutex> lock(m_);
+            liveCv_.wait(lock, [this] { return live_.load() == 0; });
+        }
+        if (wsaStarted_) {
+            WSACleanup();
+            wsaStarted_ = false;
+        }
     }
     uint16_t port() const { return port_; }
     const std::string& id() const { return id_; }
@@ -351,17 +365,25 @@ private:
             std::thread([this, c, address] {
                 serve(c, address);
                 closesocket(c);
-                --live_;
+                {
+                    std::lock_guard<std::mutex> lock(m_);
+                    --live_;
+                }
+                liveCv_.notify_all();
             }).detach();
         }
     }
     // Five handshakes that did not end in a trusted phone within a minute from one address: that address waits a minute.
     bool blocked(unsigned long address) {
         std::lock_guard<std::mutex> lock(m_);
-        auto& f = failures_[address];
         auto now = std::chrono::steady_clock::now();
-        while (!f.empty() && now - f.front() > std::chrono::minutes(1)) f.erase(f.begin());
-        return f.size() >= 5;
+        for (auto it = failures_.begin(); it != failures_.end();) {
+            auto& vec = it->second;
+            while (!vec.empty() && now - vec.front() > std::chrono::minutes(1)) vec.erase(vec.begin());
+            it = vec.empty() ? failures_.erase(it) : std::next(it);
+        }
+        auto it = failures_.find(address);
+        return it != failures_.end() && it->second.size() >= 5;
     }
     void failed(unsigned long address) {
         std::lock_guard<std::mutex> lock(m_);
@@ -514,12 +536,14 @@ private:
                 else if ((uint8_t)plain[0] == PairDenied) phone = 2, actions_.log("pairing: the phone said different");
             }
         }
+        int answer = 0;
         {
             std::lock_guard<std::mutex> lock(m_);
+            answer = pcAnswer_;
             pairWait_ = false;
             pcAnswer_ = 0;
         }
-        actions_.log("pairing: not finished (the PC said " + std::string(pcAnswer_ == 1 ? "same" : pcAnswer_ == 2 ? "different" : "nothing") + ")");
+        actions_.log("pairing: not finished (the PC said " + std::string(answer == 1 ? "same" : answer == 2 ? "different" : "nothing") + ")");
         link.send(PairDenied, "");
         actions_.pairEnded(false, name);
         return false;
@@ -694,9 +718,10 @@ private:
     SOCKET listener_ = INVALID_SOCKET, discovery_ = INVALID_SOCKET;
     std::thread acceptor_, discoverer_;
     std::atomic<bool> running_{false};
+    bool wsaStarted_ = false;
     std::atomic<int> live_{0};
     mutable std::mutex m_;
-    std::condition_variable pairCv_;
+    std::condition_variable pairCv_, liveCv_;
     std::chrono::steady_clock::time_point pairingUntil_{};
     bool pairWait_ = false;
     int pcAnswer_ = 0;

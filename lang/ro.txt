@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Elimină finalizate
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Trageți o insulă în treimea stângă, centrală sau dreaptă a barei: insulele se întind pe toată marginea.
 Your free trial has ended	Perioada de probă gratuită s-a încheiat
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, cumpărați-l din Microsoft Store. Setările dvs. rămân neschimbate.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, obțineți versiunea completă pe Telegram. Setările dvs. rămân neschimbate.
 Buy NotNow Shell	Cumpărați NotNow Shell
 Exit	Ieșire
 Free trial	Perioadă de probă gratuită
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Dosar pentru videoclipurile
 Normal (smaller files)	Normală (fișiere mai mici)
 High (sharp text)	Înaltă (text clar)
 60 (smooth, bigger files)	60 (fluid, fișiere mai mari)
+Panel wallpaper	Fundal panou
+Panel wallpaper dim, %	Întunecare fundal panou, %
+Wallpaper dim	Întunecare fundal
+Desktop	Desktop
+File…	Fișier…
+Desktop wallpaper	Fundal desktop
+Choose picture…	Alege imagine…

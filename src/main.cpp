@@ -94,6 +94,7 @@ constexpr ULONG_PTR Marker = 0x41455448; // dwExtraInfo of our own replayed keys
 inline HANDLE thread = nullptr;
 inline DWORD threadId = 0;
 inline bool escapeSwallowed = false;
+inline std::atomic<bool> active{false};
 inline HHOOK& hook() {
     static HHOOK handle = nullptr; // only touched by the hook thread
     return handle;
@@ -143,6 +144,7 @@ inline DWORD WINAPI loop(void* ready) {
     MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
     hook() = SetWindowsHookExW(WH_KEYBOARD_LL, proc, GetModuleHandleW(nullptr), 0);
+    active = hook() != nullptr;
     SetEvent((HANDLE)ready);
     if (hook()) {
         // This hook stays on while a fullscreen game is in front (owner, 4.11.2026): with it off, Win in a borderless
@@ -150,7 +152,9 @@ inline DWORD WINAPI loop(void* ready) {
         // straight on. The Win-chord hook (winkeys) is still taken off in games.
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
         if (hook()) UnhookWindowsHookEx(hook());
+        hook() = nullptr;
     }
+    active = false;
     return 0;
 }
 inline void sync(bool wanted) {
@@ -160,12 +164,20 @@ inline void sync(bool wanted) {
         CloseHandle(thread);
         thread = nullptr;
         threadId = 0;
+        active = false;
     } else if (wanted && !thread) {
         auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!ready) return;
         thread = CreateThread(nullptr, 0, loop, ready, 0, &threadId);
         if (thread) WaitForSingleObject(ready, 2000);
         CloseHandle(ready);
+        if (thread && !active) { // hook refused: do not keep a dead thread handle
+            PostThreadMessageW(threadId, WM_QUIT, 0, 0);
+            WaitForSingleObject(thread, 2000);
+            CloseHandle(thread);
+            thread = nullptr;
+            threadId = 0;
+        }
     }
 }
 } // namespace startmenu
@@ -249,60 +261,89 @@ static void leaveModule() {
     if (moduleActivity == 0 && reloadPending && !reloading) PostMessageW(controller, EV_RELOAD, 0, 0);
 }
 static void trace(const std::wstring& text) {
-    auto path = configPath + L".log";
-    auto f = openLog(path);
-    if (f) {
-        fwprintf(f, L"%lu %ls\n", GetCurrentProcessId(), text.c_str());
-        fclose(f);
+    logLine(configPath + L".log", std::to_wstring(GetCurrentProcessId()) + L" " + text);
+}
+static HANDLE stopWorkersEvent = nullptr;
+static std::vector<HANDLE> workerThreads;
+static void trackWorker(HANDLE thread) {
+    for (auto it = workerThreads.begin(); it != workerThreads.end();) {
+        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
+            CloseHandle(*it);
+            it = workerThreads.erase(it);
+        } else
+            ++it;
+    }
+    workerThreads.push_back(thread);
+}
+static void stopWorkers() {
+    if (stopWorkersEvent) SetEvent(stopWorkersEvent);
+    if (!workerThreads.empty()) {
+        WaitForMultipleObjects((DWORD)std::min<size_t>(workerThreads.size(), MAXIMUM_WAIT_OBJECTS), workerThreads.data(), TRUE, 5000);
+        for (HANDLE t : workerThreads) CloseHandle(t);
+        workerThreads.clear();
+    }
+    if (stopWorkersEvent) {
+        CloseHandle(stopWorkersEvent);
+        stopWorkersEvent = nullptr;
     }
 }
 // The Store licence (store_license.hpp). Asked on a worker thread a few seconds after start, never before the panel is up;
 // the answer arrives as EV_LICENSE (wParam = license::encode). EV_LICENSE_DONE: the trial-ended card closed (wParam 1 = Exit).
 constexpr UINT EV_LICENSE = WM_APP + 40, EV_LICENSE_DONE = WM_APP + 41;
 static void checkLicense(DWORD delayMs) {
-    struct Job { HWND window; DWORD delay; };
-    auto job = new Job{controller, delayMs};
+    struct Job { HWND window; DWORD delay; std::wstring config; HANDLE stop; };
+    auto job = new Job{controller, delayMs, configPath, stopWorkersEvent};
     auto work = [](void* parameter) -> DWORD {
         std::unique_ptr<Job> job((Job*)parameter);
-        Sleep(job->delay);
+        if (job->stop && job->delay && WaitForSingleObject(job->stop, job->delay) == WAIT_OBJECT_0) return 0;
+        if (!job->stop && job->delay) Sleep(job->delay);
+        if (job->stop && WaitForSingleObject(job->stop, 0) == WAIT_OBJECT_0) return 0;
         license::Info real, fake;
         if (license::storeIdentity()) real = license::query(job->window);
         bool faked = license::fake(fake);
         auto info = faked ? license::stricter(real, fake) : real;
-        trace(std::wstring(L"Licence: ") + license::name(info.state) +
-              (info.state == license::State::Trial ? L", " + std::to_wstring(info.days) + L" days left" : L"") +
-              (faked ? L" (NOTNOW_FAKE_LICENSE)" : L"") +
-              (info.state == license::State::Unknown ? L"; runs normally: " + (real.note.empty() ? std::wstring(L"no answer") : real.note) : L""));
-        PostMessageW(job->window, EV_LICENSE, (WPARAM)license::encode(info), 0);
+        auto line = std::wstring(L"Licence: ") + license::name(info.state) +
+                    (info.state == license::State::Trial ? L", " + std::to_wstring(info.days) + L" days left" : L"") +
+                    (faked ? L" (NOTNOW_FAKE_LICENSE)" : L"") +
+                    (info.state == license::State::Unknown ? L"; runs normally: " + (real.note.empty() ? std::wstring(L"no answer") : real.note) : L"");
+        logLine(job->config + L".log", std::to_wstring(GetCurrentProcessId()) + L" " + line);
+        if (!job->stop || WaitForSingleObject(job->stop, 0) != WAIT_OBJECT_0)
+            PostMessageW(job->window, EV_LICENSE, (WPARAM)license::encode(info), 0);
         return 0;
     };
-    if (auto thread = CreateThread(nullptr, 0, work, job, 0, nullptr)) CloseHandle(thread);
+    if (auto thread = CreateThread(nullptr, 0, work, job, 0, nullptr)) trackWorker(thread);
     else delete job;
 }
 // An expired trial: the card runs in NotNowOnboarding.exe (the core draws no Direct2D); this thread waits for its answer.
 static void showTrialEnded() {
-    auto arguments = new std::wstring(L"--trial-ended --config \"" + configPath + L"\"");
+    struct Job { HWND window; std::wstring exe; std::wstring arguments; std::wstring config; HANDLE stop; };
+    auto job = new Job{controller, root + L"\\NotNowOnboarding.exe", L"--trial-ended --config \"" + configPath + L"\"", configPath, stopWorkersEvent};
     auto work = [](void* parameter) -> DWORD {
-        std::unique_ptr<std::wstring> arguments((std::wstring*)parameter);
-        auto file = root + L"\\NotNowOnboarding.exe";
+        std::unique_ptr<Job> job((Job*)parameter);
         SHELLEXECUTEINFOW run{sizeof(run)};
         run.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
-        run.lpFile = file.c_str();
-        run.lpParameters = arguments->c_str();
+        run.lpFile = job->exe.c_str();
+        run.lpParameters = job->arguments.c_str();
         run.nShow = SW_SHOWNORMAL;
         DWORD code = 0;
-        if (!ShellExecuteExW(&run) || !run.hProcess) trace(L"Licence: the trial-ended window could not start; runs normally");
+        bool quitting = false;
+        if (!ShellExecuteExW(&run) || !run.hProcess)
+            logLine(job->config + L".log", std::to_wstring(GetCurrentProcessId()) + L" Licence: the trial-ended window could not start; runs normally");
         else {
-            WaitForSingleObject(run.hProcess, INFINITE);
-            GetExitCodeProcess(run.hProcess, &code);
+            if (job->stop) {
+                HANDLE handles[2] = {run.hProcess, job->stop};
+                quitting = WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0 + 1;
+            } else
+                WaitForSingleObject(run.hProcess, INFINITE);
+            if (!quitting) GetExitCodeProcess(run.hProcess, &code);
             CloseHandle(run.hProcess);
         }
-        PostMessageW(controller, EV_LICENSE_DONE, code == (DWORD)license::QuitCode ? 1 : 0, 0);
+        if (!quitting) PostMessageW(job->window, EV_LICENSE_DONE, code == (DWORD)license::QuitCode ? 1 : 0, 0);
         return 0;
     };
-    if (auto thread = CreateThread(nullptr, 0, work, arguments, 0, nullptr)) CloseHandle(thread);
+    if (auto thread = CreateThread(nullptr, 0, work, job, 0, nullptr)) trackWorker(thread);
     else {
-        delete arguments;
+        delete job;
         PostMessageW(controller, EV_LICENSE_DONE, 0, 0);
     }
 }
@@ -1058,6 +1099,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         };
         runAndWait(self, L"--recover --user-config"); // a crash or kill before: the journal in %APPDATA%\NotNow
         runAndWait(self, L"--recover --config \"" + (folder / L"notnow.ini").wstring() + L"\""); // a portable start in this folder
+        if (taskbar::windows().empty() && !FindWindowW(L"Shell_TrayWnd", nullptr)) {
+            ShellExecuteW(nullptr, L"open", L"explorer.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            for (int i = 0; i < 20 && taskbar::windows().empty(); ++i) Sleep(150);
+        }
+        int saved = taskbar::savedOriginal();
+        if (saved >= 0) {
+            if (taskbar::set(saved, true)) taskbar::forgetOriginal();
+        } else {
+            int now = taskbar::state();
+            if (now >= 0 && taskbar::hidden(now)) taskbar::set(ABS_ALWAYSONTOP, true);
+        }
+        taskbar::reveal();
+        recovery::healUnknown();
         std::wstring key = option(L"--autostart-key", autostart::defaultKey);
         wchar_t entry[32768]{};
         DWORD bytes = sizeof(entry) - sizeof(wchar_t);
@@ -1377,12 +1431,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         if (explorer) CloseHandle(explorer);
         if (ok) {
-            for (auto& module : modules)
-                if (module.name == L"tray") {
-                    module.stop();
-                    auto start = (StartFn)GetProcAddress(module.library, "Start");
+            for (auto it = modules.begin(); it != modules.end(); ++it)
+                if (it->name == L"tray") {
+                    it->stop();
+                    auto start = (StartFn)GetProcAddress(it->library, "Start");
                     ok = start && start(&host);
-                    if (!ok) trace(L"Tray module failed to restart after Explorer exit");
+                    if (!ok) {
+                        trace(L"Tray module failed to restart after Explorer exit");
+                        FreeLibrary(it->library);
+                        modules.erase(it);
+                    }
                     break;
                 }
         }
@@ -1394,6 +1452,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             SetTimer(controller, 2, 1000, nullptr);
         }
     }
+    stopWorkersEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     recovery::ready();
     if (shellMode && !hotSwapMode) signalShellReady();
     for (auto request : startupCommands) PostMessageW(controller, EV_COMMAND, request.first, request.second);
@@ -1423,25 +1482,30 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             DispatchMessageW(&msg);
         }
     }
-    if (taskbarHidden) {
-        if (taskbar::set(taskbarOriginal, true)) taskbar::forgetOriginal(); // last call before exit
-        taskbar::reveal();
-        KillTimer(controller, 3);
-        taskbarHidden = false;
-    }
     if (snapOff) {
         if (snap::back(snapOriginal)) journal::setSnap(journal::path(configPath), snapOriginal, false);
         snapOff = false;
     }
     startmenu::sync(false); // the Start menu belongs to Explorer again
+    stopWorkers();
     stopEvents();
     DeregisterShellHookWindow(controller);
+    // Stop and unload modules first (so tray's Shell_TrayWnd goes away before SHAppBarMessage talks to Explorer's taskbar).
     // Each module's stop is timed in the log (5.11.2026: one quit took long enough to hang programs with a tray icon).
     for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
         auto begun = GetTickCount64();
         it->stop();
         trace(L"Stopped " + it->name + L" in " + std::to_wstring(GetTickCount64() - begun) + L" ms");
         FreeLibrary(it->library);
+    }
+    if (taskbarHidden) {
+        if (taskbar::set(taskbarOriginal, true)) {
+            taskbar::forgetOriginal(); // last call before exit
+            journal::setTaskbarChanged(journal::path(configPath), false);
+        }
+        taskbar::reveal();
+        KillTimer(controller, 3);
+        taskbarHidden = false;
     }
     if (hotSwapMode && recovery::hotSwapSignal && WaitForSingleObject(recovery::hotSwapSignal, 0) == WAIT_OBJECT_0 &&
         !sessionEnding) {

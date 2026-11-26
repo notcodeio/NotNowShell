@@ -1309,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Quitar terminadas
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Arrastra una isla al tercio izquierdo, central o derecho de la barra: las islas se reparten por todo el borde.
 Your free trial has ended	Tu prueba gratuita ha terminado
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Gracias por probar NotNow Shell. Para seguir usándolo, cómpralo en Microsoft Store. Tu configuración se conserva.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Gracias por probar NotNow Shell. Para seguir usándolo, obtén la versión completa en Telegram. Tu configuración se conserva.
 Buy NotNow Shell	Comprar NotNow Shell
 Exit	Salir
 Free trial	Prueba gratuita
@@ -1518,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Carpeta de los vídeos de p
 Normal (smaller files)	Normal (archivos más pequeños)
 High (sharp text)	Alta (texto nítido)
 60 (smooth, bigger files)	60 (fluido, archivos más grandes)
+Panel wallpaper	Fondo del panel
+Panel wallpaper dim, %	Atenuación del fondo del panel, %
+Wallpaper dim	Atenuación del fondo
+Desktop	Escritorio
+File…	Archivo…
+Desktop wallpaper	Fondo de escritorio
+Choose picture…	Elegir imagen…

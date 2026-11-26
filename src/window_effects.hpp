@@ -82,6 +82,8 @@ inline Look want(const Settings& settings, const Facts& facts) {
 // Applies one look to a window and keeps the marks. Runs on the worker (or in the watcher, which owns no UI).
 inline void apply(HWND window, const Look& look, DWORD owner) {
     if (!IsWindow(window) || IsHungAppWindow(window)) return;
+    wchar_t cls[32]{};
+    if ((GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME) || (GetClassNameW(window, cls, 32) && !wcscmp(cls, L"#32770"))) return;
     auto marks = (UINT_PTR)GetPropW(window, MarkProp);
     if (look.corner) {
         int value = look.corner;

@@ -236,6 +236,12 @@ static void dropSatellite(Satellite& s) {
     if (s.window) DestroyWindow(s.window);
     s.window = nullptr;
 }
+static HMODULE satelliteModule() {
+    HMODULE mod = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       (LPCWSTR)&satelliteModule, &mod);
+    return mod ? mod : GetModuleHandleW(nullptr);
+}
 // Our own bars, one per monitor (the classes are shared by every running copy).
 static std::vector<HWND> ownPanels() {
     std::vector<HWND> found;
@@ -284,7 +290,7 @@ static void placeSatellites(HWND trayPanel, bool trayCovered, bool slideOnly) {
             }
             if (!s->window) {
                 s->window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP, L"NotNow.TrayWidget",
-                                            name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                                            name.c_str(), WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, satelliteModule(), nullptr);
                 if (!s->window) continue;
             }
             if (kind == Indicator::Shelf && !s->dropping && dropReady()) { // after startShelfDrop has made OLE ready
@@ -314,7 +320,7 @@ static void placeSatellites(HWND trayPanel, bool trayCovered, bool slideOnly) {
 }
 static void registerSatellites() {
     WNDCLASSW wc{};
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = satelliteModule();
     wc.lpfnWndProc = satelliteProc;
     wc.lpszClassName = L"NotNow.TrayWidget";
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
@@ -324,5 +330,5 @@ static void stopSatellites() {
     for (auto& s : satellites) dropSatellite(*s);
     satellites.clear();
     satelliteData.clear();
-    UnregisterClassW(L"NotNow.TrayWidget", GetModuleHandleW(nullptr));
+    UnregisterClassW(L"NotNow.TrayWidget", satelliteModule());
 }

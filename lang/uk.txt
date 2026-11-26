@@ -1282,7 +1282,6 @@ Nothing missed.	Нічого не пропущено.
  more — Windows mixer	 ще — мікшер Windows
 Previous	Попередній
 Customize	Налаштувати
-
 Lang	Мова
 Speed	Швидкість
 Quick	Швидкі
@@ -1310,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Прибрати готові
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Перетягніть острівець у ліву, середню або праву третину панелі — острівці розійдуться по всьому краю.
 Your free trial has ended	Безкоштовний пробний період закінчився
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Дякуємо, що спробували NotNow Shell. Щоб користуватися ним і далі, придбайте його в Microsoft Store. Ваші налаштування збережуться.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Дякуємо, що спробували NotNow Shell. Щоб користуватися ним і далі, оформіть повну версію через Telegram. Ваші налаштування збережуться.
 Buy NotNow Shell	Купити NotNow Shell
 Exit	Вийти
 Free trial	Пробний період
@@ -1519,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	Папка для віде�
 Normal (smaller files)	Звичайна (файли менші)
 High (sharp text)	Висока (чіткий текст)
 60 (smooth, bigger files)	60 (плавно, файли більші)
+Panel wallpaper	Шпалери панелі
+Panel wallpaper dim, %	Затемнення шпалер панелі, %
+Wallpaper dim	Затемнення шпалер
+Desktop	Стіл
+File…	Файл…
+Desktop wallpaper	Шпалери робочого столу
+Choose picture…	Обрати зображення…

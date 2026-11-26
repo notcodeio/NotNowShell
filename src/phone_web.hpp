@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -116,25 +117,42 @@ public:
         return true;
     }
     void stop() {
-        if (!running_.exchange(false)) return;
-        if (listener_ != INVALID_SOCKET) closesocket(listener_);
-        listener_ = INVALID_SOCKET;
-        if (acceptor_.joinable()) acceptor_.join();
-        for (int i = 0; i < 300 && live_ > 0; ++i) Sleep(10);
+        std::lock_guard<std::mutex> lk(lifecycle_);
+        stopLocked();
     }
     // Housekeeping the owner calls now and then: stops listening when no share is left.
     void tick() {
+        std::lock_guard<std::mutex> lk(lifecycle_);
         bool empty;
         {
             std::lock_guard<std::mutex> l(m_);
             expire();
             empty = shares_.empty();
         }
-        if (empty && running_) stop();
+        if (empty && running_) stopLocked();
     }
 
 private:
+    void stopLocked() {
+        if (!running_.exchange(false)) return;
+        if (listener_ != INVALID_SOCKET) closesocket(listener_);
+        listener_ = INVALID_SOCKET;
+        if (acceptor_.joinable()) acceptor_.join();
+        {
+            std::lock_guard<std::mutex> l(m_);
+            for (auto& s : sessions_) shutdown(s.second, SD_BOTH);
+        }
+        {
+            std::unique_lock<std::mutex> l(m_);
+            liveCv_.wait(l, [this] { return live_.load() == 0; });
+        }
+        if (wsaStarted_) {
+            WSACleanup();
+            wsaStarted_ = false;
+        }
+    }
     std::string add(bool upload, std::vector<File> files, int seconds) {
+        std::lock_guard<std::mutex> lk(lifecycle_);
         if (!start()) return {};
         std::string token = hexOf(crypto::random(16));
         std::lock_guard<std::mutex> l(m_);
@@ -152,9 +170,14 @@ private:
     bool start() {
         if (running_) return true;
         WSADATA wsa;
-        WSAStartup(MAKEWORD(2, 2), &wsa);
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return false;
+        wsaStarted_ = true;
         listener_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        if (listener_ == INVALID_SOCKET) return false;
+        if (listener_ == INVALID_SOCKET) {
+            WSACleanup();
+            wsaStarted_ = false;
+            return false;
+        }
         BOOL once = TRUE;
         setsockopt(listener_, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char*)&once, sizeof once);
         bool bound = false;
@@ -174,6 +197,8 @@ private:
         if (!bound || listen(listener_, 8) != 0) {
             closesocket(listener_);
             listener_ = INVALID_SOCKET;
+            WSACleanup();
+            wsaStarted_ = false;
             return false;
         }
         if (address_.empty()) address_ = "http://" + localAddress() + ":" + std::to_string(port_);
@@ -201,19 +226,32 @@ private:
             ++live_;
             unsigned long address = peer.sin_addr.s_addr;
             std::thread([this, c, address] {
+                {
+                    std::lock_guard<std::mutex> l(m_);
+                    sessions_[c] = c;
+                }
                 serve(c, address);
+                {
+                    std::lock_guard<std::mutex> l(m_);
+                    sessions_.erase(c);
+                    --live_;
+                }
                 closesocket(c);
-                --live_;
+                liveCv_.notify_all();
             }).detach();
         }
     }
     // More than twenty requests with an address that does not exist in a minute from one address: that address waits.
     bool blocked(unsigned long address) {
         std::lock_guard<std::mutex> l(m_);
-        auto& f = failures_[address];
         auto now = std::chrono::steady_clock::now();
-        while (!f.empty() && now - f.front() > std::chrono::minutes(1)) f.erase(f.begin());
-        return f.size() >= 20;
+        for (auto it = failures_.begin(); it != failures_.end();) {
+            auto& vec = it->second;
+            while (!vec.empty() && now - vec.front() > std::chrono::minutes(1)) vec.erase(vec.begin());
+            it = vec.empty() ? failures_.erase(it) : std::next(it);
+        }
+        auto it = failures_.find(address);
+        return it != failures_.end() && it->second.size() >= 20;
     }
     void failed(unsigned long address) {
         std::lock_guard<std::mutex> l(m_);
@@ -368,11 +406,22 @@ private:
         size_t at = type.find("boundary=");
         if (lower(type).rfind("multipart/form-data", 0) != 0 || at == std::string::npos) return reply(s, 400, "Bad Request", "text/plain", "not a form");
         boundary = type.substr(at + 9);
-        if (!boundary.empty() && boundary[0] == '"') boundary = boundary.substr(1, boundary.find('"', 1) - 1);
+        if (!boundary.empty() && boundary[0] == '"') {
+            size_t endq = boundary.find('"', 1);
+            if (endq == std::string::npos) return reply(s, 400, "Bad Request", "text/plain", "bad boundary");
+            boundary = boundary.substr(1, endq - 1);
+        }
         if (boundary.empty() || boundary.size() > 100) return reply(s, 400, "Bad Request", "text/plain", "bad boundary");
         std::string lengthText = header(r, "content-length");
-        unsigned long long length = lengthText.empty() ? 0 : strtoull(lengthText.c_str(), nullptr, 10);
-        if (lengthText.empty() || length > MaxFile + (1ull << 20)) return reply(s, 413, "Payload Too Large", "text/plain", "too large");
+        if (lengthText.empty()) return reply(s, 413, "Payload Too Large", "text/plain", "too large");
+        unsigned long long length = 0;
+        const unsigned long long maxLen = MaxFile + (1ull << 20);
+        for (unsigned char c : lengthText) {
+            if (!isdigit(c)) return reply(s, 400, "Bad Request", "text/plain", "bad content-length");
+            unsigned d = (unsigned)(c - '0');
+            if (length > (maxLen - d) / 10) return reply(s, 413, "Payload Too Large", "text/plain", "too large");
+            length = length * 10 + d;
+        }
         const std::string delimiter = "\r\n--" + boundary, first = "--" + boundary;
         std::string data = buffer.substr(r.bodyStart);
         unsigned long long got = data.size();
@@ -499,8 +548,12 @@ private:
     SOCKET listener_ = INVALID_SOCKET;
     std::thread acceptor_;
     std::atomic<bool> running_{false};
+    bool wsaStarted_ = false;
     std::atomic<int> live_{0};
+    std::mutex lifecycle_;
     std::mutex m_;
+    std::condition_variable liveCv_;
+    std::map<SOCKET, SOCKET> sessions_;
     std::map<std::string, Share> shares_;
     std::map<unsigned long, std::vector<std::chrono::steady_clock::time_point>> failures_;
 };

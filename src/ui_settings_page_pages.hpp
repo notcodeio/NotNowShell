@@ -265,7 +265,7 @@
         put(L"colors", L"palette", builtIn ? palette : std::wstring(L"custom"));
         for (const auto& [section, key] : themepack::allowedKeys()) {
             std::wstring sectionName = section, keyName = key;
-            if (keyName == L"palette" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage") continue; // below
+            if (keyName == L"palette" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage" || keyName == L"panelWallpaper") continue; // below
             const auto* field = themepack::fieldFor(section, key);
             const auto* v2 = themepack::v2Of(sectionName, keyName);
             if (!field || !v2) continue;
@@ -312,6 +312,18 @@
             if (themepack::pictureName(target.filename().wstring()) && themepack::fileSizeAtMost(source, themepack::MaxLogoBytes) &&
                 CopyFileW(source.c_str(), target.c_str(), TRUE))
                 put(L"panel", L"logoImage", target.filename().wstring());
+        }
+        if (auto wallpaper = read(L"appearance", L"panelWallpaper", L""); !wallpaper.empty()) {
+            if (panelwallpaper::isDesktop(wallpaper)) {
+                put(L"panel", L"wallpaper", L"desktop");
+            } else {
+                auto ext = themepack::lower(std::filesystem::path(wallpaper).extension().wstring());
+                auto target = folder / (L"panel-wallpaper" + ext);
+                if (panelwallpaper::pictureName(target.filename().wstring()) &&
+                    themepack::fileSizeAtMost(wallpaper, themepack::MaxWallpaperBytes) &&
+                    CopyFileW(wallpaper.c_str(), target.c_str(), TRUE))
+                    put(L"panel", L"wallpaper", target.filename().wstring());
+            }
         }
         for (const auto& [part, lines] : parts)
             if (!lines.empty()) ini += "\n[" + utf8(part) + "]\n" + lines;

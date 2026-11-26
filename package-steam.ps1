@@ -26,7 +26,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.ini') -Destinatio
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'config\notnow.package') -Destination (Join-Path $content 'notnow.package') -Force
 Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $content 'themes') -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $content 'lang') | Out-Null
-Copy-Item (Join-Path $PSScriptRoot 'lang\*') -Destination (Join-Path $content 'lang') -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot 'lang\*.txt') -Destination (Join-Path $content 'lang') -Force
 # Steam deletes the folder on uninstall and runs nothing of ours unless the installscript says so (Steamworks:
 # Installation -> General -> Installscript = installscript.vdf). --uninstall-cleanup gives back the taskbar/work area/Snap
 # after a crashed run, removes the sign-in entry and the default-terminal keys (src/main.cpp).

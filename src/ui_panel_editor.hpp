@@ -50,6 +50,7 @@ class PanelEditorCard {
         OptDesktopButton, // the show-desktop corner of the bar: a part in `panelOrder` (the order is the draft), not a key of its own
         OptAgents,        // `[tray] agents`: the AI agent status icon (tray_agents.hpp)
         OptShelf,         // `[shelf] enabled`: the file shelf at the screen edge (NotNowShelf.exe)
+        OptWallpaperDim,  // `[appearance] panelWallpaperDim`: readability scrim over the panel background picture (0..90 %)
         OptionCount
     };
     struct Values {
@@ -60,6 +61,7 @@ class PanelEditorCard {
         int align = 1;             // 0 start, 1 middle, 2 end
         int edge = 0;              // the screen edge: 0 top, 1 bottom, 2 left, 3 right
         int radius = 8;            // 0..100
+        int wallpaperMode = 0;     // 0 off, 1 desktop wallpaper, 2 custom picture
         unsigned hidden = 0;       // bit per part: not shown on the bar
         int selected = -1;         // the part held or picked on the bar (a Block), -1 = none
         int chipWidget = -1;       // the tray widget picked in the Tray frame (0..6, the Widgets tab order), -1 = none
@@ -82,6 +84,7 @@ class PanelEditorCard {
         void (*screen)(bool shown) = nullptr; // the screen switch
         void (*trayHere)() = nullptr;          // "tray icons on this screen" switched on (they leave the other screen)
         void (*theme)(int direction) = nullptr; // -1 the previous colour theme, 1 the next
+        void (*wallpaper)(int mode) = nullptr; // 0 off, 1 desktop wallpaper, 2 choose picture
         void (*reset)() = nullptr;
         void (*cancel)() = nullptr;
         void (*done)() = nullptr;
@@ -160,8 +163,8 @@ class PanelEditorCard {
 
   private:
     enum Role { Slider, Toggle, Choice, Part, Tab, Caption, Hint, BtnReset, BtnCancel, BtnDone };
-    enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth };
-    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor, ChTheme };
+    enum SliderId { SlHeight, SlLength, SlRadius, SlOpacity, SlMargin, SlDesktops, SlTitleWidth, SlWallpaperDim };
+    enum ChoiceId { ChEdge, ChPlace, ChAutoHide, ChTitleColor, ChClockColor, ChWidgetColor, ChTheme, ChWallpaper };
     static constexpr int ClockPart = 5, TitlePart = 6; // panel::Block values of the parts that have settings of their own
     static constexpr int ToggleContent = 100; // the "length follows the content" switch; other toggles carry an Option
     static constexpr int ToggleScreen = 101;  // "show the panel on this screen"
@@ -297,6 +300,10 @@ class PanelEditorCard {
             y += D(4);
             caption(tr::pick(L"Theme: ", L"Тема: ") + (values_.themeName.empty() ? std::wstring(L"—") : values_.themeName));
             chips(Choice, ChTheme, {1, 1});
+            y += D(4);
+            caption(tr::pick(L"Panel wallpaper", L"Обои панели"));
+            chips(Choice, ChWallpaper, {1, 1, 1});
+            slider(SlWallpaperDim);
             y += D(4);
             caption(tr::pick(L"Auto-hide the panel", L"Автоскрытие панели"));
             chips(Choice, ChAutoHide, {1, 2, 1});
@@ -472,6 +479,7 @@ class PanelEditorCard {
             case SlOpacity: return (v.option[OptOpacity] - 40) / 60.f;
             case SlMargin: return v.option[OptMargin] / 24.f;
             case SlTitleWidth: return (v.option[OptTitleWidth] - 120) / 280.f;
+            case SlWallpaperDim: return v.option[OptWallpaperDim] / 90.f;
             default: return (v.option[OptDesktops] - 1) / 8.f;
         }
     }
@@ -491,6 +499,7 @@ class PanelEditorCard {
             case SlOpacity: return v.option[OptOpacity] >= 100 ? tr::pick(L"Solid", L"Сплошная") : std::to_wstring(v.option[OptOpacity]) + L" %";
             case SlMargin: return v.option[OptMargin] <= 0 ? tr::pick(L"At the edge", L"Вплотную") : std::to_wstring(v.option[OptMargin]) + L" px";
             case SlTitleWidth: return std::to_wstring(v.option[OptTitleWidth]) + L" px";
+            case SlWallpaperDim: return std::to_wstring(v.option[OptWallpaperDim]) + L" %";
             default: return std::to_wstring(v.option[OptDesktops]);
         }
     }
@@ -502,6 +511,7 @@ class PanelEditorCard {
             case SlOpacity: return tr::pick(L"Opacity", L"Прозрачность");
             case SlMargin: return tr::pick(L"Distance from edge", L"Отступ от края");
             case SlTitleWidth: return tr::pick(L"Width", L"Ширина");
+            case SlWallpaperDim: return tr::pick(L"Wallpaper dim", L"Затемнение обоев");
             default: return tr::pick(L"How many desktops", L"Сколько рабочих столов");
         }
     }
@@ -548,12 +558,14 @@ class PanelEditorCard {
         if (c.group == ChEdge) return tr::pick(edgesEn[c.index], edgesRu[c.index]);
         if (c.group == ChTitleColor || c.group == ChClockColor || c.group == ChWidgetColor) return c.index == 0 ? tr::pick(L"Normal", L"Обычный") : c.index == 1 ? tr::pick(L"Accent", L"Акцент") : tr::pick(L"Muted", L"Приглушённый");
         if (c.group == ChTheme) return c.index == 0 ? tr::pick(L"‹ Previous", L"‹ Предыдущая") : tr::pick(L"Next ›", L"Следующая ›");
+        if (c.group == ChWallpaper) return c.index == 0 ? tr::pick(L"Off", L"Выкл") : c.index == 1 ? tr::pick(L"Desktop", L"Стол") : tr::pick(L"File…", L"Файл…");
         if (c.group == ChPlace) return c.index == 0 ? tr::pick(L"Start", L"Начало") : c.index == 1 ? tr::pick(L"Middle", L"Центр") : tr::pick(L"End", L"Конец");
         return c.index == 0 ? tr::pick(L"Disabled", L"Выключено") : c.index == 1 ? tr::pick(L"When window maximized", L"При развёрнутом окне") : tr::pick(L"Always", L"Всегда");
     }
     bool choiceOn(const Ctl& c) const {
         if (c.group == ChEdge) return values_.edge == c.index;
         if (c.group == ChTheme) return false;
+        if (c.group == ChWallpaper) return values_.wallpaperMode == c.index;
         if (c.group == ChTitleColor) return values_.option[OptTitleColor] == c.index;
         if (c.group == ChClockColor) return values_.option[OptClockColor] == c.index;
         if (c.group == ChWidgetColor) return values_.chipWidget >= 0 && values_.option[OptWidgetColorFirst + values_.chipWidget] == c.index;
@@ -567,6 +579,7 @@ class PanelEditorCard {
     }
     bool enabled(const Ctl& c) const {
         if (c.kind == Slider && c.index == SlLength) return !values_.content;
+        if (c.kind == Slider && c.index == SlWallpaperDim) return values_.wallpaperMode != 0;
         if (c.kind == Toggle && c.index == ToggleScreen) return !values_.screenLocked;
         if (c.kind == Toggle && c.index == ToggleTray) return !values_.trayLocked;
         if (c.kind == Choice && c.group == ChPlace) return values_.content || values_.percent < 100;
@@ -697,6 +710,7 @@ class PanelEditorCard {
             case SlOpacity: setOption(OptOpacity, 40 + (int)(v * 60.f + .5f), first); break;
             case SlMargin: setOption(OptMargin, (int)(v * 24.f + .5f), first); break;
             case SlTitleWidth: setOption(OptTitleWidth, 120 + 10 * (int)(v * 28.f + .5f), first); break;
+            case SlWallpaperDim: setOption(OptWallpaperDim, (int)(v * 90.f + .5f), first); break;
             default: setOption(OptDesktops, 1 + (int)(v * 8.f + .5f), first); break;
         }
         wake();
@@ -725,6 +739,7 @@ class PanelEditorCard {
             case Choice:
                 if (t.group == ChEdge) { if (actions_.edge) actions_.edge(t.index); }
                 else if (t.group == ChTheme) { if (actions_.theme) actions_.theme(t.index == 0 ? -1 : 1); }
+                else if (t.group == ChWallpaper) { if (actions_.wallpaper) actions_.wallpaper(t.index); }
                 else if (t.group == ChPlace) { if (actions_.align) actions_.align(t.index); }
                 else if (t.group == ChTitleColor) setOption(OptTitleColor, t.index, true);
                 else if (t.group == ChClockColor) setOption(OptClockColor, t.index, true);

@@ -90,6 +90,7 @@ static bool switchWifi(bool present, bool on) {
 }
 static void wifiWorker(HWND notify) {
     for (;;) {
+        if (quickStopping) break;
         bool present = false, on = false, refused = false;
         if (wifiToggle.exchange(false)) {
             {
@@ -106,7 +107,8 @@ static void wifiWorker(HWND notify) {
             wifiOn = on;
             wifiLoaded = true;
         }
-        PostMessageW(notify, refused ? WifiSettings : WifiReady, 0, 0);
+        if (quickStopping) break;
+        if (IsWindow(notify)) PostMessageW(notify, refused ? WifiSettings : WifiReady, 0, 0);
         WaitForSingleObject(wifiSignal, INFINITE);
     }
 }
@@ -166,9 +168,10 @@ static std::atomic<int> muteWanted{-1};
 static std::atomic<bool> volumeReconnect{false};
 static std::atomic<unsigned> volumeRequests{0}; // grows with each set request of the window
 static void volumeWorker(HWND notify) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     audio::Endpoint endpoint; // only this thread touches it (no destructor racing the worker at exit)
     for (;;) {
+        if (quickStopping) break;
         unsigned applied = volumeRequests.load(); // taken first: a request after this one makes the reading stale
         if (volumeReconnect.exchange(false)) endpoint.close();
         float level = volumeWanted.exchange(-1.f);
@@ -186,9 +189,12 @@ static void volumeWorker(HWND notify) {
             }
             volumeOk = volumeOk || ok;
         }
-        PostMessageW(notify, VolumeReady, applied, 0);
+        if (quickStopping) break;
+        if (IsWindow(notify)) PostMessageW(notify, VolumeReady, applied, 0);
         WaitForSingleObject(volumeSignal, INFINITE);
     }
+    endpoint.close();
+    if (SUCCEEDED(com)) CoUninitialize();
 }
 static void startVolume() {
     volumeSignal = CreateEventW(nullptr, FALSE, FALSE, nullptr);
@@ -344,23 +350,25 @@ static void brightnessWorker(HWND notify) {
         return laptop ? v : readDdcBrightness();
     };
     int value = -1;
-    for (int tries = 0; tries < 3 && value < 0; ++tries) {
+    for (int tries = 0; tries < 3 && value < 0 && !quickStopping; ++tries) {
         if (tries) Sleep(400);
         value = read();
     }
     brightness = value;
     brightnessLoaded = true;
-    PostMessageW(notify, BrightnessReady, 0, 0);
+    if (!quickStopping && IsWindow(notify)) PostMessageW(notify, BrightnessReady, 0, 0);
     ULONGLONG touched = 0;
     for (;;) {
+        if (quickStopping) break;
         DWORD woke = WaitForSingleObject(brightnessSignal, 2500);
+        if (quickStopping) break;
         if (woke == WAIT_TIMEOUT) {
             if (value >= 0 && (brightnessWanted.load() >= 0 || GetTickCount64() - touched < 3000)) continue; // being dragged: do not fight it
             int now = read();
             if (now != value || brightness.load() != now) {
                 value = now;
                 if (now >= 0 || brightness.load() >= 0) brightness = now;
-                PostMessageW(notify, BrightnessReady, 0, 0);
+                if (!quickStopping && IsWindow(notify)) PostMessageW(notify, BrightnessReady, 0, 0);
             }
             continue;
         }
@@ -506,8 +514,8 @@ static bool writeScale(LUID adapter, UINT32 source, int step) {
     set.step = step;
     return DisplayConfigSetDeviceInfo(&set.header) == ERROR_SUCCESS;
 }
-static std::vector<Screen> screens;
-static std::mutex screenMutex;
+static auto& screens = *new std::vector<Screen>();
+static auto& screenMutex = *new std::mutex();
 static bool screensListed = false;
 static HANDLE screenSignal = nullptr;
 static std::atomic<bool> screenRelist{false};
@@ -956,11 +964,12 @@ static quick::screens::NightSetting nightOfMonitor(const std::wstring& key) {
     return quick::screens::parseNight(text, fallback);
 }
 static void screenWorker(HWND notify) {
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     wmi::Session session;
     std::vector<ScreenLink> links;
     std::vector<HMONITOR> handles;
     for (;;) {
+        if (quickStopping) break;
         if (screenRelist.exchange(false)) {
             auto listed = listScreens();
             {
@@ -1051,11 +1060,13 @@ static void screenWorker(HWND notify) {
                     std::lock_guard<std::mutex> lock(screenMutex);
                     if (i < screens.size()) screens[i].canWarm = false;
                 }
-                PostMessageW(notify, NightProbed, 0, 0);
+                if (!quickStopping && IsWindow(notify)) PostMessageW(notify, NightProbed, 0, 0);
             }
         }
+        if (quickStopping) break;
         WaitForSingleObject(screenSignal, INFINITE);
     }
+    if (SUCCEEDED(com)) CoUninitialize();
 }
 // The page opened (or the screens changed): the worker lists and reads them again.
 static void refreshScreens() {
@@ -1147,7 +1158,7 @@ static void requestMode(int index, quick::screens::Size size, int orientation, i
     HWND notify = window;
     std::thread([notify, device = one.device, size, orientation, hz] {
         bool ok = switchMode(device, size, orientation, hz);
-        PostMessageW(notify, ModeApplied, ok ? 1 : 0, 0);
+        if (!quickStopping && IsWindow(notify)) PostMessageW(notify, ModeApplied, ok ? 1 : 0, 0);
     }).detach();
 }
 // "Revert", the countdown or Esc: the old mode back (`wait` at exit: the flyout is going away and must not leave it to a thread).
@@ -1163,7 +1174,7 @@ static void revertMode(bool wait = false) {
     HWND notify = window;
     std::thread([notify, device = pendingMode.device, size = pendingMode.size, orientation = pendingMode.orientation, hz = pendingMode.hz] {
         switchMode(device, size, orientation, hz);
-        PostMessageW(notify, ModeApplied, 2, 0); // 2: the revert is done, nothing to confirm
+        if (!quickStopping && IsWindow(notify)) PostMessageW(notify, ModeApplied, 2, 0); // 2: the revert is done, nothing to confirm
     }).detach();
 }
 static void keepMode() {
@@ -1175,15 +1186,20 @@ static void requestHdr(int index) {
     Screen one;
     if (pendingMode.busy || !screenAt(index, one) || !one.hdrSupported) return;
     HWND notify = window;
-    std::thread([notify, adapter = one.targetAdapter, target = one.target, on = !one.hdrOn] { PostMessageW(notify, HdrApplied, writeHdr(adapter, target, on) ? 1 : 0, 0); })
-        .detach();
+    std::thread([notify, adapter = one.targetAdapter, target = one.target, on = !one.hdrOn] {
+        bool ok = writeHdr(adapter, target, on);
+        if (!quickStopping && IsWindow(notify)) PostMessageW(notify, HdrApplied, ok ? 1 : 0, 0);
+    }).detach();
 }
 static void requestScale(int index, int percent) {
     Screen one;
     int step = 0;
     if (!screenAt(index, one) || !one.scaleKnown || !quick::screens::scaleRelative(percent, one.scaleMin, step) || step == one.scaleNow) return;
     HWND notify = window;
-    std::thread([notify, adapter = one.adapter, source = one.source, step] { PostMessageW(notify, ScaleApplied, writeScale(adapter, source, step) ? 1 : 0, 0); }).detach();
+    std::thread([notify, adapter = one.adapter, source = one.source, step] {
+        bool ok = writeScale(adapter, source, step);
+        if (!quickStopping && IsWindow(notify)) PostMessageW(notify, ScaleApplied, ok ? 1 : 0, 0);
+    }).detach();
 }
 // ---- Radios (Bluetooth, airplane mode): worker thread ------------------------------------------------------------------------
 static std::atomic<bool> radiosBusy{false};
@@ -1232,12 +1248,20 @@ static void radiosWorker(HWND notify, int action) {
     }
     CoUninitialize();
     radiosBusy = false;
-    if (IsWindow(notify) && (action || changed)) PostMessageW(notify, RadiosReady, (WPARAM)action, 0);
+    if (!quickStopping && IsWindow(notify) && (action || changed)) PostMessageW(notify, RadiosReady, (WPARAM)action, 0);
 }
 // action 0 = only read (the data timer does it every 2 s: the Fn key for airplane mode, a Bluetooth adapter that came or went).
 static void startRadios(int action) {
+    if (quickStopping) return;
     if (!action && radiosBusy.exchange(true)) return;
     if (action) radiosBusy = true;
     HWND notify = window;
     std::thread(radiosWorker, notify, action).detach();
+}
+static void stopQuickWorkers() {
+    quickStopping = true;
+    if (wifiSignal) SetEvent(wifiSignal);
+    if (volumeSignal) SetEvent(volumeSignal);
+    if (brightnessSignal) SetEvent(brightnessSignal);
+    if (screenSignal) SetEvent(screenSignal);
 }

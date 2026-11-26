@@ -71,8 +71,10 @@ static int px(int n) { return MulDiv(n, dpi, 96); }
 static double nowMs() { return vsync::nowMs(); }
 static HICON iconOf(HWND w) {
     DWORD_PTR result = 0;
-    if (SendMessageTimeoutW(w, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
-    if (SendMessageTimeoutW(w, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
+    if (!IsHungAppWindow(w)) {
+        if (SendMessageTimeoutW(w, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
+        if (SendMessageTimeoutW(w, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 40, &result) && result) return (HICON)result;
+    }
     if (auto big = (HICON)GetClassLongPtrW(w, GCLP_HICON)) return big;
     return (HICON)GetClassLongPtrW(w, GCLP_HICONSM);
 }
@@ -890,7 +892,8 @@ static void switchHide() {
     for (auto& c : cards) dropThumbnail(c);
 }
 static void raise(HWND w) {
-    if (w && IsWindow(w)) CreateThread(nullptr, 0, [](void* p) -> DWORD { activate((HWND)p, true); return 0; }, w, 0, nullptr); // never blocks the strip
+    if (w && IsWindow(w))
+        if (HANDLE h = CreateThread(nullptr, 0, [](void* p) -> DWORD { activate((HWND)p, true); return 0; }, w, 0, nullptr)) CloseHandle(h); // never blocks the strip
 }
 static void switchGo(bool accept) {
     HWND target_ = nullptr;

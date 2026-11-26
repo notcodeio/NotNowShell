@@ -12,10 +12,11 @@ inline LRESULT CALLBACK ownerProc(HWND window, UINT message, WPARAM first, LPARA
     return DefWindowProcW(window, message, first, second);
 }
 inline void log(const std::wstring& config, const std::wstring& text) {
-    if (auto f = openLog(config + L".log")) {
-        fwprintf(f, L"%lu licence: %ls\n", GetCurrentProcessId(), text.c_str());
-        fclose(f);
-    }
+    logLine(config + L".log", std::to_wstring(GetCurrentProcessId()) + L" licence: " + text);
+}
+inline bool validBuyUrl(const std::wstring& url) {
+    if (url.size() > 4096 || url.find_first_of(L"\r\n\t \"") != std::wstring::npos) return false;
+    return !_wcsnicmp(url.c_str(), L"http://", 7) || !_wcsnicmp(url.c_str(), L"https://", 8);
 }
 struct StoreProvider : license::Provider {
     HWND owner = nullptr;
@@ -30,6 +31,7 @@ struct StoreProvider : license::Provider {
     }
     void openPage() override {
         std::wstring target = license::buyUrl(config);
+        if (!validBuyUrl(target)) target = license::StorePage;
         ShellExecuteW(owner, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }
 };

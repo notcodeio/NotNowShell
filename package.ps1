@@ -5,7 +5,7 @@ $package = Join-Path $dist 'NotNow'
 # Start empty: files left by an earlier package (a removed module, a log of a run from dist) must not ship again.
 if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build'), (Join-Path $package 'config\themes'), (Join-Path $package 'docs') | Out-Null
-foreach ($file in @('NotNowSession.exe','NotNow.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe', 'NotNowPhone.exe', 'NotNowPhone.apk','NotNowShelf.exe','NotNowAgent.exe','NotNowAgents.exe','NotNowKeys.exe','NotNowSnip.exe','NotNowPeek.exe','NotNowOnboarding.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
+foreach ($file in @('NotNowSession.exe','NotNow.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe','NotNowIndex.exe','NotNowQuick.exe','NotNowOverview.exe','NotNowClip.exe', 'NotNowPhone.exe', 'NotNowPhone.apk','NotNowShelf.exe','NotNowAgent.exe','NotNowAgents.exe','NotNowKeys.exe','NotNowSnip.exe','NotNowPeek.exe','NotNowOnboarding.exe','NotNowVaultHost.exe','windows.dll','panel.dll','launcher.dll','tray.dll')) {
     $source = Join-Path $PSScriptRoot "$BuildDirectory\$file"
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $package "build\$file") -Force
@@ -21,6 +21,6 @@ New-Item -ItemType Directory -Force -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'docs\THIRD-PARTY.md') -Destination $licenses -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $package 'build\themes'), (Join-Path $package 'build\lang') | Out-Null
 Copy-Item (Join-Path $PSScriptRoot 'config\themes\*') -Destination (Join-Path $package 'build\themes') -Recurse -Force
-Copy-Item (Join-Path $PSScriptRoot 'lang\*') -Destination (Join-Path $package 'build\lang') -Recurse -Force
+Copy-Item (Join-Path $PSScriptRoot 'lang\*.txt') -Destination (Join-Path $package 'build\lang') -Force
 Compress-Archive -LiteralPath $package -DestinationPath (Join-Path $dist 'NotNow-portable-x64.zip') -Force
 Write-Host (Join-Path $dist 'NotNow-portable-x64.zip')

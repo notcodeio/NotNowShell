@@ -78,6 +78,7 @@ struct EditSnapshot {
     int pad[panel::BlockCount]{}; // their free places inside the zones (panelPads)
     std::wstring logoText=L"NOTNOW"; // the word beside the diamond (panelLogoText)
     int logoPos=0; // panelLogoPos
+    std::wstring panelWallpaper; // [appearance] panelWallpaper: "", "desktop", or file path
     std::vector<std::wstring> widgets; // the tray widgets that are on, in order
     std::vector<std::wstring> off; // the monitors without a bar (offDraft)
     std::wstring tray; // the monitor of the tray icons (trayScreenDraft)
@@ -103,7 +104,8 @@ static const EditOptionKey editOptionKeys[ui::PanelEditorCard::OptionCount] = {
     {L"tray", L"layoutColor", 0, 0, 2}, {L"tray", L"networkColor", 0, 0, 2}, {L"tray", L"speedColor", 0, 0, 2}, {L"tray", L"soundColor", 0, 0, 2},
     {L"tray", L"batteryColor", 0, 0, 2}, {L"tray", L"quickColor", 0, 0, 2}, {L"tray", L"systemColor", 0, 0, 2},
     {L"appearance", L"", 0, 0, 1}, // the show-desktop button: written with panelOrder
-    {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 0, 0, 1}}; // the tools of the Widgets tab: the core reloads after Done
+    {L"tray", L"agents", 0, 0, 1}, {L"shelf", L"enabled", 0, 0, 1}, // the tools of the Widgets tab: the core reloads after Done
+    {L"appearance", L"panelWallpaperDim", 55, 0, 90}};
 static const wchar_t* widgetNames[] = {L"layout", L"network", L"speed", L"sound", L"battery", L"quick", L"system", L"agents", L"media", L"mic", L"devices", L"shelf", L"drawer"}; // from "agents" on they are not `[tray] indicators=` names: each chip stands for the module's own switch (`[tray] agents`, `[media] mode`, `[tray] micIcon`, `[quick] devices`, `[shelf] enabled`)
 constexpr int pseudoWidgetFirst = 7, widgetNameCount = 13; // index of "agents" in widgetNames, and how many names there are
 // Is the module behind a chip that has no toggle on the card switched on in the INI (the chip is there then, to be dragged out onto the bar)?
@@ -161,6 +163,7 @@ static void applyEditOptions() {
     panelOpacity = ui::highContrast() ? 100 : editOptions[C::OptOpacity];
     panelMargin = editOptions[C::OptMargin];
     panelIslands = editOptions[C::OptIslands] != 0;
+    panelWallpaperDim = editOptions[C::OptWallpaperDim];
     spaces = editOptions[C::OptDesktops];
     wheelSwitch = editOptions[C::OptWheel] != 0;
     groupOn = editOptions[C::OptGroup] != 0;
@@ -219,16 +222,25 @@ static EditSnapshot snapshotEdit() {
     EditSnapshot s; s.order=blockOrder; s.height=panelHeight;
     s.hidden=partsHidden; s.lengthContent=lengthContent; s.lengthPercent=lengthPercent; s.align=panelAlign; s.radius=panelRadius; s.edgeValue=(int)edge;
     std::copy(std::begin(editOptions),std::end(editOptions),s.options);
-    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); std::copy(std::begin(blockPad),std::end(blockPad),s.pad); s.logoText=logoText; s.logoPos=logoPos; s.widgets=widgetOrder; s.off=offDraft; s.tray=trayScreenDraft;
+    s.zoned=zonedBar; std::copy(std::begin(blockZone),std::end(blockZone),s.zone); std::copy(std::begin(blockPad),std::end(blockPad),s.pad); s.logoText=logoText; s.logoPos=logoPos; s.panelWallpaper=panelWallpaper; s.widgets=widgetOrder; s.off=offDraft; s.tray=trayScreenDraft;
     for(auto p:panels) s.tasks.push_back({p->w,p->order,p->tasks,p->customOrder});
     return s;
+}
+static void syncPanelWallpaper(const std::wstring& next) {
+    if(panelWallpaper==next) return;
+    panelWallpaper=next;
+    cachedDesktopWallAt=0;
+    for(auto q:panels) {
+        render::release(q->bgBitmap);
+        q->bgBitmapKey.clear();
+    }
 }
 static bool closingEdit=false; // restoreEdit runs on the way out of edit mode: the card is closing, not following
 static void restoreEdit(const EditSnapshot& s) {
     bool moved=(int)edge!=s.edgeValue;
     bool resized=panelHeight!=s.height || moved || panelMargin!=s.options[ui::PanelEditorCard::OptMargin];
     if(moved) edge=(panel::Edge)s.edgeValue;
-    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); std::copy(std::begin(s.pad),std::end(s.pad),blockPad); logoText=s.logoText; logoPos=s.logoPos; logoTyping=false; widgetOrder=s.widgets; offDraft=s.off; trayScreenDraft=s.tray;
+    blockOrder=s.order; panelHeight=s.height; zonedBar=s.zoned; std::copy(std::begin(s.zone),std::end(s.zone),blockZone); std::copy(std::begin(s.pad),std::end(s.pad),blockPad); logoText=s.logoText; logoPos=s.logoPos; syncPanelWallpaper(s.panelWallpaper); logoTyping=false; widgetOrder=s.widgets; offDraft=s.off; trayScreenDraft=s.tray;
     partsHidden=s.hidden; lengthContent=s.lengthContent; lengthPercent=s.lengthPercent; panelAlign=s.align; panelRadius=s.radius;
     std::copy(std::begin(s.options),std::end(s.options),editOptions); applyEditOptions();
     for(auto p:panels) {
@@ -403,6 +415,20 @@ static void chooseLogoIcon(HWND w) {
     for(auto q:panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
     repaintAll();
 }
+static void choosePanelWallpaper(HWND w) {
+    choosingIcon=true; // the dialog takes the focus: the edit mode stays
+    auto path=panelwallpaper::pickPicture(w,tr::pick(L"Panel wallpaper",L"Обои панели"),tr::pick(L"Pictures",L"Картинки"));
+    choosingIcon=false;
+    if(editing) { SetForegroundWindow(w); SetFocus(w); }
+    if(path.empty() || !editing || !panelwallpaper::validSetting(path)) return;
+    UINT pw=0,ph=0; std::vector<uint8_t> pixels;
+    if(!panelwallpaper::load(path,64,64,pw,ph,pixels)) return; // verify WIC can decode it before adopting
+    if(path==panelWallpaper) return;
+    rememberEdit();
+    syncPanelWallpaper(path);
+    repaintAll();
+    editorSync();
+}
 // The word of the logo is typed on the bar itself: a click on the logo starts it, the first key replaces the old word, Enter or a click
 // elsewhere keeps it, Esc brings the old one back. An empty word means the default.
 static void endLogoTyping(bool keep) {
@@ -527,6 +553,7 @@ static bool finishEditing() {
             (logoText==editOriginal.logoText || (logoText==L"NOTNOW" ? tx.remove(L"appearance",L"panelLogoText") : tx.write(L"appearance",L"panelLogoText",logoText))) &&
             (panelAlign==editOriginal.align || tx.write(L"appearance",L"panelAlign",panelAlign==0 ? L"start" : panelAlign==2 ? L"end" : L"center")) &&
             (panelRadius==editOriginal.radius || tx.write(L"appearance",L"panelRadius",std::to_wstring(panelRadius))) &&
+            (panelWallpaper==editOriginal.panelWallpaper || (panelWallpaper.empty() ? tx.remove(L"appearance",L"panelWallpaper") : tx.write(L"appearance",L"panelWallpaper",panelWallpaper))) &&
             ((int)edge==editOriginal.edgeValue || tx.write(L"appearance",L"panelPosition",edge==panel::Edge::Bottom ? L"bottom" : edge==panel::Edge::Left ? L"left" : edge==panel::Edge::Right ? L"right" : L"top"));
     {   // Widgets: the names stay in the list in their order; a switched-off one leaves it, a switched-on one joins at the end.
         bool changed=widgetOrder!=editOriginal.widgets;
@@ -698,6 +725,7 @@ static ui::PanelEditorCard::Values editorValues() {
     v.align = panelAlign;
     v.edge = (int)edge;
     v.radius = panelRadius;
+    v.wallpaperMode = panelWallpaper.empty() ? 0 : panelwallpaper::isDesktop(panelWallpaper) ? 1 : 2;
     v.selected=std::find(blockOrder.begin(),blockOrder.end(),(panel::Block)editSelected)!=blockOrder.end() ? editSelected : -1;
     if(editChip>=0 && editChip<(int)widgetOrder.size())
         for(int k=0;k<7;++k) if(widgetOrder[editChip]==widgetNames[k]) v.chipWidget=k;
@@ -753,6 +781,17 @@ static void editorShow() {
     actions.screen = [](bool shown) { changeDraftScreen(shown); };
     actions.trayHere = [] { changeDraftTray(); };
     actions.theme = [](int direction) { stepEditTheme(direction); };
+    actions.wallpaper = [](int mode) {
+        if (mode == 2) {
+            if (!panels.empty()) PostMessageW(editPanel ? editPanel->w : panels.front()->w, MSG_CHOOSE_WALLPAPER, 0, 0);
+            return;
+        }
+        if ((mode == 0 && panelWallpaper.empty()) || (mode == 1 && panelwallpaper::isDesktop(panelWallpaper))) return;
+        rememberEdit();
+        syncPanelWallpaper(mode == 1 ? L"desktop" : L"");
+        repaintAll();
+        editorSync();
+    };
     actions.reset = [] { resetDraftOrder(); };
     actions.cancel = [] { setEditing(false); };
     actions.done = [] { finishEditing(); };

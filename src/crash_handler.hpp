@@ -118,11 +118,13 @@ inline DWORD WINAPI work(void* argument) {
         HANDLE file = write ? CreateFileW(dump.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr) : INVALID_HANDLE_VALUE;
         bool ok = false;
         if (file != INVALID_HANDLE_VALUE) {
+#pragma pack(push, 4)
             struct {
                 DWORD thread;
                 EXCEPTION_POINTERS* pointers;
                 BOOL clientPointers;
-            } __attribute__((packed)) info{job->thread, job->pointers, FALSE}; // MINIDUMP_EXCEPTION_INFORMATION is packed
+            } info{job->thread, job->pointers, FALSE}; // MINIDUMP_EXCEPTION_INFORMATION is packed
+#pragma pack(pop)
             // DataSegs | IndirectlyReferencedMemory | UnloadedModules | ThreadInfo | ProcessThreadData
             const int type = 0x1 | 0x40 | 0x20 | 0x1000 | 0x100;
             ok = write(GetCurrentProcess(), GetCurrentProcessId(), file, type, &info, nullptr, nullptr) != FALSE;

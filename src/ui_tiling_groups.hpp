@@ -302,12 +302,18 @@ class TilingGroups {
         if(message==WM_DESTROY){strip->frames.enable(false);strip->accessible.detach();return 0;}
         return DefWindowProcW(window,message,first,second);
     }
+    static HMODULE module() {
+        HMODULE result = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&proc), &result);
+        return result;
+    }
 public:
     explicit TilingGroups(std::wstring className=L"NotNow.GroupTabs") : className_(std::move(className)) {}
     void destroy() {
         if(choosing_)return;
         for(const auto& strip:strips_)if(strip->busy)return;
-        strips_.clear();UnregisterClassW(className_.c_str(),GetModuleHandleW(nullptr));
+        strips_.clear();UnregisterClassW(className_.c_str(),module());
     }
     void manage(render::Device& device,const Host& host,HWND owner,HWND sourceHint=nullptr,std::uint64_t generation=0) {
         if(choosing_)return;
@@ -360,7 +366,7 @@ public:
             bool changed=strip->card.selected!=card.selected||strip->tabs.size()!=card.count;
             strip->card=card;
             if(!strip->window) {
-                WNDCLASSW definition{};definition.hInstance=GetModuleHandleW(nullptr);definition.lpfnWndProc=proc;definition.hCursor=LoadCursorW(nullptr,IDC_ARROW);definition.lpszClassName=className_.c_str();
+                WNDCLASSW definition{};definition.hInstance=module();definition.lpfnWndProc=proc;definition.hCursor=LoadCursorW(nullptr,IDC_ARROW);definition.lpszClassName=className_.c_str();
                 RegisterClassW(&definition);
                 strip->window=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_NOREDIRECTIONBITMAP,definition.lpszClassName,tr::get(tr::GroupsLayout),WS_POPUP,
                     card.header.left,card.header.top,card.header.right-card.header.left,card.header.bottom-card.header.top,host.window,nullptr,definition.hInstance,strip.get());

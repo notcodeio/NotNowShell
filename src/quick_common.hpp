@@ -108,8 +108,9 @@ constexpr int TileCount = 12; // TileWifi .. TilePhone
 static unsigned shownSliders = 3;
 // ---- Devices: the charge of the wireless keyboard, mouse and controllers (device_battery.hpp), read on a worker thread ----------
 constexpr int DeviceBase = 500, MaxDevices = 6, DeviceRowHeight = 34;
-static std::vector<battery::Device> deviceList;
-static std::mutex deviceMutex;
+static auto& deviceList = *new std::vector<battery::Device>();
+static auto& deviceMutex = *new std::mutex();
+static std::atomic<bool> quickStopping{false};
 static std::atomic<bool> deviceBusy{false};
 static bool devicesOn = true; // [quick] devices=1
 static int deviceRows = 0;
@@ -123,7 +124,7 @@ static void writeTileOrder();
 static float volume = 0;
 static BOOL muted = FALSE;
 static bool volumeOk = false;
-static std::mutex lockData; // radios and brightness are read by worker threads
+static auto& lockData = *new std::mutex(); // radios and brightness are read by worker threads
 static bool bluetoothPresent = false, bluetoothOn = false, airplaneKnown = false, airplaneOn = false, radiosLoaded = false;
 static std::atomic<int> brightness{-1}; // percent; -1: no panel or monitor answers
 static std::atomic<int> brightnessWanted{-1};

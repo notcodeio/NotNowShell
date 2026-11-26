@@ -116,8 +116,8 @@ inline bool set(int flags, bool wait = false) {
     data.hWnd = window;
     data.lParam = flags;
     if (wait) appBarSettle(1000);
-    appBarMessage(ABM_SETSTATE, &data, nullptr, wait ? 1000 : 0);
-    return true;
+    bool sent = appBarMessage(ABM_SETSTATE, &data, nullptr, wait ? 1000 : 0);
+    return wait ? sent : true;
 }
 // Explorer's taskbar windows (the primary and one per extra monitor); NotNow Shell's own tray window has the same
 // class in takeover/shell mode but belongs to another process and is skipped.
@@ -165,7 +165,7 @@ inline void reveal() {
     if (!fakeStore().empty()) return; // a test with a fake taskbar must not raise the real one
     for (auto window : windows()) {
         if (IsHungAppWindow(window)) continue;
-        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS);
         ShowWindowAsync(window, SW_SHOWNA);
     }
 }

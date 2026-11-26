@@ -1282,7 +1282,6 @@ Nothing missed.	Nem maradt ki semmi.
  more — Windows mixer	 további — Windows keverő
 Previous	Előző
 Customize	Testreszabás
-
 Lang	Nyelv
 Speed	Sebesség
 Quick	Gyors
@@ -1310,7 +1309,7 @@ Files will appear here in a few minutes	Files will appear here in a few minutes
 Clear finished	Befejezettek törlése
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Húzzon egy szigetet a sáv bal, középső vagy jobb harmadába: a szigetek szétoszlanak a teljes szélen.
 Your free trial has ended	Az ingyenes próbaidőszak véget ért
-Thank you for trying NotNow Shell. To keep using it, buy it in the Microsoft Store. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz vásárolja meg a Microsoft Store-ban. A beállításai megmaradnak.
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz szerezze be a teljes verziót a Telegramon. A beállításai megmaradnak.
 Buy NotNow Shell	NotNow Shell megvásárlása
 Exit	Kilépés
 Free trial	Ingyenes próbaidőszak
@@ -1519,3 +1518,10 @@ Folder for screen videos (empty: Videos\\Recordings)	A képernyővideók mappáj
 Normal (smaller files)	Normál (kisebb fájlok)
 High (sharp text)	Magas (éles szöveg)
 60 (smooth, bigger files)	60 (folyamatos, nagyobb fájlok)
+Panel wallpaper	Panel háttérképe
+Panel wallpaper dim, %	Panel háttérkép sötétítése, %
+Wallpaper dim	Háttérkép sötétítése
+Desktop	Asztal
+File…	Fájl…
+Desktop wallpaper	Asztali háttérkép
+Choose picture…	Kép kiválasztása…

@@ -66,6 +66,32 @@ static ID2D1Bitmap* logoBitmapFor(Panel* p, ID2D1DeviceContext* dc) {
     p->logoBitmap = bitmap;
     return bitmap;
 }
+// Panel background picture decoded on this device context (empty = plain theme surface).
+static ID2D1Bitmap* bgBitmapFor(Panel* p, ID2D1DeviceContext* dc) {
+    if (!dc || ui::highContrast() || panelWallpaper.empty()) {
+        render::release(p->bgBitmap);
+        p->bgBitmapKey.clear();
+        return nullptr;
+    }
+    auto file = panelwallpaper::resolveSourcePath(panelWallpaper, cachedDesktopWall, cachedDesktopWallAt, GetTickCount64());
+    auto key = panelwallpaper::cacheKey(file);
+    if (key.empty()) {
+        render::release(p->bgBitmap);
+        p->bgBitmapKey.clear();
+        return nullptr;
+    }
+    if (p->bgBitmapKey == key) return p->bgBitmap;
+    render::release(p->bgBitmap);
+    p->bgBitmapKey = key; // avoid re-decoding an unreadable file every frame
+    UINT w = 0, h = 0;
+    std::vector<uint8_t> pixels;
+    if (!panelwallpaper::load(file, panelwallpaper::MaxDimW, panelwallpaper::MaxDimH, w, h, pixels)) return nullptr;
+    ID2D1Bitmap1* bitmap = nullptr;
+    auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (FAILED(dc->CreateBitmap(D2D1::SizeU(w, h), pixels.data(), w * 4, props, &bitmap))) return nullptr;
+    p->bgBitmap = bitmap;
+    return bitmap;
+}
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
 static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
@@ -78,6 +104,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         }
         render::release(p->logoBitmap);
         p->logoBitmapKey.clear();
+        render::release(p->bgBitmap);
+        p->bgBitmapKey.clear();
         p->iconOwner.take(dc);
     }
     if (!dc) return false;
@@ -106,8 +134,19 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         float wanted = std::min(radius, std::min(plate.right - plate.left, plate.bottom - plate.top) / 2.f);
         return wanted;
     };
+    ID2D1Bitmap* bg = safemode::active() ? nullptr : bgBitmapFor(p, dc);
     // The tray is a transparent Direct2D layer over the bar, so the bar can stay translucent.
     {
+        ID2D1BitmapBrush* bgBrush = nullptr;
+        if (bg && panelOpacity > 0) {
+            auto bmpSize = bg->GetSize();
+            float bx = 0.f, by = 0.f, scale = 1.f;
+            if (panelwallpaper::coverRect(bmpSize.width, bmpSize.height, bar.left, bar.top, bar.right - bar.left, bar.bottom - bar.top, bx, by, scale) &&
+                SUCCEEDED(dc->CreateBitmapBrush(bg, D2D1::BitmapBrushProperties(D2D1_EXTEND_MODE_CLAMP, D2D1_EXTEND_MODE_CLAMP, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR), &bgBrush)) && bgBrush) {
+                bgBrush->SetOpacity(panelOpacity / 100.f);
+                bgBrush->SetTransform(D2D1::Matrix3x2F::Scale(scale, scale) * D2D1::Matrix3x2F::Translation(bx, by));
+            }
+        }
         for (auto& plate : plates) {
             float plateRadius = plateRadiusOf(plate);
             if (panelShadow > 0) // [appearance] panelShadow: a soft shadow under each plate, five widening rings (no effect objects)
@@ -116,9 +155,17 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     auto shade = D2D1::RectF(plate.left - grow, plate.top - grow + drop, plate.right + grow, plate.bottom + grow + drop);
                     render::fillRound(dc, shade, plateRadius + grow, render::color(RGB(0, 0, 0), panelShadow / 100.f * .07f));
                 }
-            render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));
+            if (bgBrush) {
+                if (plateRadius <= 0.5f) dc->FillRectangle(plate, bgBrush);
+                else dc->FillRoundedRectangle(D2D1::RoundedRect(plate, plateRadius, plateRadius), bgBrush);
+                if (panelWallpaperDim > 0)
+                    render::fillRound(dc, plate, plateRadius, render::color(t.bg, (panelWallpaperDim / 100.f) * (panelOpacity / 100.f)));
+            } else {
+                render::fillRound(dc, plate, plateRadius, render::color(t.bg, panelOpacity / 100.f));
+            }
             if (liquidLook) glass::liquidLight(dc, plate, plateRadius, t.bg, s); // Liquid: light from above and the lit edge
         }
+        render::release(bgBrush);
     }
     for (auto& plate : plates) { // the edge: the usual hairline, or [appearance] panelBorder (1-3 dp) in panelBorderColor / the accent
         float plateRadius = plateRadiusOf(plate);
@@ -277,11 +324,13 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             auto pressed = ui::pressedBox(render::rect(tile), held, s);
             float hot = p->hoverAmounts[PressTask + (int)i];
             if (hot > 0) render::fillRound(dc, pressed, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
-            if (focused) {
+            auto focIt = p->taskFocus.find(p->tasks[i]);
+            float focusAmt = focIt != p->taskFocus.end() ? focIt->second : (focused ? 1.f : 0.f);
+            if (focusAmt > .001f) {
                 // Focus is the tinted tile alone: the accent dot under an element means "current desktop".
                 auto wide = pressed;
                 if (named) wide.right += (float)p->titleExtra; // the tint reaches over the name
-                render::fillRound(dc, wide, ui::radius::Button * s, render::color(t.accent, .16f));
+                render::fillRound(dc, wide, ui::radius::Button * s, render::color(t.accent, .16f * focusAmt));
             }
             if (named) {
                 RECT box{(LONG)pressed.right, tile.top, row.right + p->titleExtra - (LONG)(8 * s), tile.bottom};

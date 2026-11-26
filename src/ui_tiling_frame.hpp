@@ -97,7 +97,7 @@ public:
         if (bounds.right - bounds.left < 16 || bounds.bottom - bounds.top < 16) { hide(); return; }
         if (!window_) {
             WNDCLASSW definition{};
-            definition.hInstance = GetModuleHandleW(nullptr);
+            definition.hInstance = module();
             definition.lpfnWndProc = proc;
             definition.lpszClassName = className_.c_str();
             RegisterClassW(&definition);
@@ -167,12 +167,18 @@ public:
         target_ = nullptr;
         generation_ = 0;
     }
+    static HMODULE module() {
+        HMODULE result = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&proc), &result);
+        return result;
+    }
     void destroy() {
         hide();
         frames_.stop();
         if (window_) DestroyWindow(window_);
         window_ = nullptr;
-        UnregisterClassW(className_.c_str(), GetModuleHandleW(nullptr));
+        UnregisterClassW(className_.c_str(), module());
     }
 };
 }

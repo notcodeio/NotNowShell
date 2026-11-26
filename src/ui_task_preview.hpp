@@ -284,8 +284,10 @@ class TaskPreview {
     }
     static HICON iconOf(HWND w) {
         DWORD_PTR icon = 0;
-        if (!SendMessageTimeoutW(w, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &icon) || !icon)
-            SendMessageTimeoutW(w, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &icon);
+        if (!IsHungAppWindow(w)) {
+            if (!SendMessageTimeoutW(w, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &icon) || !icon)
+                SendMessageTimeoutW(w, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 20, &icon);
+        }
         if (!icon) icon = GetClassLongPtrW(w, GCLP_HICONSM);
         if (!icon) icon = GetClassLongPtrW(w, GCLP_HICON);
         return (HICON)icon;
