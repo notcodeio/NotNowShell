@@ -14,7 +14,6 @@
 #include "tray_layout.hpp"
 #include "tray_dots.hpp"
 #include "agents_install.hpp"
-#include "logo_icon.hpp"
 #include "panel_spaces.hpp"
 #include "clock_format.hpp"
 #include <shobjidl.h>
@@ -128,13 +127,11 @@ struct Panel {
     };
     std::map<HWND, TaskIcon> icons;
     render::BitmapOwner iconOwner;
-    ID2D1Bitmap* logoBitmap = nullptr; // the user's logo picture (belongs to the device context like the task icons)
-    std::wstring logoBitmapKey;
-    bool logoContentPress = false, logoMoved = false; // edit mode: the picture/word of the logo was pressed (dragging them sets logoPos), and moved
+    bool logoContentPress = false, logoMoved = false; // edit mode: the nickname was pressed (dragging it sets logoPos), and moved
     float logoSpan = 0, logoDx = 0; // how far the content can slide in the field, and how far it is slid now (pixels, set by the drawing)
     long logoGrab = 0;
     RECT logoContentHit{};
-    RECT logoIconHit{}, logoWordHit{}; // where the picture and the word of the logo were drawn (edit mode: click = choose a picture / type a name)
+    RECT logoWordHit{}; // where the nickname was drawn (edit mode: click = type a name)
     std::shared_ptr<PanelIconState> iconState = std::make_shared<PanelIconState>();
     size_t iconCursor = 0;
     ui::Tooltip tip, saveNotice;
@@ -158,7 +155,7 @@ struct Panel {
     panel::Layout layout;
     bool modeHot = false, modePressed = false; // pointer over / pressing the tiling badge
     bool clockOver = false, clockPressed = false, clockTipOff = false; // the clock opens the notification centre
-    bool logoDown = false; // the button went down on the logo (a click needs the press and the release on the same element)
+    bool launchDown = false; // the button went down on the launcher magnifier (a click needs the press and the release on the same element)
     int wheelAccum = 0; // wheel delta not yet worth a desktop step (touchpads send many small ones)
     ui::Press press; // the held element (PressClock, PressMode, PressSpace + i, PressTask + i): the ui::press rule, drawn by timer 6
     float clockAmount = 0.f, modeAmount = 0.f; // eased hover amounts (timer 6)
@@ -207,10 +204,7 @@ static std::vector<panel::Block> blockOrder = panel::defaultOrder(); // [appeara
 static unsigned partsHidden = 0; // [appearance] panelHidden: bit per panel::Block that the bar does not show
 static std::vector<std::wstring> widgetOrder; // edit draft: the tray widgets that are on, in the order of [tray] indicators (dragged on the bar)
 static int logoPos = 0; // [appearance] panelLogoPos=0..100: where the picture and the word sit in the logo's field (0 left, 50 middle, 100 right)
-static bool logoIconOn = false; // [appearance] panelLogoIcon=1: panel-logo.png (next to the INI) replaces the diamond
-static int logoIconState = 0;   // edit mode: 0 as saved, 1 a picture chosen (the draft file), 2 back to the diamond
-static bool choosingIcon = false; // the file dialog is open: it must not end the edit mode
-static std::wstring logoText = L"NOTNOW"; // [appearance] panelLogoText: the word beside the diamond (at most 14 characters)
+static std::wstring logoText = L"NOTNOW"; // [appearance] panelLogoText: the nickname on the bar (at most 14 characters)
 static bool logoTyping = false, logoFresh = false, logoTouched = false; // edit mode: the word is being typed (the first key replaces it)
 static std::wstring logoTypingStart;
 static bool clock12 = false; // [clock] hour12=1: 12-hour time with AM/PM
@@ -224,11 +218,6 @@ static bool panelIslands = false; // [appearance] panelIslands=1: the bar is dra
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
-static bool logoIsSearch() {
-    if (editing || logoTyping || safemode::active()) return false;
-    if (logoIconState == 1 || (logoIconOn && logoIconState == 0)) return false;
-    return logoText == L"NOTNOW";
-}
 // The bar being edited: the one the edit mode was opened on, or the one clicked since (owner, 12.11.2026). It shows the frames,
 // the buttons and the card; the bars on other monitors show the draft as it will look, and a click on one makes it the active bar.
 static Panel* editPanel = nullptr;
@@ -393,7 +382,6 @@ static void loadSettings() {
             auto align = ini(host.config, L"appearance", L"panelLogoAlign", L"left");
             logoPos = align == L"center" ? 50 : align == L"right" ? 100 : 0;
         }
-        logoIconOn = GetPrivateProfileIntW(L"appearance", L"panelLogoIcon", 0, host.config) != 0;
     }
     logoText = ini(host.config, L"appearance", L"panelLogoText", L"NOTNOW");
     if (logoText.empty()) logoText = L"NOTNOW";
@@ -803,8 +791,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                     entry.second.size = 0;
                 }
                 p->iconOwner = {};
-                render::release(p->logoBitmap);
-                p->logoBitmapKey.clear();
                 autoHideArm(p);
             }
             auto left = render::park(device);

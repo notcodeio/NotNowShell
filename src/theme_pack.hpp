@@ -77,8 +77,7 @@ inline const std::vector<std::pair<const wchar_t*, const wchar_t*>>& allowedKeys
         {L"windows", L"borderAngle"},     {L"appearance", L"panelSpaces"},  {L"appearance", L"panelSpaceLabels"}, {L"clock", L"hour12"},
         {L"clock", L"dateFormat"},        {L"appearance", L"panelFont"},    {L"appearance", L"panelBackground"}, {L"appearance", L"panelText"},
         {L"appearance", L"panelBorder"},  {L"appearance", L"panelBorderColor"}, {L"appearance", L"panelShadow"},
-        {L"appearance", L"cornerRadius"}, {L"appearance", L"accentFrom"},   {L"appearance", L"motionSpeed"},  {L"appearance", L"panelLogoIcon"},
-        {L"appearance", L"panelLogoImage"}};
+        {L"appearance", L"cornerRadius"}, {L"appearance", L"accentFrom"},   {L"appearance", L"motionSpeed"}};
     // Not theme keys (owner, 12.11.2026): `textScale` and `density` are the user's comfort, not a style; a pack that names
     // them is applied without them. The tray widgets pulled onto the panel stay the user's too (see `forCurrent`).
     return keys;
@@ -111,7 +110,6 @@ inline const std::vector<V2Key>& v2Keys() {
         {L"panel", L"zones", L"appearance", L"panelZones"},           {L"panel", L"islands", L"appearance", L"panelIslands"},
         {L"panel", L"titleWidth", L"appearance", L"panelTitleWidth"}, {L"panel", L"titleColor", L"appearance", L"panelTitleColor"},
         {L"panel", L"logoText", L"appearance", L"panelLogoText"},     {L"panel", L"logoPos", L"appearance", L"panelLogoPos"},
-        {L"panel", L"logoIcon", L"appearance", L"panelLogoIcon"},     {L"panel", L"logoImage", L"appearance", L"panelLogoImage"},
         {L"panel", L"clockSeconds", L"clock", L"seconds"},            {L"panel", L"clockDate", L"clock", L"date"},
         {L"panel", L"clockColor", L"clock", L"color"},                {L"panel", L"clock12Hour", L"clock", L"hour12"},
         {L"panel", L"spaces", L"appearance", L"panelSpaces"},         {L"panel", L"spaceLabels", L"appearance", L"panelSpaceLabels"},                {L"launcher", L"width", L"launcher", L"width"},
@@ -403,15 +401,7 @@ inline Pack load(const fs::path& file, const fs::path& folder, bool user) {
         auto value = find(section, key);
         if (value.empty()) continue;
         const auto* field = fieldFor(section, key);
-        if (std::wstring(key) == L"panelLogoImage") { // a picture of the pack replaces the logo diamond; the user's own panel-logo.png stays on disk
-            if (folder.empty() || !plainRelative(value) || !pictureName(value)) { pack.problem = L"the logo must be a .png, .jpg or .bmp file inside the theme folder"; continue; }
-            auto picture = folder / value;
-            if (!fileSizeAtMost(picture, MaxLogoBytes)) { pack.problem = L"the logo file is missing or larger than 2 MB"; continue; }
-            pack.changes.push_back({section, key, picture.wstring()});
-            pack.changes.push_back({L"appearance", L"panelLogoIcon", L"1"});
-            continue;
-        }
-        if (std::wstring(key) == L"panelLogoIcon" && !find(L"appearance", L"panelLogoImage").empty()) continue; // set with the picture above
+        if (std::wstring(key) == L"panelLogoImage" || std::wstring(key) == L"panelLogoIcon") continue; // logo pictures removed (27.11.2026)
         if (!field || !(preferences::valid(*field, value) || (std::wstring(key) == L"palette" && value == L"custom"))) { pack.problem = std::wstring(L"invalid value: ") + key; continue; }
         if (std::wstring(key) == L"panelOrder" && (value = withoutWidgets(value)).empty()) continue; // the tray widgets on the bar are the user's
         if (std::wstring(key) == L"panelZones") value = coreZones(value);

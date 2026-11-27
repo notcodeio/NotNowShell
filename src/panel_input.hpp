@@ -193,7 +193,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
             bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
             bool overClock = PtInRect(&p->layout.clock, pt) != 0;
-            bool overLogo = logoIsSearch() && PtInRect(&p->layout.logo, pt);
+            bool overLaunch = PtInRect(&p->layout.launch, pt);
             if (p->press.held && pressKeyAt(p, pt) != p->press.key) { // slid off the held element
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -209,8 +209,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 SetTimer(w, 6, 15, nullptr);
             }
             if (overClock && p->clockTipOff) overClock = false; // the calendar is open under the clock: no tip over its corner
-            if (target >= 0 || overMode || overClock || overLogo) {
-                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overLogo ? p->layout.logo : overClock ? p->layout.clock : p->layout.mode;
+            if (target >= 0 || overMode || overClock || overLaunch) {
+                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overLaunch ? p->layout.launch : overClock ? p->layout.clock : p->layout.mode;
                 GetWindowRect(w, &window);
                 OffsetRect(&anchor, window.left, window.top);
                 ui::Style style;
@@ -218,7 +218,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
                 std::wstring text = target >= 0 ? title(p->tasks[target])
-                                    : overLogo ? tr::pick(L"Search", L"Поиск")
+                                    : overLaunch ? tr::pick(L"Search", L"Поиск")
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
@@ -241,16 +241,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             TrackMouseEvent(&track);
             return 0;
         }
-        case MSG_CHOOSE_LOGO:
-            chooseLogoIcon(w);
-            return 0;
         case WM_CANCELMODE:
-            if(editing && choosingIcon) return 0;
             if(editing) {setEditing(false);return 0;}
             if (GetCapture() == w) ReleaseCapture();
             [[fallthrough]];
         case WM_CAPTURECHANGED:
-            if(editing && !releasingEditCapture && !choosingIcon) {setEditing(false);return 0;}
+            if(editing && !releasingEditCapture) {setEditing(false);return 0;}
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -261,21 +257,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->blockShift[p->dragBlock] = heldDelta(p);
                 SetTimer(w, 6, 15, nullptr);
             }
-            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !p->logoMoved && !logoTyping && !safemode::active()) { // a click, not a drag
-                if (panel::isVertical(edge) || PtInRect(&p->logoIconHit, p->dragFrom)) { // on the picture: choose another one (Shift: back to the diamond)
-                    if (GetKeyState(VK_SHIFT) < 0) {
-                        logoIconState = 2;
-                        for (auto q : panels) { render::release(q->logoBitmap); q->logoBitmapKey.clear(); }
-                        repaintAll();
-                    } else
-                        PostMessageW(w, MSG_CHOOSE_LOGO, 0, 0);
-                } else { // on the word: type it
-                    logoTyping = true;
-                    logoFresh = true;
-                    logoTouched = false;
-                    logoTypingStart = logoText;
-                    InvalidateRect(w, nullptr, FALSE);
-                }
+            if (editing && p->dragBlock == (int)panel::Block::Logo && !p->dragging && !p->logoMoved && !logoTyping && !safemode::active() &&
+                PtInRect(&p->logoWordHit, p->dragFrom)) { // a click on the nickname, not a drag: type it
+                logoTyping = true;
+                logoFresh = true;
+                logoTouched = false;
+                logoTypingStart = logoText;
+                InvalidateRect(w, nullptr, FALSE);
             }
             if (p->dragWindow && p->dragging) { // let go: the carried icon glides from the pointer into its slot
                 if (p->dragFrames > 1) { // how evenly the carry was drawn (one frame per refresh of the monitor is the aim)
@@ -390,7 +378,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 p->clockPressed = true;
                 InvalidateRect(w, nullptr, FALSE);
             }
-            p->logoDown = PtInRect(&p->layout.logo, pt) != 0;
+            p->launchDown = PtInRect(&p->layout.launch, pt) != 0;
             return 0;
         }
         case WM_TIMER:
@@ -606,8 +594,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0; // (no right-click menu in edit mode: everything is done on the bar and in the card)
             }
             int downKey = p->press.held ? p->press.key : ui::Press::None; // what the button went down on (cleared when the pointer slid off it)
-            bool downLogo = p->logoDown;
-            p->logoDown = false;
+            bool downLaunch = p->launchDown;
+            p->launchDown = false;
             if (p->press.held) {
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -695,7 +683,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 openFlyoutAt(w, L"NotNowQuick.exe", L"--center", FlyoutClock);
                 return 0;
             }
-            if (PtInRect(&p->layout.logo, pt)) { if (downLogo) command(host, Launch); return 0; }
+            if (PtInRect(&p->layout.launch, pt)) { if (downLaunch) command(host, Launch); return 0; }
             for (size_t i = 0; i < p->layout.spaces.size(); ++i)
                 if (PtInRect(&p->layout.spaces[i], pt)) { if (downKey == PressSpace + (int)i) command(host, Workspace + (int)i); return 0; }
             return 0;

@@ -61,8 +61,6 @@ static void freeIcons(Panel* p) {
     for (auto& entry : p->icons) dropIcon(entry.second, entry.first);
     p->icons.clear();
     p->iconOwner = {};
-    render::release(p->logoBitmap);
-    p->logoBitmapKey.clear();
 }
 static void acceptIcons(Panel* p) {
     std::vector<std::unique_ptr<PanelIconAnswer>> ready;
