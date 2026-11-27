@@ -20,18 +20,22 @@ namespace panel {
 // none is in the default order, so an INI without them lays out the bar as before, pixel for pixel.
 // Files (13.11.2026, owner): the Explorer button pulled off the window strip, an island of its own; like a widget it is on the bar
 // exactly when `panelOrder` lists it. Last in the enum so the letters of older zone lists keep their parts.
-enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock, Title, WLayout, WNetwork, WSpeed, WSound, WBattery, WQuick, WSystem, Files, Desktop, WAgents, WMedia, WMic, WDevices, WShelf, WDrawer };
-constexpr int BlockCount = 22; // WAgents (13.11.2026): the AI agent icons as one island, last so saved masks and zone letters keep their parts.
+enum class Block { Logo, Spaces, Tasks, Mode, Tray, Clock, Title, WLayout, WNetwork, WSpeed, WSound, WBattery, WQuick, WSystem, Files, Desktop, WAgents, WMedia, WMic, WDevices, WShelf, WDrawer, Launch };
+constexpr int BlockCount = 23; // Launch (27.11.2026): the magnifier that opens the launcher, last so saved masks and zone letters keep their parts.
 // WMedia, WMic, WDevices, WShelf (18.11.2026, owner: everything can be pulled out): the player, the microphone, the charge of the wireless devices
 // and the file shelf, each an island of its own like the other widgets. WDrawer: the "four tiles" button that opens the drawer of hidden tray icons.
 //  Desktop (13.11.2026): the thin "show desktop" corner button, on the bar exactly when `panelOrder` lists it
 constexpr int FirstWidget = (int)Block::WLayout, WidgetCount = (int)Block::WSystem - FirstWidget + 1;
-constexpr int WidgetSlots = BlockCount - FirstWidget; // m.widget[] is indexed by block - FirstWidget, so it also covers Files, Desktop and WAgents
+constexpr int WidgetSlots = BlockCount - FirstWidget; // m.widget[] is indexed by block - FirstWidget, so it also covers Files, Desktop, Launch and the later widgets
 constexpr unsigned CoreParts = (1u << 6) - 1; // logo .. clock: a bar never hides all of them
-inline bool isWidget(Block b) { return (int)b >= FirstWidget && b != Block::Files && b != Block::Desktop; }
+// Files, Desktop and Launch sit after the widgets so older zone letters keep their parts. They are not tray widgets:
+// a zero widget slot must not drop the magnifier (27.11.2026).
+inline bool isWidget(Block b) {
+    return (int)b >= FirstWidget && b != Block::Files && b != Block::Desktop && b != Block::Launch;
+}
 inline const wchar_t* blockName(Block b) {
     static const wchar_t* names[BlockCount] = {L"logo",     L"spaces",    L"tasks",   L"mode",    L"tray",      L"clock",   L"title",
-                                               L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files", L"desktop", L"w-agents", L"w-media", L"w-mic", L"w-devices", L"w-shelf", L"w-drawer"};
+                                               L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files", L"desktop", L"w-agents", L"w-media", L"w-mic", L"w-devices", L"w-shelf", L"w-drawer", L"launch"};
     return names[(int)b];
 }
 // The tray's own name of a widget block ("sound" for w-sound), "" for the other parts.
@@ -42,12 +46,21 @@ inline int widgetBlock(const std::wstring& name) { // the block of the tray widg
     return -1;
 }
 inline std::vector<Block> defaultOrder() {
-    return {Block::Logo, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock};
+    return {Block::Logo, Block::Launch, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock};
 }
-// "logo,spaces,tasks,mode,tray,clock" in the user's order. Unknown names and repeats are ignored; a part the text does
+// The parts shown as chips on the «Elements on the bar» tab of the panel editor (Launch is separate from the nickname).
+inline constexpr int EditorPartCount = 8;
+inline const std::vector<Block>& editorParts() {
+    static const std::vector<Block> parts = {Block::Launch, Block::Logo, Block::Spaces, Block::Tasks, Block::Mode, Block::Tray, Block::Clock, Block::Title};
+    return parts;
+}
+// "logo,launch,spaces,tasks,mode,tray,clock" in the user's order. Unknown names and repeats are ignored; a part the text does
 // not mention (an older INI, a hand edit) goes after the others in its default place, so no part can be lost.
+// Search is not in older lists: it is inserted just after the nickname, which is its default place. A list that names
+// it keeps that place, so the editor can move the magnifier anywhere.
 inline std::vector<Block> parseOrder(const std::wstring& text) {
     std::vector<Block> order;
+    bool listedLaunch = false;
     auto add = [&](Block b) {
         if (std::find(order.begin(), order.end(), b) == order.end()) order.push_back(b);
     };
@@ -57,10 +70,22 @@ inline std::vector<Block> parseOrder(const std::wstring& text) {
         if (to == std::wstring::npos) to = text.size();
         auto word = text.substr(from, to - from);
         for (int i = 0; i < BlockCount; ++i)
-            if (!_wcsicmp(word.c_str(), blockName((Block)i))) add((Block)i);
+            if (!_wcsicmp(word.c_str(), blockName((Block)i))) {
+                if ((Block)i == Block::Launch) listedLaunch = true;
+                add((Block)i);
+            }
         from = to + 1;
     }
     for (auto b : defaultOrder()) add(b);
+    if (!listedLaunch) {
+        auto launchIt = std::find(order.begin(), order.end(), Block::Launch);
+        auto logoIt = std::find(order.begin(), order.end(), Block::Logo);
+        if (launchIt != order.end() && logoIt != order.end()) {
+            order.erase(launchIt);
+            logoIt = std::find(order.begin(), order.end(), Block::Logo);
+            order.insert(logoIt + 1, Block::Launch);
+        }
+    }
     return order;
 }
 inline std::wstring formatOrder(const std::vector<Block>& order) {
@@ -90,7 +115,7 @@ inline std::wstring formatMask(unsigned mask) {
     return text;
 }
 struct Layout {
-    RECT bar{}, logo{}, mode{}, clock{}, tray{}, title{}, files{}, desktop{}, done{}, cancel{}, reset{}, more{};
+    RECT bar{}, logo{}, launch{}, mode{}, clock{}, tray{}, title{}, files{}, desktop{}, done{}, cancel{}, reset{}, more{};
     std::vector<Block> overflow;
     int hiddenTasks = 0;
     std::vector<RECT> spaces, tasks;
@@ -133,7 +158,7 @@ struct Metrics {
 // A part the text does not reach keeps the place it has in the classic bar.
 inline bool parseZones(const std::wstring& text, int (&zone)[BlockCount]) {
     if (text.empty() || text.size() > (size_t)BlockCount) return false;
-    static const int classic[BlockCount] = {0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}; // logo, spaces | tasks | mode, tray, clock, title, widgets
+    static const int classic[BlockCount] = {0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0}; // logo, spaces | tasks | mode, tray, clock, title, widgets | launch
     int out[BlockCount]{};
     for (int i = 0; i < BlockCount; ++i) {
         if (i >= (int)text.size()) { out[i] = classic[i]; continue; }
@@ -141,6 +166,8 @@ inline bool parseZones(const std::wstring& text, int (&zone)[BlockCount]) {
         if (c != L'l' && c != L'c' && c != L'r') return false;
         out[i] = c == L'l' ? 0 : c == L'c' ? 1 : 2;
     }
+    if ((int)text.size() <= (int)Block::Launch) // old zone strings have no letter for launch: it starts in the nickname's zone
+        out[(int)Block::Launch] = out[(int)Block::Logo];
     std::copy(std::begin(out), std::end(out), std::begin(zone));
     return true;
 }
@@ -299,6 +326,7 @@ inline Layout computeLegacy(const Metrics& m) {
     auto order = m.order.empty() ? defaultOrder() : m.order;
     auto lengthOf = [&](Block b) {
         switch (b) {
+            case Block::Launch: return v ? pill : scale(30, m.dpi);
             case Block::Logo: return v ? pill : scale(m.logoWidth, m.dpi);
             case Block::Spaces: return m.spaces * cell + std::max(0, m.spaces - 1) * small;
             case Block::Mode: return v ? modeAcross : cell;
@@ -388,6 +416,7 @@ inline Layout computeLegacy(const Metrics& m) {
     auto put = [&](Block b, int at, int length) { // the rectangles of one part placed at `at`
         l.block[(int)b] = strip(at, length);
         switch (b) {
+            case Block::Launch: l.launch = pillRect(at, length); break;
             case Block::Logo: l.logo = pillRect(at, length); break;
             case Block::Spaces:
                 for (int i = 0; i < m.spaces; ++i) l.spaces.push_back(pillRect(at + i * (cell + small), cell));
@@ -539,6 +568,7 @@ inline Layout compute(const Metrics& m) {
     int taskCell =std::max(minimum,pill*m.cellPercent/100+small);
     int spaceCell = std::max(minimum,pill*m.cellPercent/100);
     int taskCount = std::clamp(m.tasks,0,100000), spaceCount = std::clamp(m.spaces,0,1000);
+    int launch = v ? pill : scale(30, m.dpi);
     int logo = v ? pill : scale(m.logoWidth,m.dpi);
     int title = 0; // the name of the window in front lives inside its task button: no room of its own
     int sizes[BlockCount]{};
@@ -557,6 +587,7 @@ inline Layout compute(const Metrics& m) {
             if (isWidget((Block)(FirstWidget + k))) sizes[FirstWidget + k] = std::max(0, m.widget[k]);
         sizes[(int)Block::Files] = m.files ? taskCell : 0;
         sizes[(int)Block::Desktop] = m.desktop ? scale(12, m.dpi) : 0;
+        sizes[(int)Block::Launch] = launch; // after the widget loop: Launch shares the widget index range but is not one
         for (int i = 0; i < BlockCount; ++i)
             if (masked((Block)i)) sizes[i] = 0;
     };
@@ -591,14 +622,17 @@ inline Layout compute(const Metrics& m) {
     if (spaceCount) spaceCell -= std::min(spaceCell-minimum,(deficit+spaceCount-1)/spaceCount);
     deficit = std::max(0,total()-available);
     logo -= std::min(std::max(0,logo-minimum),deficit);
+    const int tasksWanted = taskCount;
     if (total() > available) {
-        overflow = true;
         int excess = total()-available;
         if (taskCount) taskCount -= std::min(taskCount,(std::max(0,excess)+taskCell-1)/taskCell);
-        // Whole blocks that cannot be clicked comfortably move into More. The tray is kept last.
-        for (auto b : {Block::Title,Block::Desktop,Block::Files,Block::WDrawer,Block::WShelf,Block::WDevices,Block::WMic,Block::WMedia,Block::WAgents,Block::WSystem,Block::WSpeed,Block::WBattery,Block::WNetwork,Block::WLayout,Block::WQuick,Block::WSound,Block::Logo,Block::Spaces,Block::Mode,Block::Clock,Block::Tasks,Block::Tray}) {
-            if (total() <= available) break;
-            hidden[(int)b] = true;
+    }
+    update();
+    if (tasksWanted > taskCount) {
+        overflow = true; // only extra window buttons go under More, not panel parts (owner, 27.11.2026)
+        while (total() > available && taskCount > 0) {
+            taskCount--;
+            update();
         }
     }
     update();
@@ -627,6 +661,7 @@ inline Layout compute(const Metrics& m) {
         before = b;
         l.block[(int)b] = strip(at,n);
         switch (b) {
+            case Block::Launch: l.launch=cell(at,n); break;
             case Block::Logo: l.logo=cell(at,n); break;
             case Block::Spaces: for (int i=0;i<spaceCount;++i) l.spaces.push_back(cell(at+i*(spaceCell+small),spaceCell)); break;
             case Block::Tasks: for (int i=0;i<taskCount;++i) l.tasks.push_back(cell(at+i*taskCell,taskCell)); break;

@@ -283,7 +283,7 @@ static int pressKeyAt(const Panel* p, POINT pt) {
     if (editing && PtInRect(&p->layout.cancel, pt)) return PressCancel;
     if (editing && PtInRect(&p->layout.reset, pt)) return PressReset;
     if (editing && PtInRect(&p->layout.done, pt)) return PressDone;
-    if (logoIsSearch() && PtInRect(&p->layout.logo, pt)) return PressSearch;
+    if (PtInRect(&p->layout.launch, pt)) return PressSearch;
     if (windowModule && PtInRect(&p->layout.mode, pt)) return PressMode;
     if (PtInRect(&p->layout.clock, pt)) return PressClock;
     if (!editing && PtInRect(&p->layout.desktop, pt)) return PressDesktop;
@@ -360,15 +360,14 @@ static panel::Layout layoutFor(Panel* p, const std::vector<panel::Block>* order 
     m.desktop = std::find(m.order.begin(), m.order.end(), panel::Block::Desktop) != m.order.end();
     m.editing = editingOn(p); // the other bars show the draft as it will look
     m.hidden = partsHidden;
+    if (safemode::active()) m.hidden &= ~(1u << (int)panel::Block::Logo);
     m.zoned = zonedBar;
     m.titleWidth = titleWidth;
-    // The logo part is as wide as its mark and word (30 dp to the word, the word, 14 dp after it), not a fixed 138 dp field
-    // with an empty right half. A logo the user slid along its field (panelLogoPos > 0) keeps the old field to slide in.
-    if (logoIsSearch())
-        m.logoWidth = 30;
-    else if (logoPos == 0 && device.write && !safemode::active()) {
-        float word = ui::measure(device.write, logoTyping ? logoText + L"|" : logoText, fontFace, ui::font::Paragraph);
-        m.logoWidth = std::clamp((int)std::ceil(30.f + word + (logoTyping ? 6.f : 0.f) + 14.f), 48, 180);
+      // The logo part is as wide as the nickname (14 dp of padding on the right); safe mode needs room for the label.
+    if (device.write && !m.vertical) {
+        float word = safemode::active() ? ui::measure(device.write, L"SAFE MODE", fontFace, ui::font::scaled(10.f))
+                                        : ui::measure(device.write, logoTyping ? logoText + L"|" : logoText, fontFace, ui::font::Paragraph);
+        m.logoWidth = std::clamp((int)std::ceil(word + (logoTyping && !safemode::active() ? 6.f : 0.f) + 14.f), 48, 180);
     }
     // The clock part is as wide as its longer line (13.11.2026: [clock] dateFormat may be longer than "Fri 13 Nov"): the time
     // is measured with zeros (its width must not change every second), the date as it reads today; 72 dp at least.

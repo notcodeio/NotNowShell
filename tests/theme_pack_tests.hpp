@@ -140,11 +140,11 @@ template <class Check> void runThemePackTests(Check check) {
     check(a2 && a2->value(L"appearance", L"panelOrder") == L"clock,tray", "format 2 keeps the tray widgets out of the order too");
     check(a2 && a2->version == L"1.2" && a2->license == L"CC BY 4.0" && a2->tags.size() == 2 && a2->tags[0] == L"dark" && a2->tags[1] == L"glass",
           "version, licence and tags (lower case, no repeats) are read from [theme]");
-    check(a2 && a2->value(L"appearance", L"panelLogoImage") == (root / L"v2" / L"a" / L"logo.png").wstring() && a2->value(L"appearance", L"panelLogoIcon") == L"1",
-          "a logo picture of the pack becomes its full path and switches the logo picture on");
+    check(a2 && a2->value(L"appearance", L"panelLogoImage").empty() && a2->value(L"appearance", L"panelLogoIcon").empty(),
+          "logo pictures in a theme pack are ignored (nickname only on the panel)");
     check(byTwo(L"b") && byTwo(L"b")->problem.find(L"99.0") != std::wstring::npos && byTwo(L"b")->changes.empty(), "a pack that needs a newer NotNow says so and sets nothing");
-    check(byTwo(L"c") && byTwo(L"c")->problem.size() && byTwo(L"d") && byTwo(L"d")->problem.size() && byTwo(L"d")->format == 1,
-          "a logo outside the pack or a missing logo file is refused (in both formats)");
+    check(byTwo(L"c") && byTwo(L"c")->problem.find(L"sets nothing") != std::wstring::npos && byTwo(L"d") && byTwo(L"d")->problem.find(L"sets nothing") != std::wstring::npos,
+          "a theme with only logo picture keys sets nothing (pictures are ignored)");
     check(tp::versionAtLeast(L"0.9.0", L"0.9") && tp::versionAtLeast(L"1.10", L"1.9") && !tp::versionAtLeast(L"0.9.0", L"0.10") && tp::versionAtLeast(L"1", L"") &&
               !tp::versionAtLeast(L"0.9.0", L"1.0beta"),
           "versions compare number by number");

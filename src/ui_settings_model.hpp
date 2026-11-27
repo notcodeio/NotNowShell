@@ -34,13 +34,11 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"appearance", L"panelOrder", L"", Kind::Text}, // the order of the parts of the panel, set by its edit mode and carried by themes
         {NoPage, L"appearance", L"panelLogoPos", L"0", Kind::Number, 0, 100}, // where the logo's picture and word sit in its field, 0 left .. 100 right (dragged in panel edit mode)
         {NoPage, L"appearance", L"panelLogoAlign", L"left", Kind::Choice, 0, 0, {L"left", L"center", L"right"}}, // the first form of the same setting (read when panelLogoPos is absent)
-        {NoPage, L"appearance", L"panelLogoIcon", L"0", Kind::Toggle}, // 1: panel-logo.png beside the INI replaces the diamond
-        {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the word beside the logo diamond, typed on the bar in edit mode (at most 14 characters)
+        {NoPage, L"appearance", L"panelLogoText", L"NOTNOW", Kind::Text}, // the nickname on the bar, typed in edit mode (at most 14 characters)
         {NoPage, L"appearance", L"panelZones", L"", Kind::Text}, // the zone (l, c, r) of each part of the panel, set by its edit mode and carried by themes
         {NoPage, L"appearance", L"panelPads", L"", Kind::Text}, // free places of the parts inside their zones: "<zones>:<dp>,..." (panel::parsePads), set by the panel's edit mode; dropped when panelZones changes
         {NoPage, L"appearance", L"panelHidden", L"", Kind::Text}, // parts of the panel that are not shown (panel edit mode), carried by themes
         {NoPage, L"appearance", L"panelIslands", L"0", Kind::Toggle}, // 1: the bar is drawn as floating plates (panel edit mode), carried by themes
-        {NoPage, L"appearance", L"panelLogoImage", L"", Kind::Text}, // a theme's own logo picture (a file of the pack; with panelLogoIcon=1 it is shown instead of panel-logo.png)
         {NoPage, L"appearance", L"themeKeepPanel", L"0", Kind::Toggle}, // the locks of the theme gallery: themes leave the user's panel or fonts alone (theme_pack.hpp lockOf)
         {NoPage, L"appearance", L"themeKeepFont", L"0", Kind::Toggle},
         {NoPage, L"panel", L"pinned", L"", Kind::Text}, // programs pinned to the panel (panel_pins.hpp)
@@ -320,7 +318,7 @@ inline bool integer(const std::wstring& value, int low, int high) {
 // plus "title" and the tray widgets pulled out onto the bar (`w-sound`, ...; panel::blockName).
 inline bool panelOrderValid(const std::wstring& value) {
     static const wchar_t* names[] = {L"logo", L"spaces", L"tasks", L"mode", L"tray", L"clock", L"title",
-                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files"};
+                                     L"w-layout", L"w-network", L"w-speed", L"w-sound", L"w-battery", L"w-quick", L"w-system", L"files", L"launch"};
     constexpr int count = (int)(sizeof(names) / sizeof(names[0]));
     bool seen[count]{};
     size_t from = 0;
