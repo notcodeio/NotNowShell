@@ -136,8 +136,6 @@ inline const std::vector<Field>& fields() {
         {3, L"appearance", L"panelBorder", L"0", Kind::Number, 0, 3}, // the edge of the bar in dp (0 = the usual hairline)
         {3, L"appearance", L"panelBorderColor", L"", Kind::Color},  // empty = the accent
         {3, L"appearance", L"panelShadow", L"0", Kind::Number, 0, 100},
-        {3, L"appearance", L"panelWallpaper", L"", Kind::Text},      // "", "desktop", or a picture path
-        {3, L"appearance", L"panelWallpaperDim", L"55", Kind::Number, 0, 90},
         {3, L"clock", L"seconds", L"0", Kind::Toggle}, // 5.11.2026, owner: the clock options of the panel editor
         {3, L"clock", L"date", L"1", Kind::Toggle},
         {3, L"clock", L"hour12", L"0", Kind::Toggle}, // 12-hour time (panel editor, Parts tab, clock picked)
@@ -286,7 +284,7 @@ inline bool offPage(const Field& field) {
 inline bool secondary(const Field& field) {
     if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
     return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
-                                                L"panelBorder", L"panelBorderColor", L"panelShadow", L"panelWallpaper", L"panelWallpaperDim"}) ||
+                                                L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
            fieldIs(field, L"wallpapers", {L"livePause"}) ||
            fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"motionStyle", L"appearMotion", L"switchMotion", L"layoutRules", L"mouseFollowsFocus", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
@@ -343,7 +341,6 @@ inline bool valid(const Field& field, const std::wstring& value) {
     if (field.section == L"appearance" && field.key == L"panelSpaceLabels") return panelspaces::labelsValid(value);
     if (field.section == L"clock" && field.key == L"dateFormat") return !value.empty() && clockformat::valid(value); // presets in the list, any picture in the INI
     if (field.section == L"appearance" && field.key == L"panelLogoText") return value.size() <= 14 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
-    if (field.section == L"appearance" && field.key == L"panelWallpaper") return value.size() <= 1024 && value.find_first_of(L"\r\n\t") == std::wstring::npos;
     if (field.section == L"appearance" && field.key == L"panelZones") {
         if (value.size() > 24) return false; // one letter per part of the bar (panel::BlockCount, 21 now)
         for (auto c : value) if (c != L'l' && c != L'c' && c != L'r') return false;

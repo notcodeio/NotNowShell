@@ -127,8 +127,6 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/panelBorder", {L"Panel edge, px (0 = a thin line)", L"Обводка панели, px (0 — тонкая линия)"}},
         {L"appearance/panelBorderColor", {L"Panel edge colour (empty = accent)", L"Цвет обводки панели (пусто — акцент)"}},
         {L"appearance/panelShadow", {L"Panel shadow, %", L"Тень панели, %"}},
-        {L"appearance/panelWallpaper", {L"Panel wallpaper", L"Обои панели"}},
-        {L"appearance/panelWallpaperDim", {L"Panel wallpaper dim, %", L"Затемнение обоев панели, %"}},
         {L"appearance/panelSpaces", {L"Desktops on the panel", L"Рабочие столы на панели"}},
         {L"appearance/panelSpaceLabels", {L"Desktop labels, comma separated (up to 2 characters each)", L"Подписи столов через запятую (до 2 знаков)"}},
         {L"windows/borderColor", {L"Frame colour (empty = accent)", L"Цвет рамки (пусто — акцент)"}},

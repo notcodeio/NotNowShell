@@ -361,16 +361,10 @@ template <class Check> void runThemePackTests(Check check) {
     auto* wpBadPath = findWall(L"badpath");
     auto* wpMissing = findWall(L"missing");
     auto* wpBadDim = findWall(L"baddim");
-    check(wpDesk && wpDesk->problem.empty() && wpDesk->value(L"appearance", L"panelWallpaper") == L"desktop" &&
-              wpDesk->value(L"appearance", L"panelWallpaperDim") == L"40",
-          "theme pack: panel wallpaper=desktop and wallpaperDim=0-90 load cleanly");
-    check(wpImg && wpImg->problem.empty() &&
-              wpImg->value(L"appearance", L"panelWallpaper") == (root / L"wall" / L"img" / L"panel-wallpaper.webp").wstring() &&
-              wpImg->value(L"appearance", L"panelWallpaperDim") == L"25",
-          "theme pack: pack-local panel wallpaper resolves to absolute file inside pack folder");
-    check(wpBadPath && !wpBadPath->problem.empty() && wpMissing && !wpMissing->problem.empty() &&
-              wpBadDim && !wpBadDim->problem.empty(),
-          "theme pack: refuses traversing wallpaper paths, missing wallpaper files, and out-of-range dim");
+    check(wpDesk && wpDesk->problem == L"the theme sets nothing" && wpImg && wpImg->problem == L"the theme sets nothing" &&
+              wpBadPath && wpBadPath->problem == L"the theme sets nothing" && wpMissing && wpMissing->problem == L"the theme sets nothing" &&
+              wpBadDim && wpBadDim->problem == L"the theme sets nothing",
+          "theme pack: panel wallpaper keys are ignored");
 
     fs::remove_all(root, error);
 }
