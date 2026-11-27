@@ -10,7 +10,7 @@
 namespace onboarding {
 // Pages: 0 = welcome, 1 = what's new, 2.. = the sections below (in the order of the list).
 constexpr int WelcomePage = 0, NewsPage = 1, FirstSection = 2;
-enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Keyboard, Snip, Clipboard, Welcome, News, Safe };
+enum class Art { Tiling, Spaces, Pin, Drag, Overview, Panel, Launcher, Quick, Keyboard, Snip, Clipboard, Welcome, News };
 struct Key {
     const wchar_t *en, *ru;       // what the key does
     const wchar_t *key, *fallback; // [keys] name and its default, as the settings page has them
@@ -178,19 +178,7 @@ inline const std::vector<Section>& sections() {
           L"Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить. Вкладки раскладывают список на текст, ссылки, картинки, файлы и закреплённое. Сохранённая история зашифрована под вашу учётную запись Windows."},
          {{L"Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.", L"Нажмите Tab или Ctrl+1…6, чтобы переключать вкладки: Все, Текст, Ссылки, Картинки, Файлы, Закреплённые."}},
          {{L"Open the clipboard history", L"Открыть историю буфера обмена", L"clipboard", L"Mod+V"}},
-         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"encrypt", L"The saved history is readable only from your Windows account.", L"Сохранённая история читается только из вашей учётной записи Windows."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}},
-        // The shelf window's second tab (R57): passwords behind a master password. No key and no setting of its own.
-        {L"safe", 2, 10, L"", Art::Safe,
-         {L"Safe", L"Сейф"},
-         {L"Your passwords behind one master password.", L"Ваши пароли за одним мастер-паролем."},
-         {L"The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).",
-          L"У полки для файлов есть вторая вкладка, «Сейф». В нём хранятся логины и пароли, запертые мастер-паролем, который вы придумываете сами. Файл лежит только на этом компьютере и открывается только из вашей учётной записи Windows; если забудете мастер-пароль, данные не восстановить. Полка открывается по значку на панели (включается в редакторе панели: Виджеты, Инструменты)."},
-         {{L"Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.", L"Нажмите кнопку со стрелкой, чтобы перенести пароли из файла, который выгружает браузер (CSV). Потом уберите этот файл в корзину: в нём все пароли открытым текстом."},
-          {L"Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.", L"Нажмите значок ключа у записи, чтобы скопировать пароль: он уйдёт из буфера через 20 секунд и не попадёт в историю."},
-          {L"Tick the squares at the left of the entries, then press Delete to remove several at once.", L"Отметьте квадратики слева от записей и нажмите «Удалить», чтобы убрать сразу несколько."},
-          {L"The safe locks itself after three idle minutes and when the shelf closes.", L"Сейф запирается сам через три минуты бездействия и когда полка закрывается."}},
-         {},
-         {}}};
+         {{L"clipboard", L"enabled", L"NotNow keeps the history and opens it with its shortcut (Keys page).", L"NotNow хранит историю и открывает её своим сочетанием (страница «Клавиши»)."}, {L"clipboard", L"persist", L"Keep the history on the disk after you quit.", L"Оставлять историю на диске после выхода."}, {L"clipboard", L"encrypt", L"The saved history is readable only from your Windows account.", L"Сохранённая история читается только из вашей учётной записи Windows."}, {L"clipboard", L"limit", L"How many entries are kept.", L"Сколько записей хранится."}, {L"clipboard", L"days", L"Entries older than this many days are deleted.", L"Записи старше этого числа дней удаляются."}}}};
     return all;
 }
 // What a page can switch on for the user: tiling, NotNow's screenshot keys, the clipboard history. Null for every other page.

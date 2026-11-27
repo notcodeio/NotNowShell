@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Oznámení jsou pozastavena do konce.
 h	h
 min	min
 Focus 	Soustředění 
-Could not save the safe.	Trezor se nepodařilo uložit.
-Wrong master password.	Nesprávné hlavní heslo.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Soubor trezoru nelze otevřít: je poškozený nebo patří jinému uživateli Windows.
-Use at least 8 characters.	Použijte alespoň 8 znaků.
-The two passwords differ.	Hesla se neshodují.
-Fill in a name or a password.	Vyplňte název nebo heslo.
-Untitled	Bez názvu
-Deleted.	Smazáno.
-This entry has no password.	Tento záznam nemá heslo.
-This entry has no login.	Tento záznam nemá přihlašovací jméno.
-The clipboard is busy. Try again.	Schránka je zaneprázdněná. Zkuste to znovu.
-Password copied. It leaves the clipboard in 20 s.	Heslo zkopírováno. Za 20 s zmizí ze schránky.
-Login copied.	Přihlašovací jméno zkopírováno.
-Passwords exported by a browser (CSV)	Hesla exportovaná z prohlížeče (CSV)
-The file is empty or cannot be read.	Soubor je prázdný nebo ho nelze přečíst.
-This is not a passwords file: no password column.	Toto není soubor s hesly: chybí sloupec s heslem.
-Added: 	Přidáno: 
-, skipped: 	, přeskočeno: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Soubor je v Koši. Vysypte ho, aby byl smazán natrvalo.
-Could not move the file.	Soubor se nepodařilo přesunout.
- entry	 záznam
- entries	 záznamů
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Vytvořte hlavní heslo: zamyká se jím vše v trezoru. Pokud ho zapomenete, data nelze obnovit.
-The safe is locked	Trezor je zamčený
-Master password	Hlavní heslo
-Repeat it	Zopakujte ho
-Create the safe	Vytvořit trezor
-No passwords yet	Zatím žádná hesla
-Add one with +, or import	Přidejte přes + nebo importujte
-the file your browser exports.	soubor z prohlížeče.
-The file you imported holds the passwords in the clear.	Importovaný soubor obsahuje hesla jako čistý text.
-To the Recycle Bin	Do Koše
-Sure?	Opravdu?
-Delete	Smazat
-Make the safe	Vytvořte trezor
-Locked	Zamčeno
-Open · 	Otevřeno · 
-Safe	Trezor
-Name	Název
-Login	Přihlašovací jméno
-Password	Heslo
-Address	Adresa
-Note	Poznámka
-Master password changed.	Hlavní heslo bylo změněno.
-Change master password	Změna hlavního hesla
-Change password	Změnit heslo
-Current password	Současné heslo
-New password	Nové heslo
-Selected: 	Vybráno: 
-Deleted: 	Smazáno: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Malá karta s často používanými přepínači: Wi-Fi, Bluetooth, noční světlo, nerušit a klávesnice na obrazovce. Centrum oznámení uchovává poslední oznámení. Dlaždice „Soustředění“ otevře kolečko pro nastavení časovače v minutách; dokud běží, panel pod hodinami ukazuje zbývající minuty.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Vše, co zkopírujete, se zapamatuje, takže můžete otevřít seznam, vybrat starší text nebo obrázek a vložit ho. Hesla zkopírovaná ze správce hesel se nikdy neukládají. Ve výchozím stavu je historie jen v paměti a po ukončení zmizí; můžete ji ponechat na disku nebo vypnout. Karty třídí seznam na text, odkazy, obrázky, soubory a připnuté. Uložená historie je šifrována pro váš účet Windows.
 Encrypt the saved clipboard history for this Windows account	Šifrovat uloženou historii schránky pro tento účet Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Stiskněte Tab nebo Ctrl+1…6 a přepínejte karty: Vše, Text, Odkazy, Obrázky, Soubory, Připnuté.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Stiskněte dlaždici „Soustředění“, otočte kolečka na potřebný čas a stiskněte Spustit.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Stiskněte tlačítko se šipkou a převezměte hesla ze souboru, který exportuje prohlížeč (CSV). Poté soubor přesuňte do koše: obsahuje všechna hesla v čitelné podobě.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Stiskněte ikonu klíče u záznamu a zkopírujte heslo: ze schránky zmizí za 20 sekund a do historie se nikdy neuloží.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Police na soubory má druhou kartu, Trezor. Uchovává přihlašovací jména a hesla zamčená hlavním heslem, které si vytvoříte sami. Soubor leží jen v tomto počítači a otevře se jen z vašeho účtu Windows; zapomenete-li hlavní heslo, data nelze obnovit. Polici otevřete ikonou na panelu (zapíná se v editoru panelu: Widgety, Nástroje).
-The safe locks itself after three idle minutes and when the shelf closes.	Trezor se sám zamkne po třech minutách nečinnosti a když se police zavře.
 The saved history is readable only from your Windows account.	Uloženou historii lze číst jen z vašeho účtu Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Zaškrtněte čtverečky vlevo od záznamů a stiskem Smazat odstraňte několik najednou.
-Your passwords behind one master password.	Vaše hesla za jedním hlavním heslem.
 How windows glide into place	Jak okna klouzou na místo
 A new window appears	Zobrazení nového okna
 Switching workspaces	Přepnutí plochy

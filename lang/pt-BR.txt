@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	As notificações ficam pausadas até o fim.
 h	h
 min	min
 Focus 	Foco 
-Could not save the safe.	Não foi possível salvar o cofre.
-Wrong master password.	Senha mestra incorreta.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	O arquivo do cofre não abre: está danificado ou pertence a outro usuário do Windows.
-Use at least 8 characters.	Use pelo menos 8 caracteres.
-The two passwords differ.	As duas senhas não coincidem.
-Fill in a name or a password.	Preencha um nome ou uma senha.
-Untitled	Sem título
-Deleted.	Excluído.
-This entry has no password.	Esta entrada não tem senha.
-This entry has no login.	Esta entrada não tem login.
-The clipboard is busy. Try again.	A área de transferência está ocupada. Tente novamente.
-Password copied. It leaves the clipboard in 20 s.	Senha copiada. Sai da área de transferência em 20 s.
-Login copied.	Login copiado.
-Passwords exported by a browser (CSV)	Senhas exportadas por um navegador (CSV)
-The file is empty or cannot be read.	O arquivo está vazio ou não pode ser lido.
-This is not a passwords file: no password column.	Não é um arquivo de senhas: falta a coluna de senha.
-Added: 	Adicionados: 
-, skipped: 	, ignorados: 
-The file is in the Recycle Bin. Empty it to remove it for good.	O arquivo está na Lixeira. Esvazie-a para removê-lo de vez.
-Could not move the file.	Não foi possível mover o arquivo.
- entry	 entrada
- entries	 entradas
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Crie uma senha mestra: ela tranca tudo no cofre. Se você a esquecer, os dados não poderão ser recuperados.
-The safe is locked	O cofre está trancado
-Master password	Senha mestra
-Repeat it	Repita-a
-Create the safe	Criar o cofre
-No passwords yet	Nenhuma senha ainda
-Add one with +, or import	Adicione com + ou importe
-the file your browser exports.	o arquivo do seu navegador.
-The file you imported holds the passwords in the clear.	O arquivo importado contém as senhas em texto simples.
-To the Recycle Bin	Para a Lixeira
-Sure?	Certeza?
-Delete	Excluir
-Make the safe	Crie o cofre
-Locked	Trancado
-Open · 	Aberto · 
-Safe	Cofre
-Name	Nome
-Login	Login
-Password	Senha
-Address	Endereço
-Note	Nota
-Master password changed.	Senha mestra alterada.
-Change master password	Alterar a senha mestra
-Change password	Alterar senha
-Current password	Senha atual
-New password	Nova senha
-Selected: 	Selecionados: 
-Deleted: 	Excluídos: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Um cartão pequeno com os botões mais usados: Wi-Fi, Bluetooth, luz noturna, não perturbe e teclado na tela. A central de notificações guarda as últimas notificações. O bloco «Foco» abre uma roda para definir o temporizador em minutos; enquanto ele corre, a barra mostra sob o relógio os minutos restantes.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Tudo o que você copia é lembrado, então você pode abrir a lista, escolher um texto ou imagem mais antigo e colar. Senhas copiadas de um gerenciador de senhas nunca são guardadas. Por padrão o histórico fica só na memória e some ao sair; você pode mantê-lo no disco ou desativá-lo. As abas organizam a lista em texto, links, imagens, arquivos e fixados. O histórico salvo é criptografado para a sua conta do Windows.
 Encrypt the saved clipboard history for this Windows account	Criptografar o histórico salvo da área de transferência para esta conta do Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Pressione Tab ou Ctrl+1…6 para trocar de aba: Tudo, Texto, Links, Imagens, Arquivos, Fixados.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Pressione o bloco «Foco», gire as rodas até o tempo desejado e pressione Iniciar.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Pressione o botão de seta para trazer as senhas do arquivo exportado pelo navegador (CSV). Depois mova esse arquivo para a lixeira: ele contém todas as senhas em texto aberto.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Pressione o ícone de chave de uma entrada para copiar a senha: ela sai da área de transferência em 20 segundos e nunca fica no histórico.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	A prateleira de arquivos tem uma segunda aba, o Cofre. Ele guarda logins e senhas sob uma senha mestra criada por você. O arquivo fica só neste PC e só abre a partir da sua conta do Windows; se você esquecer a senha mestra, os dados não podem ser recuperados. Abra a prateleira pelo ícone na barra (ative no editor da barra: Widgets, Ferramentas).
-The safe locks itself after three idle minutes and when the shelf closes.	O cofre se bloqueia sozinho após três minutos de inatividade e quando a prateleira fecha.
 The saved history is readable only from your Windows account.	O histórico salvo só pode ser lido a partir da sua conta do Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Marque os quadrados à esquerda das entradas e pressione Excluir para remover várias de uma vez.
-Your passwords behind one master password.	Suas senhas atrás de uma única senha mestra.
 How windows glide into place	Como as janelas deslizam
 A new window appears	Aparecimento de nova janela
 Switching workspaces	Troca de área de trabalho

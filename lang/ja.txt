@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	通知は終了まで一時停止されます
 h	時間
 min	分
 Focus 	フォーカス 
-Could not save the safe.	金庫を保存できませんでした。
-Wrong master password.	マスターパスワードが違います。
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	金庫ファイルを開けません。破損しているか、別の Windows ユーザーのものです。
-Use at least 8 characters.	8 文字以上にしてください。
-The two passwords differ.	2 つのパスワードが一致しません。
-Fill in a name or a password.	名前またはパスワードを入力してください。
-Untitled	無題
-Deleted.	削除しました。
-This entry has no password.	この項目にはパスワードがありません。
-This entry has no login.	この項目にはログイン名がありません。
-The clipboard is busy. Try again.	クリップボードが使用中です。もう一度お試しください。
-Password copied. It leaves the clipboard in 20 s.	パスワードをコピーしました。20 秒後にクリップボードから消えます。
-Login copied.	ログイン名をコピーしました。
-Passwords exported by a browser (CSV)	ブラウザーからエクスポートしたパスワード (CSV)
-The file is empty or cannot be read.	ファイルが空か、読み取れません。
-This is not a passwords file: no password column.	パスワードファイルではありません。パスワード列がありません。
-Added: 	追加: 
-, skipped: 	、スキップ: 
-The file is in the Recycle Bin. Empty it to remove it for good.	ファイルはごみ箱にあります。ごみ箱を空にすると完全に削除されます。
-Could not move the file.	ファイルを移動できませんでした。
- entry	 件
- entries	 件
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	マスターパスワードを設定してください。金庫の中身はすべてこれで保護されます。忘れるとデータは復元できません。
-The safe is locked	金庫はロックされています
-Master password	マスターパスワード
-Repeat it	もう一度入力
-Create the safe	金庫を作成
-No passwords yet	パスワードはまだありません
-Add one with +, or import	+ で追加するか、
-the file your browser exports.	ブラウザーのエクスポートファイルを読み込んでください。
-The file you imported holds the passwords in the clear.	インポートしたファイルにはパスワードが平文で入っています。
-To the Recycle Bin	ごみ箱へ
-Sure?	よろしいですか？
-Delete	削除
-Make the safe	金庫を作成
-Locked	ロック中
-Open · 	開いています · 
-Safe	金庫
-Name	名前
-Login	ログイン名
-Password	パスワード
-Address	アドレス
-Note	メモ
-Master password changed.	マスターパスワードを変更しました。
-Change master password	マスターパスワードの変更
-Change password	パスワードを変更
-Current password	現在のパスワード
-New password	新しいパスワード
-Selected: 	選択中：
-Deleted: 	削除しました：
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	よく使うスイッチをまとめた小さなカードです：Wi-Fi、Bluetooth、夜間モード、通知オフ、スクリーンキーボード。通知センターには最新の通知が残ります。「集中」タイルを押すと、分単位でタイマーを設定するホイールが開きます。動作中は、パネルの時計の下に残り分数が表示されます。
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	コピーした内容はすべて記憶されるので、一覧を開いて以前のテキストや画像を選んで貼り付けられます。パスワード マネージャーからコピーしたパスワードは保存されません。既定では履歴はメモリ内のみで、終了すると消えます。ディスクに残すことも、オフにすることもできます。タブは一覧をテキスト、リンク、画像、ファイル、固定済みに分けます。保存された履歴は、お使いの Windows アカウント向けに暗号化されます。
 Encrypt the saved clipboard history for this Windows account	保存したクリップボード履歴をこの Windows アカウント向けに暗号化する
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tab または Ctrl+1…6 でタブを切り替えます：すべて、テキスト、リンク、画像、ファイル、固定済み。
 Press the Focus tile, turn the wheels to the time you need and press Start.	「集中」タイルを押し、ホイールを回して必要な時間に合わせ、「開始」を押します。
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	矢印ボタンを押すと、ブラウザーが書き出したファイル（CSV）からパスワードを取り込めます。その後、そのファイルをごみ箱へ移してください。すべてのパスワードが平文で入っています。
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	項目の鍵アイコンを押すとパスワードをコピーします。20 秒後にクリップボードから消え、履歴には残りません。
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	ファイル棚には 2 つ目のタブ「金庫」があります。ログイン名とパスワードを、ご自身で決めたマスターパスワードで保護します。ファイルはこの PC にだけあり、お使いの Windows アカウントからしか開けません。マスターパスワードを忘れると、データは復元できません。棚はパネルのアイコンから開きます（パネルエディターで有効化：ウィジェット、ツール）。
-The safe locks itself after three idle minutes and when the shelf closes.	金庫は、3 分間操作がないとき、または棚を閉じたときに自動でロックされます。
 The saved history is readable only from your Windows account.	保存された履歴は、お使いの Windows アカウントからのみ読み取れます。
-Tick the squares at the left of the entries, then press Delete to remove several at once.	項目の左側の四角にチェックを入れて「削除」を押すと、複数をまとめて削除できます。
-Your passwords behind one master password.	パスワードを、ひとつのマスターパスワードの内側に。
 How windows glide into place	ウィンドウの動き方
 A new window appears	新しいウィンドウの表示
 Switching workspaces	デスクトップの切り替え

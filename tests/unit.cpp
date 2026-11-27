@@ -29,7 +29,6 @@
 #include "../src/night_light.hpp"
 #include "../src/clip_model.hpp"
 #include "../src/clip_seal.hpp"
-#include "../src/safe_model.hpp"
 #include "../src/toast_model.hpp"
 #include "motion_tests.hpp"
 #include "media_tests.hpp"
@@ -1521,70 +1520,6 @@ int main() {
                       same(multiply(filterMatrix(FilterInvert), filterMatrix(FilterInvert)), identityMatrix()),
                   "colour matrix: the identity changes nothing, inverting twice gives the screen back");
         }
-    }
-    {   // the Safe (R57): records, encryption, browser CSV import, generator
-        using namespace safe;
-        std::vector<Record> list;
-        Record a;
-        a.id = 1;
-        a.time = 5;
-        a.title = L"Mail";
-        a.user = L"me@example.com";
-        a.password = L"p\u00e4ss, \"word\"\nline2 \xD83D\xDE00";
-        a.url = L"https://mail.example.com/login";
-        a.note = L"";
-        list.push_back(a);
-        Record b = a;
-        b.id = 2;
-        b.title = L"Bank";
-        b.note = L"note \u0436";
-        list.push_back(b);
-        auto bytes = serialize(list);
-        auto back = parse(bytes);
-        check(back.size() == 2 && back[0].password == a.password && back[1].note == b.note && back[0].note.empty() && back[1].title == L"Bank", "safe records round trip, even with quotes, line breaks, emoji and empty fields");
-        check(parse(bytes.substr(0, bytes.size() - 5)).size() == 1 && parse("junk").empty() && nextId(back) == 3, "a torn last safe record is dropped, ids grow");
-        auto file = encrypt(bytes, L"correct horse", 2000);
-        check(!file.empty() && file.compare(0, 8, magic()) == 0 && file.find("example.com") == std::string::npos && file.find("Bank") == std::string::npos, "a safe file does not hold the records in the clear");
-        std::string plain;
-        check(decrypt(file, L"correct horse", plain) == Open::Ok && plain == bytes, "the right master password opens the safe");
-        check(decrypt(file, L"wrong horse", plain) == Open::Wrong && plain.empty(), "a wrong master password is refused and gives nothing");
-        check(decrypt(file, L"", plain) == Open::Wrong, "an empty master password is a wrong one");
-        auto cut = file.substr(0, file.size() - 3);
-        auto flipped = file;
-        flipped[flipped.size() / 2] ^= 0x40;
-        check(decrypt(cut, L"correct horse", plain) == Open::Damaged && decrypt(flipped, L"correct horse", plain) == Open::Damaged && decrypt("nothing", L"x", plain) == Open::Damaged && decrypt("", L"x", plain) == Open::Damaged,
-              "a cut, changed or foreign file is damaged, never opened");
-        auto again = encrypt(bytes, L"correct horse", 2000);
-        check(again != file, "two files of the same safe differ (new salt and nonce)");
-        // CSV
-        auto rows = parseCsv(L"\xFEFF" L"a,\"b,1\",\"say \"\"hi\"\"\"\r\nx,\"two\nlines\",\r\n\r\nlast,,z");
-        check(rows.size() == 3 && rows[0].size() == 3 && rows[0][1] == L"b,1" && rows[0][2] == L"say \"hi\"" && rows[1][1] == L"two\nlines" && rows[1].size() == 3 && rows[1][2].empty() && rows[2][2] == L"z", "CSV: quotes, commas, line breaks, BOM, blank lines");
-        auto chrome = importCsv(L"name,url,username,password,note\r\nGitHub,https://github.com/login,me,s3cret,work\r\n,https://www.example.org/a,you,pw2,\r\n,,,,\r\n");
-        check(chrome.known && chrome.records.size() == 2 && chrome.skipped == 1 && chrome.records[0].title == L"GitHub" && chrome.records[0].note == L"work" && chrome.records[1].title == L"example.org", "Chrome CSV: columns by name, a title from the address, an empty row skipped");
-        auto firefox = importCsv(L"\"url\",\"username\",\"password\",\"httpRealm\",\"guid\"\n\"https://site.test\",\"u\",\"p\",\"\",\"{x}\"\n");
-        check(firefox.known && firefox.records.size() == 1 && firefox.records[0].url == L"https://site.test" && firefox.records[0].title == L"site.test", "Firefox CSV is read the same way");
-        auto bitwarden = importCsv(L"folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n,,login,Shop,hi,,0,https://shop.test,bob,pw,\n");
-        check(bitwarden.known && bitwarden.records.size() == 1 && bitwarden.records[0].user == L"bob" && bitwarden.records[0].password == L"pw" && bitwarden.records[0].title == L"Shop", "Bitwarden CSV is read the same way");
-        check(!importCsv(L"just,some,table\n1,2,3\n").known && !importCsv(L"").known, "a CSV without a password column is not a password file");
-        std::vector<Record> target;
-        check(merge(target, chrome.records, 9) == 2 && merge(target, chrome.records, 10) == 0 && target.size() == 2 && target[0].id == 1 && target[1].id == 2, "importing the same file again adds nothing");
-        check(hostOf(L"https://user@www.Example.com:8080/x?y#z") == L"Example.com" && hostOf(L"plain.org") == L"plain.org", "the site name of an address");
-        // generator
-        bool good = true;
-        for (int i = 0; i < 50; ++i) {
-            auto p = generate(20, true);
-            bool lo = false, up = false, di = false, sy = false;
-            for (auto c : p) {
-                lo |= c >= L'a' && c <= L'z';
-                up |= c >= L'A' && c <= L'Z';
-                di |= c >= L'0' && c <= L'9';
-                sy |= !iswalnum(c);
-            }
-            good = good && p.size() == 20 && lo && up && di && sy && generate(20, true) != p;
-        }
-        check(good, "generated passwords have the length and one of every kind, and differ");
-        auto plainChars = generate(12, false);
-        check(plainChars.size() == 12 && std::all_of(plainChars.begin(), plainChars.end(), [](wchar_t c) { return iswalnum(c) != 0; }) && generate(1, true).size() == 4, "no symbols on request; a short length is raised to one of every kind");
     }
     {   // clipboard history: dedupe, pin, limits, search, kinds, file format
         using namespace clip;
