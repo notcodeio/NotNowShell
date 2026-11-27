@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Aviseringar pausas tills det är slut.
 h	tim
 min	min
 Focus 	Fokus 
-Could not save the safe.	Kunde inte spara kassaskåpet.
-Wrong master password.	Fel huvudlösenord.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Kassaskåpsfilen går inte att öppna: den är skadad eller tillhör en annan Windows-användare.
-Use at least 8 characters.	Använd minst 8 tecken.
-The two passwords differ.	Lösenorden stämmer inte överens.
-Fill in a name or a password.	Fyll i ett namn eller lösenord.
-Untitled	Namnlös
-Deleted.	Borttaget.
-This entry has no password.	Posten saknar lösenord.
-This entry has no login.	Posten saknar användarnamn.
-The clipboard is busy. Try again.	Urklipp är upptaget. Försök igen.
-Password copied. It leaves the clipboard in 20 s.	Lösenordet kopierat. Det försvinner från urklipp om 20 s.
-Login copied.	Användarnamnet kopierat.
-Passwords exported by a browser (CSV)	Lösenord exporterade från en webbläsare (CSV)
-The file is empty or cannot be read.	Filen är tom eller kan inte läsas.
-This is not a passwords file: no password column.	Det här är ingen lösenordsfil: ingen lösenordskolumn.
-Added: 	Tillagda: 
-, skipped: 	, hoppade över: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Filen ligger i Papperskorgen. Töm den för att ta bort filen för gott.
-Could not move the file.	Kunde inte flytta filen.
- entry	 post
- entries	 poster
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Välj ett huvudlösenord: det låser allt i kassaskåpet. Glömmer du det går data inte att återställa.
-The safe is locked	Kassaskåpet är låst
-Master password	Huvudlösenord
-Repeat it	Upprepa det
-Create the safe	Skapa kassaskåpet
-No passwords yet	Inga lösenord än
-Add one with +, or import	Lägg till med + eller importera
-the file your browser exports.	filen från din webbläsare.
-The file you imported holds the passwords in the clear.	Den importerade filen innehåller lösenorden i klartext.
-To the Recycle Bin	Till Papperskorgen
-Sure?	Säker?
-Delete	Ta bort
-Make the safe	Skapa kassaskåpet
-Locked	Låst
-Open · 	Öppet · 
-Safe	Kassaskåp
-Name	Namn
-Login	Användarnamn
-Password	Lösenord
-Address	Adress
-Note	Anteckning
-Master password changed.	Huvudlösenordet har ändrats.
-Change master password	Byt huvudlösenord
-Change password	Byt lösenord
-Current password	Nuvarande lösenord
-New password	Nytt lösenord
-Selected: 	Valda: 
-Deleted: 	Borttagna: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Ett litet kort med de reglage du använder ofta: Wi-Fi, Bluetooth, nattljus, stör ej och skärmtangentbord. Aviseringscentret sparar dina senaste aviseringar. Rutan ”Fokus” öppnar ett hjul för timern i minuter; medan den går visar panelen under klockan hur många minuter som återstår.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Allt du kopierar kommer ihåg, så du kan öppna listan, välja en äldre text eller bild och klistra in den. Lösenord som kopierats från en lösenordshanterare sparas aldrig. Som standard finns historiken bara i minnet och försvinner när du avslutar; du kan låta den ligga kvar på disken eller stänga av den. Flikarna delar upp listan i text, länkar, bilder, filer och fästa. Den sparade historiken är krypterad för ditt Windows-konto.
 Encrypt the saved clipboard history for this Windows account	Kryptera den sparade urklippshistoriken för det här Windows-kontot
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tryck på Tab eller Ctrl+1…6 för att byta flik: Alla, Text, Länkar, Bilder, Filer, Fästa.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Tryck på rutan ”Fokus”, vrid hjulen till önskad tid och tryck på Starta.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Tryck på pilknappen för att hämta lösenord från filen som webbläsaren exporterar (CSV). Flytta sedan filen till papperskorgen: den innehåller alla lösenord i klartext.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Tryck på nyckelikonen vid en post för att kopiera lösenordet: det försvinner från urklipp efter 20 sekunder och sparas aldrig i historiken.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Filhyllan har en andra flik, Kassaskåpet. Det håller inloggningar och lösenord bakom ett huvudlösenord som du väljer själv. Filen finns bara på den här datorn och öppnas bara från ditt Windows-konto; glömmer du huvudlösenordet går data inte att återställa. Öppna hyllan med dess ikon i panelen (slås på i panelredigeraren: Widgetar, Verktyg).
-The safe locks itself after three idle minutes and when the shelf closes.	Kassaskåpet låser sig själv efter tre minuters inaktivitet och när hyllan stängs.
 The saved history is readable only from your Windows account.	Den sparade historiken kan bara läsas från ditt Windows-konto.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Bocka i rutorna till vänster om posterna och tryck på Ta bort för att ta bort flera på en gång.
-Your passwords behind one master password.	Dina lösenord bakom ett huvudlösenord.
 How windows glide into place	Hur fönster glider på plats
 A new window appears	Nytt fönster visas
 Switching workspaces	Byte av skrivbord

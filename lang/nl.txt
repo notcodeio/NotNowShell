@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Meldingen worden onderbroken tot het einde.
 h	uur
 min	min
 Focus 	Focus 
-Could not save the safe.	De kluis kon niet worden opgeslagen.
-Wrong master password.	Verkeerd hoofdwachtwoord.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Het kluisbestand kan niet worden geopend: het is beschadigd of van een andere Windows-gebruiker.
-Use at least 8 characters.	Gebruik minstens 8 tekens.
-The two passwords differ.	De twee wachtwoorden verschillen.
-Fill in a name or a password.	Vul een naam of wachtwoord in.
-Untitled	Zonder titel
-Deleted.	Verwijderd.
-This entry has no password.	Dit item heeft geen wachtwoord.
-This entry has no login.	Dit item heeft geen gebruikersnaam.
-The clipboard is busy. Try again.	Het klembord is bezet. Probeer het opnieuw.
-Password copied. It leaves the clipboard in 20 s.	Wachtwoord gekopieerd. Het verdwijnt over 20 s van het klembord.
-Login copied.	Gebruikersnaam gekopieerd.
-Passwords exported by a browser (CSV)	Door een browser geëxporteerde wachtwoorden (CSV)
-The file is empty or cannot be read.	Het bestand is leeg of onleesbaar.
-This is not a passwords file: no password column.	Dit is geen wachtwoordbestand: geen wachtwoordkolom.
-Added: 	Toegevoegd: 
-, skipped: 	, overgeslagen: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Het bestand staat in de Prullenbak. Leeg die om het definitief te verwijderen.
-Could not move the file.	Het bestand kon niet worden verplaatst.
- entry	 item
- entries	 items
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Kies een hoofdwachtwoord: daarmee wordt alles in de kluis vergrendeld. Vergeet je het, dan zijn de gegevens niet te herstellen.
-The safe is locked	De kluis is vergrendeld
-Master password	Hoofdwachtwoord
-Repeat it	Herhaal het
-Create the safe	Kluis maken
-No passwords yet	Nog geen wachtwoorden
-Add one with +, or import	Voeg toe met + of importeer
-the file your browser exports.	het bestand van je browser.
-The file you imported holds the passwords in the clear.	Het geïmporteerde bestand bevat de wachtwoorden in leesbare tekst.
-To the Recycle Bin	Naar de Prullenbak
-Sure?	Zeker?
-Delete	Verwijderen
-Make the safe	Maak de kluis
-Locked	Vergrendeld
-Open · 	Open · 
-Safe	Kluis
-Name	Naam
-Login	Gebruikersnaam
-Password	Wachtwoord
-Address	Adres
-Note	Notitie
-Master password changed.	Hoofdwachtwoord gewijzigd.
-Change master password	Hoofdwachtwoord wijzigen
-Change password	Wachtwoord wijzigen
-Current password	Huidig wachtwoord
-New password	Nieuw wachtwoord
-Selected: 	Geselecteerd: 
-Deleted: 	Verwijderd: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Een kleine kaart met vaak gebruikte schakelaars: Wi-Fi, Bluetooth, nachtlampje, niet storen en schermtoetsenbord. Het meldingencentrum bewaart je laatste meldingen. De tegel ‘Focus’ opent een wiel om de timer in minuten in te stellen; zolang die loopt, toont de balk onder de klok de resterende minuten.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Alles wat u kopieert wordt onthouden, zodat u de lijst kunt openen, een oudere tekst of afbeelding kunt kiezen en plakken. Wachtwoorden die uit een wachtwoordbeheerder zijn gekopieerd, worden nooit bewaard. Standaard staat de geschiedenis alleen in het geheugen en verdwijnt bij afsluiten; u kunt hem op schijf laten staan of uitschakelen. Tabbladen delen de lijst in naar tekst, links, afbeeldingen, bestanden en vastgezet. De opgeslagen geschiedenis is versleuteld voor uw Windows-account.
 Encrypt the saved clipboard history for this Windows account	Opgeslagen klembordgeschiedenis versleutelen voor dit Windows-account
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Druk op Tab of Ctrl+1…6 om van tabblad te wisselen: Alles, Tekst, Links, Afbeeldingen, Bestanden, Vastgezet.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Druk op de tegel ‘Focus’, draai de wielen naar de gewenste tijd en druk op Starten.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Druk op de pijlknop om wachtwoorden over te nemen uit het bestand dat uw browser exporteert (CSV). Verplaats dat bestand daarna naar de prullenbak: het bevat alle wachtwoorden in leesbare tekst.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Druk op het sleutelpictogram bij een item om het wachtwoord te kopiëren: het verdwijnt na 20 seconden van het klembord en komt nooit in de geschiedenis.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	De bestandenplank heeft een tweede tabblad, de Kluis. Die bewaart logins en wachtwoorden achter een hoofdwachtwoord dat u zelf bedenkt. Het bestand staat alleen op deze pc en opent alleen vanuit uw Windows-account; vergeet u het hoofdwachtwoord, dan zijn de gegevens niet te herstellen. Open de plank via het pictogram op de balk (aan te zetten in de balkeditor: Widgets, Hulpmiddelen).
-The safe locks itself after three idle minutes and when the shelf closes.	De kluis vergrendelt zichzelf na drie minuten inactiviteit en wanneer de plank sluit.
 The saved history is readable only from your Windows account.	De opgeslagen geschiedenis is alleen leesbaar vanuit uw Windows-account.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Vink de vakjes links van de items aan en druk op Verwijderen om er meerdere tegelijk te wissen.
-Your passwords behind one master password.	Uw wachtwoorden achter één hoofdwachtwoord.
 How windows glide into place	Hoe vensters op hun plek glijden
 A new window appears	Nieuw venster verschijnt
 Switching workspaces	Bureaublad wisselen

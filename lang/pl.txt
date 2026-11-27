@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Powiadomienia są wstrzymane do końca.
 h	godz.
 min	min
 Focus 	Skupienie 
-Could not save the safe.	Nie udało się zapisać sejfu.
-Wrong master password.	Nieprawidłowe hasło główne.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Nie można otworzyć pliku sejfu: jest uszkodzony lub należy do innego użytkownika Windows.
-Use at least 8 characters.	Użyj co najmniej 8 znaków.
-The two passwords differ.	Hasła się różnią.
-Fill in a name or a password.	Wpisz nazwę lub hasło.
-Untitled	Bez nazwy
-Deleted.	Usunięto.
-This entry has no password.	Ten wpis nie ma hasła.
-This entry has no login.	Ten wpis nie ma loginu.
-The clipboard is busy. Try again.	Schowek jest zajęty. Spróbuj ponownie.
-Password copied. It leaves the clipboard in 20 s.	Hasło skopiowane. Zniknie ze schowka za 20 s.
-Login copied.	Login skopiowany.
-Passwords exported by a browser (CSV)	Hasła wyeksportowane z przeglądarki (CSV)
-The file is empty or cannot be read.	Plik jest pusty lub nieczytelny.
-This is not a passwords file: no password column.	To nie jest plik z hasłami: brak kolumny z hasłem.
-Added: 	Dodano: 
-, skipped: 	, pominięto: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Plik jest w Koszu. Opróżnij Kosz, aby usunąć go na stałe.
-Could not move the file.	Nie udało się przenieść pliku.
- entry	 wpis
- entries	 wpisów
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Ustaw hasło główne: zamyka ono wszystko w sejfie. Jeśli je zapomnisz, danych nie da się odzyskać.
-The safe is locked	Sejf jest zablokowany
-Master password	Hasło główne
-Repeat it	Powtórz je
-Create the safe	Utwórz sejf
-No passwords yet	Brak haseł
-Add one with +, or import	Dodaj przez + lub zaimportuj
-the file your browser exports.	plik z przeglądarki.
-The file you imported holds the passwords in the clear.	Zaimportowany plik zawiera hasła jawnym tekstem.
-To the Recycle Bin	Do Kosza
-Sure?	Na pewno?
-Delete	Usuń
-Make the safe	Utwórz sejf
-Locked	Zablokowany
-Open · 	Otwarty · 
-Safe	Sejf
-Name	Nazwa
-Login	Login
-Password	Hasło
-Address	Adres
-Note	Notatka
-Master password changed.	Hasło główne zmienione.
-Change master password	Zmiana hasła głównego
-Change password	Zmień hasło
-Current password	Obecne hasło
-New password	Nowe hasło
-Selected: 	Zaznaczono: 
-Deleted: 	Usunięto: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Mała karta z często używanymi przełącznikami: Wi-Fi, Bluetooth, światło nocne, nie przeszkadzać i klawiatura ekranowa. Centrum powiadomień przechowuje ostatnie powiadomienia. Kafelek „Skupienie” otwiera kółko do ustawienia timera w minutach; gdy działa, panel pokazuje pod zegarem pozostałe minuty.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Wszystko, co kopiujesz, jest zapamiętywane, więc możesz otworzyć listę, wybrać starszy tekst lub obraz i go wkleić. Hasła skopiowane z menedżera haseł nigdy nie są zapisywane. Domyślnie historia istnieje tylko w pamięci i znika po zamknięciu; możesz zostawić ją na dysku lub wyłączyć. Karty dzielą listę na tekst, linki, obrazy, pliki i przypięte. Zapisana historia jest szyfrowana dla Twojego konta Windows.
 Encrypt the saved clipboard history for this Windows account	Szyfruj zapisaną historię schowka dla tego konta Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Naciśnij Tab lub Ctrl+1…6, aby przełączać karty: Wszystko, Tekst, Linki, Obrazy, Pliki, Przypięte.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Naciśnij kafelek „Skupienie”, ustaw kółka na potrzebny czas i naciśnij Start.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Naciśnij przycisk ze strzałką, aby wczytać hasła z pliku wyeksportowanego przez przeglądarkę (CSV). Potem przenieś ten plik do kosza: zawiera wszystkie hasła jawnym tekstem.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Naciśnij ikonę klucza przy wpisie, aby skopiować hasło: znika ze schowka po 20 sekundach i nigdy nie trafia do historii.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Półka na pliki ma drugą kartę, Sejf. Przechowuje loginy i hasła zamknięte hasłem głównym, które sam tworzysz. Plik leży tylko na tym komputerze i otwiera się tylko z Twojego konta Windows; jeśli zapomnisz hasła głównego, danych nie da się odzyskać. Otwórz półkę z jej ikony na panelu (włączana w edytorze panelu: Widżety, Narzędzia).
-The safe locks itself after three idle minutes and when the shelf closes.	Sejf blokuje się sam po trzech minutach bezczynności i gdy półka się zamyka.
 The saved history is readable only from your Windows account.	Zapisaną historię można odczytać tylko z Twojego konta Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Zaznacz kwadraty po lewej stronie wpisów i naciśnij Usuń, aby usunąć kilka naraz.
-Your passwords behind one master password.	Twoje hasła za jednym hasłem głównym.
 How windows glide into place	Jak okna wsuwają się na miejsce
 A new window appears	Pojawianie się nowego okna
 Switching workspaces	Zmiana pulpitu

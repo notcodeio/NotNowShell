@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Thông báo tạm dừng cho đến khi kết
 h	giờ
 min	phút
 Focus 	Tập trung 
-Could not save the safe.	Không thể lưu két sắt.
-Wrong master password.	Mật khẩu chính không đúng.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Không mở được tệp két sắt: tệp bị hỏng hoặc thuộc về người dùng Windows khác.
-Use at least 8 characters.	Dùng ít nhất 8 ký tự.
-The two passwords differ.	Hai mật khẩu không khớp.
-Fill in a name or a password.	Hãy nhập tên hoặc mật khẩu.
-Untitled	Chưa đặt tên
-Deleted.	Đã xóa.
-This entry has no password.	Mục này không có mật khẩu.
-This entry has no login.	Mục này không có tên đăng nhập.
-The clipboard is busy. Try again.	Bộ nhớ tạm đang bận. Hãy thử lại.
-Password copied. It leaves the clipboard in 20 s.	Đã sao chép mật khẩu. Sẽ rời bộ nhớ tạm sau 20 giây.
-Login copied.	Đã sao chép tên đăng nhập.
-Passwords exported by a browser (CSV)	Mật khẩu do trình duyệt xuất ra (CSV)
-The file is empty or cannot be read.	Tệp trống hoặc không đọc được.
-This is not a passwords file: no password column.	Đây không phải tệp mật khẩu: không có cột mật khẩu.
-Added: 	Đã thêm: 
-, skipped: 	, bỏ qua: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Tệp đang ở Thùng rác. Hãy dọn thùng rác để xóa hẳn.
-Could not move the file.	Không thể di chuyển tệp.
- entry	 mục
- entries	 mục
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Hãy tạo mật khẩu chính: mọi thứ trong két sắt được khóa bằng nó. Nếu quên, dữ liệu không thể khôi phục.
-The safe is locked	Két sắt đã khóa
-Master password	Mật khẩu chính
-Repeat it	Nhập lại
-Create the safe	Tạo két sắt
-No passwords yet	Chưa có mật khẩu
-Add one with +, or import	Thêm bằng + hoặc nhập
-the file your browser exports.	tệp xuất từ trình duyệt.
-The file you imported holds the passwords in the clear.	Tệp đã nhập chứa mật khẩu dưới dạng văn bản thường.
-To the Recycle Bin	Vào Thùng rác
-Sure?	Chắc chắn?
-Delete	Xóa
-Make the safe	Tạo két sắt
-Locked	Đã khóa
-Open · 	Đang mở · 
-Safe	Két sắt
-Name	Tên
-Login	Tên đăng nhập
-Password	Mật khẩu
-Address	Địa chỉ
-Note	Ghi chú
-Master password changed.	Đã đổi mật khẩu chính.
-Change master password	Đổi mật khẩu chính
-Change password	Đổi mật khẩu
-Current password	Mật khẩu hiện tại
-New password	Mật khẩu mới
-Selected: 	Đã chọn: 
-Deleted: 	Đã xóa: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Một thẻ nhỏ với các công tắc dùng thường xuyên: Wi-Fi, Bluetooth, ánh sáng ban đêm, không làm phiền và bàn phím ảo. Trung tâm thông báo giữ các thông báo mới nhất. Ô «Tập trung» mở một bánh xe để đặt hẹn giờ theo phút; khi đang chạy, thanh hiện số phút còn lại dưới đồng hồ.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Mọi thứ bạn sao chép đều được ghi nhớ, nên bạn có thể mở danh sách, chọn văn bản hoặc hình ảnh cũ hơn rồi dán. Mật khẩu sao chép từ trình quản lý mật khẩu không bao giờ được lưu. Mặc định lịch sử chỉ nằm trong bộ nhớ và mất khi thoát; bạn có thể giữ trên ổ đĩa hoặc tắt hẳn. Các tab chia danh sách thành văn bản, liên kết, hình ảnh, tệp và mục đã ghim. Lịch sử đã lưu được mã hóa cho tài khoản Windows của bạn.
 Encrypt the saved clipboard history for this Windows account	Mã hóa lịch sử bảng nhớ tạm đã lưu cho tài khoản Windows này
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Nhấn Tab hoặc Ctrl+1…6 để chuyển tab: Tất cả, Văn bản, Liên kết, Hình ảnh, Tệp, Đã ghim.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Nhấn ô «Tập trung», xoay các bánh xe đến thời gian cần và nhấn Bắt đầu.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Nhấn nút mũi tên để đưa mật khẩu từ tệp trình duyệt xuất ra (CSV) vào. Sau đó chuyển tệp đó vào Thùng rác: nó chứa mọi mật khẩu ở dạng văn bản thường.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Nhấn biểu tượng chìa khóa ở một mục để sao chép mật khẩu: nó rời khỏi bảng nhớ tạm sau 20 giây và không bao giờ được lưu vào lịch sử.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Kệ tệp có tab thứ hai là Két sắt. Nơi đây giữ tên đăng nhập và mật khẩu sau một mật khẩu chính do chính bạn tạo. Tệp chỉ nằm trên máy này và chỉ mở được từ tài khoản Windows của bạn; nếu quên mật khẩu chính thì không thể khôi phục dữ liệu. Mở kệ bằng biểu tượng trên thanh (bật trong trình sửa thanh: Tiện ích, Công cụ).
-The safe locks itself after three idle minutes and when the shelf closes.	Két sắt tự khóa sau ba phút không dùng và khi kệ đóng lại.
 The saved history is readable only from your Windows account.	Lịch sử đã lưu chỉ đọc được từ tài khoản Windows của bạn.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Đánh dấu các ô vuông bên trái các mục rồi nhấn Xóa để xóa nhiều mục cùng lúc.
-Your passwords behind one master password.	Mật khẩu của bạn sau một mật khẩu chính.
 How windows glide into place	Cách cửa sổ trượt vào vị trí
 A new window appears	Cửa sổ mới xuất hiện
 Switching workspaces	Chuyển màn hình nền

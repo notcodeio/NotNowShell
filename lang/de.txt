@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Benachrichtigungen pausieren bis zum Ende.
 h	Std.
 min	Min.
 Focus 	Fokus 
-Could not save the safe.	Der Tresor konnte nicht gespeichert werden.
-Wrong master password.	Falsches Master-Passwort.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Die Tresordatei lässt sich nicht öffnen: Sie ist beschädigt oder gehört einem anderen Windows-Benutzer.
-Use at least 8 characters.	Mindestens 8 Zeichen verwenden.
-The two passwords differ.	Die beiden Passwörter stimmen nicht überein.
-Fill in a name or a password.	Name oder Passwort eingeben.
-Untitled	Ohne Titel
-Deleted.	Gelöscht.
-This entry has no password.	Der Eintrag hat kein Passwort.
-This entry has no login.	Der Eintrag hat keinen Benutzernamen.
-The clipboard is busy. Try again.	Die Zwischenablage ist belegt. Erneut versuchen.
-Password copied. It leaves the clipboard in 20 s.	Passwort kopiert. Es verschwindet in 20 s aus der Zwischenablage.
-Login copied.	Benutzername kopiert.
-Passwords exported by a browser (CSV)	Von einem Browser exportierte Passwörter (CSV)
-The file is empty or cannot be read.	Die Datei ist leer oder nicht lesbar.
-This is not a passwords file: no password column.	Das ist keine Passwortdatei: keine Passwortspalte.
-Added: 	Hinzugefügt: 
-, skipped: 	, übersprungen: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Die Datei liegt im Papierkorb. Leeren Sie ihn, um sie endgültig zu entfernen.
-Could not move the file.	Die Datei konnte nicht verschoben werden.
- entry	 Eintrag
- entries	 Einträge
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Legen Sie ein Master-Passwort fest. Damit wird alles im Tresor gesperrt. Wenn Sie es vergessen, sind die Daten nicht wiederherstellbar.
-The safe is locked	Der Tresor ist gesperrt
-Master password	Master-Passwort
-Repeat it	Wiederholen
-Create the safe	Tresor erstellen
-No passwords yet	Noch keine Passwörter
-Add one with +, or import	Mit + hinzufügen oder die Datei
-the file your browser exports.	aus dem Browser importieren.
-The file you imported holds the passwords in the clear.	Die importierte Datei enthält die Passwörter im Klartext.
-To the Recycle Bin	In den Papierkorb
-Sure?	Sicher?
-Delete	Löschen
-Make the safe	Tresor einrichten
-Locked	Gesperrt
-Open · 	Offen · 
-Safe	Tresor
-Name	Name
-Login	Benutzername
-Password	Passwort
-Address	Adresse
-Note	Notiz
-Master password changed.	Master-Passwort geändert.
-Change master password	Master-Passwort ändern
-Change password	Passwort ändern
-Current password	Aktuelles Passwort
-New password	Neues Passwort
-Selected: 	Ausgewählt: 
-Deleted: 	Gelöscht: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Eine kleine Karte mit häufig gebrauchten Schaltern: Wi-Fi, Bluetooth, Nachtlicht, Nicht stören und Bildschirmtastatur. Das Benachrichtigungscenter bewahrt Ihre letzten Benachrichtigungen auf. Die Kachel „Fokus“ öffnet ein Rad für den Fokus-Timer in Minuten; solange er läuft, zeigt die Leiste unter der Uhr die verbleibenden Minuten.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Alles Kopierte wird gemerkt: Öffnen Sie die Liste, wählen Sie einen älteren Text oder ein Bild und fügen Sie es ein. Aus einem Kennwort-Manager kopierte Kennwörter werden nie gespeichert. Standardmäßig liegt der Verlauf nur im Arbeitsspeicher und verschwindet beim Beenden; er kann auf dem Laufwerk bleiben oder abgeschaltet werden. Reiter sortieren die Liste nach Text, Links, Bildern, Dateien und Angeheftetem. Der gespeicherte Verlauf ist für Ihr Windows-Konto verschlüsselt.
 Encrypt the saved clipboard history for this Windows account	Gespeicherten Zwischenablageverlauf für dieses Windows-Konto verschlüsseln
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Drücken Sie Tab oder Strg+1…6, um die Reiter zu wechseln: Alle, Text, Links, Bilder, Dateien, Angeheftet.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Drücken Sie die Kachel „Fokus“, drehen Sie die Räder auf die gewünschte Zeit und drücken Sie „Start“.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Drücken Sie die Pfeiltaste, um Passwörter aus der vom Browser exportierten Datei (CSV) zu übernehmen. Verschieben Sie die Datei danach in den Papierkorb: Sie enthält alle Passwörter im Klartext.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Drücken Sie das Schlüsselsymbol an einem Eintrag, um sein Passwort zu kopieren: Es verlässt die Zwischenablage nach 20 Sekunden und wird nie im Verlauf gespeichert.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Die Dateiablage hat einen zweiten Reiter, den Tresor. Er hält Logins und Passwörter hinter einem Master-Passwort, das Sie selbst festlegen. Die Datei liegt nur auf diesem PC und lässt sich nur aus Ihrem Windows-Konto öffnen; wenn Sie das Master-Passwort vergessen, sind die Daten nicht wiederherzustellen. Öffnen Sie die Ablage über ihr Symbol in der Leiste (im Leisten-Editor einschalten: Widgets, Werkzeuge).
-The safe locks itself after three idle minutes and when the shelf closes.	Der Tresor sperrt sich nach drei Minuten Inaktivität und wenn die Ablage geschlossen wird.
 The saved history is readable only from your Windows account.	Der gespeicherte Verlauf ist nur aus Ihrem Windows-Konto lesbar.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Haken Sie die Kästchen links der Einträge an und drücken Sie „Löschen“, um mehrere auf einmal zu entfernen.
-Your passwords behind one master password.	Ihre Passwörter hinter einem Master-Passwort.
 How windows glide into place	Wie Fenster an ihren Platz gleiten
 A new window appears	Neues Fenster erscheint
 Switching workspaces	Arbeitsbereich wechseln
