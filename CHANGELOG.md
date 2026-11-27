@@ -1,5 +1,11 @@
 # Список изменений
 
+## [1.2.0](https://github.com/notcodemikenovum/NotNowShell/compare/v1.1.0...v1.2.0) (2026-11-27)
+
+### Новое
+
+* лупа стала отдельной частью панели и по умолчанию стоит сразу после ника ([3184d99](https://github.com/notcodemikenovum/NotNowShell/commit/3184d99920799b4b53c3d60eb9ee94e217667ccf))
+
 ## [1.1.0](https://github.com/notcodemikenovum/NotNowShell/compare/v1.0.2...v1.1.0) (2026-11-27)
 
 ### Новое
