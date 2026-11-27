@@ -244,9 +244,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case MSG_CHOOSE_LOGO:
             chooseLogoIcon(w);
             return 0;
-        case MSG_CHOOSE_WALLPAPER:
-            choosePanelWallpaper(w);
-            return 0;
         case WM_CANCELMODE:
             if(editing && choosingIcon) return 0;
             if(editing) {setEditing(false);return 0;}

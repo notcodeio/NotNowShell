@@ -388,52 +388,6 @@ private:
         SetFocus(window);
         changed();
     }
-    static bool wallpaperField(const Field& field) { return field.section == L"appearance" && field.key == L"panelWallpaper"; }
-    static std::wstring wallpaperLabel(const std::wstring& value) {
-        if (value.empty()) return tr::pick(L"Off", L"Выкл");
-        if (panelwallpaper::isDesktop(value)) return tr::pick(L"Desktop wallpaper", L"Обои рабочего стола");
-        return panelwallpaper::displayName(value);
-    }
-    void chooseWallpaper(const Field& field, const RECT& client) {
-        auto current = value(field);
-        std::vector<ui::MenuItem> items;
-        auto add = [&](int id, const wchar_t* label, bool checked, const wchar_t* desc = L"") {
-            ui::MenuItem item;
-            item.id = id;
-            item.label = label;
-            if (checked) item.detail = L"✓";
-            if (desc && *desc) item.description = desc;
-            items.push_back(item);
-        };
-        add(1, tr::pick(L"Off", L"Выкл"), current.empty());
-        add(2, tr::pick(L"Desktop wallpaper", L"Обои рабочего стола"), panelwallpaper::isDesktop(current));
-        add(3, tr::pick(L"Choose picture…", L"Выбрать картинку…"), !current.empty() && !panelwallpaper::isDesktop(current),
-            (!current.empty() && !panelwallpaper::isDesktop(current)) ? current.c_str() : L"");
-        auto row = rowBox(selected, client);
-        POINT position{row.right, row.bottom};
-        screenPoint(position);
-        ui::MenuPlacement placement;
-        placement.at = position;
-        popupOpen = true;
-        accessibilitySync();
-        int result = ui::popup(*device, style, window, items, placement);
-        popupOpen = false;
-        if (result == 1) propose(field, L"");
-        else if (result == 2) propose(field, L"desktop");
-        else if (result == 3) {
-            popupOpen = true;
-            accessibilitySync();
-            auto path = panelwallpaper::pickPicture(window, tr::pick(L"Panel wallpaper", L"Обои панели"), tr::pick(L"Pictures", L"Картинки"));
-            popupOpen = false;
-            if (!path.empty() && panelwallpaper::validSetting(path)) {
-                UINT pw = 0, ph = 0; std::vector<uint8_t> pixels;
-                if (panelwallpaper::load(path, 64, 64, pw, ph, pixels)) propose(field, path);
-            }
-        }
-        SetForegroundWindow(window);
-        SetFocus(window);
-        changed();
-    }
 
 public:
     bool active = false, returning = false, popupOpen = false, dragging = false, picking = false;
