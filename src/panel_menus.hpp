@@ -32,6 +32,7 @@ static void safeMenu(HWND w) {
 }
 static std::wstring partName(panel::Block b) {
     switch (b) {
+        case panel::Block::Launch: return tr::pick(L"Search", L"Поиск");
         case panel::Block::Logo: return tr::pick(L"Logo", L"Логотип");
         case panel::Block::Spaces: return tr::pick(L"Workspaces", L"Рабочие столы");
         case panel::Block::Tasks: return tr::pick(L"Windows", L"Окна");
@@ -200,6 +201,7 @@ static void moreMenu(Panel* p) {
         for(auto block:blockOrder) {
             ui::MenuItem entry;
             switch(block) {
+                case panel::Block::Launch: entry.label=tr::pick(L"Search",L"Поиск");break;
                 case panel::Block::Logo: entry.label=tr::pick(L"Logo",L"Логотип");break;
                 case panel::Block::Spaces: entry.label=tr::pick(L"Workspaces",L"Рабочие столы");break;
                 case panel::Block::Tasks: entry.label=tr::pick(L"Windows",L"Окна");break;
@@ -222,7 +224,7 @@ static void moreMenu(Panel* p) {
         windows.sub=ui::menuPages(windows.label,std::move(items));items.clear();items.push_back(std::move(windows));
     }
     for (auto block : p->layout.overflow) {
-        if (block==panel::Block::Logo) add(7001,tr::pick(L"Search",L"Поиск"));
+        if (block==panel::Block::Launch) add(7001,tr::pick(L"Search",L"Поиск"));
         if (block==panel::Block::Spaces) for (int i=0;i<spaces;++i) add(8000+i,tr::pick(L"Workspace ",L"Рабочий стол ")+std::to_wstring(i+1));
         if (block==panel::Block::Mode) add(7002,tr::pick(L"Toggle tiling",L"Переключить авто-раскладку"));
         if (block==panel::Block::Clock) add(7003,tr::pick(L"Calendar and notifications",L"Календарь и уведомления"));

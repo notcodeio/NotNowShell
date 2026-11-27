@@ -265,7 +265,7 @@
         put(L"colors", L"palette", builtIn ? palette : std::wstring(L"custom"));
         for (const auto& [section, key] : themepack::allowedKeys()) {
             std::wstring sectionName = section, keyName = key;
-            if (keyName == L"palette" || keyName == L"panelLogoIcon" || keyName == L"panelLogoImage") continue; // below
+            if (keyName == L"palette") continue; // below
             const auto* field = themepack::fieldFor(section, key);
             const auto* v2 = themepack::v2Of(sectionName, keyName);
             if (!field || !v2) continue;
@@ -305,13 +305,6 @@
             noticeBad = true;
             changed();
             return;
-        }
-        if (read(L"appearance", L"panelLogoIcon", L"0") == L"1") { // the logo picture the panel shows goes into the pack as logo.<ext>
-            auto source = logoicon::shownPath(host.config);
-            auto target = folder / (L"logo" + themepack::lower(std::filesystem::path(source).extension().wstring()));
-            if (themepack::pictureName(target.filename().wstring()) && themepack::fileSizeAtMost(source, themepack::MaxLogoBytes) &&
-                CopyFileW(source.c_str(), target.c_str(), TRUE))
-                put(L"panel", L"logoImage", target.filename().wstring());
         }
         for (const auto& [part, lines] : parts)
             if (!lines.empty()) ini += "\n[" + utf8(part) + "]\n" + lines;
