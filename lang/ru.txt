@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Уведомления приостановл
 h	ч
 min	мин
 Focus 	Фокус 
-Could not save the safe.	Не удалось сохранить сейф.
-Wrong master password.	Неверный мастер-пароль.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Файл сейфа не открывается: он повреждён или создан другим пользователем Windows.
-Use at least 8 characters.	Нужно не меньше 8 символов.
-The two passwords differ.	Пароли не совпадают.
-Fill in a name or a password.	Заполните название или пароль.
-Untitled	Без названия
-Deleted.	Удалено.
-This entry has no password.	У записи нет пароля.
-This entry has no login.	У записи нет логина.
-The clipboard is busy. Try again.	Буфер занят. Попробуйте ещё раз.
-Password copied. It leaves the clipboard in 20 s.	Пароль скопирован. Из буфера он уйдёт через 20 с.
-Login copied.	Логин скопирован.
-Passwords exported by a browser (CSV)	Пароли, выгруженные браузером (CSV)
-The file is empty or cannot be read.	Файл пуст или не читается.
-This is not a passwords file: no password column.	Это не файл паролей: нет столбца с паролем.
-Added: 	Добавлено: 
-, skipped: 	, пропущено: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Файл в корзине. Очистите корзину, чтобы удалить его насовсем.
-Could not move the file.	Не удалось убрать файл.
- entry	 запись
- entries	 записей
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Придумайте мастер-пароль: им запирается всё в сейфе. Если забудете его, данные не восстановить.
-The safe is locked	Сейф закрыт
-Master password	Мастер-пароль
-Repeat it	Повторите его
-Create the safe	Создать сейф
-No passwords yet	Паролей пока нет
-Add one with +, or import	Добавьте через + или перенесите
-the file your browser exports.	файл, выгруженный браузером.
-The file you imported holds the passwords in the clear.	В файле, который вы перенесли, пароли открытым текстом.
-To the Recycle Bin	В корзину
-Sure?	Точно?
-Delete	Удалить
-Make the safe	Создайте сейф
-Locked	Закрыт
-Open · 	Открыт · 
-Safe	Сейф
-Name	Название
-Login	Логин
-Password	Пароль
-Address	Адрес
-Note	Заметка
-Master password changed.	Мастер-пароль изменён.
-Change master password	Смена мастер-пароля
-Change password	Сменить пароль
-Current password	Текущий пароль
-New password	Новый пароль
-Selected: 	Выбрано: 
-Deleted: 	Удалено: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Небольшая карточка с переключателями, которые нужны часто: Wi-Fi, Bluetooth, ночной свет, «Не беспокоить» и экранная клавиатура. Центр уведомлений хранит последние уведомления. Плитка «Фокус» открывает колесо, на котором задаётся таймер фокуса в минутах; пока он идёт, панель показывает под часами, сколько минут осталось.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Всё, что вы копируете, запоминается, и можно открыть список, выбрать старый текст или картинку и вставить. Пароли, скопированные из менеджера паролей, не сохраняются. По умолчанию история живёт только в памяти и пропадает при выходе; её можно оставить на диске или выключить. Вкладки раскладывают список на текст, ссылки, картинки, файлы и закреплённое. Сохранённая история зашифрована под вашу учётную запись Windows.
 Encrypt the saved clipboard history for this Windows account	Шифровать сохранённую историю буфера под эту учётную запись Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Нажмите Tab или Ctrl+1…6, чтобы переключать вкладки: Все, Текст, Ссылки, Картинки, Файлы, Закреплённые.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Нажмите плитку «Фокус», прокрутите колёса до нужного времени и нажмите «Начать».
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Нажмите кнопку со стрелкой, чтобы перенести пароли из файла, который выгружает браузер (CSV). Потом уберите этот файл в корзину: в нём все пароли открытым текстом.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Нажмите значок ключа у записи, чтобы скопировать пароль: он уйдёт из буфера через 20 секунд и не попадёт в историю.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	У полки для файлов есть вторая вкладка, «Сейф». В нём хранятся логины и пароли, запертые мастер-паролем, который вы придумываете сами. Файл лежит только на этом компьютере и открывается только из вашей учётной записи Windows; если забудете мастер-пароль, данные не восстановить. Полка открывается по значку на панели (включается в редакторе панели: Виджеты, Инструменты).
-The safe locks itself after three idle minutes and when the shelf closes.	Сейф запирается сам через три минуты бездействия и когда полка закрывается.
 The saved history is readable only from your Windows account.	Сохранённая история читается только из вашей учётной записи Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Отметьте квадратики слева от записей и нажмите «Удалить», чтобы убрать сразу несколько.
-Your passwords behind one master password.	Ваши пароли за одним мастер-паролем.
 How windows glide into place	Как окна скользят на место
 A new window appears	Появление нового окна
 Switching workspaces	Смена рабочего стола

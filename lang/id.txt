@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Notifikasi dijeda sampai selesai.
 h	j
 min	mnt
 Focus 	Fokus 
-Could not save the safe.	Brankas tidak dapat disimpan.
-Wrong master password.	Kata sandi utama salah.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	File brankas tidak dapat dibuka: rusak atau milik pengguna Windows lain.
-Use at least 8 characters.	Gunakan minimal 8 karakter.
-The two passwords differ.	Kedua kata sandi berbeda.
-Fill in a name or a password.	Isi nama atau kata sandi.
-Untitled	Tanpa judul
-Deleted.	Dihapus.
-This entry has no password.	Entri ini tidak punya kata sandi.
-This entry has no login.	Entri ini tidak punya nama pengguna.
-The clipboard is busy. Try again.	Papan klip sedang sibuk. Coba lagi.
-Password copied. It leaves the clipboard in 20 s.	Kata sandi disalin. Akan hilang dari papan klip dalam 20 dtk.
-Login copied.	Nama pengguna disalin.
-Passwords exported by a browser (CSV)	Kata sandi yang diekspor browser (CSV)
-The file is empty or cannot be read.	File kosong atau tidak dapat dibaca.
-This is not a passwords file: no password column.	Ini bukan file kata sandi: tidak ada kolom kata sandi.
-Added: 	Ditambahkan: 
-, skipped: 	, dilewati: 
-The file is in the Recycle Bin. Empty it to remove it for good.	File ada di Recycle Bin. Kosongkan untuk menghapusnya permanen.
-Could not move the file.	File tidak dapat dipindahkan.
- entry	 entri
- entries	 entri
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Buat kata sandi utama: semua isi brankas dikunci dengannya. Jika lupa, data tidak dapat dipulihkan.
-The safe is locked	Brankas terkunci
-Master password	Kata sandi utama
-Repeat it	Ulangi
-Create the safe	Buat brankas
-No passwords yet	Belum ada kata sandi
-Add one with +, or import	Tambahkan dengan + atau impor
-the file your browser exports.	file ekspor dari browser Anda.
-The file you imported holds the passwords in the clear.	File yang diimpor berisi kata sandi dalam teks biasa.
-To the Recycle Bin	Ke Recycle Bin
-Sure?	Yakin?
-Delete	Hapus
-Make the safe	Buat brankas
-Locked	Terkunci
-Open · 	Terbuka · 
-Safe	Brankas
-Name	Nama
-Login	Nama pengguna
-Password	Kata sandi
-Address	Alamat
-Note	Catatan
-Master password changed.	Kata sandi utama diubah.
-Change master password	Ganti kata sandi utama
-Change password	Ganti kata sandi
-Current password	Kata sandi saat ini
-New password	Kata sandi baru
-Selected: 	Dipilih: 
-Deleted: 	Dihapus: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kartu kecil berisi sakelar yang sering dipakai: Wi-Fi, Bluetooth, cahaya malam, jangan ganggu, dan papan ketik layar. Pusat notifikasi menyimpan notifikasi terbaru Anda. Ubin «Fokus» membuka roda untuk mengatur timer dalam menit; selama berjalan, panel menampilkan sisa menit di bawah jam.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Semua yang Anda salin diingat, jadi Anda dapat membuka daftar, memilih teks atau gambar lama, lalu menempelkannya. Kata sandi yang disalin dari pengelola kata sandi tidak pernah disimpan. Secara default riwayat hanya ada di memori dan hilang saat Anda keluar; Anda dapat membiarkannya tersimpan di disk atau menonaktifkannya. Tab memilah daftar menjadi teks, tautan, gambar, berkas, dan yang disematkan. Riwayat yang disimpan dienkripsi untuk akun Windows Anda.
 Encrypt the saved clipboard history for this Windows account	Enkripsi riwayat papan klip yang disimpan untuk akun Windows ini
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tekan Tab atau Ctrl+1…6 untuk beralih tab: Semua, Teks, Tautan, Gambar, Berkas, Disematkan.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Tekan ubin «Fokus», putar roda ke waktu yang Anda perlukan, lalu tekan Mulai.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Tekan tombol panah untuk membawa kata sandi dari berkas yang diekspor browser (CSV). Setelah itu pindahkan berkas itu ke Recycle Bin: isinya semua kata sandi dalam teks biasa.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Tekan ikon kunci pada entri untuk menyalin kata sandinya: hilang dari papan klip dalam 20 detik dan tidak pernah disimpan di riwayat.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Rak berkas punya tab kedua, Brankas. Isinya login dan kata sandi yang dikunci dengan kata sandi utama buatan Anda sendiri. Berkasnya hanya ada di PC ini dan hanya terbuka dari akun Windows Anda; jika Anda lupa kata sandi utama, data tidak bisa dipulihkan. Buka rak lewat ikonnya di panel (diaktifkan di editor panel: Widget, Alat).
-The safe locks itself after three idle minutes and when the shelf closes.	Brankas terkunci sendiri setelah tiga menit tanpa aktivitas dan saat rak ditutup.
 The saved history is readable only from your Windows account.	Riwayat yang disimpan hanya bisa dibaca dari akun Windows Anda.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Centang kotak di kiri entri, lalu tekan Hapus untuk menghapus beberapa sekaligus.
-Your passwords behind one master password.	Kata sandi Anda di balik satu kata sandi utama.
 How windows glide into place	Cara jendela meluncur ke tempatnya
 A new window appears	Munculnya jendela baru
 Switching workspaces	Berpindah desktop

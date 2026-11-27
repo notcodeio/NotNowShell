@@ -61,8 +61,6 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - History saved to disk is encrypted for your Windows account.
 - **Privacy by Design:** Disabled by default. Automatically respects password manager privacy flags (`ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory=0`), keeping your credentials safe.
 
-- **Safe:** the file shelf has a second tab that keeps logins and passwords behind a master password you create. It opens only from your Windows account, locks itself when idle, copies passwords to the clipboard for 20 seconds without leaving them in any history, and imports passwords from the CSV file your browser exports. Select several entries at once to delete them in one step.
-
 #### 7. Screen Snip & Annotation Utility (Win+Shift+S, switch on in Settings > Shortcuts)
 - Quick rectangular area screen capture with a frozen background layer.
 - Built-in vector markup tools: rectangles, arrows, freehand pen, and pixelation/blur mosaic for masking sensitive details.
@@ -87,7 +85,6 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Rapid launcher with application and local file search, calculator, and unit conversion.
 - Status monitoring flyout for local AI coding agents (Claude Code, Codex, Antigravity, custom hooks).
 - Privacy-aware clipboard history with tabs, password manager protection and encryption of the saved history.
-- Safe: logins and passwords behind a master password, with import from your browser.
 - Focus timer with a scrolling time wheel.
 - Built-in screenshot and annotation tool with pin-to-desktop capability.
 - Per-application Core Audio volume mixer and quick settings panel.

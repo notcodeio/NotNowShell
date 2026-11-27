@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Les notifications sont suspendues jusqu’à 
 h	h
 min	min
 Focus 	Concentration 
-Could not save the safe.	Impossible d’enregistrer le coffre.
-Wrong master password.	Mot de passe principal incorrect.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Le fichier du coffre ne s’ouvre pas : il est endommagé ou appartient à un autre utilisateur Windows.
-Use at least 8 characters.	Utilisez au moins 8 caractères.
-The two passwords differ.	Les deux mots de passe diffèrent.
-Fill in a name or a password.	Renseignez un nom ou un mot de passe.
-Untitled	Sans titre
-Deleted.	Supprimé.
-This entry has no password.	Cette entrée n’a pas de mot de passe.
-This entry has no login.	Cette entrée n’a pas d’identifiant.
-The clipboard is busy. Try again.	Le presse-papiers est occupé. Réessayez.
-Password copied. It leaves the clipboard in 20 s.	Mot de passe copié. Il quitte le presse-papiers dans 20 s.
-Login copied.	Identifiant copié.
-Passwords exported by a browser (CSV)	Mots de passe exportés par un navigateur (CSV)
-The file is empty or cannot be read.	Le fichier est vide ou illisible.
-This is not a passwords file: no password column.	Ce n’est pas un fichier de mots de passe : pas de colonne de mot de passe.
-Added: 	Ajoutés : 
-, skipped: 	, ignorés : 
-The file is in the Recycle Bin. Empty it to remove it for good.	Le fichier est dans la Corbeille. Videz-la pour le supprimer définitivement.
-Could not move the file.	Impossible de déplacer le fichier.
- entry	 entrée
- entries	 entrées
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Choisissez un mot de passe principal : il verrouille tout le coffre. Si vous l’oubliez, les données sont irrécupérables.
-The safe is locked	Le coffre est verrouillé
-Master password	Mot de passe principal
-Repeat it	Répétez-le
-Create the safe	Créer le coffre
-No passwords yet	Aucun mot de passe pour l’instant
-Add one with +, or import	Ajoutez avec + ou importez
-the file your browser exports.	le fichier exporté par votre navigateur.
-The file you imported holds the passwords in the clear.	Le fichier importé contient les mots de passe en clair.
-To the Recycle Bin	À la Corbeille
-Sure?	Sûr ?
-Delete	Supprimer
-Make the safe	Créez le coffre
-Locked	Verrouillé
-Open · 	Ouvert · 
-Safe	Coffre
-Name	Nom
-Login	Identifiant
-Password	Mot de passe
-Address	Adresse
-Note	Note
-Master password changed.	Mot de passe principal modifié.
-Change master password	Changer le mot de passe principal
-Change password	Changer le mot de passe
-Current password	Mot de passe actuel
-New password	Nouveau mot de passe
-Selected: 	Sélectionnés : 
-Deleted: 	Supprimés : 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Une petite carte avec les commandes fréquentes : Wi-Fi, Bluetooth, éclairage nocturne, ne pas déranger et clavier visuel. Le centre de notifications garde vos dernières notifications. La tuile « Concentration » ouvre une roue pour régler le minuteur en minutes ; pendant qu'il tourne, la barre affiche sous l'horloge les minutes restantes.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Tout ce que vous copiez est mémorisé : ouvrez la liste, choisissez un ancien texte ou une image et collez-le. Les mots de passe copiés depuis un gestionnaire de mots de passe ne sont jamais conservés. Par défaut, l’historique reste uniquement en mémoire et disparaît à la fermeture ; vous pouvez le garder sur le disque ou le désactiver. Les onglets trient la liste en texte, liens, images, fichiers et éléments épinglés. L'historique enregistré est chiffré pour votre compte Windows.
 Encrypt the saved clipboard history for this Windows account	Chiffrer l'historique enregistré du presse-papiers pour ce compte Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Appuyez sur Tab ou Ctrl+1…6 pour changer d'onglet : Tout, Texte, Liens, Images, Fichiers, Épinglés.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Appuyez sur la tuile « Concentration », tournez les roues jusqu'à la durée voulue et appuyez sur Démarrer.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Appuyez sur le bouton fléché pour importer les mots de passe du fichier exporté par votre navigateur (CSV). Mettez ensuite ce fichier à la corbeille : il contient tous les mots de passe en clair.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Appuyez sur l'icône de clé d'une entrée pour copier son mot de passe : il quitte le presse-papiers au bout de 20 secondes et n'est jamais conservé dans l'historique.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	L'étagère à fichiers a un second onglet, le Coffre. Il garde identifiants et mots de passe sous un mot de passe principal que vous créez vous-même. Le fichier reste sur ce PC et ne s'ouvre que depuis votre compte Windows ; si vous oubliez le mot de passe principal, les données sont irrécupérables. Ouvrez l'étagère par son icône dans la barre (à activer dans l'éditeur de la barre : Widgets, Outils).
-The safe locks itself after three idle minutes and when the shelf closes.	Le coffre se verrouille tout seul après trois minutes d'inactivité et à la fermeture de l'étagère.
 The saved history is readable only from your Windows account.	L'historique enregistré n'est lisible que depuis votre compte Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Cochez les cases à gauche des entrées, puis appuyez sur Supprimer pour en retirer plusieurs d'un coup.
-Your passwords behind one master password.	Vos mots de passe derrière un seul mot de passe principal.
 How windows glide into place	Glissement des fenêtres
 A new window appears	Apparition d’une nouvelle fenêtre
 Switching workspaces	Changement de bureau

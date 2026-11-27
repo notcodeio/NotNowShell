@@ -360,13 +360,6 @@ Keep the history on the disk after you quit.	Оставлять историю �
 The saved history is readable only from your Windows account.	Сохранённая история читается только из вашей учётной записи Windows.
 How many entries are kept.	Сколько записей хранится.
 Entries older than this many days are deleted.	Записи старше этого числа дней удаляются.
-Safe	Сейф
-Your passwords behind one master password.	Ваши пароли за одним мастер-паролем.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	У полки для файлов есть вторая вкладка, «Сейф». В нём хранятся логины и пароли, запертые мастер-паролем, который вы придумываете сами. Файл лежит только на этом компьютере и открывается только из вашей учётной записи Windows; если забудете мастер-пароль, данные не восстановить. Полка открывается по значку на панели (включается в редакторе панели: Виджеты, Инструменты).
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Нажмите кнопку со стрелкой, чтобы перенести пароли из файла, который выгружает браузер (CSV). Потом уберите этот файл в корзину: в нём все пароли открытым текстом.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Нажмите значок ключа у записи, чтобы скопировать пароль: он уйдёт из буфера через 20 секунд и не попадёт в историю.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Отметьте квадратики слева от записей и нажмите «Удалить», чтобы убрать сразу несколько.
-The safe locks itself after three idle minutes and when the shelf closes.	Сейф запирается сам через три минуты бездействия и когда полка закрывается.
 Start tiling	Включить авто-раскладку
 Use NotNow screenshots	Включить снимки NotNow
 Turn on clipboard history	Включить историю буфера
@@ -656,57 +649,8 @@ Drop files here, then drag them out	Перетащите сюда файлы —
 into any program	можно вытащить в любую программу
 To the phone	На телефон
 NotNow Shell — shelf	NotNow Shell — полка
-Current password	Текущий пароль
-New password	Новый пароль
-Repeat it	Повторите его
-Name	Название
-Login	Логин
-Password	Пароль
-Address	Адрес
-Note	Заметка
-Could not save the safe.	Не удалось сохранить сейф.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Файл сейфа не открывается: он повреждён или создан другим пользователем Windows.
-Wrong master password.	Неверный мастер-пароль.
-Use at least 8 characters.	Нужно не меньше 8 символов.
-The two passwords differ.	Пароли не совпадают.
-Fill in a name or a password.	Заполните название или пароль.
-Untitled	Без названия
-Deleted.	Удалено.
-Deleted: 	Удалено: 
-Master password changed.	Мастер-пароль изменён.
-This entry has no password.	У записи нет пароля.
-This entry has no login.	У записи нет логина.
-The clipboard is busy. Try again.	Буфер занят. Попробуйте ещё раз.
-Password copied. It leaves the clipboard in 20 s.	Пароль скопирован. Из буфера он уйдёт через 20 с.
-Login copied.	Логин скопирован.
-Passwords exported by a browser (CSV)	Пароли, выгруженные браузером (CSV)
-The file is empty or cannot be read.	Файл пуст или не читается.
-This is not a passwords file: no password column.	Это не файл паролей: нет столбца с паролем.
-Added: 	Добавлено: 
-, skipped: 	, пропущено: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Файл в корзине. Очистите корзину, чтобы удалить его насовсем.
-Could not move the file.	Не удалось убрать файл.
- entry	 запись
- entries	 записей
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Придумайте мастер-пароль: им запирается всё в сейфе. Если забудете его, данные не восстановить.
-The safe is locked	Сейф закрыт
-Master password	Мастер-пароль
-Create the safe	Создать сейф
-Change master password	Смена мастер-пароля
 Change	Изменить
-Selected: 	Выбрано: 
-Sure?	Точно?
-Delete	Удалить
-No passwords yet	Паролей пока нет
-Add one with +, or import	Добавьте через + или перенесите
-the file your browser exports.	файл, выгруженный браузером.
-The file you imported holds the passwords in the clear.	В файле, который вы перенесли, пароли открытым текстом.
-To the Recycle Bin	В корзину
-Change password	Сменить пароль
 Save	Сохранить
-Make the safe	Создайте сейф
-Locked	Закрыт
-Open · 	Открыт · 
 NotNow Shell — pinned picture	NotNow Shell — закреплённый снимок
 Frame	Рамка
 Arrow	Стрелка

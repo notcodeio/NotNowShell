@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Las notificaciones se pausan hasta que termin
 h	h
 min	min
 Focus 	Concentración 
-Could not save the safe.	No se pudo guardar la caja fuerte.
-Wrong master password.	Contraseña maestra incorrecta.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	El archivo de la caja fuerte no se abre: está dañado o pertenece a otro usuario de Windows.
-Use at least 8 characters.	Usa al menos 8 caracteres.
-The two passwords differ.	Las dos contraseñas no coinciden.
-Fill in a name or a password.	Escribe un nombre o una contraseña.
-Untitled	Sin título
-Deleted.	Eliminado.
-This entry has no password.	Esta entrada no tiene contraseña.
-This entry has no login.	Esta entrada no tiene usuario.
-The clipboard is busy. Try again.	El portapapeles está ocupado. Inténtalo de nuevo.
-Password copied. It leaves the clipboard in 20 s.	Contraseña copiada. Saldrá del portapapeles en 20 s.
-Login copied.	Usuario copiado.
-Passwords exported by a browser (CSV)	Contraseñas exportadas por un navegador (CSV)
-The file is empty or cannot be read.	El archivo está vacío o no se puede leer.
-This is not a passwords file: no password column.	No es un archivo de contraseñas: falta la columna de contraseña.
-Added: 	Añadidos: 
-, skipped: 	, omitidos: 
-The file is in the Recycle Bin. Empty it to remove it for good.	El archivo está en la Papelera. Vacíala para eliminarlo definitivamente.
-Could not move the file.	No se pudo mover el archivo.
- entry	 entrada
- entries	 entradas
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Crea una contraseña maestra: con ella se cierra todo lo de la caja fuerte. Si la olvidas, los datos no se pueden recuperar.
-The safe is locked	La caja fuerte está cerrada
-Master password	Contraseña maestra
-Repeat it	Repítela
-Create the safe	Crear la caja fuerte
-No passwords yet	Aún no hay contraseñas
-Add one with +, or import	Añade con + o importa
-the file your browser exports.	el archivo de tu navegador.
-The file you imported holds the passwords in the clear.	El archivo importado contiene las contraseñas en texto claro.
-To the Recycle Bin	A la Papelera
-Sure?	¿Seguro?
-Delete	Eliminar
-Make the safe	Crea la caja fuerte
-Locked	Cerrada
-Open · 	Abierta · 
-Safe	Caja fuerte
-Name	Nombre
-Login	Usuario
-Password	Contraseña
-Address	Dirección
-Note	Nota
-Master password changed.	Contraseña maestra cambiada.
-Change master password	Cambiar la contraseña maestra
-Change password	Cambiar contraseña
-Current password	Contraseña actual
-New password	Contraseña nueva
-Selected: 	Seleccionados: 
-Deleted: 	Eliminados: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Una tarjeta pequeña con los interruptores de uso frecuente: Wi-Fi, Bluetooth, luz nocturna, no molestar y teclado en pantalla. El centro de notificaciones guarda tus últimas notificaciones. El mosaico «Concentración» abre una rueda para fijar el temporizador en minutos; mientras corre, la barra muestra bajo el reloj los minutos que quedan.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Todo lo que copia se recuerda, así que puede abrir la lista, elegir un texto o imagen anterior y pegarlo. Las contraseñas copiadas desde un administrador de contraseñas nunca se guardan. De forma predeterminada el historial solo vive en memoria y desaparece al salir; puede dejarlo en el disco o desactivarlo. Las pestañas ordenan la lista en texto, enlaces, imágenes, archivos y fijados. El historial guardado está cifrado para su cuenta de Windows.
 Encrypt the saved clipboard history for this Windows account	Cifrar el historial guardado del portapapeles para esta cuenta de Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Pulse Tab o Ctrl+1…6 para cambiar de pestaña: Todo, Texto, Enlaces, Imágenes, Archivos, Fijados.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Pulse el mosaico «Concentración», gire las ruedas hasta el tiempo que necesite y pulse Iniciar.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Pulse el botón de la flecha para traer las contraseñas del archivo que exporta su navegador (CSV). Después mueva ese archivo a la papelera: contiene todas las contraseñas en claro.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Pulse el icono de llave de una entrada para copiar su contraseña: sale del portapapeles a los 20 segundos y nunca se guarda en el historial.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	El estante de archivos tiene una segunda pestaña, la Caja fuerte. Guarda usuarios y contraseñas bajo una contraseña maestra que usted mismo crea. El archivo vive solo en este PC y solo se abre desde su cuenta de Windows; si olvida la contraseña maestra, los datos no se pueden recuperar. Abra el estante desde su icono en la barra (se activa en el editor de la barra: Widgets, Herramientas).
-The safe locks itself after three idle minutes and when the shelf closes.	La caja fuerte se bloquea sola tras tres minutos de inactividad y al cerrarse el estante.
 The saved history is readable only from your Windows account.	El historial guardado solo se puede leer desde su cuenta de Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Marque los cuadros a la izquierda de las entradas y pulse Eliminar para quitar varias a la vez.
-Your passwords behind one master password.	Sus contraseñas tras una sola contraseña maestra.
 How windows glide into place	Cómo se deslizan las ventanas
 A new window appears	Aparición de una ventana nueva
 Switching workspaces	Cambio de escritorio
