@@ -226,6 +226,11 @@ static bool panelIslands = false; // [appearance] panelIslands=1: the bar is dra
 static bool lengthContent = false; // [appearance] panelLength=content
 static int lengthPercent = 100, panelAlign = 1; // panelLength=percent with panelLengthPercent; panelAlign start/center/end = 0/1/2
 static bool editing = false; // edit mode: the parts of the bar are dragged around, nothing else reacts
+static bool logoIsSearch() {
+    if (editing || logoTyping || safemode::active()) return false;
+    if (logoIconState == 1 || (logoIconOn && logoIconState == 0)) return false;
+    return logoText == L"NOTNOW";
+}
 // The bar being edited: the one the edit mode was opened on, or the one clicked since (owner, 12.11.2026). It shows the frames,
 // the buttons and the card; the bars on other monitors show the draft as it will look, and a click on one makes it the active bar.
 static Panel* editPanel = nullptr;

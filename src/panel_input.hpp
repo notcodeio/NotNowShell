@@ -193,6 +193,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
             bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
             bool overClock = PtInRect(&p->layout.clock, pt) != 0;
+            bool overLogo = logoIsSearch() && PtInRect(&p->layout.logo, pt);
             if (p->press.held && pressKeyAt(p, pt) != p->press.key) { // slid off the held element
                 p->press.up();
                 SetTimer(w, 6, 15, nullptr);
@@ -208,8 +209,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 SetTimer(w, 6, 15, nullptr);
             }
             if (overClock && p->clockTipOff) overClock = false; // the calendar is open under the clock: no tip over its corner
-            if (target >= 0 || overMode || overClock) {
-                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overClock ? p->layout.clock : p->layout.mode;
+            if (target >= 0 || overMode || overClock || overLogo) {
+                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overLogo ? p->layout.logo : overClock ? p->layout.clock : p->layout.mode;
                 GetWindowRect(w, &window);
                 OffsetRect(&anchor, window.left, window.top);
                 ui::Style style;
@@ -217,6 +218,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
                 std::wstring text = target >= 0 ? title(p->tasks[target])
+                                    : overLogo ? tr::pick(L"Search", L"Поиск")
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
                                             : tr::pick(L"Windows are free. Click to tile them", L"Окна свободны. Нажмите, чтобы разложить");
