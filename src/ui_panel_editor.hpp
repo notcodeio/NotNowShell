@@ -7,6 +7,7 @@
 // passes the changes through `Actions` (a drag of a slider is one undo step: `first` marks its first change). The card has
 // the height of its tallest tab, so it does not jump when the tab changes. It opens with a short fade and slide like every
 // popup of the app, hover and press follow the UI kit.
+#include "panel_layout.hpp"
 #include "ui_kit.hpp"
 #include "ui_slider.hpp"
 #include "ui_tooltip.hpp" // TipSide
@@ -18,7 +19,7 @@
 namespace ui {
 class PanelEditorCard {
   public:
-    static constexpr int PartCount = 7;
+    static constexpr int PartCount = panel::EditorPartCount; // launch, logo, spaces, tasks, mode, tray, clock, title
     // Settings the card changes besides the shape of the bar; the panel maps them to INI keys.
     enum Option {
         OptOpacity,      // 40..100 %
@@ -318,8 +319,8 @@ class PanelEditorCard {
             caption(tr::pick(L"Side of the screen", L"Сторона экрана"));
             chips(Choice, ChEdge, {1, 1, 1, 1});
             Ctl hint{Hint};
-            hint.text = tr::pick(L"Drag the elements along the bar. Logo: click = picture or name, drag = place.",
-                                 L"Тяните элементы по панели. Логотип: клик — картинка или имя, тяните — место.");
+            hint.text = tr::pick(L"Drag the elements along the bar. Logo: click = type your nickname.",
+                                 L"Тяните элементы по панели. Логотип: клик — вписать ник.");
             hint.box = {pad, y, w - pad, y + D(36)};
             out.push_back(hint);
             y += D(42);
@@ -619,7 +620,11 @@ class PanelEditorCard {
                     break;
                 }
                 case Choice: chip(c, t, choiceName(t), choiceOn(t), on); break;
-                case Part: chip(c, t, values_.parts[t.index], !(values_.hidden & (1u << t.index)), on); break;
+                case Part: {
+                    int block = (int)panel::editorParts()[t.index];
+                    chip(c, t, values_.parts[t.index], !(values_.hidden & (1u << block)), on);
+                    break;
+                }
                 case Tab: {
                     static const wchar_t* en[4] = {L"Style", L"Elements", L"Behavior", L"Widgets"};
                     static const wchar_t* ru[4] = {L"Стиль", L"Элементы", L"Поведение", L"Виджеты"};

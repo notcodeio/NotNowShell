@@ -40,7 +40,6 @@
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
-#include "../src/logo_icon.hpp"
 #include "snip_tests.hpp"
 #include "winsettings_tests.hpp"
 #include "keyboard_tests.hpp"
@@ -490,8 +489,8 @@ int main() {
                 auto inside = [&](const RECT& r) {
                     return r.left >= l.bar.left && r.right <= l.bar.right && r.top >= l.bar.top && r.bottom <= l.bar.bottom;
                 };
-                bool ok = inside(l.logo) && inside(l.mode) && inside(l.clock) && (int)l.spaces.size() == 5 &&
-                          (int)l.tasks.size() == tasks && l.logo.right <= l.spaces[0].left &&
+                bool ok = inside(l.launch) && inside(l.logo) && inside(l.mode) && inside(l.clock) && (int)l.spaces.size() == 5 &&
+                          (int)l.tasks.size() == tasks && l.logo.right <= l.launch.left && l.launch.right <= l.spaces[0].left &&
                           l.spaces.back().right <= (tasks ? l.tasks[0].left : l.mode.left) && l.mode.right <= l.clock.left;
                 for (size_t i = 1; i < l.spaces.size(); ++i) ok = ok && l.spaces[i - 1].right <= l.spaces[i].left;
                 for (auto& t : l.tasks) ok = ok && inside(t) && t.right <= l.mode.left;
@@ -505,12 +504,15 @@ int main() {
         check(panel::pillSize(MulDiv(28, dpi, 96), dpi) == MulDiv(28, dpi, 96) - 4, "thin bar keeps its margin around the cells");
         check(panel::pillSize(MulDiv(90, dpi, 96), dpi) == MulDiv(78, dpi, 96), "thick bar gets bigger cells");
     }
-    check(panel::formatOrder(panel::parseOrder(L"")) == L"logo,spaces,tasks,mode,tray,clock", "no panelOrder = the default order");
+    check(panel::formatOrder(panel::parseOrder(L"")) == L"logo,launch,spaces,tasks,mode,tray,clock", "no panelOrder = the default order");
     check(preferences::panelOrderValid(L"") && preferences::panelOrderValid(L"clock,logo") && preferences::panelOrderValid(L"logo,spaces,tasks,mode,tray,clock") &&
               !preferences::panelOrderValid(L"logo,logo") && !preferences::panelOrderValid(L"widget") && !preferences::panelOrderValid(L"logo,") && !preferences::panelOrderValid(L"Logo"),
           "the settings validator accepts only known panel parts, each once");
-    check(panel::formatOrder(panel::parseOrder(L"clock, logo;clock,bogus")) == L"clock,logo,spaces,tasks,mode,tray",
+    check(panel::formatOrder(panel::parseOrder(L"clock, logo;clock,bogus")) == L"clock,logo,launch,spaces,tasks,mode,tray",
           "panelOrder ignores repeats and unknown names and keeps every part");
+    check(panel::formatOrder(panel::parseOrder(L"logo,spaces,tasks,mode,tray,clock")) == L"logo,launch,spaces,tasks,mode,tray,clock" &&
+              panel::formatOrder(panel::parseOrder(L"clock,tray,launch")) == L"clock,tray,launch,logo,spaces,tasks,mode",
+          "search missing from an older order sits after the nickname; a named place is kept");
     {   // any order of the parts, both directions, edit mode on and off: the parts follow each other inside the bar without overlap
         std::vector<panel::Block> order = panel::defaultOrder();
         std::sort(order.begin(), order.end());
@@ -551,7 +553,7 @@ int main() {
                         }
                     }
         } while (std::next_permutation(order.begin(), order.end()));
-        check(permutations == 720 && ok, "every order of the panel parts lays out inside the bar without overlap");
+        check(permutations == 5040 && ok, "every order of the panel parts lays out inside the bar without overlap");
     }
     {   // length, place, hidden parts and round ends of the bar (both directions): everything stays inside the bar, in the same order
         bool ok = true;
@@ -608,6 +610,33 @@ int main() {
         check(panel::parseMask(L"clock,logo") == ((1u << (int)panel::Block::Clock) | (1u << (int)panel::Block::Logo)) && panel::parseMask(L"") == 0 &&
                   panel::parseMask(L"logo,spaces,tasks,mode,tray,clock") == 0 && panel::formatMask(panel::parseMask(L"clock;logo")) == L"logo,clock",
               "the hidden-parts list round-trips and never hides everything");
+        { // launch with a zoned islands bar (owner-style): by default the magnifier sits after the nickname
+            using panel::Block;
+            panel::Metrics m;
+            m.dpi = 144;
+            m.width = 3840;
+            m.height = 84;
+            m.zoned = true;
+            m.islands = true;
+            m.lengthPercent = 50;
+            m.align = 1;
+            m.spaces = 2;
+            m.tasks = 4;
+            m.tray = MulDiv(200, 144, 96);
+            m.order = panel::parseOrder(L"logo,launch,spaces,tasks,mode,w-sound,title,tray,w-drawer,clock");
+            m.hidden = panel::parseMask(L"title");
+            for (int k = 0; k < panel::WidgetCount; ++k) m.widget[k] = MulDiv(30, 144, 96);
+            m.widget[(int)Block::WSound - panel::FirstWidget] = MulDiv(60, 144, 96);
+            panel::parseZones(L"llccrrrrrrcrrrrrrrrrrr", m.zone);
+            auto l = panel::compute(m);
+            check(!panel::isWidget(Block::Launch) && l.launch.right > l.launch.left && l.logo.right > l.logo.left && l.logo.right <= l.launch.left,
+                  "launch: room on a zoned islands bar after the logo");
+            int full[panel::BlockCount]{};
+            std::wstring letters(panel::BlockCount, L'l');
+            letters[(int)Block::Launch] = L'r';
+            check(panel::parseZones(letters, full) && full[(int)Block::Launch] == 2 && full[(int)Block::Logo] == 0,
+                  "launch: a saved zone letter is not rewritten to the nickname's zone");
+        }
         { // the window title: no part of its own on the bar (its name is drawn inside the button of the window in front), only a switch
             using panel::Block;
             panel::Metrics m;
@@ -656,7 +685,9 @@ int main() {
         { // zones: the classic zones (before the windows / the windows / after them) reproduce the one-run bar exactly
             using panel::Block;
             int zones[panel::BlockCount]{};
-            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 && panel::formatZones(zones) == std::wstring(L"llcc") + std::wstring(panel::BlockCount - 4, L'r') &&
+            check(panel::parseZones(L"llccrrr", zones) && zones[2] == 1 && zones[3] == 1 && zones[6] == 2 &&
+                      zones[(int)panel::Block::Launch] == zones[(int)panel::Block::Logo] && // a short list has no letter for search
+                      panel::formatZones(zones) == std::wstring(L"llccrrr") + std::wstring(panel::BlockCount - 8, L'r') + L"l" &&
                       !panel::parseZones(L"", zones) && !panel::parseZones(L"llx", zones) &&
                       !panel::parseZones(std::wstring(panel::BlockCount + 1, L'l'), zones) &&
                       panel::parseZones(L"lc", zones) && zones[0] == 0 && zones[1] == 1 && zones[2] == 1 && zones[5] == 2,
@@ -750,7 +781,7 @@ int main() {
                 padsIn[0] = 40; padsIn[5] = -20;
                 auto text = panel::formatPads(zoneText, padsIn);
                 check(panel::widgetBlock(L"media") == (int)Block::WMedia && panel::widgetBlock(L"mic") == (int)Block::WMic && panel::widgetBlock(L"devices") == (int)Block::WDevices &&
-                          panel::widgetBlock(L"shelf") == (int)Block::WShelf && panel::isWidget(Block::WShelf) && panel::parseOrder(L"logo,w-mic,tasks,w-shelf,clock").size() == 8 &&
+                          panel::widgetBlock(L"shelf") == (int)Block::WShelf && panel::isWidget(Block::WShelf) && panel::parseOrder(L"logo,w-mic,tasks,w-shelf,clock").size() == 9 &&
                           std::wstring(panel::widgetOf(Block::WDevices)) == L"devices",
                       "widgets: the player, microphone, device charge and shelf are parts of the bar of their own");
                 check(panel::parsePads(text, zoneText, padsOut) && padsOut[0] == 40 && padsOut[5] == -20 && !panel::parsePads(text, otherZones, padsOut) &&
@@ -760,44 +791,6 @@ int main() {
             m.vertical = true; m.width = 60; m.height = 1200; m.editing = false;
             auto lv = panel::compute(m);
             check(lv.block[(int)Block::Logo].top <= lv.bar.top + 16 && lv.block[(int)Block::Clock].bottom >= lv.bar.bottom - 16, "zones: a vertical bar works the same along its length");
-        }
-        { // the logo picture: any picture becomes a 128x128 PNG with the same proportions and a transparent margin
-            unsigned w = 0, h = 0;
-            logoicon::fit(1000, 500, w, h);
-            bool sizes = w == 128 && h == 64;
-            logoicon::fit(10, 10, w, h);
-            sizes &= w == 128 && h == 128;
-            logoicon::fit(5000, 10, w, h);
-            sizes &= w == 128 && h == 1;
-            check(sizes, "logo picture: fitted into the square keeping proportions, never zero");
-            wchar_t temp[MAX_PATH]{};
-            GetTempPathW(MAX_PATH, temp);
-            std::wstring bmp = std::wstring(temp) + L"nn-logo-test.bmp", png = std::wstring(temp) + L"nn-logo-test.png";
-            {   // a 20x10 red 24-bit bitmap, written by hand
-                const int bw = 20, bh = 10, stride = (bw * 3 + 3) / 4 * 4, size = 54 + stride * bh;
-                std::vector<uint8_t> file(size, 0);
-                auto put32 = [&](int at, uint32_t v) { for (int i = 0; i < 4; ++i) file[at + i] = (uint8_t)(v >> (8 * i)); };
-                file[0] = 'B'; file[1] = 'M';
-                put32(2, size); put32(10, 54); put32(14, 40); put32(18, bw); put32(22, bh);
-                file[26] = 1; file[28] = 24; put32(34, stride * bh);
-                for (int y = 0; y < bh; ++y)
-                    for (int x = 0; x < bw; ++x) file[54 + y * stride + x * 3 + 2] = 255; // red
-                HANDLE out = CreateFileW(bmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                DWORD written = 0;
-                if (out != INVALID_HANDLE_VALUE) { WriteFile(out, file.data(), (DWORD)file.size(), &written, nullptr); CloseHandle(out); }
-            }
-            bool converted = logoicon::convert(bmp, png);
-            unsigned lw = 0, lh = 0;
-            std::vector<uint8_t> px;
-            bool loaded = converted && logoicon::load(png, lw, lh, px) && lw == 128 && lh == 128;
-            auto alphaAt = [&](int x, int y) { return px[((size_t)y * 128 + x) * 4 + 3]; };
-            auto redAt = [&](int x, int y) { return px[((size_t)y * 128 + x) * 4 + 2]; };
-            check(loaded && alphaAt(64, 64) == 255 && redAt(64, 64) > 240 && alphaAt(64, 5) == 0 && alphaAt(0, 0) == 0,
-                  "logo picture: a 2:1 bitmap becomes a 128x128 PNG, picture in the middle, margin transparent");
-            check(!logoicon::convert(std::wstring(temp) + L"nn-no-such-picture.png", png) && !logoicon::convert(bmp + L".missing", png),
-                  "logo picture: a missing file is refused");
-            DeleteFileW(bmp.c_str());
-            DeleteFileW(png.c_str());
         }
         panel::Metrics a, b;
         a.dpi = b.dpi = 96; a.width = b.width = 1920; a.height = b.height = 58; a.tasks = b.tasks = 4;
