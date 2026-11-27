@@ -1,5 +1,11 @@
 # Список изменений
 
+## [1.1.0](https://github.com/notcodemikenovum/NotNowShell/compare/v1.0.2...v1.1.0) (2026-11-27)
+
+### Новое
+
+* кнопка NotNow на панели заменена на иконку лупы ([#13](https://github.com/notcodemikenovum/NotNowShell/issues/13)) ([97a502e](https://github.com/notcodemikenovum/NotNowShell/commit/97a502e1eb2cca1781a83f82492e207a38f71292))
+
 ## [1.0.2](https://github.com/notcodemikenovum/NotNowShell/compare/v1.0.1...v1.0.2) (2026-11-26)
 
 ### Исправления
