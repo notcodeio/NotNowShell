@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	通知将暂停至结束。
 h	小时
 min	分钟
 Focus 	专注 
-Could not save the safe.	无法保存保险箱。
-Wrong master password.	主密码错误。
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	无法打开保险箱文件：文件已损坏，或属于其他 Windows 用户。
-Use at least 8 characters.	至少需要 8 个字符。
-The two passwords differ.	两次输入的密码不一致。
-Fill in a name or a password.	请填写名称或密码。
-Untitled	无标题
-Deleted.	已删除。
-This entry has no password.	此条目没有密码。
-This entry has no login.	此条目没有登录名。
-The clipboard is busy. Try again.	剪贴板正忙，请重试。
-Password copied. It leaves the clipboard in 20 s.	密码已复制，20 秒后将从剪贴板清除。
-Login copied.	登录名已复制。
-Passwords exported by a browser (CSV)	浏览器导出的密码 (CSV)
-The file is empty or cannot be read.	文件为空或无法读取。
-This is not a passwords file: no password column.	这不是密码文件：没有密码列。
-Added: 	已添加：
-, skipped: 	，已跳过：
-The file is in the Recycle Bin. Empty it to remove it for good.	文件已移至回收站。清空回收站即可永久删除。
-Could not move the file.	无法移动文件。
- entry	 条
- entries	 条
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	请设置主密码，保险箱中的所有内容都用它加密。忘记后数据无法恢复。
-The safe is locked	保险箱已锁定
-Master password	主密码
-Repeat it	再输入一次
-Create the safe	创建保险箱
-No passwords yet	还没有密码
-Add one with +, or import	点击 + 添加，或导入
-the file your browser exports.	浏览器导出的文件。
-The file you imported holds the passwords in the clear.	导入的文件以明文保存着密码。
-To the Recycle Bin	移到回收站
-Sure?	确定？
-Delete	删除
-Make the safe	创建保险箱
-Locked	已锁定
-Open · 	已打开 · 
-Safe	保险箱
-Name	名称
-Login	登录名
-Password	密码
-Address	网址
-Note	备注
-Master password changed.	主密码已更改。
-Change master password	更改主密码
-Change password	更改密码
-Current password	当前密码
-New password	新密码
-Selected: 	已选：
-Deleted: 	已删除：
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	一张小卡片，放着常用开关：Wi-Fi、蓝牙、夜间模式、勿扰和屏幕键盘。通知中心保留最近的通知。“专注”磁贴会打开一个转轮，用来设置分钟数的计时器；计时进行时，面板会在时钟下方显示剩余分钟数。
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	你复制的所有内容都会被记住，可打开列表，选择较早的文本或图片并粘贴。从密码管理器复制的密码绝不会被保存。默认情况下，历史记录仅保存在内存中，退出后即消失；你可以让它保存在磁盘上，或将其关闭。标签页把列表分为文本、链接、图片、文件和已固定项。已保存的历史记录会为你的 Windows 账户加密。
 Encrypt the saved clipboard history for this Windows account	为此 Windows 账户加密已保存的剪贴板历史记录
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	按 Tab 或 Ctrl+1…6 切换标签页：全部、文本、链接、图片、文件、已固定。
 Press the Focus tile, turn the wheels to the time you need and press Start.	点按“专注”磁贴，把转轮转到所需时间，然后按“开始”。
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	点按箭头按钮，从浏览器导出的文件（CSV）导入密码。之后把该文件移到回收站：它以明文包含所有密码。
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	点按条目上的钥匙图标可复制其密码：20 秒后它会从剪贴板消失，且不会保存进历史记录。
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	文件架有第二个标签页“保险箱”。它把登录名和密码锁在你自己设置的主密码之后。文件只保存在这台电脑上，且只能从你的 Windows 账户打开；忘记主密码则数据无法恢复。可通过面板上的图标打开文件架（在面板编辑器中开启：小组件、工具）。
-The safe locks itself after three idle minutes and when the shelf closes.	保险箱会在闲置三分钟后以及文件架关闭时自动锁定。
 The saved history is readable only from your Windows account.	已保存的历史记录只能从你的 Windows 账户读取。
-Tick the squares at the left of the entries, then press Delete to remove several at once.	勾选条目左侧的方框，然后按“删除”即可一次删除多项。
-Your passwords behind one master password.	你的密码，只需一个主密码。
 How windows glide into place	窗口滑入位置的方式
 A new window appears	新窗口出现方式
 Switching workspaces	切换工作区

@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Notifications pause until it ends.
 h	h
 min	min
 Focus 	Focus 
-Could not save the safe.	Could not save the safe.
-Wrong master password.	Wrong master password.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	The safe file cannot be opened: it is damaged or belongs to another Windows user.
-Use at least 8 characters.	Use at least 8 characters.
-The two passwords differ.	The two passwords differ.
-Fill in a name or a password.	Fill in a name or a password.
-Untitled	Untitled
-Deleted.	Deleted.
-This entry has no password.	This entry has no password.
-This entry has no login.	This entry has no login.
-The clipboard is busy. Try again.	The clipboard is busy. Try again.
-Password copied. It leaves the clipboard in 20 s.	Password copied. It leaves the clipboard in 20 s.
-Login copied.	Login copied.
-Passwords exported by a browser (CSV)	Passwords exported by a browser (CSV)
-The file is empty or cannot be read.	The file is empty or cannot be read.
-This is not a passwords file: no password column.	This is not a passwords file: no password column.
-Added: 	Added: 
-, skipped: 	, skipped: 
-The file is in the Recycle Bin. Empty it to remove it for good.	The file is in the Recycle Bin. Empty it to remove it for good.
-Could not move the file.	Could not move the file.
- entry	 entry
- entries	 entries
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.
-The safe is locked	The safe is locked
-Master password	Master password
-Repeat it	Repeat it
-Create the safe	Create the safe
-No passwords yet	No passwords yet
-Add one with +, or import	Add one with +, or import
-the file your browser exports.	the file your browser exports.
-The file you imported holds the passwords in the clear.	The file you imported holds the passwords in the clear.
-To the Recycle Bin	To the Recycle Bin
-Sure?	Sure?
-Delete	Delete
-Make the safe	Make the safe
-Locked	Locked
-Open · 	Open · 
-Safe	Safe
-Name	Name
-Login	Login
-Password	Password
-Address	Address
-Note	Note
-Master password changed.	Master password changed.
-Change master password	Change master password
-Change password	Change password
-Current password	Current password
-New password	New password
-Selected: 	Selected: 
-Deleted: 	Deleted: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.
 Encrypt the saved clipboard history for this Windows account	Encrypt the saved clipboard history for this Windows account
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Press the Focus tile, turn the wheels to the time you need and press Start.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).
-The safe locks itself after three idle minutes and when the shelf closes.	The safe locks itself after three idle minutes and when the shelf closes.
 The saved history is readable only from your Windows account.	The saved history is readable only from your Windows account.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Tick the squares at the left of the entries, then press Delete to remove several at once.
-Your passwords behind one master password.	Your passwords behind one master password.
 How windows glide into place	How windows glide into place
 A new window appears	A new window appears
 Switching workspaces	Switching workspaces

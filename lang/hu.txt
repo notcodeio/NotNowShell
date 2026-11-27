@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Az értesítések a végéig szünetelnek.
 h	óra
 min	perc
 Focus 	Fókusz 
-Could not save the safe.	A széf mentése nem sikerült.
-Wrong master password.	Hibás mesterjelszó.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	A széf fájlja nem nyitható meg: sérült, vagy másik Windows-felhasználóé.
-Use at least 8 characters.	Legalább 8 karakter kell.
-The two passwords differ.	A két jelszó nem egyezik.
-Fill in a name or a password.	Adjon meg nevet vagy jelszót.
-Untitled	Névtelen
-Deleted.	Törölve.
-This entry has no password.	A bejegyzésnek nincs jelszava.
-This entry has no login.	A bejegyzésnek nincs felhasználóneve.
-The clipboard is busy. Try again.	A vágólap foglalt. Próbálja újra.
-Password copied. It leaves the clipboard in 20 s.	A jelszó másolva. 20 mp múlva eltűnik a vágólapról.
-Login copied.	A felhasználónév másolva.
-Passwords exported by a browser (CSV)	Böngészőből exportált jelszavak (CSV)
-The file is empty or cannot be read.	A fájl üres vagy nem olvasható.
-This is not a passwords file: no password column.	Ez nem jelszófájl: nincs jelszóoszlop.
-Added: 	Hozzáadva: 
-, skipped: 	, kihagyva: 
-The file is in the Recycle Bin. Empty it to remove it for good.	A fájl a Lomtárban van. Ürítse ki a végleges törléshez.
-Could not move the file.	A fájl áthelyezése nem sikerült.
- entry	 bejegyzés
- entries	 bejegyzés
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Adjon meg egy mesterjelszót: ezzel záródik le minden a széfben. Ha elfelejti, az adatok nem állíthatók vissza.
-The safe is locked	A széf zárolva van
-Master password	Mesterjelszó
-Repeat it	Ismételje meg
-Create the safe	Széf létrehozása
-No passwords yet	Még nincs jelszó
-Add one with +, or import	Adjon hozzá a + gombbal, vagy importálja
-the file your browser exports.	a böngésző exportfájlját.
-The file you imported holds the passwords in the clear.	Az importált fájl a jelszavakat egyszerű szövegként tartalmazza.
-To the Recycle Bin	Lomtárba
-Sure?	Biztos?
-Delete	Törlés
-Make the safe	Hozza létre a széfet
-Locked	Zárolva
-Open · 	Nyitva · 
-Safe	Széf
-Name	Név
-Login	Felhasználónév
-Password	Jelszó
-Address	Cím
-Note	Megjegyzés
-Master password changed.	A mesterjelszó módosítva.
-Change master password	A mesterjelszó módosítása
-Change password	Jelszó módosítása
-Current password	Jelenlegi jelszó
-New password	Új jelszó
-Selected: 	Kijelölve: 
-Deleted: 	Törölve: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a legutóbbi értesítéseket. A „Fókusz” csempe egy tárcsát nyit az időzítő percekben való beállításához; amíg fut, a sáv az óra alatt a hátralévő perceket mutatja.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Minden másolt elem megmarad, így megnyithatja a listát, kiválaszthat egy régebbi szöveget vagy képet, és beillesztheti. A jelszókezelőből másolt jelszavakat a program soha nem őrzi meg. Alapértelmezés szerint az előzmények csak a memóriában élnek, és kilépéskor eltűnnek; megtarthatja őket a lemezen, vagy kikapcsolhatja. A lapok szöveg, hivatkozás, kép, fájl és kitűzött szerint rendezik a listát. A mentett előzmények titkosítva vannak a Windows-fiókodhoz.
 Encrypt the saved clipboard history for this Windows account	A mentett vágólap-előzmények titkosítása ehhez a Windows-fiókhoz
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	A lapok váltásához nyomd meg a Tab vagy a Ctrl+1…6 billentyűt: Mind, Szöveg, Hivatkozások, Képek, Fájlok, Kitűzöttek.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Nyomd meg a „Fókusz” csempét, forgasd a kerekeket a kívánt időre, majd nyomd meg az Indítást.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Nyomd meg a nyilas gombot, hogy átvedd a jelszavakat a böngésző által exportált fájlból (CSV). Utána told a fájlt a Lomtárba: minden jelszót nyílt szövegként tartalmaz.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Nyomd meg a bejegyzés kulcs ikonját a jelszó másolásához: 20 másodperc múlva eltűnik a vágólapról, és az előzménybe sosem kerül.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	A fájlpolcnak van egy második lapja, a Széf. A felhasználóneveket és jelszavakat az általad megadott mesterjelszó mögött őrzi. A fájl csak ezen a gépen van, és csak a Windows-fiókodból nyílik meg; ha elfelejted a mesterjelszót, az adatok nem állíthatók vissza. A polcot a sávon lévő ikonjával nyisd meg (a sávszerkesztőben kapcsolható be: Widgetek, Eszközök).
-The safe locks itself after three idle minutes and when the shelf closes.	A széf három perc tétlenség után és a polc bezárásakor magától zárol.
 The saved history is readable only from your Windows account.	A mentett előzmények csak a Windows-fiókodból olvashatók.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Jelöld be a bejegyzések bal oldalán lévő négyzeteket, majd nyomd meg a Törlést, hogy egyszerre többet távolíts el.
-Your passwords behind one master password.	A jelszavaid egyetlen mesterjelszó mögött.
 How windows glide into place	Az ablakok csúszása a helyükre
 A new window appears	Új ablak megjelenése
 Switching workspaces	Asztalváltás

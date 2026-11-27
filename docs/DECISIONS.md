@@ -4,6 +4,7 @@ Dated decisions of the owner. The rules that follow from them are in `AGENTS.md`
 
 ## Product
 - Product: NotNow Shell (family: NotNow Player, Terminal, Chat; exe names `NotNow*.exe`, ini `notnow.ini`, data folders `NotNow`). No old product names or migration from them live in the code: do not add any.
+- Password safe removed (27.11.2026, owner): the Safe tab of the file shelf, the encryption of `<ini>.safe`, `NotNowVaultHost.exe` and the Chrome extension are gone. The file shelf stays a list of files. A leftover `<ini>.safe` is not opened and is not deleted.
 - Release target (13.11.2026): Microsoft Store first (MSIX, Partner Center product "NotNow Shell", Store ID 9NJM75WF4LQM). Steam later (`docs/STEAM.md`). Earlier plans for a Steam-first release are in `docs/history/`.
 - Release = overlay next to Explorer (`NotNow.exe --user-config`); hot swap / logon shell is experimental and later. Explorer stays the default file manager.
 - Onboarding: `NotNowOnboarding.exe` is a reference guide window built from source (`docs/ARCHITECTURE.md`, "Guide window"). No video for now; clips and repo/onboarding assets are recorded on a test stand, never the owner's screen (temporary screenshots for checking a change in chat are fine).

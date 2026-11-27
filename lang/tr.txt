@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Bildirimler bitene kadar duraklatılır.
 h	sa
 min	dk
 Focus 	Odaklanma 
-Could not save the safe.	Kasa kaydedilemedi.
-Wrong master password.	Ana parola yanlış.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Kasa dosyası açılamıyor: bozuk veya başka bir Windows kullanıcısına ait.
-Use at least 8 characters.	En az 8 karakter kullanın.
-The two passwords differ.	İki parola eşleşmiyor.
-Fill in a name or a password.	Bir ad veya parola girin.
-Untitled	Adsız
-Deleted.	Silindi.
-This entry has no password.	Bu kaydın parolası yok.
-This entry has no login.	Bu kaydın kullanıcı adı yok.
-The clipboard is busy. Try again.	Pano meşgul. Tekrar deneyin.
-Password copied. It leaves the clipboard in 20 s.	Parola kopyalandı. 20 sn sonra panodan silinir.
-Login copied.	Kullanıcı adı kopyalandı.
-Passwords exported by a browser (CSV)	Bir tarayıcının dışa aktardığı parolalar (CSV)
-The file is empty or cannot be read.	Dosya boş veya okunamıyor.
-This is not a passwords file: no password column.	Bu bir parola dosyası değil: parola sütunu yok.
-Added: 	Eklenen: 
-, skipped: 	, atlanan: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Dosya Geri Dönüşüm Kutusu’nda. Kalıcı olarak silmek için kutuyu boşaltın.
-Could not move the file.	Dosya taşınamadı.
- entry	 kayıt
- entries	 kayıt
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Bir ana parola belirleyin: kasadaki her şey onunla kilitlenir. Unutursanız veriler kurtarılamaz.
-The safe is locked	Kasa kilitli
-Master password	Ana parola
-Repeat it	Tekrar girin
-Create the safe	Kasayı oluştur
-No passwords yet	Henüz parola yok
-Add one with +, or import	+ ile ekleyin ya da içe aktarın
-the file your browser exports.	tarayıcınızın dışa aktardığı dosyayı.
-The file you imported holds the passwords in the clear.	İçe aktardığınız dosya parolaları açık metin olarak içeriyor.
-To the Recycle Bin	Geri Dönüşüm Kutusuna
-Sure?	Emin misiniz?
-Delete	Sil
-Make the safe	Kasayı oluşturun
-Locked	Kilitli
-Open · 	Açık · 
-Safe	Kasa
-Name	Ad
-Login	Kullanıcı adı
-Password	Parola
-Address	Adres
-Note	Not
-Master password changed.	Ana parola değiştirildi.
-Change master password	Ana parolayı değiştir
-Change password	Parolayı değiştir
-Current password	Geçerli parola
-New password	Yeni parola
-Selected: 	Seçilen: 
-Deleted: 	Silindi: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Sık kullanılan anahtarlar için küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi son bildirimlerinizi saklar. «Odak» kutucuğu dakika cinsinden zamanlayıcı için bir çark açar; çalışırken panel saatin altında kalan dakikayı gösterir.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Kopyaladığınız her şey hatırlanır; listeyi açıp eski bir metni veya resmi seçip yapıştırabilirsiniz. Parola yöneticisinden kopyalanan parolalar asla saklanmaz. Varsayılan olarak geçmiş yalnızca bellekte tutulur ve çıkınca silinir; diskte kalmasını sağlayabilir veya kapatabilirsiniz. Sekmeler listeyi metin, bağlantı, resim, dosya ve sabitlenenler olarak ayırır. Kaydedilen geçmiş Windows hesabınız için şifrelenir.
 Encrypt the saved clipboard history for this Windows account	Kaydedilen pano geçmişini bu Windows hesabı için şifrele
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Sekmeleri değiştirmek için Tab veya Ctrl+1…6 tuşlarına basın: Tümü, Metin, Bağlantılar, Resimler, Dosyalar, Sabitlenenler.
 Press the Focus tile, turn the wheels to the time you need and press Start.	«Odak» kutucuğuna basın, çarkları istediğiniz süreye getirin ve Başlat'a basın.
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Tarayıcınızın dışa aktardığı dosyadaki (CSV) parolaları almak için ok düğmesine basın. Sonra bu dosyayı geri dönüşüm kutusuna taşıyın: tüm parolalar düz metin olarak içindedir.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Parolayı kopyalamak için kayıttaki anahtar simgesine basın: 20 saniye sonra panodan silinir ve geçmişe hiç kaydedilmez.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	Dosya rafının ikinci sekmesi Kasa'dır. Oturum adlarını ve parolaları, kendi belirlediğiniz ana parolayla kilitli tutar. Dosya yalnızca bu bilgisayarda durur ve yalnızca Windows hesabınızdan açılır; ana parolayı unutursanız veriler kurtarılamaz. Rafı paneldeki simgesinden açın (panel düzenleyicide açılır: Widget'lar, Araçlar).
-The safe locks itself after three idle minutes and when the shelf closes.	Kasa, üç dakika boşta kalınca ve raf kapanınca kendini kilitler.
 The saved history is readable only from your Windows account.	Kaydedilen geçmiş yalnızca Windows hesabınızdan okunabilir.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Kayıtların solundaki kutuları işaretleyin, sonra birkaçını birden kaldırmak için Sil'e basın.
-Your passwords behind one master password.	Parolalarınız tek bir ana parolanın arkasında.
 How windows glide into place	Pencerelerin yerine kayması
 A new window appears	Yeni pencere belirmesi
 Switching workspaces	Masaüstü değiştirme

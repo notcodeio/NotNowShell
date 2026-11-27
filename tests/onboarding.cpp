@@ -63,7 +63,7 @@ static void news() {
 }
 static void pages(const std::wstring& exeFolder) {
     using namespace onboarding;
-    check(pageCount() == FirstSection + 13, "thirteen sections after the welcome and news pages (looks added 7.11.2026, files/terminal removed 10.11.2026, safe added 19.11.2026)");
+    check(pageCount() == FirstSection + 12, "twelve sections after the welcome and news pages (looks added 7.11.2026, files/terminal removed 10.11.2026, safe removed 27.11.2026)");
     for (int p = FirstSection; p < pageCount(); ++p) {
         auto s = sectionOf(p);
         check(s && pageOfId(s->id) == p && !pageName(p).empty(), "every section is reachable by its id");

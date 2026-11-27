@@ -1427,68 +1427,12 @@ Notifications pause until it ends.	Сповіщення призупинено �
 h	год
 min	хв
 Focus 	Фокус 
-Could not save the safe.	Не вдалося зберегти сейф.
-Wrong master password.	Неправильний майстер-пароль.
-The safe file cannot be opened: it is damaged or belongs to another Windows user.	Файл сейфа не відкривається: він пошкоджений або створений іншим користувачем Windows.
-Use at least 8 characters.	Потрібно не менше 8 символів.
-The two passwords differ.	Паролі не збігаються.
-Fill in a name or a password.	Заповніть назву або пароль.
-Untitled	Без назви
-Deleted.	Видалено.
-This entry has no password.	У запису немає пароля.
-This entry has no login.	У запису немає логіна.
-The clipboard is busy. Try again.	Буфер зайнятий. Спробуйте ще раз.
-Password copied. It leaves the clipboard in 20 s.	Пароль скопійовано. З буфера він зникне за 20 с.
-Login copied.	Логін скопійовано.
-Passwords exported by a browser (CSV)	Паролі, вивантажені браузером (CSV)
-The file is empty or cannot be read.	Файл порожній або не читається.
-This is not a passwords file: no password column.	Це не файл паролів: немає стовпця з паролем.
-Added: 	Додано: 
-, skipped: 	, пропущено: 
-The file is in the Recycle Bin. Empty it to remove it for good.	Файл у кошику. Очистьте кошик, щоб видалити його остаточно.
-Could not move the file.	Не вдалося перемістити файл.
- entry	 запис
- entries	 записів
-Make a master password. Everything in the safe is locked with it. If you forget it, the data cannot be recovered.	Придумайте майстер-пароль: ним замикається все в сейфі. Якщо забудете його, дані не відновити.
-The safe is locked	Сейф закрито
-Master password	Майстер-пароль
-Repeat it	Повторіть його
-Create the safe	Створити сейф
-No passwords yet	Паролів поки немає
-Add one with +, or import	Додайте через + або перенесіть
-the file your browser exports.	файл, вивантажений браузером.
-The file you imported holds the passwords in the clear.	У файлі, який ви перенесли, паролі відкритим текстом.
-To the Recycle Bin	У кошик
-Sure?	Точно?
-Delete	Видалити
-Make the safe	Створіть сейф
-Locked	Закрито
-Open · 	Відкрито · 
-Safe	Сейф
-Name	Назва
-Login	Логін
-Password	Пароль
-Address	Адреса
-Note	Нотатка
-Master password changed.	Майстер-пароль змінено.
-Change master password	Зміна майстер-пароля
-Change password	Змінити пароль
-Current password	Поточний пароль
-New password	Новий пароль
-Selected: 	Вибрано: 
-Deleted: 	Видалено: 
 A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Невелика картка з перемикачами, потрібними часто: Wi-Fi, Bluetooth, нічне світло, «Не турбувати» та екранна клавіатура. Центр сповіщень зберігає останні сповіщення. Плитка «Фокус» відкриває колесо для таймера фокуса в хвилинах; поки він іде, панель показує під годинником, скільки хвилин залишилось.
 Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Усе, що ви копіюєте, запам’ятовується, і можна відкрити список, вибрати старіший текст чи зображення та вставити. Паролі, скопійовані з менеджера паролів, не зберігаються. Типово історія живе лише в пам’яті й зникає під час виходу; її можна залишити на диску або вимкнути. Вкладки розкладають список на текст, посилання, зображення, файли та закріплене. Збережена історія зашифрована під ваш обліковий запис Windows.
 Encrypt the saved clipboard history for this Windows account	Шифрувати збережену історію буфера під цей обліковий запис Windows
 Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Натисніть Tab або Ctrl+1…6, щоб перемикати вкладки: Усе, Текст, Посилання, Зображення, Файли, Закріплені.
 Press the Focus tile, turn the wheels to the time you need and press Start.	Натисніть плитку «Фокус», прокрутіть колеса до потрібного часу й натисніть «Почати».
-Press the arrow button to bring in passwords from the file your browser exports (CSV). Then move that file to the Recycle Bin: it holds every password in the clear.	Натисніть кнопку зі стрілкою, щоб перенести паролі з файлу, який вивантажує браузер (CSV). Потім перемістіть цей файл у кошик: у ньому всі паролі відкритим текстом.
-Press the key icon on an entry to copy its password: it leaves the clipboard in 20 seconds and is never kept in the history.	Натисніть значок ключа біля запису, щоб скопіювати пароль: він зникне з буфера за 20 секунд і не потрапить в історію.
-The file shelf has a second tab, Safe. It keeps logins and passwords locked with a master password you make yourself. The file lives only on this PC and opens only from your Windows account; if you forget the master password, the data cannot be recovered. Open the shelf from its icon on the panel (switch it on in the panel editor, Widgets, Tools).	У полиці для файлів є друга вкладка — «Сейф». У ньому зберігаються логіни та паролі, замкнені майстер-паролем, який ви придумуєте самі. Файл лежить лише на цьому комп'ютері й відкривається лише з вашого облікового запису Windows; якщо забудете майстер-пароль, дані не відновити. Полиця відкривається за значком на панелі (вмикається в редакторі панелі: Віджети, Інструменти).
-The safe locks itself after three idle minutes and when the shelf closes.	Сейф замикається сам через три хвилини бездіяльності та коли полиця закривається.
 The saved history is readable only from your Windows account.	Збережена історія читається лише з вашого облікового запису Windows.
-Tick the squares at the left of the entries, then press Delete to remove several at once.	Позначте квадратики ліворуч від записів і натисніть «Видалити», щоб прибрати одразу кілька.
-Your passwords behind one master password.	Ваші паролі за одним майстер-паролем.
 How windows glide into place	Як вікна ковзають на місце
 A new window appears	Поява нового вікна
 Switching workspaces	Зміна робочого стола
