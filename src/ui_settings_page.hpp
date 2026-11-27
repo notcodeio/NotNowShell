@@ -13,7 +13,6 @@
 #include "theme_pack.hpp"
 #include "theme_preview.hpp"
 #include "logo_icon.hpp"
-#include "panel_wallpaper.hpp"
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
@@ -396,7 +395,6 @@ private:
                 }
             } else if (field.kind == Kind::Font) text = fontLabel(field, text);
             else if (field.kind == Kind::Choice || field.kind == Kind::Preset) text = choiceLabel(field, text);
-            else if (wallpaperField(field)) text = wallpaperLabel(text);
             else if (field.kind == Kind::Number && !input) {
                 float left = trackLeft(), right = trackRight(client);
                 float y = (float)detail.top + (detail.bottom - detail.top) / 2.f;
@@ -462,7 +460,7 @@ private:
             if (text.empty()) text = tr::get(tr::PrefEmpty);
             canvas.text(text, detail, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL,
                         error ? render::color(style.danger) : canvas.fg(ui::alpha::TextDim));
-            if (listed(field.kind) || wallpaperField(field)) // a choice opens a list: the chevron says the row can be pressed (R48)
+            if (listed(field.kind)) // a choice opens a list: the chevron says the row can be pressed (R48)
                 ui::chevron(canvas, box.right - style.px(ui::space::Large), (box.top + box.bottom) / 2.f, true, canvas.fg(ui::alpha::TextDim));
         }
         unfoldFade.end();

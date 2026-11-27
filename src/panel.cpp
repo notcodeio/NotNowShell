@@ -15,7 +15,6 @@
 #include "tray_dots.hpp"
 #include "agents_install.hpp"
 #include "logo_icon.hpp"
-#include "panel_wallpaper.hpp"
 #include "panel_spaces.hpp"
 #include "clock_format.hpp"
 #include <shobjidl.h>
@@ -39,6 +38,7 @@
 #include "task_notifications.hpp"
 #include "foreground_context.hpp"
 #include "config_transaction.hpp"
+#include <algorithm>
 #include <mutex>
 MODULE_ABI_EXPORT
 #define NOTNOW_PANEL_ASYNC_ICONS 1
@@ -130,8 +130,6 @@ struct Panel {
     render::BitmapOwner iconOwner;
     ID2D1Bitmap* logoBitmap = nullptr; // the user's logo picture (belongs to the device context like the task icons)
     std::wstring logoBitmapKey;
-    ID2D1Bitmap* bgBitmap = nullptr; // panel background picture (belongs to the device context like logoBitmap)
-    std::wstring bgBitmapKey;
     bool logoContentPress = false, logoMoved = false; // edit mode: the picture/word of the logo was pressed (dragging them sets logoPos), and moved
     float logoSpan = 0, logoDx = 0; // how far the content can slide in the field, and how far it is slid now (pixels, set by the drawing)
     long logoGrab = 0;
@@ -279,10 +277,6 @@ static std::wstring focusLine(int minutes) { return std::wstring(tr::pick(L"Focu
 static std::wstring clockPicture = L"ddd d MMM"; // [clock] dateFormat: the date line of the clock (a Windows date picture)
 static int panelBorder = 0, panelShadow = 0;      // [appearance] panelBorder 0-3 dp (0 = the hairline), panelShadow 0-100
 static std::wstring panelBorderColor;              // [appearance] panelBorderColor, empty = the accent
-static std::wstring panelWallpaper;                // [appearance] panelWallpaper: "", "desktop", or an image file path
-static int panelWallpaperDim = 55;                 // [appearance] panelWallpaperDim 0-90: theme-tinted readability scrim over the picture
-static std::wstring cachedDesktopWall;             // cached wallpaperseed::currentPath() so paint never scans processes every frame
-static ULONGLONG cachedDesktopWallAt = 0;
 static render::Device device;
 static ui::TilingOverlay tilingOverlay;
 static ui::TilingNotice tilingNotice;
@@ -358,10 +352,6 @@ static void loadSettings() {
     panelBorder = number(host.config, L"appearance", L"panelBorder", 0, 0, 3);
     panelShadow = number(host.config, L"appearance", L"panelShadow", 0, 0, 100);
     panelBorderColor = ini(host.config, L"appearance", L"panelBorderColor", L"");
-    panelWallpaper = ini(host.config, L"appearance", L"panelWallpaper", L"");
-    if (!panelwallpaper::validSetting(panelWallpaper)) panelWallpaper.clear();
-    panelWallpaperDim = number(host.config, L"appearance", L"panelWallpaperDim", 55, 0, 90);
-    cachedDesktopWallAt = 0;
     tr::setLanguage(ini(host.config, L"ui", L"language", L"auto"));
     edge = panel::parseEdge(ini(host.config, L"appearance", L"panelPosition", L"top"));
     reserveWorkArea = GetPrivateProfileIntW(L"appearance", L"reserveWorkArea", 0, host.config) != 0;
@@ -815,8 +805,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 p->iconOwner = {};
                 render::release(p->logoBitmap);
                 p->logoBitmapKey.clear();
-                render::release(p->bgBitmap);
-                p->bgBitmapKey.clear();
                 autoHideArm(p);
             }
             auto left = render::park(device);
@@ -853,7 +841,6 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     if (m == EV_CONFIG && editing) { // a colour theme was picked on the editor card, Windows switched light/dark, the wallpaper changed or another window wrote a setting: the bar recolours, the draft stays (it lives in the live values: no reload here)
         themeReloadGuard = false;
-        cachedDesktopWallAt = 0;
         liquidLook = glass::liquid(host.config); // the drawn glass follows the theme picked on the card
         for (auto p : panels) {
             recolour(p);
