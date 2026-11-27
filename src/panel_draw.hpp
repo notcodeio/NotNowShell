@@ -92,6 +92,20 @@ static ID2D1Bitmap* bgBitmapFor(Panel* p, ID2D1DeviceContext* dc) {
     p->bgBitmap = bitmap;
     return bitmap;
 }
+static void drawSearchMark(ID2D1RenderTarget* dc, IDWriteFactory* write, const D2D1_RECT_F& box, float s, D2D1_COLOR_F ink) {
+    float cx = (box.left + box.right) / 2.f, cy = (box.top + box.bottom) / 2.f;
+    if (const wchar_t* face = ui::icons::family(write)) {
+        RECT cell{(LONG)lroundf(cx - 12.f * s), (LONG)lroundf(cy - 12.f * s), (LONG)lroundf(cx + 12.f * s), (LONG)lroundf(cy + 12.f * s)};
+        render::text(dc, write, std::wstring(1, ui::icons::Search), cell, face, 20.f * s, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
+        return;
+    }
+    ID2D1SolidColorBrush* brush = nullptr;
+    dc->CreateSolidColorBrush(ink, &brush);
+    if (!brush) return;
+    dc->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx - 1.5f * s, cy - 1.5f * s), 7.f * s, 7.f * s), brush, 1.7f * s);
+    dc->DrawLine(D2D1::Point2F(cx + 3.6f * s, cy + 3.6f * s), D2D1::Point2F(cx + 9.f * s, cy + 9.f * s), brush, 1.7f * s);
+    render::release(brush);
+}
 // Direct2D frame: rounded floating bar, antialiased text, transparent margins.
 static bool drawDirect(Panel* p, const panel::Layout& l) {
     if (!p->direct) return false;
@@ -179,8 +193,18 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
             render::strokeRound(dc, D2D1::RectF(plate.left + .5f, plate.top + .5f, plate.right - .5f, plate.bottom - .5f), plateRadius,
                                 render::color(t.fg, .08f), 1.f);
     }
-    // Logo: a diamond outline with a filled core, then the wordmark.
+    // Logo: the stock mark is a magnifying glass (it opens search). A custom picture or word stays the diamond and the wordmark.
     if (shownPart(panel::Block::Logo)) {
+    if (logoIsSearch()) {
+        auto box = ui::pressedBox(render::rect(l.logo), p->press.of(PressSearch), s);
+        float hot = p->hoverAmounts[PressSearch];
+        dc->SetTransform(shiftOf(panel::Block::Logo));
+        if (hot > 0.f) render::fillRound(dc, box, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+        float held = p->press.of(PressSearch);
+        if (held > .001f) render::fillRound(dc, box, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
+        drawSearchMark(dc, write, box, s, render::color(t.fg));
+        dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    } else {
     ID2D1SolidColorBrush* accent = nullptr;
     dc->CreateSolidColorBrush(render::color(safemode::active() ? t.warning : t.accent), &accent);
     // Position: the picture and the word slide together inside the logo's field, anywhere between the left end (0) and the right end (100).
@@ -235,6 +259,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         }
     }
     dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    }
     }
     dc->SetTransform(shiftOf(panel::Block::Spaces));
     if (current >= 0 && current < (int)l.spaces.size()) { // the highlight of the current desktop, gliding between numbers
@@ -613,7 +638,22 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     auto font = SelectObject(dc, p->theme.font);
     FillRect(dc, &r, p->theme.brush);
     bool vertical = panel::isVertical(edge);
-    label(dc, l.logo, vertical ? L"S" : L"      " + logoText, p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    if (logoIsSearch()) {
+        int cx = (l.logo.left + l.logo.right) / 2, cy = (l.logo.top + l.logo.bottom) / 2;
+        int radius = std::max(6, MulDiv(7, p->dpi, 96)), nudge = MulDiv(2, p->dpi, 96);
+        LOGBRUSH ink{BS_SOLID, p->theme.fg, 0};
+        HPEN pen = ExtCreatePen(PS_GEOMETRIC | PS_SOLID | PS_ENDCAP_ROUND, std::max(1, MulDiv(2, p->dpi, 96)), &ink, 0, nullptr);
+        auto oldPen = SelectObject(dc, pen);
+        auto oldBrush = SelectObject(dc, GetStockObject(HOLLOW_BRUSH));
+        Ellipse(dc, cx - radius - nudge, cy - radius - nudge, cx + radius - nudge, cy + radius - nudge);
+        int x0 = cx + MulDiv(4, p->dpi, 96), y0 = cy + MulDiv(4, p->dpi, 96);
+        MoveToEx(dc, x0, y0, nullptr);
+        LineTo(dc, x0 + MulDiv(6, p->dpi, 96), y0 + MulDiv(6, p->dpi, 96));
+        SelectObject(dc, oldBrush);
+        SelectObject(dc, oldPen);
+        DeleteObject(pen);
+    } else
+        label(dc, l.logo, vertical ? L"S" : L"      " + logoText, p->theme.accent, vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     for (size_t i = 0; i < l.spaces.size(); ++i)
         label(dc, l.spaces[i], spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills ? std::wstring(L"•") : panelspaces::text(spaceStyle, spaceNames, i),
               (int)i == current ? p->theme.accent : p->theme.muted,
