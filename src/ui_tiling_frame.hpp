@@ -26,7 +26,29 @@ class TilingFrame {
         startupLog(host_, line.c_str());
     }
     double started_ = 0;
+    bool chasing_ = false; // keep reading the window until its rectangle stops moving (the placement arrives late)
+    int chaseStable_ = 0;
+    double chaseUntil_ = 0;
     vsync::Pump frames_; // fade-in ticks at the display refresh rate
+    void follow(double now) {
+        if (!chasing_ || !window_ || !validTarget()) { chasing_ = false; return; }
+        if (now >= chaseUntil_) { chasing_ = false; return; }
+        RECT bounds{};
+        if (FAILED(DwmGetWindowAttribute(target_, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds))))
+            if (!GetWindowRect(target_, &bounds)) return;
+        RECT current{};
+        GetWindowRect(window_, &current);
+        if (EqualRect(&current, &bounds)) {
+            if (++chaseStable_ >= 4) chasing_ = false;
+            return;
+        }
+        chaseStable_ = 0;
+        int width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
+        bool resized = current.right - current.left != width || current.bottom - current.top != height;
+        SetWindowPos(window_, HWND_TOPMOST, bounds.left, bounds.top, width, height, SWP_NOACTIVATE);
+        if (resized && !region()) { hide(); return; }
+        InvalidateRect(window_, nullptr, FALSE);
+    }
     bool validTarget() const {
         if (!target_ || !IsWindow(target_) || !IsWindowVisible(target_) || IsIconic(target_) || IsZoomed(target_) ||
             borderlessFullscreen(target_) || GetPropW(target_, L"NotNow.Floating") || GetPropW(target_, L"NotNow.Hidden")) return false;
@@ -142,6 +164,11 @@ public:
         }
         if (changed || !visible || moved || previousInk != ink_ || previousInk2 != ink2_)
             InvalidateRect(window_, nullptr, FALSE);
+        chasing_ = true;
+        chaseStable_ = 0;
+        chaseUntil_ = vsync::nowMs() + 400;
+        if (!frames_.running()) frames_.start(window_, WM_TIMER, 1);
+        frames_.enable(true);
         if (!visible) {
             trace(L"frame show");
             ShowWindow(window_, SW_SHOWNOACTIVATE);
@@ -149,9 +176,11 @@ public:
     }
     void tick(double now) {
         if (!validTarget()) { hide(); return; }
+        follow(now);
         double elapsed = now >= started_ ? now - started_ : 0;
-        SetLayeredWindowAttributes(window_, 0, (BYTE)(std::min(100.0, elapsed) * 255 / 100), LWA_ALPHA);
-        if (elapsed >= 100) {
+        bool fade = motion_ && !motion::reducedMotion();
+        if (fade) SetLayeredWindowAttributes(window_, 0, (BYTE)(std::min(100.0, elapsed) * 255 / 100), LWA_ALPHA);
+        if ((!fade || elapsed >= 100) && !chasing_) {
             frames_.enable(false);
             RemovePropW(window_, L"NotNow.Frame.Animating");
         }
@@ -160,6 +189,7 @@ public:
         if (window_) {
             if (IsWindowVisible(window_)) trace(L"frame hide");
             frames_.enable(false);
+            chasing_ = false;
             ShowWindow(window_, SW_HIDE);
             RemovePropW(window_, L"NotNow.Frame.Animating");
             RemovePropW(window_, L"NotNow.Frame.Target");

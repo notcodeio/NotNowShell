@@ -918,10 +918,13 @@ static void configure() {
     switchSlideOn = ini(h->config, L"windows", L"switchMotion", L"fade") == L"slide";
     motion::useSpeed(ini(h->config, L"appearance", L"motionSpeed", L"normal")); // the tiling glide follows motionSpeed too
     if (!tileMotionOn) {
-        tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer);
+        tileGlide.clear();
+        winghost::dropAll();
+        frameGate.on = false;
+        tilePump.enable(false); KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // no tick will come to show the active-window frame again
             tileOverlaysHidden = false;
-            PostMessageW(host.window, EV_TILING_FRAME, tiling, (LPARAM)GetForegroundWindow());
+            publishTilingFrame();
         }
     }
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
@@ -1067,6 +1070,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     SetPropW(host.window, L"NotNow.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
     effectsWorker.start();
     effectsWorker.sweepStale(); // looks left by a core that died with its watcher
+    winghost::dropAll(); // a crash during a glide can leave the real window cloaked; uncover it before anything is tiled
     bindKeys();
     return TRUE;
 }
@@ -1081,7 +1085,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
-        PostMessageW(host.window, EV_TILING_FRAME, tiling, b);
+        publishTilingFrame();
     }
     if (m == EV_FOREGROUND && autoMinimizeGames && !arranging && !dragging) {
         HWND front = (HWND)b;
@@ -1277,6 +1281,8 @@ extern "C" __declspec(dllexport) void Stop() {
     resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
+    winghost::dropAll();
+    frameGate.on = false;
     applicationFront.clear();
     ribbonwheel::stop();
     PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
