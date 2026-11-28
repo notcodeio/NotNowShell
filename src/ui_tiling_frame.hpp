@@ -15,7 +15,10 @@ class TilingFrame {
     int angle_ = 0;
     int width_ = 2;
     int placedWidth_ = 0;
-    bool enabled_ = true, motion_ = true;
+    int radiusDip_ = (int)ui::radius::Window;
+    int placedRadius_ = -1;
+    SIZE placedSize_{};
+    bool enabled_ = true, overlayEnabled_ = true, motion_ = true;
     Host host_{};
     // Diagnostics for screen flashes: timestamped frame show/hide in the startup log.
     void trace(const wchar_t* what) const {
@@ -58,10 +61,12 @@ class TilingFrame {
         RECT bounds{};
         GetClientRect(window_, &bounds);
         int width = std::max(1, MulDiv(width_, GetDpiForWindow(window_), 96));
-        int radius = MulDiv((int)(2 * ui::radius::Window), GetDpiForWindow(window_), 96); // GDI takes the ellipse diameter; hugs the window's own corners
-        auto outer = CreateRoundRectRgn(0, 0, bounds.right + 1, bounds.bottom + 1, radius, radius);
-        auto inner = CreateRoundRectRgn(width, width, bounds.right - width + 1, bounds.bottom - width + 1,
-                                        std::max(0, radius - 2 * width), std::max(0, radius - 2 * width));
+        int radius = radiusDip_ > 0 ? MulDiv(2 * radiusDip_, GetDpiForWindow(window_), 96) : 0;
+        HRGN outer = radius > 0 ? CreateRoundRectRgn(0, 0, bounds.right + 1, bounds.bottom + 1, radius, radius)
+                                : CreateRectRgn(0, 0, bounds.right, bounds.bottom);
+        HRGN inner = radius > 0 ? CreateRoundRectRgn(width, width, bounds.right - width + 1, bounds.bottom - width + 1,
+                                                     std::max(0, radius - 2 * width), std::max(0, radius - 2 * width))
+                                : CreateRectRgn(width, width, bounds.right - width, bounds.bottom - width);
         bool success = outer && inner && CombineRgn(outer, outer, inner, RGN_DIFF) != ERROR &&
                        SetWindowRgn(window_, outer, TRUE);
         if (!success && outer) DeleteObject(outer);
@@ -95,8 +100,12 @@ public:
     explicit TilingFrame(std::wstring className = L"NotNow.TilingFrame") : className_(std::move(className)) {}
     void configure(const Host& host) {
         host_ = host;
-        enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 0, host.config) != 0;
+        enabled_ = GetPrivateProfileIntW(L"windows", L"activeBorder", 1, host.config) != 0;
+        auto style = ini(host.config, L"windows", L"borderStyle", L"auto");
+        overlayEnabled_ = enabled_ && style != L"native";
         width_ = number(host.config, L"windows", L"borderWidth", 2, 1, 4);
+        auto corners = ini(host.config, L"windows", L"corners", L"system");
+        radiusDip_ = corners == L"square" ? 0 : corners == L"small" ? 4 : (int)ui::radius::Window;
         motion_ = ini(host.config, L"windows", L"motion", L"system") != L"off";
         accent_ = color(host.config, L"accent", L"8CAAEE");
         framestyle::parse(ini(host.config, L"windows", L"borderColor", L""), accent_); // own frame colour; empty = the accent
@@ -105,7 +114,7 @@ public:
         hide();
     }
     void update(bool smartEnabled, HWND foreground) {
-        if (!enabled_ || !smartEnabled) { hide(); return; }
+        if (!overlayEnabled_ || !smartEnabled) { hide(); return; }
         auto generation = (std::uint64_t)(UINT_PTR)GetPropW(foreground, L"NotNow.Generation");
         bool changed = target_ != foreground || generation_ != generation;
         target_ = foreground;
@@ -158,9 +167,13 @@ public:
             SetWindowPos(window_, HWND_TOPMOST, bounds.left, bounds.top, bounds.right - bounds.left,
                          bounds.bottom - bounds.top, SWP_NOACTIVATE);
         int placedWidth = MulDiv(width_, GetDpiForWindow(window_), 96);
-        if (moved || !visible || placedWidth != placedWidth_) {
+        SIZE newSize{bounds.right - bounds.left, bounds.bottom - bounds.top};
+        bool resized = newSize.cx != placedSize_.cx || newSize.cy != placedSize_.cy;
+        if (!visible || resized || placedWidth != placedWidth_ || radiusDip_ != placedRadius_) {
             if (!region()) { hide(); return; }
             placedWidth_ = placedWidth;
+            placedRadius_ = radiusDip_;
+            placedSize_ = newSize;
         }
         if (changed || !visible || moved || previousInk != ink_ || previousInk2 != ink2_)
             InvalidateRect(window_, nullptr, FALSE);

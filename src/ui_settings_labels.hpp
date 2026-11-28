@@ -117,6 +117,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"windows/borderStyle", {L"Active frame mode", L"Режим активной рамки"}},
         {L"appearance/accentFrom", {L"Accent colour", L"Цвет акцента"}},
         {L"appearance/cornerRadius", {L"Corner rounding of menus, buttons and cards (0 = square)", L"Скругление меню, кнопок и карточек (0 — острые)"}},
         {L"appearance/motionSpeed", {L"Animation speed", L"Скорость анимаций"}},
@@ -352,6 +353,10 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"windows" && field.key == L"borderStyle")
+        return value == L"native" ? tr::pick(L"Windows 11 border (0 ms)", L"Нативная рамка Windows 11 (без задержек)")
+               : value == L"frame" ? tr::pick(L"Overlay frame (thickness / gradient)", L"Оверлей-рамка (толщина и градиент)")
+                                   : tr::pick(L"Automatic (native + overlay)", L"Автоматически (нативная и оверлей)");
     if (field.section == L"snip" && field.key == L"recordQuality")
         return value == L"normal" ? tr::pick(L"Normal (smaller files)", L"Обычное (файлы меньше)") : tr::pick(L"High (sharp text)", L"Высокое (чёткий текст)");
     if (field.section == L"snip" && field.key == L"recordFps")

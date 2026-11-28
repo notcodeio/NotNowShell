@@ -493,6 +493,8 @@ static void paintEffects() {
         facts.noRedirection = (style & WS_EX_NOREDIRECTIONBITMAP) != 0;
         facts.game = c.floatSource == whyhere::SourceGame;
         facts.fullscreen = borderlessFullscreen(c.w) || coversWholeMonitor(c.w); // a game window may still carry a caption style
+        facts.borderAllowed = tiling && !c.floating && !c.smartFloating && !c.scratchpad &&
+                              !IsZoomed(c.w) && !GetPropW(host.window, GameProperty);
         effectsWorker.want(c.w, effects::want(windowEffects, facts));
     }
     effectsWorker.release([](HWND window) { return find(window) != nullptr; });
