@@ -51,7 +51,7 @@ inline void apply(State& state, HMONITOR monitor) {
     state.last = state.board.solve();
     if (state.last.status != tiletree::Status::Ready) return;
     std::set<tiletree::WindowId> parked(state.last.parked.begin(),state.last.parked.end());
-    auto protectedOwners = ribbon::popupOwners();
+    auto protectedOwners = liveResizing ? std::set<tiletree::WindowId>{} : ribbon::popupOwners();
     for (auto& client : clients) if (valid(client) && client.space == current && monitorFor(client) == monitor && client.ribbonParked &&
         (!parked.count(client.generation) || client.floating || client.smartFloating || protectedOwners.count(client.generation)))
         ribbon::transition(client,false);

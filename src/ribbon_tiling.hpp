@@ -67,18 +67,18 @@ inline bool transition(Client& client, bool park) {
         failed(client); return false;
     }
     client.ribbonForegroundAt = 0;
-    if (park && !iconic && !cloakedPark && cloak::shell(client.w, true) && cloak::cloakedNow(client.w)) {
+    if (park && !iconic && !cloakedPark && !client.ribbonParked) {
         auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
-        if (!SetPropW(client.w, L"NotNow.RibbonParked", pid) || !SetPropW(client.w, cloak::ParkedMark, pid)) {
-            cloak::uncloakWindow(client.w, cloak::ParkedMark);
-            RemovePropW(client.w, L"NotNow.RibbonParked");
-            client.ribbonFailed = true; client.ribbonGoal = 0; failed(client); return false;
+        if (SetPropW(client.w, L"NotNow.RibbonParked", pid) && SetPropW(client.w, cloak::ParkedMark, pid) &&
+            cloak::shell(client.w, true) && cloak::cloakedNow(client.w)) {
+            client.ribbonParked = true;
+            client.ribbonGoal = 0;
+            client.ribbonAttempts = 0;
+            client.ribbonAt = 0;
+            return true;
         }
-        client.ribbonParked = true;
-        client.ribbonGoal = 0;
-        client.ribbonAttempts = 0;
-        client.ribbonAt = 0;
-        return true;
+        cloak::uncloakWindow(client.w, cloak::ParkedMark);
+        RemovePropW(client.w, L"NotNow.RibbonParked");
     }
     if (park && !(GetWindowLongPtrW(client.w, GWL_STYLE) & WS_MINIMIZEBOX)) { failed(client); return false; }
     if (client.ribbonGoal != goal) { client.ribbonGoal = goal; client.ribbonAttempts = 0; client.ribbonAt = 0; }
@@ -139,15 +139,15 @@ inline layout::Size minimum(Client& client, UINT dpi, bool measure) {
     auto height = client.ribbonMinimumDip.h > 0 ? MulDiv(client.ribbonMinimumDip.h, dpi, 96) : GetSystemMetricsForDpi(SM_CYMINTRACK, dpi);
     return {std::max({1, width, MulDiv(smartMinimumWidth, dpi, 96)}), std::max({1, height, MulDiv(smartMinimumHeight, dpi, 96)})};
 }
-inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = false) {
-    auto protectedOwners = popupOwners();
+inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = false, bool checkPopups = true) {
+    auto protectedOwners = checkPopups ? popupOwners() : std::set<tiletree::WindowId>{};
     auto dpi = monitorDpi(monitor);
     std::vector<tileribbon::Column> result;
     for (auto& client : clients) if (valid(client) && client.space == current && !client.floating && !client.smartFloating &&
         monitorFor(client) == monitor && !smart::fullscreen(client)) {
         bool active = !client.hidden && IsWindowVisible(client.w) && (!IsIconic(client.w) || client.ribbonParked) &&
                       !protectedOwners.count(client.generation);
-        if (protectedOwners.count(client.generation)) transition(client, false);
+        if (checkPopups && protectedOwners.count(client.generation)) transition(client, false);
         result.push_back({client.generation, minimum(client, dpi, measure && active),
                           client.ribbonWidthDip > 0 ? MulDiv(client.ribbonWidthDip, dpi, 96) : 0, active});
     }
@@ -155,7 +155,7 @@ inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = 
 }
 inline void arrangeLive(HMONITOR monitor) {
     auto& state = stateFor(monitor);
-    auto input = columns(monitor, true);
+    auto input = columns(monitor, false, false);
     auto dpi = monitorDpi(monitor);
     auto work = workArea(monitor, dpi);
     if (!state.model.sync(input)) return;

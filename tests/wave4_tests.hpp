@@ -45,4 +45,12 @@ template <class Check> void runWave4Tests(Check check) {
               "rules store roundtrips both durable monitorKey and 1-based monitor index");
         DeleteFileW(iniPath.c_str());
     }
+    {
+        auto base = layout::tile({0, 0, 3840, 2100}, 2, 10, 58, layout::Mode::Master, nullptr, nullptr, 5800);
+        auto fine = layout::tile({0, 0, 3840, 2100}, 2, 10, 58, layout::Mode::Master, nullptr, nullptr, 5845);
+        auto fit = layout::constrained({0, 0, 3840, 2100}, 10, 58, layout::Mode::Master, {{100, 100}, {100, 100}}, nullptr, nullptr, 5845);
+        check(base.size() == 2 && fine.size() == 2 && fit.size() == 2 && fine[0].w > base[0].w && fine[0].w < base[0].w + 38 &&
+                  fit[0].w == fine[0].w,
+              "master sub-percent share positions the split without integer-percent snapping");
+    }
 }

@@ -453,6 +453,37 @@ int main() {
         check(current == 0 && other()->space == 0, "workspace follow test leaves the clients where they were");
     }
     runSmartTilingTests(first, legacy);
+    {
+        smartTiling = ribbonTiling = groupTiling = false;
+        tiling = true;
+        mode = layout::Mode::Master;
+        classicStateFor(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST)).mode = layout::Mode::Master;
+        setRatio(58);
+        refresh();
+        pump();
+        HWND masterW = clients.front().w;
+        RECT before = bounds(masterW);
+        int draggedWidth = (before.right - before.left) + 17;
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, masterW);
+        SetWindowPos(masterW, nullptr, before.left, before.top, draggedWidth, before.bottom - before.top, SWP_NOACTIVATE | SWP_NOZORDER);
+        liveResizeTick();
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, masterW);
+        pump();
+        RECT after = bounds(masterW);
+        check(std::abs((after.right - after.left) - draggedWidth) <= 2,
+              "master live resize drop keeps sub-percent width without bouncing back");
+        setRatio(58);
+        refresh();
+        pump();
+        mousehook::rightDragging.store(true, std::memory_order_relaxed);
+        mousehook::paused.store(true, std::memory_order_relaxed);
+        mousehook::target.store(sink);
+        MSLLHOOKSTRUCT hookInfo{};
+        mousehook::proc(HC_ACTION, WM_RBUTTONUP, (LPARAM)&hookInfo);
+        check(!mousehook::rightDragging.load(std::memory_order_relaxed),
+              "mousehook clears rightDragging even when paused monitor/game guard activates mid-drag");
+        mousehook::paused.store(false, std::memory_order_relaxed);
+    }
     runTilingMotionTests();
     clients.clear();
     DestroyWindow(first);

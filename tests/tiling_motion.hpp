@@ -138,6 +138,8 @@ static void runTilingMotionTests() {
     refresh();
     pump();
     check(!tileGlide.empty() && sameRect(bounds(a), narrow), "a ratio change starts glides with motion on, windows have not jumped");
+    if (auto* g = winghost::findGhost(a))
+        check(g->plate, "size-changing layout glide uses plate instead of stretched thumbnail");
     lefts.clear();
     std::vector<long> widths;
     double begun = tileNowMs();
@@ -170,6 +172,18 @@ static void runTilingMotionTests() {
     check(tileGlide.empty() && tileLastRun.moves<=2,"a refused intermediate rectangle is not queued once per frame; final target is still sent");
     RemovePropW(refusing,L"Audit.RefuseGeometry");
     DestroyWindow(refusing);
+    {
+        auto moving = createClient();
+        SetWindowPos(moving, nullptr, 100, 100, 400, 300, SWP_NOZORDER | SWP_NOACTIVATE);
+        ShowWindow(moving, SW_SHOWNA);
+        RECT sameSizeTarget{240, 180, 640, 480};
+        check(placeTile(moving, sameSizeTarget, false), "same-size glide starts cleanly");
+        if (auto* g = winghost::findGhost(moving))
+            check(!g->plate, "same-size move keeps live thumbnail without plate replacement");
+        tileGlide.cancel((uintptr_t)moving);
+        winghost::drop(moving);
+        DestroyWindow(moving);
+    }
     clients.clear();
     DestroyWindow(a);
     DestroyWindow(b);
