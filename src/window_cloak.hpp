@@ -181,22 +181,14 @@ inline void uncloakWindow(HWND window, const wchar_t* mark = nullptr, Session* s
 
 inline bool cloakWindow(HWND window, const wchar_t* mark = MotionMark, Session* session = &sharedSession()) {
     if (!window || !IsWindow(window)) return false;
-    if (shell(window, true, session) && cloakedNow(window)) {
-        if (SetPropW(window, mark, (HANDLE)(UINT_PTR)GetCurrentProcessId())) return true;
-        uncloakWindow(window, mark, session);
-        return false;
-    }
+    // Mark before cloaking so WinEvent hooks recognize our own EVENT_OBJECT_CLOAKED immediately.
+    if (!GetPropW(window, mark) && !SetPropW(window, mark, (HANDLE)(UINT_PTR)GetCurrentProcessId())) return false;
+    if (shell(window, true, session) && cloakedNow(window)) return true;
     shell(window, false, session);
     BOOL on = TRUE;
-    if (FAILED(DwmSetWindowAttribute(window, DwmCloakAttr, &on, sizeof(on))) || !cloakedNow(window)) {
-        uncloakWindow(window, mark, session);
-        return false;
-    }
-    if (!SetPropW(window, mark, (HANDLE)(UINT_PTR)GetCurrentProcessId())) {
-        uncloakWindow(window, mark, session);
-        return false;
-    }
-    return true;
+    if (SUCCEEDED(DwmSetWindowAttribute(window, DwmCloakAttr, &on, sizeof(on))) && cloakedNow(window)) return true;
+    uncloakWindow(window, mark, session);
+    return false;
 }
 
 inline void clearClip(HWND window) {

@@ -17,6 +17,7 @@ struct ClassicMonitorState {
     std::vector<int> gridRows;
     layout::Mode mode = layout::Mode::Master;
     layout::Mode shownMode = layout::Mode::Master;
+    int masterShare = 0; // per 10,000 of work width (2000..8000); 0 means ratio * 100
 };
 
 namespace classicstate {

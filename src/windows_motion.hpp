@@ -47,7 +47,7 @@ static void publishTileMotion() {
 }
 static bool tileInputBusy(HWND w) {
     if (w == dragging) return true;
-    if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) return false;
+    if (!((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000)) return false;
     POINT p;
     HWND under = GetCursorPos(&p) ? GetAncestor(WindowFromPoint(p), GA_ROOT) : nullptr;
     return under == w; // the pointer is pressed on this window: it may be being resized from its edge
@@ -83,7 +83,7 @@ static bool frameSettled() {
     return true;
 }
 static bool frameHeld() {
-    return tileOverlaysHidden || !tileGlide.empty() || winghost::busy() || frameGate.on;
+    return tileOverlaysHidden || !tileGlide.empty() || winghost::busy() || frameGate.on || dragging != nullptr || liveResizeSession;
 }
 static void publishTilingFrame() {
     if (!host.window) return;
@@ -104,7 +104,7 @@ static void ensureTileClock(HWND w) {
 // `fresh`: the first placement of a window that opened while the shell runs; with [windows] appearMotion=grow it grows out of
 // the middle of its tile instead of sliding in from wherever the application put it.
 static COLORREF liveNeighborPlate() {
-    return host.config ? color(host.config, L"background", L"181B24") : GetSysColor(COLOR_WINDOW);
+    return tilePlateColor ? tilePlateColor : GetSysColor(COLOR_WINDOW);
 }
 static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     if (liveUseNeighborGhosts && liveResizing && w != dragging && !IsZoomed(w)) {
@@ -121,8 +121,11 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
             }
         }
     }
+    RECT actualNow{};
+    bool hasActual = GetWindowRect(w, &actualNow) != FALSE;
     RECT now{};
-    if (!winghost::visual(w, now)) GetWindowRect(w, &now); // a picture already on its way continues from where it is shown
+    bool hadGhost = winghost::visual(w, now);
+    if (!hadGhost) now = hasActual ? actualNow : RECT{}; // a picture already on its way continues from where it is shown
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
     bool grown = false;
@@ -131,13 +134,19 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
         now = RECT{expected.left + dx, expected.top + dy, expected.right - dx, expected.bottom - dy};
         grown = true;
     }
+    int curW = hasActual ? actualNow.right - actualNow.left : now.right - now.left;
+    int curH = hasActual ? actualNow.bottom - actualNow.top : now.bottom - now.top;
+    int expW = expected.right - expected.left, expH = expected.bottom - expected.top;
+    // A DWM thumbnail stretches the old window bitmap across the new size; use a theme plate whenever dimensions differ
+    // (or when a glide is redirected), keeping live thumbnails only for pure same-size glides.
+    bool usePlate = grown || std::abs(curW - expW) > 8 || std::abs(curH - expH) > 8 || (GetPropW(w, winghost::Mark) != nullptr);
     motion::TilePolicy policy;
     policy.style = tileStyle;
     policy.enabled = tileMotionOn && !liveResizing && !motion::reducedMotion() && !tileInputBusy(w) && !IsHungAppWindow(w) && IsWindowVisible(w) && !IsZoomed(w);
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
         if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
-        bool picture = winghost::attach(w, now);
+        bool picture = usePlate ? winghost::attachPlate(w, now, liveNeighborPlate()) : winghost::attach(w, now);
         if (grown && !picture) {
             // No picture: put the real window at the start of the growth now, otherwise it shows at the application's
             // own place for one more frame and then jumps.
@@ -340,7 +349,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                 }), group.end());
     cs.shownMode = layout::modeForCount(cs.mode, layoutRules, (int)group.size());
     shownMode = cs.shownMode;
-    auto rects = layout::constrained(area, scaledGap, cs.ratio, cs.shownMode, minimums, &cs.gridColumns, &cs.gridRows);
+    auto rects = layout::constrained(area, scaledGap, cs.ratio, cs.shownMode, minimums, &cs.gridColumns, &cs.gridRows, cs.masterShare);
     for (size_t i = 0; i < group.size(); ++i) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
@@ -569,8 +578,11 @@ static void refresh(HWND hintWindow) {
         if (!client || client->generation != dragGeneration) { dragging = nullptr; dragGeneration = 0; }
         else if (GetTickCount64() - dragStartedAt > 2000) {
             // A MOVESIZEEND that never arrives (hung or killed move loop) must not freeze tiling on the monitor.
+            bool activeHookDrag = dragHookDriven && mousehook::rightDragging.load(std::memory_order_relaxed) &&
+                                  (GetAsyncKeyState(VK_RBUTTON) & 0x8000);
             GUITHREADINFO info{sizeof(info)};
-            if (!GetGUIThreadInfo(GetWindowThreadProcessId(dragging, nullptr), &info) || !(info.flags & GUI_INMOVESIZE)) {
+            if (!activeHookDrag &&
+                (!GetGUIThreadInfo(GetWindowThreadProcessId(dragging, nullptr), &info) || !(info.flags & GUI_INMOVESIZE))) {
                 dragging = nullptr;
                 dragGeneration = 0;
             }

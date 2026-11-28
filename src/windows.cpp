@@ -167,6 +167,8 @@ static bool liveResizing = false; // a frame of the live resize is being laid ou
 static bool liveResizeSession = false; // the border drag is in progress, from press to release
 static bool liveNeighborsGhost = false; // every tiled neighbour on the drag monitor is covered by a plate
 static bool liveUseNeighborGhosts = false; // live frame: move plates only; drop frame: real SetWindowPos
+static bool dragHookDriven = false;
+static COLORREF tilePlateColor = 0;
 constexpr UINT_PTR ResizeTimer = 12;
 static std::vector<int> gridColumns, gridRows; // grid and columns layouts: the user's column widths and row heights, per mille (empty = equal)
 static bool dragWasMaximized = false;
@@ -315,7 +317,9 @@ static void persistMode() {
 static void setRatio(int value, HMONITOR monitor = nullptr) {
     int clamped = std::clamp(value, 20, 80);
     HMONITOR target = monitor ? monitor : activeClassicMonitor();
-    classicStateFor(target).ratio = clamped;
+    auto& cs = classicStateFor(target);
+    cs.ratio = clamped;
+    cs.masterShare = clamped * 100;
     if (!monitor || target == activeClassicMonitor() || monitors.size() <= 1) ratio = clamped;
     auto text = std::to_wstring(ratio);
     if (!writeConfigValue(host.config, L"windows", L"masterPercent", text.c_str()))
@@ -670,11 +674,19 @@ static void hide(Client& c) {
         c.hidden = true;
         return;
     }
-    if (!GetPropW(c.w, cloak::MotionMark) &&
-        (GetPropW(c.w, cloak::ParkedMark) || (cloak::shell(c.w, true) && cloak::cloakedNow(c.w)))) {
-        SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
-        c.hidden = true;
-        return;
+    if (!GetPropW(c.w, cloak::MotionMark)) {
+        if (GetPropW(c.w, cloak::ParkedMark)) {
+            SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
+            c.hidden = true;
+            return;
+        }
+        auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        if (SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true) && cloak::cloakedNow(c.w)) {
+            c.hidden = true;
+            return;
+        }
+        cloak::shell(c.w, false);
+        RemovePropW(c.w, cloak::WorkspaceMark);
     }
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
@@ -754,7 +766,7 @@ static HMONITOR monitorFor(Client& c) {
 static layout::Size minimumSize(Client& client, UINT targetDpi) {
     UINT dpi = GetDpiForWindow(client.w);
     auto now = GetTickCount64();
-    if (!client.minimumChecked || client.minimumDpi != targetDpi || now - client.minimumChecked >= 2000) {
+    if (!client.minimumChecked || client.minimumDpi != targetDpi || (!liveResizing && now - client.minimumChecked >= 2000)) {
         bool adaptive = smartTiling || ribbonTiling || groupTiling;
         bool query = tiletree::queryMinimum(adaptive, minimumQueries, minimumInitialOnly,
                                             !client.minimumChecked, client.minimumDpi != targetDpi);
@@ -807,6 +819,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     static HWND mdWindow = nullptr;
     static POINT mdStart{};
     static RECT mdRect{};
+    static int mdMinW = 160, mdMinH = 120;
     static mousehook::ResizeEdges mdEdges{};
     if (m == mousehook::MessageWheel) {
         if (ribbonTiling && tiling) action(a ? FocusPrevious : FocusNext);
@@ -830,22 +843,30 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (!tiling || !client || client->floating || client->space != current || client->hidden ||
             isGame(*client) || smart::fullscreen(*client) || IsZoomed(target)) {
             mousehook::rightDragging.store(false, std::memory_order_relaxed);
+            dragHookDriven = false;
             return 0;
         }
         GetWindowRect(target, &mdRect);
+        RECT vis = mdRect;
+        DwmGetWindowAttribute(target, DWMWA_EXTENDED_FRAME_BOUNDS, &vis, sizeof(vis));
+        UINT dpi = monitorDpi(MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST));
+        auto minSz = minimumSize(*client, dpi);
+        mdMinW = std::max<int>(MulDiv(160, dpi, 96), minSz.w + ((mdRect.right - mdRect.left) - (vis.right - vis.left)));
+        mdMinH = std::max<int>(MulDiv(120, dpi, 96), minSz.h + ((mdRect.bottom - mdRect.top) - (vis.bottom - vis.top)));
         mdWindow = target;
         mdStart = pt;
         mdEdges = mousehook::resizeEdgesForPoint(mdRect, pt);
+        dragHookDriven = true;
         SetForegroundWindow(target);
         dragEvent(EVENT_SYSTEM_MOVESIZESTART, target);
         return 0;
     }
     if (m == mousehook::MessageResizeMove) {
+        MSG newer{};
+        while (PeekMessageW(&newer, w, mousehook::MessageResizeMove, mousehook::MessageResizeMove, PM_REMOVE)) b = newer.lParam;
         if (mdWindow && IsWindow(mdWindow)) {
             POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
-            UINT dpi = monitorDpi(MonitorFromWindow(mdWindow, MONITOR_DEFAULTTONEAREST));
-            RECT next = mousehook::applyResizeDelta(mdRect, mdEdges, pt.x - mdStart.x, pt.y - mdStart.y,
-                                                    MulDiv(160, dpi, 96), MulDiv(120, dpi, 96));
+            RECT next = mousehook::applyResizeDelta(mdRect, mdEdges, pt.x - mdStart.x, pt.y - mdStart.y, mdMinW, mdMinH);
             SetWindowPos(mdWindow, nullptr, next.left, next.top, next.right - next.left, next.bottom - next.top,
                          SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         }
@@ -854,6 +875,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == mousehook::MessageResizeEnd) {
         HWND finished = mdWindow;
         mdWindow = nullptr;
+        dragHookDriven = false;
         if (finished && IsWindow(finished)) dragEvent(EVENT_SYSTEM_MOVESIZEEND, finished);
         return 0;
     }
@@ -1034,6 +1056,7 @@ static void configure() {
     smartMinimumHeight = number(h->config, L"windows", L"smartMinHeight", 200, 0, 1200);
     smartInsertion = ini(h->config, L"windows", L"smartInsertion", L"auto");
     windowEffects = effects::read(h->config);
+    tilePlateColor = color(h->config, L"background", L"181B24");
     if (smartInsertion != L"horizontal" && smartInsertion != L"vertical") smartInsertion = L"auto";
     mode = configured == L"grid"      ? layout::Mode::Grid
            : configured == L"columns" ? layout::Mode::Columns
@@ -1052,7 +1075,7 @@ static void configure() {
             prevMode = mode;
         } else {
             for (auto& st : classicstate::states) {
-                if (ratio != prevRatio && st.ratio == prevRatio) st.ratio = ratio;
+                if (ratio != prevRatio && st.ratio == prevRatio) { st.ratio = ratio; st.masterShare = 0; }
                 if (gridColumns != prevCols && st.gridColumns == prevCols) st.gridColumns = gridColumns;
                 if (gridRows != prevRows && st.gridRows == prevRows) st.gridRows = gridRows;
                 if (mode != prevMode && st.mode == prevMode) st.mode = mode;

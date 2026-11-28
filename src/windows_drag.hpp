@@ -1,5 +1,10 @@
 #pragma once
 // Part of windows.cpp: floating window at the screen edge, live resize and drag events
+static layout::Mode classicModeFor(HMONITOR mon) {
+    if (!mon) return activeMode();
+    auto& cs = classicStateFor(mon);
+    return layoutRules.empty() ? cs.mode : cs.shownMode;
+}
 // ---- A floating window dragged to an edge of the screen joins the layout ----------------------------------------------------
 // Only a window the user (or a rule) made floating can come back this way; a dialog, a fixed-size window or a game never.
 static HWND floatDrag = nullptr;
@@ -54,7 +59,8 @@ static BOOL floatTilePreview(HWND window, POINT point, TilingPreview& result) {
         UINT dpi = monitorDpi(monitor);
         auto count = tiledOn(monitor).size();
         std::vector<layout::Size> minimums(count + 1, layout::Size{1, 1});
-        auto rects = layout::constrained(layout::Rect{area.left, area.top, area.right - area.left, area.bottom - area.top}, MulDiv(gap, dpi, 96), classicStateFor(monitor).ratio, activeMode(), minimums);
+        auto& cs = classicStateFor(monitor);
+        auto rects = layout::constrained(layout::Rect{area.left, area.top, area.right - area.left, area.bottom - area.top}, MulDiv(gap, dpi, 96), cs.ratio, classicModeFor(monitor), minimums, nullptr, nullptr, cs.masterShare);
         size_t index = zone == 1 || zone == 3 ? 0 : count;
         if (index >= rects.size()) return FALSE;
         slot = {rects[index].x, rects[index].y, rects[index].x + rects[index].w, rects[index].y + rects[index].h};
@@ -94,10 +100,10 @@ static void dropFloating(Client& client, POINT point) {
     }
     refresh();
 }
-// Master layout: the master share that matches the dragged window's visible frame, taken from the master column's right edge: the
-// dragged window is the master (its width) or a stack window whose left edge moved (the room left of it). 0 = not a split resize.
-static int liveRatioFor(HWND w, const RECT& visible, HMONITOR mon) {
-    if (activeMode() != layout::Mode::Master || smartTiling || ribbonTiling || groupTiling || !dragSplit) return 0;
+// Master layout: the master share (per 10,000 of width) that matches the dragged window's visible frame, taken from the master
+// column's right edge: the dragged window is the master (its width) or a stack window whose left edge moved (room left of it).
+static int liveMasterShareFor(HWND w, const RECT& visible, HMONITOR mon) {
+    if (classicModeFor(mon) != layout::Mode::Master || smartTiling || ribbonTiling || groupTiling || !dragSplit) return 0;
     HWND master = nullptr;
     int count = 0;
     for (auto& cl : clients)
@@ -112,7 +118,7 @@ static int liveRatioFor(HWND w, const RECT& visible, HMONITOR mon) {
     int width = area.right - area.left - 3 * edge;
     if (width <= 0) return 0;
     long masterWidth = w == master ? visible.right - visible.left : visible.left - edge - (area.left + edge);
-    return (int)(((long long)masterWidth * 100 + width / 2) / width);
+    return (int)(((long long)masterWidth * 10000 + width / 2) / width);
 }
 static void gripHide() {} // resize grip removed: the user sees the window border only (owner 28.11.2026)
 // What the live resize puts back before the drop is settled: the layouts keep their own undo steps and measure the drop against the
@@ -125,8 +131,9 @@ static int liveRibbonWidth = -1;
 static std::vector<int> liveColumns, liveRows;
 static bool liveLayoutDirty = false;
 static long long liveKey = 0;
-static constexpr ULONGLONG LiveTileIntervalMs = 33;
-static ULONGLONG liveTileLastAt = 0;
+static constexpr double LiveTileIntervalMs = 33.0;
+static constexpr double LiveGhostIntervalMs = 16.0;
+static double liveTileLastAt = 0;
 static bool liveNeighborMotionPending() {
     for (auto& c : clients)
         if (c.space == current && !c.floating && !c.smartFloating && !c.hidden && !IsIconic(c.w) && IsWindowVisible(c.w) &&
@@ -143,10 +150,10 @@ static void liveReleaseNeighborGhosts() {
 }
 static void liveResizeApplyLayout(bool finalDrop) {
     if (!liveLayoutDirty && !finalDrop) return;
-    ULONGLONG now = GetTickCount64();
-    if (!finalDrop && !liveNeighborsGhost) {
-        if (now - liveTileLastAt < LiveTileIntervalMs) return;
-        if (liveNeighborMotionPending()) return;
+    double now = tileNowMs();
+    if (!finalDrop) {
+        if (now - liveTileLastAt < (liveNeighborsGhost ? LiveGhostIntervalMs : LiveTileIntervalMs)) return;
+        if (!liveNeighborsGhost && liveNeighborMotionPending()) return;
     }
     liveLayoutDirty = false;
     liveTileLastAt = now;
@@ -167,6 +174,7 @@ static void liveResizeBegin(Client& client) {
     liveResizeSession = true;
     liveLayoutDirty = false;
     liveKey = 0;
+    liveTileLastAt = 0;
     liveNeighborsGhost = false;
     for (auto& c : clients)
         if (c.w != client.w && c.space == current && !c.floating && !c.smartFloating && !c.hidden && IsWindowVisible(c.w) &&
@@ -218,7 +226,8 @@ static void persistShares(const std::vector<int>& cols, const std::vector<int>& 
 }
 static void liveResizeEnd(HWND held) {
     auto& cs = classicStateFor(dragMonitor);
-    if (!smartTiling && !ribbonTiling && !groupTiling && (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) &&
+    auto m = classicModeFor(dragMonitor);
+    if (!smartTiling && !ribbonTiling && !groupTiling && (m == layout::Mode::Grid || m == layout::Mode::Columns) &&
         (liveColumns != cs.gridColumns || liveRows != cs.gridRows)) {
         gridColumns = cs.gridColumns;
         gridRows = cs.gridRows;
@@ -247,7 +256,7 @@ static bool liveShares(const Client& client, bool horizontal, bool trailing, int
     auto self = std::find(order.begin(), order.end(), client.w);
     int count = (int)order.size();
     if (self == order.end() || count < 2) return false;
-    int columns = activeMode() == layout::Mode::Columns ? count : (int)std::ceil(std::sqrt((double)count));
+    int columns = classicModeFor(dragMonitor) == layout::Mode::Columns ? count : (int)std::ceil(std::sqrt((double)count));
     int rows = (count + columns - 1) / columns, index = (int)(self - order.begin());
     int n = horizontal ? columns : rows, at = horizontal ? index % columns : index / columns;
     int first = trailing ? at : at - 1; // the border sits between `first` and `first + 1`
@@ -318,20 +327,21 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
         smart::stateFor(dragMonitor).tree = std::move(proposal);
         return true;
     }
-    if (activeMode() == layout::Mode::Master) {
-        if (wantH) {
-            int raw = liveRatioFor(w, visible, dragMonitor);
-            if (!raw) return wantV;
-            int wanted = std::clamp(raw, 20, 80);
-            auto& cs = classicStateFor(dragMonitor);
-            if (wanted == cs.ratio) return wantV;
-            cs.ratio = wanted;
-            if (dragMonitor == activeClassicMonitor() || monitors.size() <= 1) ratio = wanted;
-            return true;
-        }
-        return wantV;
+    auto dragClassicMode = classicModeFor(dragMonitor);
+    if (dragClassicMode == layout::Mode::Master) {
+        if (!wantH) return false;
+        int raw = liveMasterShareFor(w, visible, dragMonitor);
+        if (!raw) return false;
+        int wantedShare = std::clamp(raw, 2000, 8000);
+        int wantedRatio = std::clamp((wantedShare + 50) / 100, 20, 80);
+        auto& cs = classicStateFor(dragMonitor);
+        if (wantedShare == cs.masterShare && wantedRatio == cs.ratio) return false;
+        cs.masterShare = wantedShare;
+        cs.ratio = wantedRatio;
+        if (dragMonitor == activeClassicMonitor() || monitors.size() <= 1) ratio = wantedRatio;
+        return true;
     }
-    if (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) {
+    if (dragClassicMode == layout::Mode::Grid || dragClassicMode == layout::Mode::Columns) {
         bool ok = false;
         if (wantH) {
             int dH = coordH - (trailingH ? before.right : before.left);
@@ -435,7 +445,7 @@ static void dragEvent(DWORD event, HWND w) {
         dragInsets = validInset ? inset : RECT{0, 0, 0, 0};
         visibleDragBefore = validInset ? cand : dragBefore;
         dragSplit = !client->overlapping;
-        if (dragSplit && !dragWasMaximized && (smartTiling || ribbonTiling || groupTiling || activeMode() != layout::Mode::Monocle))
+        if (dragSplit && !dragWasMaximized && (smartTiling || ribbonTiling || groupTiling || classicModeFor(dragMonitor) != layout::Mode::Monocle))
             resizeTicksStart(w);
         return;
     }
@@ -488,9 +498,15 @@ static void dragEvent(DWORD event, HWND w) {
         refresh();
         return;
     }
-    if (widthChanged && activeMode() == layout::Mode::Master && mon == dragMonitor && dragSplit) {
-        if (int dropped = liveRatioFor(w, visibleAfter, mon)) setRatio(dropped, mon); // the live frames already laid it out; this saves it
-    } else if (!wasLive && resized && (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) &&
+    auto monMode = classicModeFor(mon);
+    if (widthChanged && monMode == layout::Mode::Master && mon == dragMonitor && dragSplit) {
+        if (int dropped = liveMasterShareFor(w, visibleAfter, mon)) {
+            int clampedShare = std::clamp(dropped, 2000, 8000);
+            int clampedRatio = std::clamp((clampedShare + 50) / 100, 20, 80);
+            setRatio(clampedRatio, mon); // persists ratio; restore pixel-exact share immediately below
+            classicStateFor(mon).masterShare = clampedShare;
+        }
+    } else if (!wasLive && resized && (monMode == layout::Mode::Grid || monMode == layout::Mode::Columns) &&
                mon == dragMonitor && dragSplit) {
         auto& cs = classicStateFor(mon);
         liveColumns = cs.gridColumns;

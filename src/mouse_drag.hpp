@@ -56,8 +56,19 @@ inline std::atomic<HMONITOR> pausedMonitor{nullptr};
 inline std::atomic<bool> rightDragging{false};
 inline std::atomic<HWND> pendingWindow{nullptr};
 inline std::atomic<HWND> target{nullptr};
-inline std::atomic<ULONGLONG> lastMovePost{0};
+inline std::atomic<LONGLONG> lastMoveTick{0};
 inline std::atomic<ULONGLONG> lastHoverPost{0};
+
+inline LONGLONG qpcNow() {
+    LARGE_INTEGER c{};
+    QueryPerformanceCounter(&c);
+    return c.QuadPart;
+}
+inline double qpcElapsedMs(LONGLONG from, LONGLONG to) {
+    static LARGE_INTEGER freq{};
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    return (to - from) * 1000.0 / freq.QuadPart;
+}
 inline POINT lastHoverPt{-10000, -10000};
 inline HANDLE thread = nullptr;
 inline DWORD threadId = 0;
@@ -74,32 +85,33 @@ inline bool isDesktopOrShell(HWND root) {
 }
 
 inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
-    if (code != HC_ACTION || paused.load(std::memory_order_relaxed))
-        return CallNextHookEx(nullptr, code, message, data);
+    if (code != HC_ACTION) return CallNextHookEx(nullptr, code, message, data);
     auto* info = (MSLLHOOKSTRUCT*)data;
+    if (rightDragging.load(std::memory_order_relaxed)) {
+        if (message == WM_RBUTTONUP || message == WM_CANCELMODE) {
+            rightDragging.store(false, std::memory_order_relaxed);
+            PostMessageW(target.load(), MessageResizeEnd, 0, 0);
+            if (message == WM_RBUTTONUP) return 1;
+            return CallNextHookEx(nullptr, code, message, data);
+        }
+        if (message == WM_MOUSEMOVE) {
+            LONGLONG now = qpcNow();
+            LONGLONG prev = lastMoveTick.load(std::memory_order_relaxed);
+            if (qpcElapsedMs(prev, now) >= 7.0) {
+                lastMoveTick.store(now, std::memory_order_relaxed);
+                PostMessageW(target.load(), MessageResizeMove, 0, MAKELPARAM(info->pt.x, info->pt.y));
+            }
+            return CallNextHookEx(nullptr, code, message, data);
+        }
+    }
+    if (paused.load(std::memory_order_relaxed))
+        return CallNextHookEx(nullptr, code, message, data);
     HMONITOR gm = pausedMonitor.load(std::memory_order_relaxed);
     if (gm && MonitorFromPoint(info->pt, MONITOR_DEFAULTTONULL) == gm)
         return CallNextHookEx(nullptr, code, message, data);
     auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
     UINT mods = modifiers.load(std::memory_order_relaxed);
     bool held = mods == MOD_WIN ? (down(VK_LWIN) || down(VK_RWIN)) : (down(VK_CONTROL) && down(VK_MENU));
-    if (rightDragging.load(std::memory_order_relaxed)) {
-        if (message == WM_MOUSEMOVE) {
-            ULONGLONG now = GetTickCount64();
-            ULONGLONG prev = lastMovePost.load(std::memory_order_relaxed);
-            if (now - prev >= 12) {
-                lastMovePost.store(now, std::memory_order_relaxed);
-                PostMessageW(target.load(), MessageResizeMove, 0, MAKELPARAM(info->pt.x, info->pt.y));
-            }
-            return CallNextHookEx(nullptr, code, message, data);
-        }
-        if (message == WM_RBUTTONUP || message == WM_CANCELMODE) {
-            rightDragging.store(false, std::memory_order_relaxed);
-            PostMessageW(target.load(), MessageResizeEnd, 0, 0);
-            if (message == WM_RBUTTONUP) return 1;
-        }
-        return CallNextHookEx(nullptr, code, message, data);
-    }
     if (message == WM_MOUSEWHEEL && wheelActive.load(std::memory_order_relaxed) && held) {
         short delta = (short)HIWORD(info->mouseData);
         PostMessageW(target.load(), MessageWheel, delta > 0 ? 1 : 0, 0);
@@ -126,7 +138,7 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
                 return 1;
             }
             rightDragging.store(true, std::memory_order_relaxed);
-            lastMovePost.store(GetTickCount64(), std::memory_order_relaxed);
+            lastMoveTick.store(qpcNow(), std::memory_order_relaxed);
             PostMessageW(target.load(), MessageResizeStart, 0, MAKELPARAM(info->pt.x, info->pt.y));
             return 1;
         }

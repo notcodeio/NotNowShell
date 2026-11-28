@@ -95,11 +95,14 @@ inline Ghost* findHost(HWND host) {
 inline HICON copyWindowIcon(HWND window) {
     DWORD_PTR result = 0;
     if (!IsHungAppWindow(window)) {
-        if (SendMessageTimeoutW(window, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 50, &result) && result)
+        SetLastError(0);
+        if (SendMessageTimeoutW(window, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG, 15, &result) && result)
             return CopyIcon((HICON)result);
-        result = 0;
-        if (SendMessageTimeoutW(window, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 50, &result) && result)
-            return CopyIcon((HICON)result);
+        if (GetLastError() != ERROR_TIMEOUT) {
+            result = 0;
+            if (SendMessageTimeoutW(window, WM_GETICON, ICON_SMALL2, 0, SMTO_ABORTIFHUNG, 15, &result) && result)
+                return CopyIcon((HICON)result);
+        }
     }
     if (HICON big = (HICON)GetClassLongPtrW(window, GCLP_HICON)) return CopyIcon(big);
     if (HICON small = (HICON)GetClassLongPtrW(window, GCLP_HICONSM)) return CopyIcon(small);
@@ -167,16 +170,25 @@ inline bool ensureClass() {
     return ready;
 }
 
+inline HWND aboveSource(HWND source) {
+    for (HWND cur = GetWindow(source, GW_HWNDPREV); cur; cur = GetWindow(cur, GW_HWNDPREV))
+        if (!(GetWindowLongPtrW(cur, GWL_EXSTYLE) & WS_EX_TOPMOST)) return cur;
+    return HWND_TOP;
+}
+
 inline void paint(Ghost& ghost, const RECT& at, bool first) {
+    if (!first && EqualRect(&ghost.visual, &at)) return;
     int width = std::max(1L, at.right - at.left), height = std::max(1L, at.bottom - at.top);
+    bool resized = first || width != (ghost.visual.right - ghost.visual.left) ||
+                   height != (ghost.visual.bottom - ghost.visual.top);
     HWND after = HWND_TOP;
     UINT flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW;
     if (ghost.plate) {
         flags |= SWP_NOCOPYBITS;
-        if (first) after = HWND_TOP;
+        if (first) after = aboveSource(ghost.source);
         else flags |= SWP_NOZORDER;
     } else if (first) {
-        if (HWND above = GetWindow(ghost.source, GW_HWNDPREV)) after = above;
+        after = aboveSource(ghost.source);
     } else flags |= SWP_NOZORDER;
     SetWindowPos(ghost.host, first ? after : nullptr, at.left, at.top, width, height, flags);
     if (ghost.thumb) {
@@ -186,9 +198,9 @@ inline void paint(Ghost& ghost, const RECT& at, bool first) {
         props.fVisible = TRUE;
         props.opacity = 255;
         DwmUpdateThumbnailProperties(ghost.thumb, &props);
-    } else if (ghost.plate) {
+    } else if (ghost.plate && resized) {
         InvalidateRect(ghost.host, nullptr, FALSE);
-        UpdateWindow(ghost.host);
+        if (first) UpdateWindow(ghost.host);
     }
     ghost.visual = at;
 }
@@ -225,17 +237,33 @@ inline bool attach(HWND source, const RECT& visual) {
 // resized until the drag ends, so nothing stretches and nothing is laid out on the way. False: nothing was changed.
 inline bool attachPlate(HWND source, const RECT& visual, COLORREF fill) {
     if (!source || !IsWindow(source) || visual.right - visual.left < 16 || visual.bottom - visual.top < 16) return false;
+    if (auto* existing = findGhost(source); existing && existing->plate && existing->host && IsWindow(existing->host)) {
+        existing->fill = fill;
+        existing->phase = 0;
+        existing->phaseAt = 0;
+        clearClip(source);
+        if (!cloakedNow(source) && !cloak(source)) {
+            erase(source, true);
+            return false;
+        }
+        existing->hidden = true;
+        paint(*existing, visual, false);
+        return true;
+    }
     HICON icon = copyWindowIcon(source);
     erase(source, false);
     if (!ensureClass()) {
         if (icon) DestroyIcon(icon);
+        if (GetPropW(source, Mark)) uncloak(source);
         return false;
     }
     int width = visual.right - visual.left, height = visual.bottom - visual.top;
-    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"NotNow.TileGhost", L"", WS_POPUP, visual.left, visual.top,
-                                width, height, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, L"NotNow.TileGhost", L"",
+                                WS_POPUP, visual.left, visual.top, width, height, nullptr, nullptr,
+                                GetModuleHandleW(nullptr), nullptr);
     if (!host) {
         if (icon) DestroyIcon(icon);
+        if (GetPropW(source, Mark)) uncloak(source);
         return false;
     }
     int corner = 2; // DWMWCP_ROUND, same rounded frame as a snapped window
@@ -312,11 +340,12 @@ inline void settle() {
             ghost.phase = 2;
             ghost.phaseAt = now;
         }
-        // Heavy webview/office apps need ~200 ms to redraw after uncloak; native apps settle cleanly in 90 ms.
+        // Heavy webview/office/terminal/Java apps need ~200 ms to redraw after uncloak; native apps settle cleanly in 90 ms.
         auto plateHoldMs = [](HWND w) -> ULONGLONG {
             wchar_t cls[64]{};
             if (!GetClassNameW(w, cls, 64)) return 200;
-            for (auto slow : {L"Chrome_WidgetWin", L"MozillaWindowClass", L"ApplicationFrameWindow", L"OpusApp", L"XLMAIN"})
+            for (auto slow : {L"Chrome_WidgetWin", L"MozillaWindowClass", L"ApplicationFrameWindow",
+                              L"OpusApp", L"XLMAIN", L"CASCADIA_HOSTING_WINDOW_CLASS", L"SunAwtFrame"})
                 if (wcsstr(cls, slow)) return 200;
             return 90;
         };
