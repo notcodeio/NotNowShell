@@ -17,6 +17,10 @@ inline tr::Id dropLabel(tiletree::DropZone zone) {
         default: return tr::SmartSwap;
     }
 }
+inline std::wstring dropText(tiletree::DropZone zone) {
+    if (zone == tiletree::DropZone::Tab) return std::wstring(tr::pick(L"Add to group", L"Добавить в группу"));
+    return std::wstring(tr::get(dropLabel(zone)));
+}
 
 class TilingOverlay {
     HWND window_ = nullptr, source_ = nullptr;
@@ -70,7 +74,8 @@ class TilingOverlay {
         OffsetRect(&target, -windowBounds.left, -windowBounds.top);
         auto context = direct_ ? surface_.begin() : nullptr;
         auto ink = preview_.allowed ? style_.accent : style_.danger;
-        auto text = tr::get(preview_.allowed ? dropLabel(preview_.zone) : tr::SmartCannotFit);
+        auto textStr = preview_.allowed ? dropText(preview_.zone) : std::wstring(tr::get(tr::SmartCannotFit));
+        const wchar_t* text = textStr.c_str();
         if (context) {
             Canvas canvas{context, device_->write, style_};
             float shown = ease(open_);
@@ -224,7 +229,8 @@ public:
         SetWindowPos(window_, HWND_TOPMOST, bounds.left, bounds.top, bounds.right - bounds.left,
                      bounds.bottom - bounds.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         style_.init(host_.config, GetDpiForWindow(window_));
-        SetWindowTextW(window_, tr::get(next.allowed ? dropLabel(next.zone) : tr::SmartCannotFit));
+        auto accessibleName = next.allowed ? dropText(next.zone) : std::wstring(tr::get(tr::SmartCannotFit));
+        SetWindowTextW(window_, accessibleName.c_str());
         SetPropW(window_, L"NotNow.Drop.Allowed", (HANDLE)(UINT_PTR)(next.allowed ? 1 : 2));
         SetPropW(window_, L"NotNow.Drop.Zone", (HANDLE)(UINT_PTR)(int)next.zone);
         BOOL animations = TRUE;

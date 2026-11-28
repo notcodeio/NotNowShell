@@ -89,6 +89,7 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"switchMotion", L"fade", Kind::Choice, 0, 0, {L"fade", L"slide"}},               // the old workspace fades or slides away
         {1, L"windows", L"layoutRules", L"", Kind::Text},                                                  // "4:grid;7:columns": the layout follows the number of windows (layout::parseRules)
         {1, L"windows", L"mouseFollowsFocus", L"0", Kind::Toggle},                                         // the pointer follows a focus shortcut into the window
+        {1, L"windows", L"focusFollowsMouse", L"0", Kind::Toggle},                                         // active pointer dwell focuses the hovered managed window
         {1, L"windows", L"mouseDrag", L"1", Kind::Toggle},                                                 // Mod+Left moves / Mod+Right resizes from anywhere in a tile
         {1, L"appearance", L"motionSpeed", L"normal", Kind::Choice, 0, 0, {L"calm", L"normal", L"snappy"}}, // motion::useSpeed
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
@@ -220,6 +221,7 @@ inline const std::vector<Field>& fields() {
         {AdvancedGroup, L"windows", L"smartMinWidth", L"320", Kind::Number, 0, 1600},
         {AdvancedGroup, L"windows", L"smartMinHeight", L"200", Kind::Number, 0, 1200},
         {AdvancedGroup, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
+        {AdvancedGroup, L"windows", L"ribbonCenter", L"0", Kind::Toggle},
         {AdvancedGroup, L"windows", L"motionLimit", L"64", Kind::Number, 0, 128},
         {AdvancedGroup, L"windows", L"includeProcesses", L"", Kind::Text},
         {AdvancedGroup, L"windows", L"excludeProcesses", L"", Kind::Text},

@@ -54,7 +54,7 @@ static BOOL floatTilePreview(HWND window, POINT point, TilingPreview& result) {
         UINT dpi = monitorDpi(monitor);
         auto count = tiledOn(monitor).size();
         std::vector<layout::Size> minimums(count + 1, layout::Size{1, 1});
-        auto rects = layout::constrained(layout::Rect{area.left, area.top, area.right - area.left, area.bottom - area.top}, MulDiv(gap, dpi, 96), ratio, activeMode(), minimums);
+        auto rects = layout::constrained(layout::Rect{area.left, area.top, area.right - area.left, area.bottom - area.top}, MulDiv(gap, dpi, 96), classicStateFor(monitor).ratio, activeMode(), minimums);
         size_t index = zone == 1 || zone == 3 ? 0 : count;
         if (index >= rects.size()) return FALSE;
         slot = {rects[index].x, rects[index].y, rects[index].x + rects[index].w, rects[index].y + rects[index].h};
@@ -161,8 +161,9 @@ static void liveResizeBegin(Client& client) {
     liveLast.reset();
     liveBoard.reset();
     liveRibbonWidth = -1;
-    liveColumns = gridColumns;
-    liveRows = gridRows;
+    auto& cs = classicStateFor(dragMonitor);
+    liveColumns = cs.gridColumns;
+    liveRows = cs.gridRows;
     liveResizeSession = true;
     liveLayoutDirty = false;
     liveKey = 0;
@@ -210,15 +211,19 @@ static std::vector<int> sharesFrom(const std::wstring& text) {
     }
     return shares;
 }
-static void persistShares() {
-    if (!writeConfigValue(host.config, L"windows", L"gridColumns", sharesText(gridColumns).c_str()) ||
-        !writeConfigValue(host.config, L"windows", L"gridRows", sharesText(gridRows).c_str()))
+static void persistShares(const std::vector<int>& cols, const std::vector<int>& rows) {
+    if (!writeConfigValue(host.config, L"windows", L"gridColumns", sharesText(cols).c_str()) ||
+        !writeConfigValue(host.config, L"windows", L"gridRows", sharesText(rows).c_str()))
         startupLog(host, L"Failed to save grid proportions.");
 }
 static void liveResizeEnd(HWND held) {
+    auto& cs = classicStateFor(dragMonitor);
     if (!smartTiling && !ribbonTiling && !groupTiling && (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) &&
-        (liveColumns != gridColumns || liveRows != gridRows))
-        persistShares(); // the drop keeps the user's column widths and row heights across restarts
+        (liveColumns != cs.gridColumns || liveRows != cs.gridRows)) {
+        gridColumns = cs.gridColumns;
+        gridRows = cs.gridRows;
+        persistShares(cs.gridColumns, cs.gridRows); // the drop keeps the user's column widths and row heights across restarts
+    }
     if (liveTree && liveLast) {
         auto& state = smart::stateFor(dragMonitor);
         state.tree = *liveTree;
@@ -261,6 +266,8 @@ static bool liveShares(const Client& client, bool horizontal, bool trailing, int
     move = std::clamp(move, -(shares[first] - 80), shares[first + 1] - 80);
     shares[first] += move;
     shares[first + 1] -= move;
+    auto& cs = classicStateFor(dragMonitor);
+    (horizontal ? cs.gridColumns : cs.gridRows) = shares;
     (horizontal ? gridColumns : gridRows) = shares;
     return true;
 }
@@ -316,8 +323,10 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
             int raw = liveRatioFor(w, visible, dragMonitor);
             if (!raw) return wantV;
             int wanted = std::clamp(raw, 20, 80);
-            if (wanted == ratio) return wantV;
-            ratio = wanted;
+            auto& cs = classicStateFor(dragMonitor);
+            if (wanted == cs.ratio) return wantV;
+            cs.ratio = wanted;
+            if (dragMonitor == activeClassicMonitor() || monitors.size() <= 1) ratio = wanted;
             return true;
         }
         return wantV;
@@ -480,12 +489,17 @@ static void dragEvent(DWORD event, HWND w) {
         return;
     }
     if (widthChanged && activeMode() == layout::Mode::Master && mon == dragMonitor && dragSplit) {
-        if (int dropped = liveRatioFor(w, visibleAfter, mon)) setRatio(dropped); // the live frames already laid it out; this saves it
+        if (int dropped = liveRatioFor(w, visibleAfter, mon)) setRatio(dropped, mon); // the live frames already laid it out; this saves it
     } else if (!wasLive && resized && (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) &&
                mon == dragMonitor && dragSplit) {
-        liveColumns = gridColumns;
-        liveRows = gridRows;
-        if (liveResizeUpdateModel(w, visibleAfter, visibleDragBefore, *client)) persistShares();
+        auto& cs = classicStateFor(mon);
+        liveColumns = cs.gridColumns;
+        liveRows = cs.gridRows;
+        if (liveResizeUpdateModel(w, visibleAfter, visibleDragBefore, *client)) {
+            gridColumns = cs.gridColumns;
+            gridRows = cs.gridRows;
+            persistShares(cs.gridColumns, cs.gridRows);
+        }
         liveColumns.clear();
         liveRows.clear();
     } else if (!resized) {

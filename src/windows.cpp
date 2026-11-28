@@ -106,6 +106,7 @@ static bool ribbonTiling = false;
 static bool groupTiling = false;
 static bool groupsPublished = false;
 static int ribbonPercent = 45;
+static bool ribbonCenter = false;
 static tiletree::WindowId nextGeneration = 0;
 static int smartMinimumWidth = 320, smartMinimumHeight = 200;
 static std::wstring smartInsertion = L"auto";
@@ -151,8 +152,11 @@ static std::vector<layout::Rule> layoutRules;
 static layout::Mode shownMode = layout::Mode::Master;
 static layout::Mode activeMode() { return layoutRules.empty() ? mode : shownMode; }
 static bool mouseFollowsFocus = false; // [windows] mouseFollowsFocus=1: after a focus shortcut the pointer moves into that window
+static bool focusFollowsMouse = false; // [windows] focusFollowsMouse=1: hovering over a managed window focuses it after a brief dwell
 static bool mouseDragEnabled = true;   // [windows] mouseDrag=1: Mod+Left moves / Mod+Right resizes anywhere inside a tile
 constexpr UINT_PTR MouseFollowTimer = 14;
+constexpr UINT_PTR HoverFocusTimer = 15;
+static ULONGLONG suppressHoverUntil = 0;
 static HWND dragging = nullptr;
 static ULONGLONG dragStartedAt = 0;
 static RECT dragBefore{};
@@ -177,6 +181,7 @@ namespace ribbon { inline void select(HWND window); }
 namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
 struct Client;
 static Client* find(HWND w);
+static HMONITOR monitorFor(Client& c);
 static bool isGame(HWND w);
 static void focusWindow(HWND window) {
     if (ribbonTiling) ribbon::select(window);
@@ -204,6 +209,23 @@ static UINT monitorDpi(HMONITOR monitor) {
         if (fn && SUCCEEDED(fn(monitor, 0, &x, &y)) && x) return x;
     }
     return GetDpiForSystem();
+}
+#include "windows_monitor_state.hpp"
+static HMONITOR activeClassicMonitor() {
+    HWND fg = GetForegroundWindow();
+    if (fg)
+        if (auto m = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL)) return m;
+    if (auto c = find(focused[current]))
+        if (auto m = monitorFor(*c)) return m;
+    return monitors.empty() ? nullptr : monitors.front();
+}
+static ClassicMonitorState& classicStateFor(HMONITOR monitor) {
+    if (!monitor) monitor = activeClassicMonitor();
+    auto key = monitor ? monitorRegistry.key(monitor) : std::wstring();
+    return classicstate::stateFor(current, key, ratio, gridColumns, gridRows, mode);
+}
+static HMONITOR gameMonitorOnHost() {
+    return host.window ? (HMONITOR)GetPropW(host.window, GameMonitorProperty) : nullptr;
 }
 static RECT workArea(HMONITOR monitor, UINT dpi) {
     MONITORINFO info{sizeof(info)};
@@ -290,8 +312,11 @@ static void persistMode() {
     if (!writeConfigValue(host.config, L"windows", L"layout", groupTiling ? L"groups" : ribbonTiling ? L"ribbon" : smartTiling ? L"smart" : names[(int)mode]))
         startupLog(host, L"Failed to save layout.");
 }
-static void setRatio(int value) {
-    ratio = std::clamp(value, 20, 80);
+static void setRatio(int value, HMONITOR monitor = nullptr) {
+    int clamped = std::clamp(value, 20, 80);
+    HMONITOR target = monitor ? monitor : activeClassicMonitor();
+    classicStateFor(target).ratio = clamped;
+    if (!monitor || target == activeClassicMonitor() || monitors.size() <= 1) ratio = clamped;
     auto text = std::to_wstring(ratio);
     if (!writeConfigValue(host.config, L"windows", L"masterPercent", text.c_str()))
         startupLog(host, L"Failed to save masterPercent; current ratio remains active until reload.");
@@ -423,8 +448,9 @@ static void paintEffects() {
         facts.noRedirection = (style & WS_EX_NOREDIRECTIONBITMAP) != 0;
         facts.game = c.floatSource == whyhere::SourceGame;
         facts.fullscreen = borderlessFullscreen(c.w) || coversWholeMonitor(c.w); // a game window may still carry a caption style
+        HMONITOR gm = gameMonitorOnHost();
         facts.borderAllowed = tiling && !c.floating && !c.smartFloating && !c.scratchpad &&
-                              !IsZoomed(c.w) && !GetPropW(host.window, GameProperty);
+                              !IsZoomed(c.w) && !GetPropW(host.window, GameProperty) && (!gm || monitorFor(c) != gm);
         effectsWorker.want(c.w, effects::want(windowEffects, facts));
     }
     effectsWorker.release([](HWND window) { return find(window) != nullptr; });
@@ -531,7 +557,7 @@ static void setPinned(Client& cl, bool on) {
 }
 static std::wstring ruleStamp(const rules::Rule& rule) {
     return rule.name + L"|" + std::to_wstring(rule.floating) + L"|" + std::to_wstring(rule.workspace) + L"|" + std::to_wstring(rule.monitor) + L"|" +
-           std::to_wstring(rule.width) + L"x" + std::to_wstring(rule.height) + L"|" + (rule.pin ? L"pin" : L"");
+           rule.monitorKey + L"|" + std::to_wstring(rule.width) + L"x" + std::to_wstring(rule.height) + L"|" + (rule.pin ? L"pin" : L"");
 }
 // What a rule does to a managed window (also called for a window that was already open when the rule appeared or changed).
 static void applyRule(Client& client, const rules::Rule& rule) {
@@ -543,12 +569,14 @@ static void applyRule(Client& client, const rules::Rule& rule) {
         client.autoCompatFloat = false;
     }
     if (rule.workspace > 0) client.space = std::min(rule.workspace, spaces) - 1;
-    if (rule.monitor > 0 && rule.monitor <= (int)monitors.size()) {
-        client.monitorOverride = monitors[rule.monitor - 1];
-        client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
+    HMONITOR ruleMonitor = !rule.monitorKey.empty() ? monitorRegistry.resolve(rule.monitorKey) : nullptr;
+    if (!ruleMonitor && rule.monitor > 0 && rule.monitor <= (int)monitors.size()) ruleMonitor = monitors[rule.monitor - 1];
+    if (ruleMonitor) {
+        client.monitorOverride = ruleMonitor;
+        client.preferredMonitor = !rule.monitorKey.empty() ? rule.monitorKey : monitorRegistry.key(ruleMonitor);
         client.monitorMovePending = true;
         MONITORINFO mi{sizeof(mi)};
-        GetMonitorInfoW(client.monitorOverride, &mi);
+        GetMonitorInfoW(ruleMonitor, &mi);
         SetWindowPos(client.w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
     if (rule.pin) setPinned(client, true);
@@ -767,6 +795,7 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
             std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
 }
 #include "windows_motion.hpp"
+#include "windows_classic_nav.hpp"
 #include "windows_scratchpad.hpp"
 #include "windows_drag.hpp"
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -826,6 +855,52 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         HWND finished = mdWindow;
         mdWindow = nullptr;
         if (finished && IsWindow(finished)) dragEvent(EVENT_SYSTEM_MOVESIZEEND, finished);
+        return 0;
+    }
+    static HWND hoverCandidate = nullptr;
+    if (m == mousehook::MessageHoverFocus) {
+        if (tiling && focusFollowsMouse && !dragging && !liveResizing && GetTickCount64() >= suppressHoverUntil) {
+            POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+            HWND raw = WindowFromPoint(pt);
+            HWND root = raw ? GetAncestor(raw, GA_ROOT) : nullptr;
+            auto c = root ? find(root) : nullptr;
+            HMONITOR gm = gameMonitorOnHost();
+            if (c && valid(*c) && c->space == current && !c->hidden && IsWindowVisible(root) && !IsIconic(root) &&
+                !isGame(*c) && root != foregroundWindow() && (!gm || monitorFor(*c) != gm)) {
+                hoverCandidate = root;
+                SetTimer(sink, HoverFocusTimer, 110, nullptr);
+            } else {
+                hoverCandidate = nullptr;
+                KillTimer(sink, HoverFocusTimer);
+            }
+        }
+        return 0;
+    }
+    if (m == WM_TIMER && a == HoverFocusTimer) {
+        KillTimer(w, HoverFocusTimer);
+        if (!tiling || !focusFollowsMouse || dragging || liveResizing || arranging || GetTickCount64() < suppressHoverUntil)
+            return 0;
+        if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) || (GetAsyncKeyState(VK_MBUTTON) & 0x8000))
+            return 0;
+        if (FindWindowW(L"#32768", nullptr)) return 0; // active popup menu
+        HWND front = foregroundWindow();
+        if (front) {
+            wchar_t fcls[64]{};
+            GetClassNameW(front, fcls, 64);
+            if (!wcsncmp(fcls, L"NotNow.", 7)) return 0; // our panel, launcher or popup is open
+        }
+        POINT cur{};
+        if (!hoverCandidate || !GetCursorPos(&cur)) return 0;
+        HWND nowRaw = WindowFromPoint(cur);
+        HWND nowRoot = nowRaw ? GetAncestor(nowRaw, GA_ROOT) : nullptr;
+        auto c = nowRoot && nowRoot == hoverCandidate ? find(nowRoot) : nullptr;
+        HMONITOR gm = gameMonitorOnHost();
+        if (c && valid(*c) && c->space == current && !c->hidden && IsWindowVisible(nowRoot) && !IsIconic(nowRoot) &&
+            !isGame(*c) && !coveringForeground(monitorFor(*c)) && (!gm || monitorFor(*c) != gm) && nowRoot != front) {
+            focused[current] = nowRoot;
+            SetForegroundWindow(nowRoot);
+        }
+        hoverCandidate = nullptr;
         return 0;
     }
     if (m == WM_TIMER && a == 2) {
@@ -953,6 +1028,7 @@ static void configure() {
     ribbonTiling = configured == L"ribbon";
     groupTiling = configured == L"groups";
     ribbonPercent = number(h->config, L"windows", L"ribbonPercent", 45, 25, 100);
+    ribbonCenter = GetPrivateProfileIntW(L"windows", L"ribbonCenter", 0, h->config) != 0;
     if (wasRibbon && ((!ribbonTiling && !groupTiling) || !tiling)) ribbon::resetTransitions();
     smartMinimumWidth = number(h->config, L"windows", L"smartMinWidth", 320, 0, 1600);
     smartMinimumHeight = number(h->config, L"windows", L"smartMinHeight", 200, 0, 1200);
@@ -963,8 +1039,33 @@ static void configure() {
            : configured == L"columns" ? layout::Mode::Columns
            : configured == L"monocle" ? layout::Mode::Monocle
                                       : layout::Mode::Master;
+    {
+        static bool syncedDefaults = false;
+        static int prevRatio = 58;
+        static std::vector<int> prevCols, prevRows;
+        static layout::Mode prevMode = layout::Mode::Master;
+        if (!syncedDefaults) {
+            syncedDefaults = true;
+            prevRatio = ratio;
+            prevCols = gridColumns;
+            prevRows = gridRows;
+            prevMode = mode;
+        } else {
+            for (auto& st : classicstate::states) {
+                if (ratio != prevRatio && st.ratio == prevRatio) st.ratio = ratio;
+                if (gridColumns != prevCols && st.gridColumns == prevCols) st.gridColumns = gridColumns;
+                if (gridRows != prevRows && st.gridRows == prevRows) st.gridRows = gridRows;
+                if (mode != prevMode && st.mode == prevMode) st.mode = mode;
+            }
+            prevRatio = ratio;
+            prevCols = gridColumns;
+            prevRows = gridRows;
+            prevMode = mode;
+        }
+    }
     layoutRules = layout::parseRules(ini(h->config, L"windows", L"layoutRules", L""));
     mouseFollowsFocus = GetPrivateProfileIntW(L"windows", L"mouseFollowsFocus", 0, h->config) != 0;
+    focusFollowsMouse = GetPrivateProfileIntW(L"windows", L"focusFollowsMouse", 0, h->config) != 0;
     mouseDragEnabled = GetPrivateProfileIntW(L"windows", L"mouseDrag", 1, h->config) != 0;
     windowRules.clear();
     loadRules();
@@ -1051,7 +1152,8 @@ static void bindKeys() {
     const wchar_t* optionalKeys[] = {L"focusLeft", L"focusRight", L"focusUp", L"focusDown",
                                     L"swapLeft", L"swapRight", L"swapUp", L"swapDown", L"undoTiling"};
     for (int index = 0; index < 9; ++index) {
-        if (!smartTiling && !ribbonTiling && !groupTiling) break;
+        if (!tiling) break;
+        if (index == 8 && !smartTiling && !ribbonTiling && !groupTiling) continue;
         auto value = ini(h->config, L"keys", optionalKeys[index]);
         if (value.empty()) continue;
         std::pair<UINT, UINT> chord;
@@ -1140,6 +1242,9 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_REFRESH)
         refresh((HWND)b);
     else if (m == EV_COMMAND) {
+        if ((a >= FocusLeft && a <= SwapDown) || a == FocusNext || a == FocusPrevious ||
+            (a >= (WPARAM)Workspace && a < (WPARAM)(Workspace + spaces)))
+            suppressHoverUntil = GetTickCount64() + 350;
         action((int)a, (HWND)b);
         // Only the keyboard shortcuts that change focus bring the pointer along; a click never does.
         if (mouseFollowsFocus && !b && ((a >= FocusLeft && a <= FocusDown) || a == FocusNext || a == FocusPrevious))
@@ -1148,7 +1253,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     else if (m == EV_DRAG)
         dragEvent((DWORD)a, (HWND)b);
     else if (m == EV_GAME) {
-        mousehook::paused.store(a != 0, std::memory_order_relaxed);
+        if (!b) {
+            mousehook::paused.store(a != 0, std::memory_order_relaxed);
+            if (!a) mousehook::pausedMonitor.store(nullptr, std::memory_order_relaxed);
+        } else {
+            mousehook::pausedMonitor.store(a ? (HMONITOR)b : nullptr, std::memory_order_relaxed);
+        }
     } else if (m == EV_CONFIG) {
         ++displayEpoch;
         unbindAll(sink);
@@ -1180,6 +1290,14 @@ static BOOL swapPreview(HWND window, POINT point, TilingPreview& result) {
     bool found = false;
     if (groupTiling) {
         if (monitor != dragMonitor) return FALSE;
+        RECT tabBounds{};
+        if (grouped::tabDropTarget(grouped::stateFor(dragMonitor).last, client->generation, point,
+                                   MulDiv(34, monitorDpi(monitor), 96), &tabBounds)) {
+            result.zone = tiletree::DropZone::Tab;
+            result.bounds = tabBounds;
+            result.allowed = TRUE;
+            return TRUE;
+        }
         auto centerX = (std::int64_t(now.left) + now.right) / 2, centerY = (std::int64_t(now.top) + now.bottom) / 2;
         for (const auto& placement : grouped::stateFor(dragMonitor).last.visible) {
             const auto& content = placement.geometry.content;
@@ -1331,6 +1449,7 @@ extern "C" __declspec(dllexport) void Stop() {
             forget(c.w);
         }
     clients.clear();
+    classicstate::states.clear();
     for (auto& pad : pads) {
         pad.window = nullptr;
         pad.shown = pad.launching = pad.placed = false;
