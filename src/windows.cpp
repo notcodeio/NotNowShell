@@ -1284,7 +1284,7 @@ extern "C" __declspec(dllexport) void Stop() {
     resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
-    winghost::dropAll();
+    winghost::shutdown();
     frameGate.on = false;
     applicationFront.clear();
     ribbonwheel::stop();

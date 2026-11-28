@@ -1087,4 +1087,8 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.RibbonParked");
     RemovePropW(w, L"NotNow.Pinned");
     RemovePropW(w, L"NotNow.PinTop");
+    RemovePropW(w, L"NotNow.MotionCloak");
+    RemovePropW(w, L"NotNow.WorkspaceCloak");
+    RemovePropW(w, L"NotNow.PlateClip");
+    RemovePropW(w, L"NotNow.BorderStyled");
 }
