@@ -205,6 +205,21 @@ inline void position(Client& client, layout::Rect target) {
     SetTimer(sink, 2, 16, nullptr);
 }
 
+inline void arrangeLive(HMONITOR monitor) {
+    auto& state = stateFor(monitor);
+    auto dpi = monitorDpi(monitor);
+    auto work = workArea(monitor, dpi);
+    layout::Rect area{work.left, work.top, work.right - work.left, work.bottom - work.top};
+    int spacing = MulDiv(gap, dpi, 96);
+    auto solution = state.tree.solve(area, spacing);
+    state.last = solution;
+    if (solution.status != tiletree::Status::Ready) return;
+    for (const auto& placement : solution.placements)
+        if (auto client = clientFor(placement.window)) {
+            client->overlapping = false;
+            position(*client, placement.bounds);
+        }
+}
 inline void arrange(HMONITOR monitor) {
     auto& state = stateFor(monitor);
     auto dpi = monitorDpi(monitor);

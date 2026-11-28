@@ -24,7 +24,7 @@ static void resizeTicksStart(HWND target) {
     if (resizePump.start(sink, WM_TIMER, ResizeTimer)) {
         resizePump.follow(MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST));
         resizePump.enable(true);
-    } else SetTimer(sink, ResizeTimer, 16, nullptr); // thread failure: keep the plain timer
+    } else SetTimer(sink, ResizeTimer, 16, nullptr);
 }
 static void resizeTicksStop() {
     resizePump.enable(false);
@@ -103,7 +103,24 @@ static void ensureTileClock(HWND w) {
 // Moves `w` to `expected` (outer rectangle). Returns false only when SetWindowPos itself failed.
 // `fresh`: the first placement of a window that opened while the shell runs; with [windows] appearMotion=grow it grows out of
 // the middle of its tile instead of sliding in from wherever the application put it.
+static COLORREF liveNeighborPlate() {
+    return host.config ? color(host.config, L"background", L"181B24") : GetSysColor(COLOR_WINDOW);
+}
 static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
+    if (liveUseNeighborGhosts && liveResizing && w != dragging && !IsZoomed(w)) {
+        RECT now{};
+        if (winghost::visual(w, now) || GetWindowRect(w, &now)) {
+            if (winghost::shown(w)) {
+                winghost::move(w, expected);
+                return true;
+            }
+            if (winghost::attachPlate(w, now, liveNeighborPlate())) {
+                liveNeighborsGhost = true;
+                winghost::move(w, expected);
+                return true;
+            }
+        }
+    }
     RECT now{};
     if (!winghost::visual(w, now)) GetWindowRect(w, &now); // a picture already on its way continues from where it is shown
     auto target = edgesOf(expected);
@@ -136,6 +153,14 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
         publishTileMotion();
         return true;
     }
+    // A plate stays up until the real window has reached `expected`, so the old contents do not flash on release.
+    if (winghost::shown(w)) {
+        winghost::finish(w, expected);
+        if (auto client = find(w)) client->motionPending = false;
+        watchFrame(w, expected);
+        ensureTileClock(w);
+        return true;
+    }
     winghost::drop(w);
     // A direct placement replaces the old glide's queued geometry (limit/off/tiny move). Otherwise that stale
     // rectangle could suppress every intermediate frame when animation is enabled again.
@@ -147,8 +172,8 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
 }
 // One frame of every glide (asynchronous SetWindowPos per window, see below).
 static void tileMotionTick() {
-    if (!tileMotionOn || motion::reducedMotion())
-        if (winghost::busy()) winghost::dropAll(); // a glide that is no longer allowed must not leave the real window hidden
+    if ((!tileMotionOn || motion::reducedMotion()) && !liveResizeSession)
+        if (winghost::busy()) winghost::dropIdle(); // a glide that is no longer allowed must not leave the real window hidden
     double begun = tileNowMs();
     auto front = applicationFront.observe(foregroundWindow());
     auto coveredMonitor = front ? MonitorFromWindow(front,MONITOR_DEFAULTTONULL) : nullptr;
@@ -277,11 +302,20 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
             group.push_back(&c);
         }
     if (smartTiling) {
-        smart::arrange(monitor);
+        if (liveResizing) smart::arrangeLive(monitor);
+        else smart::arrange(monitor);
         return TRUE;
     }
-    if (ribbonTiling) { ribbon::arrange(monitor); return TRUE; }
-    if (groupTiling) { grouped::arrange(monitor); return TRUE; }
+    if (ribbonTiling) {
+        if (liveResizing) ribbon::arrangeLive(monitor);
+        else ribbon::arrange(monitor);
+        return TRUE;
+    }
+    if (groupTiling) {
+        if (liveResizing) grouped::apply(grouped::stateFor(monitor), monitor);
+        else grouped::arrange(monitor);
+        return TRUE;
+    }
     UINT dpi = monitorDpi(monitor);
     auto r = workArea(monitor, dpi);
     layout::Rect area{r.left, r.top, r.right - r.left, r.bottom - r.top};
@@ -352,7 +386,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
             group[i]->refusedTarget = want;
             group[i]->refusedOuter = outer;
         }
-        {
+        if (!liveResizing) {
             wchar_t detail[160];
             swprintf(detail, 160, L"win tile have=%ld,%ld,%ldx%ld want=%d,%d,%dx%d zoomed=%d", outer.left, outer.top, outer.right - outer.left,
                      outer.bottom - outer.top, x, y, width, height, (int)IsZoomed(w));

@@ -152,6 +152,9 @@ static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
 static bool liveResizing = false; // a frame of the live resize is being laid out: the dragged window takes part in the layout but is not moved
+static bool liveResizeSession = false; // the border drag is in progress, from press to release
+static bool liveNeighborsGhost = false; // every tiled neighbour on the drag monitor is covered by a plate
+static bool liveUseNeighborGhosts = false; // live frame: move plates only; drop frame: real SetWindowPos
 constexpr UINT_PTR ResizeTimer = 12;
 static std::vector<int> gridColumns, gridRows; // grid and columns layouts: the user's column widths and row heights, per mille (empty = equal)
 static bool dragWasMaximized = false;
@@ -1322,7 +1325,6 @@ extern "C" __declspec(dllexport) void Stop() {
     dragging = nullptr;
     pendingFocus = nullptr;
     RemovePropW(host.window, L"NotNow.WhySink");
-    if (gripWindow) { DestroyWindow(gripWindow); gripWindow = nullptr; }
     switchFadeEnd();
     if (switchFadeWindow) { DestroyWindow(switchFadeWindow); switchFadeWindow = nullptr; }
     DestroyWindow(sink);
