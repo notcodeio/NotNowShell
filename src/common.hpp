@@ -296,7 +296,8 @@ inline bool appWindow(HWND w, bool allowHidden = false) {
     if (GetWindow(w, GW_OWNER) && !(ex & WS_EX_APPWINDOW)) return false;
     DWORD cloaked = 0;
     DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-    if (cloaked) return false;
+    // A tile glide hides the real window while its picture moves. The window is still the one on the task list.
+    if (cloaked && !GetPropW(w, L"NotNow.MotionCloak")) return false;
     wchar_t cls[128];
     GetClassNameW(w, cls, 128);
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&

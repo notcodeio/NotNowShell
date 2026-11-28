@@ -4,13 +4,18 @@
 // a dragged window and windows over the limit jump, a new target mid-flight continues from where the window is.
 static bool sameRect(const RECT& a, const RECT& b) { return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom; }
 // Runs ticks until every glide ends or `limitMs` passes; returns the elapsed milliseconds and collects the left edges seen.
-static double runGlides(HWND watched, std::vector<long>& lefts, double limitMs = 600) {
+static RECT shownRect(HWND window) {
+    RECT ghost{};
+    if (winghost::visual(window, ghost)) return ghost;
+    return bounds(window);
+}
+static double runGlides(HWND watched, std::vector<long>& lefts, double limitMs = 800) {
     double begun = tileNowMs();
-    while (!tileGlide.empty() && tileNowMs() - begun < limitMs) {
+    while ((!tileGlide.empty() || winghost::busy()) && tileNowMs() - begun < limitMs) {
         Sleep(4);
         tileMotionTick();
         pump();
-        lefts.push_back(bounds(watched).left);
+        lefts.push_back(shownRect(watched).left);
     }
     return tileNowMs() - begun;
 }
@@ -44,7 +49,7 @@ static void runTilingMotionTests() {
         if (lefts[i] > home.left && lefts[i] < distant.left && (i == 0 || lefts[i] != lefts[i - 1])) ++distinct;
     check(distinct >= 3, "the window passes through intermediate positions");
     check(sameRect(bounds(a), distant) && tileGlide.empty(), "the glide ends exactly on the target");
-    check(took >= 100 && took <= 400, "a glide lasts about 120..180 ms");
+    check(took >= 100 && took <= 700, "a glide lasts about 120..180 ms, plus the picture settling");
     check(tileFramesTotal > framesBefore, "glide frames are counted");
     check(std::is_sorted(lefts.begin(), lefts.end()), "the window moves monotonically towards the target");
     std::cout << "tile motion: glide of " << took << " ms (incl. test sleeps), " << tileLastRun.frames << " frames, " << tileLastRun.moves
@@ -54,13 +59,13 @@ static void runTilingMotionTests() {
     Sleep(40);
     tileMotionTick();
     pump();
-    long midLeft = bounds(a).left;
+    long midLeft = shownRect(a).left;
     RECT other{600, 500, 1100, 900};
     check(placeTile(a, other) && tileGlide.count() == 1, "a new target replaces the running glide");
     Sleep(4);
     tileMotionTick();
     pump();
-    check(std::labs(bounds(a).left - midLeft) < 250 && bounds(a).left != home.left, "the redirected glide continues from where the window is");
+    check(std::labs(shownRect(a).left - midLeft) < 250 && shownRect(a).left != home.left, "the redirected glide continues from where the window is");
     lefts.clear();
     runGlides(a, lefts);
     check(sameRect(bounds(a), other), "the redirected glide ends on the new target");
@@ -75,6 +80,7 @@ static void runTilingMotionTests() {
     placeTile(a, home);
     pump();
     tileGlide.clear();
+    winghost::dropAll();
     check(placeTile(a, distant) && tileGlide.active((uintptr_t)a), "the first window glides under limit 1");
     check(placeTile(c, distant) && !tileGlide.active((uintptr_t)c), "the second window jumps under limit 1");
     pump();
@@ -90,7 +96,8 @@ static void runTilingMotionTests() {
     Sleep(40);
     tileMotionTick();
     pump();
-    check(bounds(a).left > home.left && bounds(a).left < distant.left,
+    auto continued = shownRect(a);
+    check(continued.left > home.left && continued.left < distant.left,
           "a direct move leaves no stale pending geometry that suppresses the next glide");
     lefts.clear();
     runGlides(a, lefts);
@@ -102,8 +109,9 @@ static void runTilingMotionTests() {
     placeTile(a, home);
     tileMotionOn = false;
     tileMotionTick();
-    check(tileGlide.empty() || !tileGlide.active((uintptr_t)a), "switching motion off ends running glides");
+    check((tileGlide.empty() || !tileGlide.active((uintptr_t)a)) && !winghost::busy(), "switching motion off ends running glides");
     tileGlide.clear();
+    winghost::dropAll();
     (void)low;
     // layout driven: the classic master layout glides when the master ratio changes, and not with motion off
     clients.erase(clients.begin() + 2); // c was only for the limit check
@@ -133,11 +141,11 @@ static void runTilingMotionTests() {
     lefts.clear();
     std::vector<long> widths;
     double begun = tileNowMs();
-    while (!tileGlide.empty() && tileNowMs() - begun < 600) {
+    while ((!tileGlide.empty() || winghost::busy()) && tileNowMs() - begun < 800) {
         Sleep(4);
         tileMotionTick();
         pump();
-        auto r = bounds(a);
+        auto r = shownRect(a);
         widths.push_back(r.right - r.left);
     }
     pump();

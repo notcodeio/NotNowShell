@@ -1,13 +1,15 @@
 #pragma once
 // Part of windows.cpp: tiling motion, workspace switch fade and refresh
+#include "window_ghost.hpp"
 // ---- Tiling motion --------------------------------------------------------------------------------------------------
-// Windows glide to their new tile in 120..180 ms instead of jumping (rules and curve: motion.hpp). Only the look of the move
-// changes: every layout still decides the final rectangle, the glide ends with an exact SetWindowPos to it, and a window that
-// is being dragged or has the pressed mouse under it is never animated. `[windows] motion=off`, the Windows "Show animations"
-// switch and `motionLimit=N` (windows gliding at once; more jump) turn it off or bound it.
+// Windows glide to their new tile in 120..180 ms instead of jumping (rules and curve: motion.hpp). The picture of the window
+// moves (window_ghost.hpp); the window itself is placed once, on the final rectangle. If that picture cannot be taken, each
+// frame places the real window instead. A window that is being dragged or has the pressed mouse under it is never animated.
+// `[windows] motion=off`, the Windows "Show animations" switch and `motionLimit=N` (windows gliding at once; more jump) turn it off or bound it.
 static motion::TileMotion tileGlide;
 static motion::TileCost tileCost, tileLastRun; // the run in progress and the one that ended last
 static int tileFramesTotal = 0, tileRunsTotal = 0; // since start, published for the tests
+static bool tileGhostRun = false;
 static bool tileMotionOn = true;
 static bool tileOverlaysHidden = false; // the active-window frame waits while windows glide, then fades in on the settled window
 static int tileMotionLimit = motion::DefaultLimit;
@@ -50,12 +52,60 @@ static bool tileInputBusy(HWND w) {
     HWND under = GetCursorPos(&p) ? GetAncestor(WindowFromPoint(p), GA_ROOT) : nullptr;
     return under == w; // the pointer is pressed on this window: it may be being resized from its edge
 }
+// The active-window frame is shown only once the foreground window has actually reached the rectangle we asked for.
+// Showing it in the same breath as an asynchronous move leaves it on the place the window opened in.
+struct FrameGate {
+    bool on = false;
+    HWND window = nullptr;
+    RECT want{};
+    ULONGLONG since = 0;
+};
+static FrameGate frameGate;
+static bool frameNear(const RECT& a, const RECT& b) {
+    auto close = [](LONG p, LONG q) { return p - q <= 2 && q - p <= 2; };
+    return close(a.left, b.left) && close(a.top, b.top) && close(a.right, b.right) && close(a.bottom, b.bottom);
+}
+static void watchFrame(HWND w, const RECT& want) {
+    HWND front = GetForegroundWindow();
+    if (!front) return;
+    HWND root = GetAncestor(front, GA_ROOT);
+    if (w != front && w != root) return;
+    frameGate = {true, w, want, GetTickCount64()};
+}
+static bool frameSettled() {
+    if (!frameGate.on) return true;
+    RECT now{};
+    bool arrived = IsWindow(frameGate.window) && GetWindowRect(frameGate.window, &now) && frameNear(now, frameGate.want);
+    if (!arrived && GetTickCount64() - frameGate.since <= 300) return false;
+    if (arrived)
+        if (auto client = find(frameGate.window)) client->motionPending = false;
+    frameGate.on = false;
+    return true;
+}
+static bool frameHeld() {
+    return tileOverlaysHidden || !tileGlide.empty() || winghost::busy() || frameGate.on;
+}
+static void publishTilingFrame() {
+    if (!host.window) return;
+    HWND front = GetForegroundWindow();
+    auto monitor = front ? MonitorFromWindow(front, MONITOR_DEFAULTTONULL) : nullptr;
+    bool covered = monitor && (coveringForeground(monitor) || coveringWindow(front, monitor));
+    bool show = tiling && !covered && !frameHeld();
+    PostMessageW(host.window, EV_TILING_FRAME, show ? 1 : 0, (LPARAM)front);
+}
+static void ensureTileClock(HWND w) {
+    if (!sink) return;
+    if (tilePump.start(sink, WM_TIMER, TileTimer)) {
+        tilePump.follow(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST));
+        tilePump.enable(true);
+    } else SetTimer(sink, TileTimer, 15, nullptr);
+}
 // Moves `w` to `expected` (outer rectangle). Returns false only when SetWindowPos itself failed.
 // `fresh`: the first placement of a window that opened while the shell runs; with [windows] appearMotion=grow it grows out of
 // the middle of its tile instead of sliding in from wherever the application put it.
 static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     RECT now{};
-    GetWindowRect(w, &now);
+    if (!winghost::visual(w, now)) GetWindowRect(w, &now); // a picture already on its way continues from where it is shown
     auto target = edgesOf(expected);
     if (tileGlide.headingTo((uintptr_t)w, target)) return true; // already on its way
     bool grown = false;
@@ -70,18 +120,15 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
     policy.limit = tileMotionLimit;
     if (tileGlide.begin((uintptr_t)w, edgesOf(now), target, tileNowMs(), policy)) {
         if (auto client = find(w)) { client->motionSkips = 0; client->motionSizeFirst = false; }
-        if (grown) {
-            // The window is on screen at the place its application chose: put it at the start of the growth now instead of
-            // when the first frame comes, otherwise it shows there for one more frame and then jumps.
+        bool picture = winghost::attach(w, now);
+        if (grown && !picture) {
+            // No picture: put the real window at the start of the growth now, otherwise it shows at the application's
+            // own place for one more frame and then jumps.
             if (SetWindowPos(w, nullptr, now.left, now.top, now.right - now.left, now.bottom - now.top,
                              SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE))
                 if (auto client = find(w)) { client->motionQueued = now; client->motionPending = true; }
         }
-        if (tilePump.start(sink, WM_TIMER, TileTimer)) {
-            tilePump.follow(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)); // pace frames by the display the window is on
-            tilePump.enable(true);
-        }
-        else SetTimer(sink, TileTimer, 15, nullptr); // allocation/thread failure: retain a bounded fallback
+        ensureTileClock(w);
         if (!tileOverlaysHidden && host.window) {
             tileOverlaysHidden = true;
             PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
@@ -89,14 +136,19 @@ static bool placeTile(HWND w, const RECT& expected, bool fresh = false) {
         publishTileMotion();
         return true;
     }
+    winghost::drop(w);
     // A direct placement replaces the old glide's queued geometry (limit/off/tiny move). Otherwise that stale
     // rectangle could suppress every intermediate frame when animation is enabled again.
     if (auto client = find(w)) client->motionPending = false;
+    watchFrame(w, expected);
+    ensureTileClock(w);
     return SetWindowPos(w, nullptr, expected.left, expected.top, expected.right - expected.left, expected.bottom - expected.top,
                         SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS) != FALSE;
 }
 // One frame of every glide (asynchronous SetWindowPos per window, see below).
 static void tileMotionTick() {
+    if (!tileMotionOn || motion::reducedMotion())
+        if (winghost::busy()) winghost::dropAll(); // a glide that is no longer allowed must not leave the real window hidden
     double begun = tileNowMs();
     auto front = applicationFront.observe(foregroundWindow());
     auto coveredMonitor = front ? MonitorFromWindow(front,MONITOR_DEFAULTTONULL) : nullptr;
@@ -112,18 +164,35 @@ static void tileMotionTick() {
                                  tileInputBusy(w) || motion::reducedMotion() || !tileMotionOn;
                      if (gone) {
                          tileGlide.cancel(f.id);
+                         winghost::drop(w);
                          if (client) client->motionPending = false;
                      }
                      return gone;
                  }), frames.end());
-    int moved = 0;
-    // Every frame is an asynchronous SetWindowPos: the request is queued to the window's own thread, so a window that answers
-    // a ping and then stalls in WM_WINDOWPOSCHANGING (or a browser that relayouts on every resize) can never block this UI
-    // thread. DeferWindowPos could not be used: it refuses SWP_ASYNCWINDOWPOS and EndDeferWindowPos waits for every thread.
+    int moved = 0, pictured = 0;
+    // A picture of the window moves every frame. The real window is placed once, at the end. Without a picture, every frame
+    // is an asynchronous SetWindowPos: the request is queued to the window's own thread, so a window that answers a ping and
+    // then stalls in WM_WINDOWPOSCHANGING (or a browser that relayouts on every resize) can never block this UI thread.
+    // DeferWindowPos could not be used: it refuses SWP_ASYNCWINDOWPOS and EndDeferWindowPos waits for every thread.
     // A window that is already hung is skipped for the frame (IsHungAppWindow does not wait); the last frame of a glide is the
     // exact target, so the final placement is unchanged.
     for (const auto& f : frames) {
         HWND w = (HWND)f.id;
+        if (winghost::shown(w)) {
+            tileGhostRun = true;
+            RECT at{f.at.left, f.at.top, f.at.right, f.at.bottom};
+            if (!f.done) {
+                winghost::move(w, at);
+                ++pictured;
+                continue;
+            }
+            RECT to{f.to.left, f.to.top, f.to.right, f.to.bottom};
+            winghost::finish(w, to);
+            watchFrame(w, to);
+            if (auto client = find(w)) { client->motionQueued = to; client->motionPending = true; }
+            ++moved;
+            continue;
+        }
         if (IsHungAppWindow(w) && !f.done) continue;
         auto client = find(w);
         RECT actual{}, target{f.at.left,f.at.top,f.at.right,f.at.bottom};
@@ -147,28 +216,32 @@ static void tileMotionTick() {
                          SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE)) {
             if (client) { client->motionQueued = target; client->motionPending = true; }
             ++moved;
+            if (f.done) watchFrame(w, RECT{f.to.left, f.to.top, f.to.right, f.to.bottom});
         }
     }
+    winghost::settle();
     double spent = tileNowMs() - begun;
-    if (moved) {
+    if (moved || pictured) {
         tileCost.add(spent, moved);
         ++tileFramesTotal;
     }
-    if (tileGlide.empty()) {
+    bool moving = !tileGlide.empty() || winghost::busy() || !frameSettled();
+    if (!moving) {
         tilePump.enable(false);
         KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // overlays that follow windows are placed again on the settled layout
             tileOverlaysHidden = false;
-            PostMessageW(host.window, EV_TILING_FRAME, tiling && !coveredMonitor, (LPARAM)GetForegroundWindow());
+            publishTilingFrame();
             if (groupTiling) PostMessageW(host.window, EV_GROUPS, 0, 0);
-        }
+        } else if (host.window) publishTilingFrame();
         if (tileCost.frames) {
             ++tileRunsTotal;
             tileLastRun = tileCost;
-            wchar_t line[200];
-            swprintf(line, 200, L"tile motion: %d frames, %d window moves, %.2f ms per frame (worst %.2f ms)", tileCost.frames, tileCost.moves,
-                     tileCost.averageMs(), tileCost.worstMs);
+            wchar_t line[240];
+            swprintf(line, 240, L"tile motion: %d frames, %d window moves, %.2f ms per frame (worst %.2f ms)%s", tileCost.frames, tileCost.moves,
+                     tileCost.averageMs(), tileCost.worstMs, tileGhostRun ? L" ghost" : L"");
             startupLog(host, line);
+            tileGhostRun = false;
             tileCost.frames = tileCost.moves = 0;
             tileCost.totalMs = tileCost.worstMs = 0;
         }
@@ -499,7 +572,7 @@ static void refresh() {
     PostMessageW(host.window, EV_SPACES, occupied, 0);
     // While windows glide, the frame stays hidden: the glide end places it on the settled layout. Showing it here would draw it
     // on the old rectangle (a stale box that trails the moving windows, worst when a new window opens and everything reflows).
-    if (!tileOverlaysHidden) PostMessageW(host.window, EV_TILING_FRAME, tiling, (LPARAM)GetForegroundWindow());
+    if (!tileOverlaysHidden) publishTilingFrame();
     if (groupTiling || groupsPublished) PostMessageW(host.window,EV_GROUPS,0,0);
     groupsPublished = groupTiling;
     arranging = false;
