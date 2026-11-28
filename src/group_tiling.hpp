@@ -56,6 +56,7 @@ inline void apply(State& state, HMONITOR monitor) {
         (!parked.count(client.generation) || client.floating || client.smartFloating || protectedOwners.count(client.generation)))
         ribbon::transition(client,false);
     for (const auto& placement : state.last.visible) if (auto client = smart::clientFor(placement.slot.window)) {
+        if (GetPropW(client->w, cloak::ParkedMark) && !IsIconic(client->w)) smart::position(*client, placement.geometry.content);
         ribbon::transition(*client,false);
         if (!IsIconic(client->w)) smart::position(*client,placement.geometry.content);
     }
@@ -108,7 +109,7 @@ inline void arrange(HMONITOR monitor) {
     auto protectedOwners = ribbon::popupOwners();
     std::set<tilegroups::GroupId> handled;
     for (auto& client : clients) if (client.space == current && valid(client) && monitorFor(client) == monitor) {
-        if (client.ribbonParked && !IsIconic(client.w) && !client.ribbonGoal && IsWindowVisible(client.w)) {
+        if (cloak::parkedRevealedExternally(client.w, client.ribbonParked, client.ribbonGoal, client.hidden)) {
             state.board.select(client.generation,windows);
             ribbon::clearParking(client);
         }

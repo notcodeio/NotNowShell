@@ -19,6 +19,7 @@
 #include "tiling_group_ui_types.hpp"
 #include "panel_autohide.hpp"
 #include "window_effects.hpp"
+#include "window_cloak.hpp"
 #include "layout_conflict.hpp"
 #include <thread>
 MODULE_ABI_EXPORT
@@ -77,6 +78,7 @@ struct Client {
     // A window that answers a placement with a size of its own (a WinForms window snapping to its grid: 1 px off, seen 26
     // times in a row in the owner's log, 11.11.2026) is not asked again for the same place while it stays there.
     RECT refusedTarget{}, refusedOuter{};
+    HMONITOR lastTiledMonitor = nullptr;
 };
 static Host host;
 static HWND sink;
@@ -680,7 +682,7 @@ static void trace(const wchar_t* what, HWND w) {
     startupLog(host, line.c_str());
 }
 static void hide(Client& c) {
-    if (!IsWindowVisible(c.w)) return;
+    if (!IsWindowVisible(c.w) || GetPropW(c.w, cloak::WorkspaceMark)) return;
     if (!isGame(c) && borderlessFullscreen(c.w)) return; // a video keeps its screen whatever workspace is shown
     if (!c.hidden) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
@@ -689,9 +691,22 @@ static void hide(Client& c) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
     c.appHidden = false;
     trace(L"win hide", c.w);
+    if (autoMinimizeGames && isGame(c)) {
+        ++c.ownHides;
+        c.ownHideAt = GetTickCount64();
+        ShowWindowAsync(c.w, SW_MINIMIZE);
+        ShowWindowAsync(c.w, SW_HIDE);
+        c.hidden = true;
+        return;
+    }
+    if (!GetPropW(c.w, cloak::MotionMark) &&
+        (GetPropW(c.w, cloak::ParkedMark) || (cloak::shell(c.w, true) && cloak::cloakedNow(c.w)))) {
+        SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
+        c.hidden = true;
+        return;
+    }
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
-    if (autoMinimizeGames && isGame(c)) ShowWindowAsync(c.w, SW_MINIMIZE);
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
 }
@@ -708,6 +723,7 @@ static void hiddenEvent(Client& c) {
     c.ownHides = 0;
     if (IsWindowVisible(c.w)) return; // shown again since: refresh() looks at it
     c.appHidden = true;
+    cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
     RemovePropW(c.w, L"NotNow.Hidden");
     trace(L"win hidden by its application", c.w);
 }
@@ -719,6 +735,7 @@ static bool reclaimed(Client& c) {
     if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
     if (GetTickCount64() - c.hiddenAt < 750) return false;
     if (c.space == current) { // hidden on this very workspace: nothing to switch to, it is simply shown again
+        cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
         return true;
@@ -731,8 +748,11 @@ static void show(Client& c) {
         if (c.appHidden && !IsWindowVisible(c.w)) trace(L"win stays hidden (its application hid it)", c.w);
         else {
             trace(L"win show", c.w);
+            bool wasCloaked = GetPropW(c.w, cloak::WorkspaceMark) != nullptr;
+            if (wasCloaked) cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
+            // Always balance an earlier async SW_HIDE even if IsWindowVisible has not flipped yet.
             if (isGame(c)) ShowWindowAsync(c.w, SW_RESTORE);
-            else ShowWindowAsync(c.w, SW_SHOWNA);
+            else if (!wasCloaked || !IsWindowVisible(c.w)) ShowWindowAsync(c.w, SW_SHOWNA);
         }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
@@ -1122,8 +1142,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         monitorRegistry.invalidate();
         for (auto& client : clients) { client.minimumChecked = 0; client.frameInsets.clear(); client.restoreTargetWritten = false; }
     }
-    if (m == EV_REFRESH || m == EV_DISPLAY)
+    if (m == EV_DISPLAY)
         refresh();
+    else if (m == EV_REFRESH)
+        refresh((HWND)b);
     else if (m == EV_COMMAND) {
         action((int)a, (HWND)b);
         // Only the keyboard shortcuts that change focus bring the pointer along; a click never does.

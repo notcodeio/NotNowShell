@@ -53,6 +53,8 @@ static HANDLE eventThread = nullptr;
 static DWORD eventThreadId = 0;
 // At most one refresh request of each kind waits in the UI queue; the controller clears the flag when it takes it.
 static std::atomic<bool> urgentRefreshPosted{false}, lazyRefreshPosted{false};
+static std::atomic<HWND> dirtyRefreshWindow{nullptr};
+static std::atomic<bool> dirtyRefreshAll{false};
 static UINT shellMessage;
 static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
@@ -517,11 +519,14 @@ static double qpcMs() {
 }
 static void refreshModules() {
     watchGame(); // may put the modules to sleep (after one last refresh)
+    bool all = dirtyRefreshAll.exchange(false);
+    HWND hint = dirtyRefreshWindow.exchange(nullptr);
+    HWND targetHint = (!all && hint) ? hint : nullptr;
     if (gameMode)
         refreshMissed = true;
     else
         for (auto& x : modules)
-            if (x.event) x.event(EV_REFRESH, 0, 0);
+            if (x.event) x.event(EV_REFRESH, 0, x.name == L"windows" ? (LPARAM)targetHint : 0);
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
@@ -573,6 +578,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case EV_REFRESH:
             (a ? lazyRefreshPosted : urgentRefreshPosted) = false; // the event thread may post the next one
+            if (!b) dirtyRefreshAll.store(true, std::memory_order_relaxed);
             // Leading edge: the first urgent request after a quiet moment is served at once (a 16 ms WM_TIMER fires 16..31 ms
             // later, which is a visible delay before a layout starts to move); requests that follow within BatchMs are batched.
             if (!pending && !a && qpcMs() - lastRefreshMs >= BatchMs) {

@@ -274,7 +274,7 @@ static void tileMotionTick() {
     publishTileMotion();
 }
 #include "smart_tiling.hpp"
-static void refresh();
+static void refresh(HWND hintWindow = nullptr);
 #include "ribbon_tiling.hpp"
 #include "group_tiling.hpp"
 static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
@@ -299,6 +299,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
             if (r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top && r.right >= mi.rcMonitor.right &&
                 r.bottom >= mi.rcMonitor.bottom && hasNoCaption(c.w))
                 return TRUE;
+            c.lastTiledMonitor = monitor;
             group.push_back(&c);
         }
     if (smartTiling) {
@@ -502,12 +503,20 @@ static void switchFadeTick() {
     switchFadeDraw((BYTE)std::lround(255.f * (1.f - motion::ease(t))), (int)std::lround(switchFadeShift * motion::ease(t)));
 }
 static void followForeground(HWND window, HWND foreground);
-static void refresh() {
+static void refresh(HWND hintWindow) {
     if (arranging) return;
     arranging = true;
     minimumQueries = 2;
     legacyQueries = 0;
     minimumPending = false;
+    HMONITOR onlyMonitor = nullptr;
+    if (hintWindow) {
+        if (auto hinted = find(hintWindow); hinted && valid(*hinted) && hinted->lastTiledMonitor && hinted->space == current &&
+            !hinted->floating && !hinted->smartFloating && !hinted->hidden && !IsIconic(hinted->w) &&
+            IsWindowVisible(hinted->w) && MonitorFromWindow(hinted->w, MONITOR_DEFAULTTONULL) == hinted->lastTiledMonitor)
+            onlyMonitor = hinted->lastTiledMonitor;
+    }
+    size_t countBefore = clients.size();
     if (dragging) {
         auto client = find(dragging);
         if (!client || client->generation != dragGeneration) { dragging = nullptr; dragGeneration = 0; }
@@ -575,19 +584,32 @@ static void refresh() {
         if (c.scratchpad) {
             if (pads[c.scratchpad - 1].shown) {
                 c.space = current;
+                if (c.hidden) onlyMonitor = nullptr;
                 show(c);
-            } else
+            } else {
+                if (!c.hidden) onlyMonitor = nullptr;
                 hide(c);
+            }
         } else if (c.pinned) {
             c.space = current; // visible on every workspace
+            if (c.hidden) onlyMonitor = nullptr;
             show(c);
-        } else if (c.space == current)
+        } else if (c.space == current) {
+            if (c.hidden) onlyMonitor = nullptr;
             show(c);
-        else if (!reclaimed(c))
+        } else if (!reclaimed(c)) {
+            if (!c.hidden) onlyMonitor = nullptr;
             hide(c);
+        }
     }
+    if (onlyMonitor && (clients.size() != countBefore || followTarget || minimumInitialOnly ||
+                        std::find(monitors.begin(), monitors.end(), onlyMonitor) == monitors.end()))
+        onlyMonitor = nullptr;
     ribbon::releaseInactive();
-    if (tiling) EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
+    if (tiling) {
+        if (onlyMonitor) tileMonitor(onlyMonitor, nullptr, nullptr, 0);
+        else EnumDisplayMonitors(nullptr, nullptr, tileMonitor, 0);
+    }
     for (auto& client : clients)
         if (valid(client)) {
             if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"NotNow.Floating", (HANDLE)1);
