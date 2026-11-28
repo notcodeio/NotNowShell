@@ -201,7 +201,10 @@ static void explainWindow(HWND w, whyhere::Facts& f) {
     if (!client) {
         const rules::Rule* rule = IsWindow(w) ? ruleFor(w, process) : nullptr;
         if (rule) copyName(f.ruleNow, rule->name);
-        f.managed = rule && rule->ignore ? whyhere::RuleIgnores : !inScope(process) ? whyhere::OutOfScope : whyhere::NotManageable;
+        f.managed = IsWindow(w) && outOfReach(w) ? whyhere::Elevated
+                    : rule && rule->ignore      ? whyhere::RuleIgnores
+                    : !inScope(process)         ? whyhere::OutOfScope
+                                                : whyhere::NotManageable;
         return;
     }
     f.managed = whyhere::Managed;
@@ -358,8 +361,9 @@ static void action(int c, HWND target = nullptr) {
     } else if (c == ToggleFloat) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
             if (cl->pinned || cl->scratchpad) return; // pinned and scratchpad windows always float: unpin first
-            if ((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) cl->floating = false;
-            else cl->floating = !cl->floating;
+            cl->floating = !((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) ? !cl->floating : false;
+            cl->userToggledFloat = true;
+            cl->autoCompatFloat = false;
             cl->floatSource = cl->floating ? whyhere::SourceUser : whyhere::SourceNone;
             cl->smartFloating = false;
             cl->positionAttempts = 0;

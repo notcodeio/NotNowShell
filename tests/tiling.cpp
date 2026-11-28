@@ -455,8 +455,6 @@ int main() {
     runSmartTilingTests(first, legacy);
     runTilingMotionTests();
     clients.clear();
-    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
-    dpiProbes.clear();
     DestroyWindow(first);
     DestroyWindow(legacy);
     DestroyWindow(sink);

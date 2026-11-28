@@ -11,7 +11,7 @@ enum FloatSource { SourceNone = 0, SourceClass, SourceFrame, SourceGame, SourceR
 // Client::deferReason of a window the layout gave up on (smart_tiling.hpp defer()).
 enum Deferred { DeferNone = 0, DeferSpace = 1, DeferGeometry = 2, DeferRibbon = 12, DeferGroups = 13 };
 // A window the module does not manage at all.
-enum Unmanaged { Managed = 0, ModuleOff, RuleIgnores, OutOfScope, NotManageable };
+enum Unmanaged { Managed = 0, ModuleOff, RuleIgnores, OutOfScope, NotManageable, Elevated };
 enum Layout { Classic = 0, Smart, Ribbon, Groups };
 constexpr int NameLength = 64;
 struct Facts {
@@ -38,7 +38,7 @@ struct Facts {
 };
 enum class Verdict {
     Tiled, FloatUser, FloatRule, FloatClass, FloatFrame, FloatGame, TooSmall, Rejected, Parked, Pinned, Scratchpad,
-    TilingOff, RuleIgnores, OutOfScope, NotManageable, ModuleOff
+    TilingOff, RuleIgnores, OutOfScope, NotManageable, Elevated, ModuleOff
 };
 struct Line {
     std::wstring name, value;
@@ -56,6 +56,7 @@ inline Verdict verdictOf(const Facts& f) {
         case RuleIgnores: return Verdict::RuleIgnores;
         case OutOfScope: return Verdict::OutOfScope;
         case NotManageable: return Verdict::NotManageable;
+        case Elevated: return Verdict::Elevated;
     }
     if (f.scratchpad) return Verdict::Scratchpad;
     if (f.pinned) return Verdict::Pinned;
@@ -100,6 +101,11 @@ inline Explanation explain(const Facts& f, bool russian) {
             e.title = pick(L"Not a window to tile", L"Это окно не в авто-раскладке");
             e.detail = pick(L"NotNow Shell does not manage tool windows, its own windows or the shell.",
                             L"NotNow Shell не управляет служебными окнами, своими окнами и оболочкой.");
+            break;
+        case Verdict::Elevated:
+            e.title = pick(L"Elevated program (Administrator)", L"Запущено от администратора");
+            e.detail = pick(L"This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.",
+                            L"Это окно работает от имени администратора. Защита Windows (UIPI) не даёт обычной программе двигать, менять размер и скрывать его. Перезапустите NotNow от администратора или включите повышенный автозапуск.");
             break;
         case Verdict::Scratchpad:
             e.title = pick(L"Scratchpad ", L"Scratchpad ") + std::to_wstring(f.scratchpad);

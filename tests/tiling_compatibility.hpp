@@ -134,6 +134,27 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
               "watchdog restoration uncloaks, unclips and clears border markers");
     }
     DestroyWindow(probe);
+    {   // Late title change on a newly opened window triggers PiP auto-float unless overridden by user ToggleFloat.
+        auto pip = CreateWindowExW(0, L"NotNow.TilingFixture", L"Video Stream", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                   120, 120, 360, 220, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        check(pip != nullptr && adopt(pip) != nullptr, "late PiP fixture created and adopted");
+        refresh();
+        pump();
+        check(find(pip) && !find(pip)->floating, "regular window starts tiled before PiP title appears");
+        SetWindowTextW(pip, L"Picture in picture");
+        refresh(pip);
+        pump();
+        check(find(pip) && find(pip)->floating && find(pip)->floatSource == whyhere::SourceClass,
+              "late NAMECHANGE title to Picture in picture switches young window to floating");
+        action(ToggleFloat, pip);
+        pump();
+        check(find(pip) && !find(pip)->floating, "manual ToggleFloat returns PiP window back to tiling");
+        SetWindowTextW(pip, L"Picture-in-Picture");
+        refresh(pip);
+        pump();
+        check(find(pip) && !find(pip)->floating, "late compat check respects manual ToggleFloat override");
+        DestroyWindow(pip);
+    }
     refresh();
     pump();
 }

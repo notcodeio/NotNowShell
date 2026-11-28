@@ -6,6 +6,7 @@
 #include "paths.hpp"
 #include "onboarding_state.hpp"
 #include "autostart.hpp"
+#include "elevated_autostart.hpp"
 #include "config_transaction.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
@@ -1005,6 +1006,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
+    }
+    if (flag(L"--elevated-autostart")) {
+        auto action = option(L"--elevated-autostart", L"status");
+        wchar_t exe[32768]{};
+        GetModuleFileNameW(nullptr, exe, 32768);
+        if (action == L"status") return elevated_autostart::enabled() ? 0 : 1;
+        if (action == L"on") return elevated_autostart::applyDirect(true, exe, L"--user-config") ? 0 : 5;
+        if (action == L"off") return elevated_autostart::applyDirect(false, exe, L"--user-config") ? 0 : 5;
+        return elevated_autostart::enabled() ? 0 : 1;
     }
     // --explorer-after <pid>: wait until that NotNow core is gone, then start Explorer when no taskbar is running.
     if (flag(L"--explorer-after")) {

@@ -255,7 +255,10 @@
         selection = scrollShown = 0;
         transition = 0;
         selectionShown = false;
-        if (next == RestoreGroup) autostartKnown = autostart::enabled();
+        if (next == RestoreGroup) {
+            autostartKnown = autostart::enabled();
+            if (!storepkg::packaged()) elevatedAutostartKnown = elevated_autostart::enabled();
+        }
         changed();
     }
 public:
@@ -446,6 +449,7 @@ public:
             if (!host.shell) rows.insert(rows.end(), {&sysTaskbarRow, &sysSnapRow, &sysAutostartRow});
             if (!host.shell && read(L"keys", L"modifier", L"win") == L"win") rows.push_back(&giveKeysRow);
             if (windowsModeRemembered()) rows.push_back(&giveModeRow);
+            if (!host.shell && !storepkg::packaged()) rows.push_back(&sysElevatedAutostartRow);
             rows.push_back(&restoreRow);
             return rows;
         }

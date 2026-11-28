@@ -6,6 +6,7 @@
 #include "ui_kit.hpp"
 #include "vsync.hpp"
 #include "window_cloak.hpp"
+#include "uipi.hpp"
 #include <dwmapi.h>
 // Window overview (Mod+Tab, Win+Tab), in the manner of Windows 11 Task View: the windows of the current workspace as large
 // thumbnails in centred rows (sized to fit, proportions kept), each with the program icon and title above it, over the
@@ -46,6 +47,7 @@ struct Card {
     bool live = false; // a thumbnail is registered and shown
     bool iconic = false; // minimized: DWM has nothing to show, the card carries the icon
     bool movable = true; // only a window the tiling module manages (and does not pin) can change workspace: for the others the card would move and the window not
+    bool elevated = false; // higher-integrity UIPI window: NotNow cannot move or hide it without elevation
     SIZE source{1, 1};   // the size of the window (its restored size when minimized): the proportions of the thumbnail
     RECT box{}, header{}, image{}; // the tile, the line with icon and title, and the area the thumbnail or icon fills
     RECT close{};
@@ -157,6 +159,7 @@ static BOOL CALLBACK collect(HWND w, LPARAM) {
     c.title = text;
     c.icon = iconOf(w);
     c.movable = managed && !GetPropW(w, L"NotNow.Pinned");
+    c.elevated = !managed && uipi::blocksInput(w);
     c.iconic = IsIconic(w) != FALSE;
     RECT size{};
     if (c.iconic) {
@@ -393,6 +396,13 @@ static void closeCard(int index) {
     placeThumbnails();
 }
 // ---- Drawing ----------------------------------------------------------------------------------------------------------------
+static void drawElevatedBadge(const ui::Canvas& c, const RECT& pill) {
+    auto box = render::rect(pill);
+    c.fill(box, ui::radius::Chip, render::color(style.warning, .18f));
+    c.stroke(box, ui::radius::Chip, render::color(style.warning, .55f), 1.f);
+    c.text(tr::pick(L"Admin", L"Админ"), pill, ui::font::Caption, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(style.warning),
+           DWRITE_TEXT_ALIGNMENT_CENTER);
+}
 // The Alt+Tab strip's card: icon or thumbnail with the title under it (the overview has its own, below).
 static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, bool ghost) {
     float s = style.s;
@@ -409,6 +419,11 @@ static void drawCard(const ui::Canvas& c, ID2D1RenderTarget* rt, Card& card, boo
             rt->DrawBitmap(bitmap, D2D1::RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), ghost ? .9f : .85f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     }
     RECT label{card.box.left + px(10), card.box.bottom - px(28), card.box.right - px(10), card.box.bottom - px(4)};
+    if (card.elevated && label.right - label.left > px(70)) {
+        RECT pill{label.right - px(50), label.top + px(2), label.right, label.bottom - px(2)};
+        drawElevatedBadge(c, pill);
+        label.right = pill.left - px(6);
+    }
     c.text(card.title, label, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
     if (hot > .05f && !ghost && !switcher) { // close cross
         auto cross = render::rect(card.close);
@@ -442,7 +457,14 @@ static void drawTile(const ui::Canvas& c, ID2D1RenderTarget* rt, int index, bool
     float top = (float)card.header.top + ((card.header.bottom - card.header.top) - icon) / 2;
     drawIcon(c, rt, card, D2D1::RectF((float)card.header.left, top, card.header.left + icon, top + icon));
     bool cross = hot > .05f && !dragging;
-    RECT title{card.header.left + px(28), card.header.top, card.header.right - (cross ? px(32) : 0), card.header.bottom};
+    int titleRight = card.header.right - (cross ? px(32) : 0);
+    if (card.elevated && titleRight - (card.header.left + px(28)) > px(70)) {
+        int pillH = px(20), cy = (card.header.top + card.header.bottom) / 2;
+        RECT pill{titleRight - px(52), cy - pillH / 2, titleRight - px(2), cy + pillH / 2};
+        drawElevatedBadge(c, pill);
+        titleRight = pill.left - px(6);
+    }
+    RECT title{card.header.left + px(28), card.header.top, titleRight, card.header.bottom};
     c.text(card.title, title, ui::font::Caption, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.9f));
     if (cross) { // close cross
         auto x = render::rect(card.close);
