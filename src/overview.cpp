@@ -5,6 +5,7 @@
 #include "strings.hpp"
 #include "ui_kit.hpp"
 #include "vsync.hpp"
+#include "window_cloak.hpp"
 #include <dwmapi.h>
 // Window overview (Mod+Tab, Win+Tab), in the manner of Windows 11 Task View: the windows of the current workspace as large
 // thumbnails in centred rows (sized to fit, proportions kept), each with the program icon and title above it, over the
@@ -268,7 +269,8 @@ static void placeThumbnails(int only = -1) { // only >= 0: just that card (the p
         auto& c = cards[i];
         // A minimized window has nothing for DWM to show (black): its card carries the icon. While a card is carried the
         // thumbnails go too: they are a layer above our window and would cover the carried card.
-        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && (int)i != dragCard && !dragging;
+        bool wanted = c.box.right > c.box.left && IsWindowVisible(c.w) && !IsIconic(c.w) && !cloak::cloakedNow(c.w) &&
+                      (int)i != dragCard && !dragging;
         if (!wanted) {
             dropThumbnail(c);
             continue;

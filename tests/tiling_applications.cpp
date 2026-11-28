@@ -1,5 +1,6 @@
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
+#include "../src/window_cloak.hpp"
 #include <imm.h>
 #include <functional>
 #include <iostream>
@@ -121,7 +122,7 @@ static bool managed(const Environment& environment) {
 static bool disjoint(const Environment& environment) {
     std::vector<RECT> rectangles;
     for(auto window:environment.windows) {
-        if(IsIconic(window)||!IsWindowVisible(window)||GetPropW(window,L"NotNow.Floating"))return false;
+        if(IsIconic(window)||!IsWindowVisible(window)||cloak::cloakedNow(window)||GetPropW(window,L"NotNow.Floating"))return false;
         RECT bounds{};
         if(FAILED(DwmGetWindowAttribute(window,DWMWA_EXTENDED_FRAME_BOUNDS,&bounds,sizeof(bounds)))&&!GetWindowRect(window,&bounds))return false;
         if(bounds.right<=bounds.left||bounds.bottom<=bounds.top)return false;
@@ -242,33 +243,39 @@ static void run(const std::wstring& executable,const std::wstring& browser,unsig
     require(until([&]{return disjoint(environment);}),"actual browser returns from floating without overlap");
     operation(environment,MoveWorkspace+1,first);
     require(until([&]{return !IsWindowVisible(first);}),"actual Chromium window hides on another workspace");
+    auto hidden=[](HWND w){return !IsWindowVisible(w)||cloak::cloakedNow(w);};
+    auto parkedNow=[](HWND w){return IsIconic(w)||cloak::cloakedNow(w);};
+    auto revealParked=[](HWND w){
+        if(GetPropW(w,cloak::ParkedMark))cloak::shell(w,false);
+        else ShowWindowAsync(w,SW_SHOWNOACTIVATE);
+    };
     operation(environment,Workspace+1);
-    require(until([&]{return IsWindowVisible(first)&&!IsWindowVisible(second);}),"actual Chromium workspace switching preserves ownership");
+    require(until([&]{return IsWindowVisible(first)&&!cloak::cloakedNow(first)&&hidden(second);}),"actual Chromium workspace switching preserves ownership");
     operation(environment,MoveWorkspace,first);operation(environment,Workspace);
     require(until([&]{return disjoint(environment);}),"actual Chromium windows rejoin source workspace layout");
     operation(environment,LayoutRibbon);
-    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)&&GetPropW(window,L"NotNow.RibbonParked"))return true;return false;}),"ribbon parks actual Chromium window using owned native minimize");
+    require(until([&]{for(auto window:environment.windows)if(parkedNow(window)&&GetPropW(window,L"NotNow.RibbonParked"))return true;return false;}),"ribbon parks actual Chromium window");
     HWND parked=nullptr;for(auto window:environment.windows)if(GetPropW(window,L"NotNow.RibbonParked")){parked=window;break;}
     require(parked!=nullptr,"actual ribbon parked browser target found");
-    ShowWindowAsync(parked,SW_SHOWNOACTIVATE);
-    require(until([&]{return !IsIconic(parked)&&!GetPropW(parked,L"NotNow.RibbonParked")&&!GetPropW(parked,L"NotNow.Floating");}),"actual Chromium native restore reveals ribbon window without floating");
+    revealParked(parked);
+    require(until([&]{return !parkedNow(parked)&&!GetPropW(parked,L"NotNow.RibbonParked")&&!GetPropW(parked,L"NotNow.Floating");}),"actual Chromium native restore reveals ribbon window without floating");
     operation(environment,LayoutMaster);
-    require(until([&]{for(auto window:environment.windows)if(IsIconic(window)||GetPropW(window,L"NotNow.RibbonParked"))return false;return true;}),"ribbon exit restores actual browser-owned minimization");
+    require(until([&]{for(auto window:environment.windows)if(parkedNow(window)||GetPropW(window,L"NotNow.RibbonParked"))return false;return true;}),"ribbon exit restores actual browser-owned parking");
     operation(environment,LayoutGroups);operation(environment,GroupBegin,first);operation(environment,GroupJoin,second);
-    require(until([&]{return IsIconic(second)&&GetPropW(second,L"NotNow.RibbonParked")&&!IsIconic(first);}),"group adapter parks inactive actual Chromium tab");
-    ShowWindowAsync(second,SW_SHOWNOACTIVATE);
-    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"NotNow.Floating");}),"actual Chromium native restore switches group tab safely");
+    require(until([&]{return parkedNow(second)&&GetPropW(second,L"NotNow.RibbonParked")&&!parkedNow(first);}),"group adapter parks inactive actual Chromium tab");
+    revealParked(second);
+    require(until([&]{return !parkedNow(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&parkedNow(first)&&!GetPropW(second,L"NotNow.Floating");}),"actual Chromium native restore switches group tab safely");
     operation(environment,MinimizeManaged,second);
-    require(until([&]{return IsIconic(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&!IsIconic(first);}),
+    require(until([&]{return IsIconic(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&!parkedNow(first);}),
             "actual Chromium user minimize is preserved while remaining tab is shown");
     operation(environment,GroupSelect,second);
-    require(until([&]{return !IsIconic(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&IsIconic(first)&&!GetPropW(second,L"NotNow.Floating");}),
+    require(until([&]{return !parkedNow(second)&&!GetPropW(second,L"NotNow.RibbonParked")&&parkedNow(first)&&!GetPropW(second,L"NotNow.Floating");}),
             "explicit group tab selection restores genuinely user minimized Chromium window");
     operation(environment,GroupDissolve,second);
-    require(until([&]{return !IsIconic(first)&&!IsIconic(second);}),"actual Chromium group dissolution releases inactive tab");
+    require(until([&]{return !parkedNow(first)&&!parkedNow(second);}),"actual Chromium group dissolution releases inactive tab");
     PostMessageW(environment.controller,WM_CLOSE,0,0);
     require(until([&]{return WaitForSingleObject(environment.core.hProcess,0)==WAIT_OBJECT_0;}),"actual core exits cleanly with installed browser still running");
-    require(until([&]{for(std::size_t index=0;index<environment.windows.size();++index){RECT bounds{};if(!IsWindowVisible(environment.windows[index])||IsIconic(environment.windows[index])||GetPropW(environment.windows[index],L"NotNow.Managed")||GetPropW(environment.windows[index],L"NotNow.RibbonParked")||!GetWindowRect(environment.windows[index],&bounds)||!EqualRect(&bounds,&environment.initial[index]))return false;}return true;}),"real browser geometry and visibility restored after core exit");
+    require(until([&]{for(std::size_t index=0;index<environment.windows.size();++index){RECT bounds{};if(!IsWindowVisible(environment.windows[index])||parkedNow(environment.windows[index])||GetPropW(environment.windows[index],L"NotNow.Managed")||GetPropW(environment.windows[index],L"NotNow.RibbonParked")||!GetWindowRect(environment.windows[index],&bounds)||!EqualRect(&bounds,&environment.initial[index]))return false;}return true;}),"real browser geometry and visibility restored after core exit");
     require(until([&]{return WaitForSingleObject(environment.watcher,0)==WAIT_OBJECT_0;}),"independent application-test watcher terminates after clean core exit");
     environment.closeBrowser();environment.success=true;
 }

@@ -1,6 +1,15 @@
 #pragma once
 // Part of main.cpp: WinEvent hook thread and foreground game/fullscreen monitor.
 
+static constexpr DWORD EventCloaked = 0x8017, EventUncloaked = 0x8018;
+
+static void recordRefreshTarget(HWND w) {
+    if (dirtyRefreshAll.load(std::memory_order_relaxed)) return;
+    HWND expected = nullptr;
+    if (!dirtyRefreshWindow.compare_exchange_strong(expected, w) && expected != w)
+        dirtyRefreshAll.store(true, std::memory_order_relaxed);
+}
+
 static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
     if (event == EVENT_OBJECT_LOCATIONCHANGE) {
         // Fullscreen video changes geometry without changing foreground. Avoid feeding ordinary animated tiles
@@ -22,11 +31,15 @@ static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LO
     }
     // A window kept hidden for another workspace got hidden (again): ours, or its application closed it to the tray (windows.cpp).
     if (event == EVENT_OBJECT_HIDE && w && object == OBJID_WINDOW && GetPropW(w, L"NotNow.Hidden")) PostMessageW(controller, EV_HIDDEN, 0, (LPARAM)w);
+    if (event == EventCloaked && w &&
+        (GetPropW(w, L"NotNow.MotionCloak") || GetPropW(w, L"NotNow.WorkspaceCloak") || GetPropW(w, L"NotNow.ParkedCloak")))
+        return;
     // Only top-level windows matter to the shell; a title change is batched longer (terminals and players retitle at 10+ Hz).
     if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow()) {
+        recordRefreshTarget(w);
         bool lazy = event == EVENT_OBJECT_NAMECHANGE;
         auto& posted = lazy ? lazyRefreshPosted : urgentRefreshPosted;
-        if (!posted.exchange(true) && !PostMessageW(controller, EV_REFRESH, lazy ? 1 : 0, 0)) posted = false;
+        if (!posted.exchange(true) && !PostMessageW(controller, EV_REFRESH, lazy ? 1 : 0, 1)) posted = false;
     }
 }
 static DWORD WINAPI eventLoop(void* ready) {
@@ -34,7 +47,7 @@ static DWORD WINAPI eventLoop(void* ready) {
     PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the queue before the hooks exist
     // Slot 1 (foreground) always stays: it is what tells the core that a game came and went. The others only matter for the
     // tiling and the panel, which sleep while a game is in front, so they are taken off then (WM_APP + 1 to this thread).
-    HWINEVENTHOOK hooks[6] = {};
+    HWINEVENTHOOK hooks[7] = {};
     auto hook = [&](int slot, bool on) {
         if (!on) {
             if (hooks[slot]) UnhookWinEvent(hooks[slot]);
@@ -48,19 +61,20 @@ static DWORD WINAPI eventLoop(void* ready) {
             case 2: hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
             case 3: hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
             case 4: hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            default: hooks[5] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            case 5: hooks[5] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
+            default: hooks[6] = SetWinEventHook(EventCloaked, EventUncloaked, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
         }
     };
-    for (int slot = 0; slot < 6; ++slot) hook(slot, true);
+    for (int slot = 0; slot < 7; ++slot) hook(slot, true);
     SetEvent((HANDLE)ready);
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         if (!message.hwnd && message.message == WM_APP + 1) {
-            for (int slot : {0, 2, 3, 4, 5}) hook(slot, message.wParam == 0);
+            for (int slot : {0, 2, 3, 4, 5, 6}) hook(slot, message.wParam == 0);
             continue;
         }
         DispatchMessageW(&message);
     }
-    for (int slot = 0; slot < 6; ++slot) hook(slot, false);
+    for (int slot = 0; slot < 7; ++slot) hook(slot, false);
     return 0;
 }
 // The event thread only posts to the controller and never waits for the UI thread, so joining it cannot deadlock.

@@ -21,9 +21,10 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
     bool managedMatch = (UINT_PTR)GetPropW(w, L"NotNow.Managed") == (UINT_PTR)pid;
     bool hasMotionCloak = cloak::ownsProp(w, cloak::MotionMark, ownerPid, managedMatch);
     bool hasWorkspaceCloak = cloak::ownsProp(w, cloak::WorkspaceMark, ownerPid, managedMatch);
+    bool hasParkedCloak = cloak::ownsProp(w, cloak::ParkedMark, ownerPid, managedMatch);
     bool hasClip = cloak::ownsProp(w, cloak::ClipMark, ownerPid, managedMatch);
     bool hasBorder = cloak::ownsProp(w, cloak::BorderMark, ownerPid, managedMatch);
-    if (!managedMatch && !hasMotionCloak && !hasWorkspaceCloak && !hasClip && !hasBorder) return TRUE;
+    if (!managedMatch && !hasMotionCloak && !hasWorkspaceCloak && !hasParkedCloak && !hasClip && !hasBorder) return TRUE;
     if (managedMatch) {
         WINDOWPLACEMENT p{sizeof(p)};
         if (GetWindowPlacement(w, &p)) {
@@ -43,7 +44,7 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
             SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
     if (hasClip) cloak::clearClip(w);
-    if (hasMotionCloak || hasWorkspaceCloak) cloak::uncloakWindow(w);
+    if (hasMotionCloak || hasWorkspaceCloak || hasParkedCloak) cloak::uncloakWindow(w);
     if (hasBorder) cloak::clearBorderColor(w);
     if (managedMatch) forget(w);
     return TRUE;

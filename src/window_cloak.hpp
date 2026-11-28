@@ -9,6 +9,7 @@
 namespace cloak {
 constexpr wchar_t MotionMark[] = L"NotNow.MotionCloak";
 constexpr wchar_t WorkspaceMark[] = L"NotNow.WorkspaceCloak";
+constexpr wchar_t ParkedMark[] = L"NotNow.ParkedCloak";
 constexpr wchar_t ClipMark[] = L"NotNow.PlateClip";
 constexpr wchar_t BorderMark[] = L"NotNow.BorderStyled";
 
@@ -153,16 +154,29 @@ inline bool cloakedNow(HWND window) {
     return SUCCEEDED(DwmGetWindowAttribute(window, DwmCloakedAttr, &state, sizeof(state))) && state != 0;
 }
 
+inline bool isParkedNow(HWND window) {
+    return IsIconic(window) || GetPropW(window, ParkedMark) != nullptr;
+}
+
+inline bool parkedRevealedExternally(HWND window, bool ribbonParked, int ribbonGoal, bool hidden) {
+    if (!ribbonParked || ribbonGoal || hidden) return false;
+    if (GetPropW(window, ParkedMark)) return !cloakedNow(window);
+    return !IsIconic(window) && IsWindowVisible(window);
+}
+
 inline void uncloakWindow(HWND window, const wchar_t* mark = nullptr, Session* session = &sharedSession()) {
     if (!window || !IsWindow(window)) return;
-    shell(window, false, session);
-    BOOL off = FALSE;
-    DwmSetWindowAttribute(window, DwmCloakAttr, &off, sizeof(off));
     if (mark) RemovePropW(window, mark);
     else {
         RemovePropW(window, MotionMark);
         RemovePropW(window, WorkspaceMark);
+        RemovePropW(window, ParkedMark);
     }
+    if (mark && (GetPropW(window, MotionMark) || GetPropW(window, WorkspaceMark) || GetPropW(window, ParkedMark)))
+        return; // another NotNow cloak reason still owns visibility of this window
+    shell(window, false, session);
+    BOOL off = FALSE;
+    DwmSetWindowAttribute(window, DwmCloakAttr, &off, sizeof(off));
 }
 
 inline bool cloakWindow(HWND window, const wchar_t* mark = MotionMark, Session* session = &sharedSession()) {

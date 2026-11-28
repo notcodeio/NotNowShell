@@ -296,8 +296,12 @@ inline bool appWindow(HWND w, bool allowHidden = false) {
     if (GetWindow(w, GW_OWNER) && !(ex & WS_EX_APPWINDOW)) return false;
     DWORD cloaked = 0;
     DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-    // A tile glide hides the real window while its picture moves. The window is still the one on the task list.
-    if (cloaked && !GetPropW(w, L"NotNow.MotionCloak")) return false;
+    // A tile glide or parked tab/column keeps the real window on the task list of its workspace.
+    // A workspace cloak belongs to another space and appears only when `allowHidden` (taskAllSpaces=1) is asked.
+    if (cloaked && !GetPropW(w, L"NotNow.MotionCloak") &&
+        !(GetPropW(w, L"NotNow.RibbonParked") && !GetPropW(w, L"NotNow.WorkspaceCloak")) &&
+        !(allowHidden && GetPropW(w, L"NotNow.WorkspaceCloak")))
+        return false;
     wchar_t cls[128];
     GetClassNameW(w, cls, 128);
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
@@ -1085,6 +1089,7 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.Floating");
     RemovePropW(w, L"NotNow.Hidden");
     RemovePropW(w, L"NotNow.RibbonParked");
+    RemovePropW(w, L"NotNow.ParkedCloak");
     RemovePropW(w, L"NotNow.Pinned");
     RemovePropW(w, L"NotNow.PinTop");
     RemovePropW(w, L"NotNow.MotionCloak");
