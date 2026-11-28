@@ -284,6 +284,8 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@sys") {
         if (field.key == L"taskbar") return tr::pick(L"Windows taskbar", L"Панель задач Windows");
         if (field.key == L"snap") return tr::pick(L"Windows Snap (window snapping)", L"Прилипание окон Windows (Snap)");
+        if (field.key == L"elevatedAutostart")
+            return tr::pick(L"Start with administrator rights (manage admin windows)", L"Запускать от администратора (управлять окнами администратора)");
         return tr::pick(L"Start NotNow together with Windows", L"Запускать NotNow вместе с Windows");
     }
     if (field.section == L"@safe")

@@ -503,6 +503,51 @@ static void switchFadeTick() {
     switchFadeDraw((BYTE)std::lround(255.f * (1.f - motion::ease(t))), (int)std::lround(switchFadeShift * motion::ease(t)));
 }
 static void followForeground(HWND window, HWND foreground);
+static void recheckYoungClientRules(HWND hintWindow, HMONITOR& onlyMonitor) {
+    auto now = GetTickCount64();
+    for (size_t i = 0; i < clients.size(); ++i) {
+        auto& c = clients[i];
+        if (c.scratchpad || c.pinned || c.userToggledFloat || !c.adoptedAt || now - c.adoptedAt > 3000) continue;
+        if (hintWindow && c.w != hintWindow) continue;
+        if (!valid(c) || !IsWindowVisible(c.w)) continue;
+        auto currentTitle = title(c.w);
+        if (currentTitle == c.compatTitle) continue;
+        c.compatTitle = currentTitle;
+        auto rule = windowRules.empty() ? nullptr : ruleFor(c.w, processName(c.pid));
+        if (rule) {
+            if (rule->ignore) {
+                giveBack(c);
+                forget(c.w);
+                clients.erase(clients.begin() + (std::ptrdiff_t)i--);
+                onlyMonitor = nullptr;
+                continue;
+            }
+            if (c.ruleStamp != ruleStamp(*rule)) {
+                applyRule(c, *rule);
+                resetPlacement(c);
+                onlyMonitor = nullptr;
+                continue;
+            }
+        }
+        if (!c.ruleName.empty()) continue;
+        auto decision = compatDecisionFor(c.w, GetWindowLongPtrW(c.w, GWL_STYLE));
+        if (decision.floating && !c.floating) {
+            c.floating = true;
+            c.floatSource = decision.whySourceFrame() ? whyhere::SourceFrame : whyhere::SourceClass;
+            c.autoCompatFloat = !decision.whySourceFrame();
+            resetPlacement(c);
+            int origW = c.original.rcNormalPosition.right - c.original.rcNormalPosition.left;
+            int origH = c.original.rcNormalPosition.bottom - c.original.rcNormalPosition.top;
+            if (c.placed && origW > 40 && origH > 40) {
+                auto area = boxOf(workArea(monitorFor(c), monitorDpi(monitorFor(c))));
+                scratchpad::Box box{area.x + std::max<int>(0, ((int)area.w - origW) / 2), area.y + std::max<int>(0, ((int)area.h - origH) / 2),
+                                    std::min<int>(origW, (int)area.w), std::min<int>(origH, (int)area.h)};
+                moveVisible(c.w, box);
+            }
+            onlyMonitor = nullptr;
+        }
+    }
+}
 static void refresh(HWND hintWindow) {
     if (arranging) return;
     arranging = true;
@@ -538,11 +583,6 @@ static void refresh(HWND hintWindow) {
     grouped::cleanup();
     smart::upgradedIdentities(previousMonitors);
     if (smartTiling) smart::externalMoves(previousMonitors);
-    dpiProbes.erase(std::remove_if(dpiProbes.begin(), dpiProbes.end(), [](auto& probe) {
-                        if (std::find(monitors.begin(), monitors.end(), probe.monitor) != monitors.end()) return false;
-                        DestroyWindow(probe.window);
-                        return true;
-                    }), dpiProbes.end());
     // A window pushed out for lack of space is not lost for good: after a display or configuration change it is
     // offered to the layout again (when it still does not fit, defer() puts it back with the new epoch).
     for (auto& client : clients)
@@ -556,6 +596,7 @@ static void refresh(HWND hintWindow) {
     processesFresh = false;
     graceWaiting = false;
     EnumWindows(discover, 0);
+    recheckYoungClientRules(hintWindow, onlyMonitor);
     scanStarted = true;
     for (auto it = firstSeen.begin(); it != firstSeen.end();)
         it = IsWindow(it->first) && IsWindowVisible(it->first) && !find(it->first) ? std::next(it) : firstSeen.erase(it);

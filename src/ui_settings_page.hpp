@@ -15,6 +15,7 @@
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
+#include "elevated_autostart.hpp"
 #include "store_license.hpp"
 #include "diagnostics.hpp"
 #include "windows_mode.hpp"

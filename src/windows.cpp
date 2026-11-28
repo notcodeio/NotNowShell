@@ -20,6 +20,7 @@
 #include "panel_autohide.hpp"
 #include "window_effects.hpp"
 #include "window_cloak.hpp"
+#include "tiling_compat_rules.hpp"
 #include "layout_conflict.hpp"
 #include <thread>
 MODULE_ABI_EXPORT
@@ -79,6 +80,10 @@ struct Client {
     // times in a row in the owner's log, 11.11.2026) is not asked again for the same place while it stays there.
     RECT refusedTarget{}, refusedOuter{};
     HMONITOR lastTiledMonitor = nullptr;
+    ULONGLONG adoptedAt = 0;
+    bool userToggledFloat = false;
+    bool autoCompatFloat = false;
+    std::wstring compatTitle;
 };
 static Host host;
 static HWND sink;
@@ -187,26 +192,18 @@ static void focusWindow(HWND window) {
         SetTimer(sink, 1, 25, nullptr);
     }
 }
-struct DpiProbe {
-    HMONITOR monitor;
-    HWND window;
-};
-static std::vector<DpiProbe> dpiProbes;
 static UINT monitorDpi(HMONITOR monitor) {
-    MONITORINFO info{sizeof(info)};
-    if (!GetMonitorInfoW(monitor, &info)) return GetDpiForSystem();
-    for (auto& probe : dpiProbes)
-        if (probe.monitor == monitor) {
-            SetWindowPos(probe.window, nullptr, info.rcMonitor.left, info.rcMonitor.top, 1, 1,
-                         SWP_NOACTIVATE | SWP_NOZORDER);
-            return GetDpiForWindow(probe.window);
-        }
-    auto window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
-                                  info.rcMonitor.left, info.rcMonitor.top, 1, 1, nullptr, nullptr,
-                                  GetModuleHandleW(nullptr), nullptr);
-    if (!window) return GetDpiForSystem();
-    dpiProbes.push_back({monitor, window});
-    return GetDpiForWindow(window);
+    if (monitor) {
+        using Fn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+        static auto fn = []() -> Fn {
+            HMODULE mod = GetModuleHandleW(L"shcore.dll");
+            if (!mod) mod = LoadLibraryW(L"shcore.dll");
+            return mod ? (Fn)GetProcAddress(mod, "GetDpiForMonitor") : nullptr;
+        }();
+        UINT x = 0, y = 0;
+        if (fn && SUCCEEDED(fn(monitor, 0, &x, &y)) && x) return x;
+    }
+    return GetDpiForSystem();
 }
 static RECT workArea(HMONITOR monitor, UINT dpi) {
     MONITORINFO info{sizeof(info)};
@@ -356,6 +353,11 @@ static bool excluded(HWND w) {
     if (!wcscmp(cls, L"NotNow.Keys")) return true; // the on-screen keyboard: always floating (it is an ordinary window while minimized, so the panel lists it)
     auto list = L";" + floatClasses + L";";
     return list.find(L";" + std::wstring(cls) + L";") != std::wstring::npos;
+}
+static compat::Decision compatDecisionFor(HWND w, LONG_PTR style) {
+    wchar_t cls[128]{};
+    GetClassNameW(w, cls, 128);
+    return compat::classify(cls, title(w).c_str(), style, GetWindowLongPtrW(w, GWL_EXSTYLE), GetWindow(w, GW_OWNER) != nullptr);
 }
 static bool valid(const Client& c) {
     DWORD pid = 0;
@@ -538,6 +540,7 @@ static void applyRule(Client& client, const rules::Rule& rule) {
     if (rule.floating >= 0) {
         client.floating = rule.floating != 0;
         client.floatSource = client.floating ? whyhere::SourceRule : whyhere::SourceNone;
+        client.autoCompatFloat = false;
     }
     if (rule.workspace > 0) client.space = std::min(rule.workspace, spaces) - 1;
     if (rule.monitor > 0 && rule.monitor <= (int)monitors.size()) {
@@ -567,8 +570,18 @@ static Client* adopt(HWND w, bool forced = false) {
     // A non-elevated shell cannot safely manage elevated windows.
     if (!SetPropW(w, L"NotNow.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
     remember(w, p);
-    Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
-    if (client.floating) client.floatSource = excluded(w) ? whyhere::SourceClass : whyhere::SourceFrame;
+    bool byExcluded = excluded(w);
+    bool byFrame = !(style & WS_THICKFRAME);
+    auto compatDecision = forced ? compat::Decision{} : compatDecisionFor(w, style);
+    Client client{w, pid, current, byExcluded || byFrame || compatDecision.floating, false, p};
+    client.adoptedAt = GetTickCount64();
+    client.compatTitle = title(w);
+    if (byExcluded) client.floatSource = whyhere::SourceClass;
+    else if (byFrame || compatDecision.whySourceFrame()) client.floatSource = whyhere::SourceFrame;
+    else if (compatDecision.floating) {
+        client.floatSource = whyhere::SourceClass;
+        client.autoCompatFloat = true;
+    }
     if (!assignGeneration(client)) {
         forget(w);
         return nullptr;
@@ -1323,8 +1336,6 @@ extern "C" __declspec(dllexport) void Stop() {
         pad.shown = pad.launching = pad.placed = false;
         pad.before.clear();
     }
-    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
-    dpiProbes.clear();
     std::fill(std::begin(focused), std::end(focused), nullptr);
     dragging = nullptr;
     pendingFocus = nullptr;
