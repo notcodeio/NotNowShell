@@ -209,6 +209,21 @@ inline void foreground(HWND window) {
     select(owner ? owner : window);
     PostMessageW(host.window,EV_REFRESH,0,0);
 }
+inline const tilegroups::PlacedSlot* tabDropTarget(const tilegroups::BoardSolution& last, tiletree::WindowId moving, POINT cursor,
+                                                  int tabBand, RECT* fullOut = nullptr) {
+    for (const auto& placement : last.visible) {
+        if (placement.slot.window == moving) continue;
+        const auto& g = placement.geometry;
+        int top = g.header.h > 0 ? g.header.y : g.content.y;
+        int left = g.header.h > 0 ? g.header.x : g.content.x;
+        int headerBottom = g.header.h > 0 ? g.header.y + g.header.h : top + tabBand;
+        if (cursor.x >= left && cursor.x < left + g.content.w && cursor.y >= top && cursor.y < headerBottom) {
+            if (fullOut) *fullOut = {left, top, left + g.content.w, g.content.y + g.content.h};
+            return &placement;
+        }
+    }
+    return nullptr;
+}
 inline void finishDrag(Client& client, const RECT& before, const RECT& after, bool resized, HMONITOR monitor) {
     client.monitorOverride = dragOverride;
     client.preferredMonitor = dragPreference;
@@ -222,6 +237,12 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
         return;
     }
     if (!resized) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        if (auto* target = tabDropTarget(state.last, client.generation, cursor, MulDiv(34, monitorDpi(monitor), 96))) {
+            if (state.board.join(client.generation, target->slot.window, input(dragMonitor))) save(state, snapshot);
+            return;
+        }
         auto centerX = (std::int64_t(after.left)+after.right)/2;
         auto centerY = (std::int64_t(after.top)+after.bottom)/2;
         for (const auto& placement : state.last.visible) if (placement.slot.window != client.generation &&

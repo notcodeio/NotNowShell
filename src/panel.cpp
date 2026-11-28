@@ -772,39 +772,59 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         }
     }
     if (m == EV_GAME) {
-        gameFront = a != 0;
-        livePause.game(gameFront);
-        if (gameFront) {
-            tilingFrame.hide();
-            tilingOverlay.end();
-            tilingNotice.hide();
-            for (auto p : panels) {
-                p->coverAt = 0;
-                p->covered = true;
-                p->hide.fullscreen = true;
+        HMONITOR gm = (HMONITOR)b;
+        if (!gm) {
+            gameFront = a != 0;
+            livePause.game(gameFront);
+            if (gameFront) {
+                tilingFrame.hide();
+                tilingOverlay.end();
+                tilingNotice.hide();
+                for (auto p : panels) {
+                    p->coverAt = 0;
+                    p->covered = true;
+                    p->hide.fullscreen = true;
+                    p->hide.shown = false;
+                    p->concealed = true;
+                    finishSlide(p);
+                    for (auto& entry : p->icons) {
+                        render::release(entry.second.bitmap);
+                        render::release(entry.second.overlayBitmap);
+                        entry.second.size = 0;
+                    }
+                    p->iconOwner = {};
+                    autoHideArm(p);
+                }
+                auto left = render::park(device);
+                startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
+            } else {
+                for (auto p : panels) {
+                    p->coverAt = 0;
+                    p->covered = false;
+                    p->hide.fullscreen = false;
+                    SetTimer(p->w, 5, 300, nullptr); // look at the work area again
+                    autoHideArm(p);
+                    autoHideTick(p);
+                }
+            }
+            return;
+        }
+        gameFront = false;
+        livePause.game(a != 0);
+        for (auto p : panels) {
+            bool onGame = a != 0 && p->monitor == gm;
+            p->coverAt = 0;
+            p->covered = onGame;
+            p->hide.fullscreen = onGame;
+            if (onGame) {
                 p->hide.shown = false;
                 p->concealed = true;
                 finishSlide(p);
-                for (auto& entry : p->icons) {
-                    render::release(entry.second.bitmap);
-                    render::release(entry.second.overlayBitmap);
-                    entry.second.size = 0;
-                }
-                p->iconOwner = {};
-                autoHideArm(p);
-            }
-            auto left = render::park(device);
-            startupLog(host, (L"panel: GPU given back, references left " + std::to_wstring(left)).c_str());
-        } else {
-            for (auto p : panels) {
-                p->coverAt = 0;
-                p->covered = false;
-                p->hide.fullscreen = false;
-                SetTimer(p->w, 5, 300, nullptr); // look at the work area again
-                autoHideArm(p);
-                autoHideTick(p);
-            }
+            } else SetTimer(p->w, 5, 300, nullptr);
+            autoHideArm(p);
+            if (!onGame) autoHideTick(p);
         }
+        if (a) { tilingFrame.hide(); tilingOverlay.end(); }
         return;
     }
     if (m == EV_TILING_NOTICE) tilingNotice.show(device, host, a, (HWND)b);

@@ -158,6 +158,25 @@ static void watchGame() {
         PostMessageW(controller, EV_REFRESH, 0, 0);
     }
     if (!sessionEnding && reseatShiftedFullscreen(foregroundWindow())) SetTimer(controller, 8, 150, nullptr);
-    bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
-    if (game != gameMode) setGame(game);
+    if (GetSystemMetrics(SM_CMONITORS) == 1) {
+        if (gameMonitor) {
+            gameMonitor = nullptr;
+            RemovePropW(controller, GameMonitorProperty);
+            for (auto& x : modules)
+                if (x.event) x.event(EV_GAME, 0, 0);
+        }
+        bool game = !sessionEnding && gameInFront();
+        if (game != gameMode) setGame(game);
+        return;
+    }
+    if (gameMode) setGame(false);
+    HMONITOR gm = !sessionEnding ? gameMonitorInFront() : nullptr;
+    if (gm != gameMonitor) {
+        gameMonitor = gm;
+        if (gm) SetPropW(controller, GameMonitorProperty, (HANDLE)gm);
+        else RemovePropW(controller, GameMonitorProperty);
+        for (auto& x : modules)
+            if (x.event) x.event(EV_GAME, gm ? 1 : 0, (LPARAM)gm);
+        if (!gm) PostMessageW(controller, EV_REFRESH, 0, 0);
+    }
 }

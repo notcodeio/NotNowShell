@@ -159,7 +159,7 @@ inline void arrangeLive(HMONITOR monitor) {
     auto dpi = monitorDpi(monitor);
     auto work = workArea(monitor, dpi);
     if (!state.model.sync(input)) return;
-    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input);
+    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input, ribbonCenter);
     if (view.status != tiletree::Status::Ready) return;
     state.last = view;
     for (const auto& placement : view.visible)
@@ -180,7 +180,7 @@ inline void arrange(HMONITOR monitor) {
         for (const auto& column : input) if (auto client = smart::clientFor(column.window)) { smart::defer(*client, 1); transition(*client, false); }
         return;
     }
-    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input);
+    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input, ribbonCenter);
     if (view.status != tiletree::Status::Ready) {
         for (const auto& column : input) if (auto client = smart::clientFor(column.window)) { smart::defer(*client, 1); transition(*client, false); }
         return;

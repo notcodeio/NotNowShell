@@ -47,7 +47,7 @@ struct Model {
         if (wrap) index = (index + int(active.size())) % int(active.size());
         return index >= 0 && index < int(active.size()) ? active[index] : 0;
     }
-    View solve(layout::Rect area, int gap, int percent, const std::vector<Column>& columns) const {
+    View solve(layout::Rect area, int gap, int percent, const std::vector<Column>& columns, bool centered = false) const {
         View result;
         Model normalized = *this;
         if (!normalized.sync(columns) || gap < 0 || percent < 25 || percent > 100 || area.w < 1 || area.h < 1 ||
@@ -74,21 +74,58 @@ struct Model {
             for (std::size_t index = 0; index < active.size(); ++index)
                 if (std::find(normalized.order.begin(), normalized.order.end(), active[index].window) >= old) { selectedIndex = index; break; }
         }
-        if (start == active.size()) start = selectedIndex;
-        auto endOf = [&](std::size_t begin) {
-            std::int64_t used = 0;
-            auto end = begin;
-            while (end < active.size() && used + active[end].width + (end > begin ? gap : 0) <= inner.w) {
-                used += active[end].width + (end > begin ? gap : 0); ++end;
+        std::size_t end = start;
+        if (!centered) {
+            if (start == active.size()) start = selectedIndex;
+            auto endOf = [&](std::size_t begin) {
+                std::int64_t used = 0;
+                auto tail = begin;
+                while (tail < active.size() && used + active[tail].width + (tail > begin ? gap : 0) <= inner.w) {
+                    used += active[tail].width + (tail > begin ? gap : 0); ++tail;
+                }
+                return tail;
+            };
+            if (selectedIndex < start) start = selectedIndex;
+            while (selectedIndex >= endOf(start)) ++start;
+            end = endOf(start);
+        } else {
+            start = selectedIndex;
+            end = selectedIndex + 1;
+            std::int64_t used = active[selectedIndex].width;
+            bool expandRight = true;
+            for (std::size_t tries = 0; tries < active.size() * 2; ++tries) {
+                bool grew = false;
+                if (expandRight && end < active.size() && used + gap + active[end].width <= inner.w) {
+                    used += gap + active[end++].width;
+                    grew = true;
+                } else if (!expandRight && start > 0 && used + gap + active[start - 1].width <= inner.w) {
+                    used += gap + active[--start].width;
+                    grew = true;
+                } else if (end < active.size() && used + gap + active[end].width <= inner.w) {
+                    used += gap + active[end++].width;
+                    grew = true;
+                } else if (start > 0 && used + gap + active[start - 1].width <= inner.w) {
+                    used += gap + active[--start].width;
+                    grew = true;
+                }
+                expandRight = !expandRight;
+                if (!grew) break;
             }
-            return end;
-        };
-        if (selectedIndex < start) start = selectedIndex;
-        while (selectedIndex >= endOf(start)) ++start;
-        auto end = endOf(start);
+        }
         result.selected = active[selectedIndex].window;
         result.anchor = active[start].window;
         std::int64_t left = inner.x;
+        if (centered) {
+            std::int64_t blockW = 0, beforeSelectedW = 0;
+            for (std::size_t index = start; index < end; ++index) {
+                if (index > start) blockW += gap;
+                if (index == selectedIndex) beforeSelectedW = blockW;
+                blockW += active[index].width;
+            }
+            std::int64_t desiredSelectedX = std::int64_t(inner.x) + (std::int64_t(inner.w) - active[selectedIndex].width) / 2;
+            std::int64_t minLeft = inner.x, maxLeft = std::int64_t(inner.x) + inner.w - blockW;
+            left = std::clamp(desiredSelectedX - beforeSelectedW, minLeft, std::max(minLeft, maxLeft));
+        }
         for (std::size_t index = 0; index < active.size(); ++index) {
             if (index < start || index >= end) result.parked.push_back(active[index].window);
             else {

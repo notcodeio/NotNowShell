@@ -199,6 +199,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/switchMotion", {L"Switching workspaces", L"Смена рабочего стола"}},
         {L"windows/layoutRules", {L"Layout by number of windows (for example 4:grid;7:columns)", L"Раскладка по числу окон (например 4:grid;7:columns)"}},
         {L"windows/mouseFollowsFocus", {L"Pointer follows focus shortcuts", L"Курсор следует за переключением фокуса"}},
+        {L"windows/focusFollowsMouse", {L"Focus follows mouse pointer", L"Фокус следует за курсором мыши"}},
+        {L"windows/ribbonCenter", {L"Center focused column in Ribbon layout", L"Центрировать активную колонку в ленте (Ribbon)"}},
         {L"windows/mouseDrag", {L"Move/resize with Mod + mouse drag anywhere in a window", L"Двигать и менять размер по Mod + мышь в любой точке окна"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},

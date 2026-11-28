@@ -76,7 +76,8 @@ static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
 static snap::Values snapOriginal; // Windows' Snap switches before `[windows] disableSnap=1` turned them off (snap.hpp)
 static bool snapOff = false;
-static bool gameMode = false;       // a fullscreen game or video is in front (see setGame)
+static bool gameMode = false;       // a fullscreen game or video is in front (single monitor: full sleep)
+static HMONITOR gameMonitor = nullptr; // on multi-monitor setups, only the gaming monitor sleeps
 static bool refreshMissed = false;   // an EV_REFRESH was held back while the game was in front
 static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.

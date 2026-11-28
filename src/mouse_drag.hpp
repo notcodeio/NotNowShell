@@ -13,6 +13,7 @@ constexpr UINT MessageMove = WM_APP + 42;       // lParam: packed screen point
 constexpr UINT MessageResizeStart = WM_APP + 43;// lParam: packed screen point
 constexpr UINT MessageResizeMove = WM_APP + 44; // lParam: packed screen point
 constexpr UINT MessageResizeEnd = WM_APP + 45;  // lParam: 0
+constexpr UINT MessageHoverFocus = WM_APP + 46; // lParam: packed screen point
 
 struct ResizeEdges {
     bool left = false, right = false, top = false, bottom = false;
@@ -49,11 +50,15 @@ inline RECT applyResizeDelta(const RECT& startOuter, ResizeEdges e, int dx, int 
 inline std::atomic<UINT> modifiers{0};
 inline std::atomic<bool> wheelActive{false};
 inline std::atomic<bool> dragActive{false};
+inline std::atomic<bool> hoverActive{false};
 inline std::atomic<bool> paused{false};
+inline std::atomic<HMONITOR> pausedMonitor{nullptr};
 inline std::atomic<bool> rightDragging{false};
 inline std::atomic<HWND> pendingWindow{nullptr};
 inline std::atomic<HWND> target{nullptr};
 inline std::atomic<ULONGLONG> lastMovePost{0};
+inline std::atomic<ULONGLONG> lastHoverPost{0};
+inline POINT lastHoverPt{-10000, -10000};
 inline HANDLE thread = nullptr;
 inline DWORD threadId = 0;
 
@@ -72,6 +77,9 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
     if (code != HC_ACTION || paused.load(std::memory_order_relaxed))
         return CallNextHookEx(nullptr, code, message, data);
     auto* info = (MSLLHOOKSTRUCT*)data;
+    HMONITOR gm = pausedMonitor.load(std::memory_order_relaxed);
+    if (gm && MonitorFromPoint(info->pt, MONITOR_DEFAULTTONULL) == gm)
+        return CallNextHookEx(nullptr, code, message, data);
     auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
     UINT mods = modifiers.load(std::memory_order_relaxed);
     bool held = mods == MOD_WIN ? (down(VK_LWIN) || down(VK_RWIN)) : (down(VK_CONTROL) && down(VK_MENU));
@@ -97,6 +105,15 @@ inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
         PostMessageW(target.load(), MessageWheel, delta > 0 ? 1 : 0, 0);
         if (mods == MOD_WIN) PostThreadMessageW(GetCurrentThreadId(), MaskMessage, 0, 0);
         return 1;
+    }
+    if (message == WM_MOUSEMOVE && hoverActive.load(std::memory_order_relaxed)) {
+        ULONGLONG now = GetTickCount64();
+        ULONGLONG prev = lastHoverPost.load(std::memory_order_relaxed);
+        if (now - prev >= 60 && (std::abs(info->pt.x - lastHoverPt.x) >= 4 || std::abs(info->pt.y - lastHoverPt.y) >= 4)) {
+            lastHoverPt = info->pt;
+            lastHoverPost.store(now, std::memory_order_relaxed);
+            PostMessageW(target.load(), MessageHoverFocus, 0, MAKELPARAM(info->pt.x, info->pt.y));
+        }
     }
     if ((message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) && dragActive.load(std::memory_order_relaxed) && held) {
         HWND raw = WindowFromPoint(info->pt);
@@ -152,12 +169,13 @@ inline void stop() {
     threadId = 0;
 }
 
-inline void sync(HWND sink, bool wantWheel, bool wantDrag, UINT modifier) {
+inline void sync(HWND sink, bool wantWheel, bool wantDrag, bool wantHover, UINT modifier) {
     target.store(sink);
     wheelActive.store(wantWheel);
     dragActive.store(wantDrag);
+    hoverActive.store(wantHover);
     modifiers.store((modifier & MOD_WIN) ? MOD_WIN : (MOD_CONTROL | MOD_ALT));
-    if (!wantWheel && !wantDrag) {
+    if (!wantWheel && !wantDrag && !wantHover) {
         stop();
         return;
     }

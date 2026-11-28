@@ -454,7 +454,8 @@ int main(int argc, char** argv) {
             for (int dpi : {96, 120, 144, 192}) {
                 SendMessageW(drop, WM_DPICHANGED, MAKELONG(dpi, dpi), 0);
                 for (auto zone : {tiletree::DropZone::Left, tiletree::DropZone::Right, tiletree::DropZone::Top,
-                                  tiletree::DropZone::Bottom, tiletree::DropZone::Swap, tiletree::DropZone::Fill}) {
+                                  tiletree::DropZone::Bottom, tiletree::DropZone::Swap, tiletree::DropZone::Fill,
+                                  tiletree::DropZone::Tab}) {
                     TilingPreview preview;
                     preview.allowed = TRUE;
                     preview.zone = zone;

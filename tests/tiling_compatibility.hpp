@@ -155,6 +155,47 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
         check(find(pip) && !find(pip)->floating, "late compat check respects manual ToggleFloat override");
         DestroyWindow(pip);
     }
+    {   // Classic spatial focus/swap (Columns mode) and durable monitorKey rules work cleanly.
+        auto savedMode = mode;
+        auto savedSmart = smartTiling;
+        auto savedRibbon = ribbonTiling;
+        auto savedGroups = groupTiling;
+        smartTiling = ribbonTiling = groupTiling = false;
+        mode = layout::Mode::Columns;
+        refresh();
+        pump();
+        auto leftBefore = bounds(first), rightBefore = bounds(second);
+        HWND starter = leftBefore.left < rightBefore.left ? first : second;
+        HWND neighbor = starter == first ? second : first;
+        action(FocusRight, starter);
+        check(focused[current] == neighbor, "classic spatial FocusRight moves focus to right neighbor");
+        action(SwapRight, starter);
+        pump();
+        check(bounds(starter).left > bounds(neighbor).left, "classic spatial SwapRight swaps column slots");
+        action(SwapLeft, starter);
+        pump();
+        rules::Rule keyRule;
+        keyRule.name = L"durableMonitorTest";
+        keyRule.monitorKey = monitorRegistry.key(monitor);
+        auto savedOverride = find(starter)->monitorOverride;
+        auto savedPref = find(starter)->preferredMonitor;
+        auto savedRuleName = find(starter)->ruleName;
+        auto savedRuleStamp = find(starter)->ruleStamp;
+        applyRule(*find(starter), keyRule);
+        check(find(starter)->monitorOverride == monitor && find(starter)->preferredMonitor == keyRule.monitorKey,
+              "durable monitorKey rule resolves monitor identity cleanly");
+        find(starter)->monitorOverride = savedOverride;
+        find(starter)->preferredMonitor = savedPref;
+        find(starter)->ruleName = savedRuleName;
+        find(starter)->ruleStamp = savedRuleStamp;
+        find(starter)->monitorMovePending = false;
+        mode = savedMode;
+        smartTiling = savedSmart;
+        ribbonTiling = savedRibbon;
+        groupTiling = savedGroups;
+        refresh();
+        pump();
+    }
     refresh();
     pump();
 }

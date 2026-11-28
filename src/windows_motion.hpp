@@ -282,7 +282,7 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     GetMonitorInfoW(monitor, &mi);
     if (dragging && !liveResizing && (monitor == dragMonitor || MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST) == monitor)) return TRUE;
     // Leave the monitor alone while a fullscreen game or video is in front.
-    if (coveringForeground(monitor)) return TRUE;
+    if (coveringForeground(monitor) || monitor == gameMonitorOnHost()) return TRUE;
     std::vector<Client*> group;
     for (auto& c : clients)
         if (c.smartFloating && c.deferReason == 2 && !smartTiling && !ribbonTiling && !groupTiling && !IsZoomed(c.w)) {
@@ -321,7 +321,8 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
     auto r = workArea(monitor, dpi);
     layout::Rect area{r.left, r.top, r.right - r.left, r.bottom - r.top};
     int scaledGap = MulDiv(gap, dpi, 96);
-    auto inner = layout::tile(area, 1, scaledGap, ratio).front();
+    auto& cs = classicStateFor(monitor);
+    auto inner = layout::tile(area, 1, scaledGap, cs.ratio).front();
     std::vector<layout::Size> minimums;
     group.erase(std::remove_if(group.begin(), group.end(), [&](auto client) {
                     auto minimum = minimumSize(*client, dpi);
@@ -337,8 +338,9 @@ static BOOL CALLBACK tileMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM) {
                     client->overlapping = true;
                     return true;
                 }), group.end());
-    shownMode = layout::modeForCount(mode, layoutRules, (int)group.size());
-    auto rects = layout::constrained(area, scaledGap, ratio, shownMode, minimums, &gridColumns, &gridRows);
+    cs.shownMode = layout::modeForCount(cs.mode, layoutRules, (int)group.size());
+    shownMode = cs.shownMode;
+    auto rects = layout::constrained(area, scaledGap, cs.ratio, cs.shownMode, minimums, &cs.gridColumns, &cs.gridRows);
     for (size_t i = 0; i < group.size(); ++i) {
         group[i]->overlapping = rects.size() > 1 && rects[0].x == rects[1].x && rects[0].y == rects[1].y;
         auto w = group[i]->w;
@@ -581,7 +583,9 @@ static void refresh(HWND hintWindow) {
     monitorRegistry.refresh(monitors);
     ribbon::cleanup();
     grouped::cleanup();
+    classicstate::cleanup(spaces, monitorRegistry);
     smart::upgradedIdentities(previousMonitors);
+    classicstate::upgradedIdentities(previousMonitors, monitorRegistry);
     if (smartTiling) smart::externalMoves(previousMonitors);
     // A window pushed out for lack of space is not lost for good: after a display or configuration change it is
     // offered to the layout again (when it still does not fit, defer() puts it back with the new epoch).
@@ -665,7 +669,7 @@ static void refresh(HWND hintWindow) {
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
     SetPropW(host.window, L"NotNow.CurrentSpace", (HANDLE)(UINT_PTR)(current + 1));
     PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
-    mousehook::sync(sink, tiling && ribbonTiling, tiling && mouseDragEnabled, modifierFor(host.config, host.shell));
+    mousehook::sync(sink, tiling && ribbonTiling, tiling && mouseDragEnabled, tiling && focusFollowsMouse, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);
     // While windows glide, the frame stays hidden: the glide end places it on the settled layout. Showing it here would draw it
     // on the old rectangle (a stale box that trails the moving windows, worst when a new window opens and everything reflows).
