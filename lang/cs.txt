@@ -1469,3 +1469,18 @@ Desktop	Plocha
 File…	Soubor…
 Desktop wallpaper	Tapeta plochy
 Choose picture…	Vybrat obrázek…
+Active frame mode	Režim aktivního rámečku
+Windows 11 border (0 ms)	Okraj Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Překryvný rámeček (tloušťka / přechod)
+Automatic (native + overlay)	Automaticky (nativní + překryvný)
+Start with administrator rights (manage admin windows)	Spouštět s právy správce (spravovat okna správce)
+Administrator confirmation is needed to change elevated startup.	Pro změnu spuštění s oprávněním správce je potřeba potvrzení.
+Focus follows mouse pointer	Zaměření sleduje ukazatel myši
+Center focused column in Ribbon layout	Vycentrovat aktivní sloupec v rozložení Pás
+Move/resize with Mod + mouse drag anywhere in a window	Přesouvat a měnit velikost přes Mod + tažení kdekoli v okně
+Admin	Správce
+Elevated program (Administrator)	Program se zvýšenými právy (Správce)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Toto okno běží jako správce. Ochrana Windows (UIPI) brání běžným aplikacím jej přesouvat, měnit velikost nebo skrývat. Restartujte NotNow jako správce nebo povolte spouštění jako správce.
+Add to group	Přidat do skupiny
+Drag the elements along the bar. Logo: click = type your nickname.	Přetáhněte prvky podél lišty. Logo: klik = napsat přezdívku.
+monitor (ID)	monitor (ID)

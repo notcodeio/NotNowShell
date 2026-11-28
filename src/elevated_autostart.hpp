@@ -146,8 +146,20 @@ inline bool apply(bool enable, const std::wstring& exe, const std::wstring& args
     info.nShow = SW_HIDE;
     if (!ShellExecuteExW(&info)) return false;
     DWORD code = 1;
-    bool ok = info.hProcess && WaitForSingleObject(info.hProcess, 15000) == WAIT_OBJECT_0 &&
-              GetExitCodeProcess(info.hProcess, &code) && code == 0;
+    bool exited = false;
+    if (info.hProcess) {
+        ULONGLONG start = GetTickCount64();
+        for (;;) {
+            ULONGLONG elapsed = GetTickCount64() - start;
+            if (elapsed >= 15000) break;
+            DWORD wait = MsgWaitForMultipleObjects(1, &info.hProcess, FALSE, (DWORD)(15000 - elapsed), QS_SENDMESSAGE);
+            if (wait == WAIT_OBJECT_0) { exited = true; break; }
+            if (wait != WAIT_OBJECT_0 + 1) break;
+            MSG msg{};
+            PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+        }
+    }
+    bool ok = exited && GetExitCodeProcess(info.hProcess, &code) && code == 0;
     if (info.hProcess) CloseHandle(info.hProcess);
     return ok;
 }

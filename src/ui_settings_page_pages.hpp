@@ -632,7 +632,11 @@
         else if (key == L"title") rule.title = value;
         else if (key == L"floating") rule.floating = value == L"float" ? 1 : value == L"tile" ? 0 : -1;
         else if (key == L"workspace") rule.workspace = std::stoi(value);
-        else if (key == L"monitor") rule.monitor = std::stoi(value);
+        else if (key == L"monitor") {
+            int n = std::stoi(value);
+            if (n != rule.monitor) rule.monitorKey.clear();
+            rule.monitor = n;
+        }
         else if (key == L"width") rule.width = std::stoi(value);
         else if (key == L"height") rule.height = std::stoi(value);
         else if (key == L"pin") rule.pin = value == L"1";
@@ -660,6 +664,7 @@
             if (rule.floating == 0) add(tr::pick(L"tiled", L"в авто-раскладке"));
             if (rule.workspace) add(tr::pick(L"desktop ", L"рабочий стол ") + std::to_wstring(rule.workspace));
             if (rule.monitor) add(tr::pick(L"monitor ", L"монитор ") + std::to_wstring(rule.monitor));
+            else if (!rule.monitorKey.empty()) add(tr::pick(L"monitor (ID)", L"монитор (по ID)"));
             if (rule.width || rule.height)
                 add((rule.width ? std::to_wstring(rule.width) : std::wstring(L"–")) + L"×" +
                     (rule.height ? std::to_wstring(rule.height) : std::wstring(L"–")) + L" %");

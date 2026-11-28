@@ -1469,3 +1469,18 @@ Desktop	Desktop
 File…	File…
 Desktop wallpaper	Wallpaper desktop
 Choose picture…	Pilih gambar…
+Active frame mode	Mode bingkai aktif
+Windows 11 border (0 ms)	Bingkai Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Bingkai overlay (tebal / gradien)
+Automatic (native + overlay)	Otomatis (asli + overlay)
+Start with administrator rights (manage admin windows)	Jalankan sebagai administrator (kelola jendela admin)
+Administrator confirmation is needed to change elevated startup.	Konfirmasi administrator diperlukan untuk mengubah mulai dengan hak tinggi.
+Focus follows mouse pointer	Fokus mengikuti kursor
+Center focused column in Ribbon layout	Tengahkan kolom fokus di tata letak Pita
+Move/resize with Mod + mouse drag anywhere in a window	Geser/ubah ukuran dengan Mod + seret di mana saja dalam jendela
+Admin	Admin
+Elevated program (Administrator)	Program hak tinggi (Administrator)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Jendela ini berjalan sebagai administrator. Windows (UIPI) memblokir aplikasi biasa agar tidak memindah, mengubah ukuran, atau menyembunyikannya. Mulai ulang NotNow sebagai administrator atau aktifkan mulai hak tinggi.
+Add to group	Tambahkan ke grup
+Drag the elements along the bar. Logo: click = type your nickname.	Seret elemen di sepanjang bilah. Logo: klik = ketik nama panggilan.
+monitor (ID)	monitor (ID)

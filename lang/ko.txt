@@ -1469,3 +1469,18 @@ Desktop	바탕화면
 File…	파일…
 Desktop wallpaper	바탕 화면 배경
 Choose picture…	사진 선택…
+Active frame mode	활성 테두리 모드
+Windows 11 border (0 ms)	Windows 11 기본 테두리 (0 ms)
+Overlay frame (thickness / gradient)	오버레이 테두리 (두께 / 그라데이션)
+Automatic (native + overlay)	자동 (기본 + 오버레이)
+Start with administrator rights (manage admin windows)	관리자 권한으로 시작 (관리자 창 관리)
+Administrator confirmation is needed to change elevated startup.	관리자 자동 시작을 변경하려면 관리자 확인이 필요합니다.
+Focus follows mouse pointer	마우스 포인터에 포커스 따라가기
+Center focused column in Ribbon layout	리본 레이아웃에서 활성 열 가운데 맞춤
+Move/resize with Mod + mouse drag anywhere in a window	창 아무 곳에서나 Mod + 마우스 드래그로 이동/크기 조절
+Admin	관리자
+Elevated program (Administrator)	승격된 프로그램 (관리자)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	이 창은 관리자 권한으로 실행 중입니다. Windows(UIPI)가 일반 앱의 이동, 크기 조절 및 숨기기를 차단합니다. NotNow를 관리자로 다시 시작하거나 관리자 시작을 켜세요.
+Add to group	그룹에 추가
+Drag the elements along the bar. Logo: click = type your nickname.	막대를 따라 요소를 드래그하세요. 로고: 클릭하면 별명을 입력할 수 있습니다.
+monitor (ID)	모니터 (ID)

@@ -1469,3 +1469,18 @@ Desktop	Desktop
 File…	Fișier…
 Desktop wallpaper	Fundal desktop
 Choose picture…	Alege imagine…
+Active frame mode	Mod chenar activ
+Windows 11 border (0 ms)	Margine Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Chenar suprapus (grosime / gradient)
+Automatic (native + overlay)	Automat (nativ + suprapus)
+Start with administrator rights (manage admin windows)	Pornește ca administrator (gestionează ferestre admin)
+Administrator confirmation is needed to change elevated startup.	Este necesară confirmarea administratorului pentru a modifica pornirea elevată.
+Focus follows mouse pointer	Focalizarea urmărește cursorul
+Center focused column in Ribbon layout	Centrează coloana activă în aspectul Panglică
+Move/resize with Mod + mouse drag anywhere in a window	Mută/redimensionează cu Mod + tragere oriunde în fereastră
+Admin	Admin
+Elevated program (Administrator)	Program elevat (Administrator)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Această fereastră rulează ca administrator. Windows (UIPI) blochează aplicațiile obișnuite să o mute, redimensioneze sau ascundă. Repornește NotNow ca administrator sau activează pornirea elevată.
+Add to group	Adaugă la grup
+Drag the elements along the bar. Logo: click = type your nickname.	Trage elementele de-a lungul barei. Logo: clic = scrie porecla.
+monitor (ID)	monitor (ID)

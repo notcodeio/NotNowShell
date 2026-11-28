@@ -1469,3 +1469,18 @@ Desktop	Bureaublad
 File…	Bestand…
 Desktop wallpaper	Bureaubladachtergrond
 Choose picture…	Afbeelding kiezen…
+Active frame mode	Actieve kadermodus
+Windows 11 border (0 ms)	Windows 11-rand (0 ms)
+Overlay frame (thickness / gradient)	Overlaykader (dikte / verloop)
+Automatic (native + overlay)	Automatisch (systeem + overlay)
+Start with administrator rights (manage admin windows)	Starten met administratorrechten (beheer admin-vensters)
+Administrator confirmation is needed to change elevated startup.	Bevestiging van beheerder vereist om opstarten met verhoogde rechten te wijzigen.
+Focus follows mouse pointer	Focus volgt muisaanwijzer
+Center focused column in Ribbon layout	Actieve kolom centreren in Lint-indeling
+Move/resize with Mod + mouse drag anywhere in a window	Verplaatsen/schalen met Mod + slepen overal in een venster
+Admin	Admin
+Elevated program (Administrator)	Verhoogd programma (Administrator)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Dit venster wordt uitgevoerd als administrator. Windows (UIPI) verhindert dat normale apps het verplaatsen, schalen of verbergen. Start NotNow opnieuw als administrator of schakel verhoogd opstarten in.
+Add to group	Toevoegen aan groep
+Drag the elements along the bar. Logo: click = type your nickname.	Sleep de elementen over de balk. Logo: klik = bijnaam typen.
+monitor (ID)	beeldscherm (ID)
