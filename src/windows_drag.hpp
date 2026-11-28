@@ -270,31 +270,41 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
     int gapPx = MulDiv(gap, dpi, 96);
     auto leftD = std::abs(visible.left - before.left), rightD = std::abs(visible.right - before.right);
     auto topD = std::abs(visible.top - before.top), bottomD = std::abs(visible.bottom - before.bottom);
-    bool horizontal = std::max(leftD, rightD) >= std::max(topD, bottomD);
-    bool trailing = horizontal ? rightD >= leftD : bottomD >= topD;
-    int coordinate = horizontal ? (trailing ? visible.right : visible.left) : (trailing ? visible.bottom : visible.top);
+    bool wantH = std::max(leftD, rightD) > 2;
+    bool wantV = std::max(topD, bottomD) > 2;
+    if (!wantH && !wantV) return false;
+    bool trailingH = rightD >= leftD;
+    bool trailingV = bottomD >= topD;
+    int coordH = trailingH ? visible.right : visible.left;
+    int coordV = trailingV ? visible.bottom : visible.top;
     if (groupTiling) {
         if (!liveBoard) return false;
         auto& state = grouped::stateFor(dragMonitor);
         state.board = *liveBoard;
-        int target = coordinate;
-        if (!horizontal && !trailing && state.board.model().groupFor(client.generation)) target -= MulDiv(28, dpi, 96);
-        if (!state.board.resize(client.generation, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical, trailing, target)) {
-            state.board = *liveBoard;
-            return false;
+        bool ok = false;
+        if (wantH && state.board.resize(client.generation, tiletree::Axis::Horizontal, trailingH, coordH)) ok = true;
+        if (wantV) {
+            int targetV = coordV;
+            if (!trailingV && state.board.model().groupFor(client.generation)) targetV -= MulDiv(28, dpi, 96);
+            if (state.board.resize(client.generation, tiletree::Axis::Vertical, trailingV, targetV)) ok = true;
         }
-        return true;
+        if (!ok) state.board = *liveBoard;
+        return ok;
     }
     if (ribbonTiling) {
-        if (!horizontal) return false;
+        if (!wantH) return false;
         client.ribbonWidthDip = std::clamp(MulDiv(visible.right - visible.left, 96, dpi), 1, 8192);
         return true;
     }
     if (smartTiling) {
         if (!liveTree || !liveLast) return false;
         auto proposal = *liveTree;
-        if (!proposal.resizeBoundary(client.generation, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical, trailing, coordinate, *liveLast, gapPx))
-            return false;
+        bool movedAny = false;
+        if (wantH && proposal.resizeBoundary(client.generation, tiletree::Axis::Horizontal, trailingH, coordH, *liveLast, gapPx))
+            movedAny = true;
+        if (wantV && proposal.resizeBoundary(client.generation, tiletree::Axis::Vertical, trailingV, coordV, *liveLast, gapPx))
+            movedAny = true;
+        if (!movedAny) return false;
         auto area = workArea(dragMonitor, dpi);
         auto result = proposal.solve({area.left, area.top, area.right - area.left, area.bottom - area.top}, gapPx);
         if (result.status != tiletree::Status::Ready) return false;
@@ -302,19 +312,27 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
         return true;
     }
     if (activeMode() == layout::Mode::Master) {
-        if (horizontal) {
+        if (wantH) {
             int raw = liveRatioFor(w, visible, dragMonitor);
-            if (!raw) return false;
+            if (!raw) return wantV;
             int wanted = std::clamp(raw, 20, 80);
-            if (wanted == ratio) return false;
+            if (wanted == ratio) return wantV;
             ratio = wanted;
             return true;
         }
-        return true;
+        return wantV;
     }
     if (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) {
-        int delta = coordinate - (horizontal ? (trailing ? before.right : before.left) : (trailing ? before.bottom : before.top));
-        return liveShares(client, horizontal, trailing, delta, dpi);
+        bool ok = false;
+        if (wantH) {
+            int dH = coordH - (trailingH ? before.right : before.left);
+            if (liveShares(client, true, trailingH, dH, dpi)) ok = true;
+        }
+        if (wantV) {
+            int dV = coordV - (trailingV ? before.bottom : before.top);
+            if (liveShares(client, false, trailingV, dV, dpi)) ok = true;
+        }
+        return ok;
     }
     return false;
 }
@@ -347,10 +365,10 @@ static void liveResizeTick() {
     if (!liveResizeSession) liveResizeBegin(*client);
     auto leftD = std::abs(visible.left - before.left), rightD = std::abs(visible.right - before.right);
     auto topD = std::abs(visible.top - before.top), bottomD = std::abs(visible.bottom - before.bottom);
-    bool horizontal = std::max(leftD, rightD) >= std::max(topD, bottomD);
-    bool trailing = horizontal ? rightD >= leftD : bottomD >= topD;
-    int coordinate = horizontal ? (trailing ? visible.right : visible.left) : (trailing ? visible.bottom : visible.top);
-    long long key = ((long long)coordinate << 2) | (horizontal ? 2 : 0) | (trailing ? 1 : 0);
+    bool trailingH = rightD >= leftD, trailingV = bottomD >= topD;
+    long long coordH = std::max(leftD, rightD) > 2 ? (trailingH ? visible.right : visible.left) : 0;
+    long long coordV = std::max(topD, bottomD) > 2 ? (trailingV ? visible.bottom : visible.top) : 0;
+    long long key = ((coordH & 0xFFFFF) << 22) | ((coordV & 0xFFFFF) << 2) | (trailingH ? 2 : 0) | (trailingV ? 1 : 0);
     if (key == liveKey) {
         if (liveLayoutDirty) liveResizeApplyLayout(false);
         return;
@@ -415,6 +433,7 @@ static void dragEvent(DWORD event, HWND w) {
     if (event != EVENT_SYSTEM_MOVESIZEEND) return;
     resizeTicksStop();
     gripHide();
+    bool wasLive = liveResizeSession;
     if (liveResizeSession) {
         RECT visibleDrop = visibleFrameFor(w);
         if (liveResizeUpdateModel(w, visibleDrop, visibleDragBefore, *client)) liveLayoutDirty = true;
@@ -462,6 +481,13 @@ static void dragEvent(DWORD event, HWND w) {
     }
     if (widthChanged && activeMode() == layout::Mode::Master && mon == dragMonitor && dragSplit) {
         if (int dropped = liveRatioFor(w, visibleAfter, mon)) setRatio(dropped); // the live frames already laid it out; this saves it
+    } else if (!wasLive && resized && (activeMode() == layout::Mode::Grid || activeMode() == layout::Mode::Columns) &&
+               mon == dragMonitor && dragSplit) {
+        liveColumns = gridColumns;
+        liveRows = gridRows;
+        if (liveResizeUpdateModel(w, visibleAfter, visibleDragBefore, *client)) persistShares();
+        liveColumns.clear();
+        liveRows.clear();
     } else if (!resized) {
         POINT point;
         GetCursorPos(&point);

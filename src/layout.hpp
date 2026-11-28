@@ -131,8 +131,8 @@ inline std::vector<int> distribute(int extent, int gap, const std::vector<int>& 
         sizes[index] += (int)((index + 1) * available / sizes.size() - index * available / sizes.size());
     return sizes;
 }
-inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
-                                    const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr) {
+inline std::vector<Rect> constrainedOne(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
+                                        const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr) {
     int count = (int)minimums.size();
     auto rects = tile(area, count, gap, percent, mode, columnShares, rowShares);
     bool fits = true;
@@ -183,6 +183,18 @@ inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode,
             }
             return rects;
         }
+    }
+    return {};
+}
+inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
+                                     const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr) {
+    int count = (int)minimums.size();
+    // Before degrading into stacked Monocle on a tight monitor, try halving or dropping gaps so windows stay tiled.
+    int tries[3] = {gap, gap / 2, 0};
+    for (int i = 0; i < 3; ++i) {
+        if (i > 0 && tries[i] == tries[i - 1]) continue;
+        auto solved = constrainedOne(area, tries[i], percent, mode, minimums, columnShares, rowShares);
+        if (!solved.empty()) return solved;
     }
     return tile(area, count, gap, percent, Mode::Monocle);
 }

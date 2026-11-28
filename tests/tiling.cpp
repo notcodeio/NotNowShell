@@ -173,6 +173,22 @@ int main() {
     auto fallback = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{700, 100}, {700, 100}});
     check(fallback[0].x == fallback[1].x && fallback[0].w == 980 && fallback[1].w == 980,
           "impossible columns temporarily use full-area monocle");
+    auto shrunkGap = layout::constrained({0, 0, 1000, 800}, 20, 58, layout::Mode::Columns, {{330, 100}, {330, 100}, {330, 100}});
+    check(shrunkGap.size() == 3 && shrunkGap[0].x + shrunkGap[0].w <= shrunkGap[1].x && shrunkGap[1].x + shrunkGap[1].w <= shrunkGap[2].x,
+          "tight column overflow shrinks gaps cleanly instead of falling back to monocle");
+    {
+        RECT winBox{100, 100, 700, 500};
+        auto tl = mousehook::resizeEdgesForPoint(winBox, {120, 120});
+        auto br = mousehook::resizeEdgesForPoint(winBox, {650, 460});
+        auto rightEdge = mousehook::resizeEdgesForPoint(winBox, {650, 300});
+        auto center = mousehook::resizeEdgesForPoint(winBox, {420, 320});
+        check(tl.left && tl.top && !tl.right && !tl.bottom && br.right && br.bottom &&
+                  rightEdge.right && !rightEdge.top && !rightEdge.bottom && center.right && center.bottom,
+              "3x3 zone and center corner math selects expected resize edges");
+        RECT applied = mousehook::applyResizeDelta(winBox, br, 80, -50);
+        check(applied.left == 100 && applied.top == 100 && applied.right == 780 && applied.bottom == 450,
+              "resize delta adjusts dragged edges cleanly within minimum size");
+    }
 
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
     SetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND",L"NotNow.TilingFixture");
