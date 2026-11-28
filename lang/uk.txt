@@ -1469,3 +1469,18 @@ Desktop	Стіл
 File…	Файл…
 Desktop wallpaper	Шпалери робочого столу
 Choose picture…	Обрати зображення…
+Active frame mode	Режим активної рамки
+Windows 11 border (0 ms)	Системна рамка Windows 11 (без затримки)
+Overlay frame (thickness / gradient)	Накладена рамка (товщина і градієнт)
+Automatic (native + overlay)	Автоматично (системна й накладена)
+Start with administrator rights (manage admin windows)	Запускати з правами адміністратора (керувати вікнами адміністратора)
+Administrator confirmation is needed to change elevated startup.	Щоб змінити автозапуск із підвищеними правами, потрібне підтвердження адміністратора.
+Focus follows mouse pointer	Фокус слідує за вказівником миші
+Center focused column in Ribbon layout	Центрувати активний стовпець у стрічці (Ribbon)
+Move/resize with Mod + mouse drag anywhere in a window	Переміщувати й змінювати розмір через Mod + миша будь-де у вікні
+Admin	Адмін
+Elevated program (Administrator)	Запущено від імені адміністратора
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Це вікно працює від імені адміністратора. Захист Windows (UIPI) не дає звичайній програмі переміщувати, змінювати розмір або приховувати його. Перезапустіть NotNow від імені адміністратора або увімкніть підвищений автозапуск.
+Add to group	Додати до групи
+Drag the elements along the bar. Logo: click = type your nickname.	Перетягуйте елементи вздовж панелі. Логотип: клік — ввести нік.
+monitor (ID)	монітор (за ID)

@@ -1469,3 +1469,18 @@ Desktop	Màn hình
 File…	Tệp…
 Desktop wallpaper	Hình nền máy tính
 Choose picture…	Chọn ảnh…
+Active frame mode	Chế độ khung đang chọn
+Windows 11 border (0 ms)	Viền Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Khung phủ (độ dày / chuyển sắc)
+Automatic (native + overlay)	Tự động (gốc + phủ)
+Start with administrator rights (manage admin windows)	Khởi động với quyền quản trị (quản lý cửa sổ admin)
+Administrator confirmation is needed to change elevated startup.	Cần xác nhận quản trị viên để thay đổi khởi động nâng cao.
+Focus follows mouse pointer	Tiêu điểm theo con trỏ chuột
+Center focused column in Ribbon layout	Căn giữa cột đang chọn trong bố cục Ruy-băng
+Move/resize with Mod + mouse drag anywhere in a window	Di chuyển/đổi kích thước bằng Mod + kéo tại mọi điểm trong cửa sổ
+Admin	Quản trị
+Elevated program (Administrator)	Ứng dụng quyền cao (Quản trị viên)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Cửa sổ này đang chạy với quyền quản trị viên. Windows (UIPI) chặn ứng dụng thường di chuyển, đổi kích thước hoặc ẩn nó. Hãy khởi động lại NotNow bằng quyền quản trị hoặc bật khởi động nâng cao.
+Add to group	Thêm vào nhóm
+Drag the elements along the bar. Logo: click = type your nickname.	Kéo các mục dọc thanh. Logo: nhấp = nhập biệt danh.
+monitor (ID)	màn hình (ID)

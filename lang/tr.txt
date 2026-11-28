@@ -1469,3 +1469,18 @@ Desktop	Masaüstü
 File…	Dosya…
 Desktop wallpaper	Masaüstü duvar kâğıdı
 Choose picture…	Resim seç…
+Active frame mode	Etkin çerçeve modu
+Windows 11 border (0 ms)	Windows 11 kenarlığı (0 ms)
+Overlay frame (thickness / gradient)	Bindirme çerçevesi (kalınlık / gradyan)
+Automatic (native + overlay)	Otomatik (yerel + bindirme)
+Start with administrator rights (manage admin windows)	Yönetici haklarıyla başlat (yönetici pencerelerini yönet)
+Administrator confirmation is needed to change elevated startup.	Yükseltilmiş başlangıcı değiştirmek için yönetici onayı gerekir.
+Focus follows mouse pointer	Odak fare işaretçisini izler
+Center focused column in Ribbon layout	Şerit düzeninde odaklı sütunu ortala
+Move/resize with Mod + mouse drag anywhere in a window	Pencerenin herhangi bir yerinde Mod + fare sürüklemesiyle taşı/boyutlandır
+Admin	Yönetici
+Elevated program (Administrator)	Yükseltilmiş program (Yönetici)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Bu pencere yönetici olarak çalışıyor. Windows (UIPI) standart uygulamaların onu taşımasını, boyutlandırmasını veya gizlemesini engeller. NotNow’ı yönetici olarak yeniden başlatın veya yükseltilmiş başlangıcı etkinleştirin.
+Add to group	Gruba ekle
+Drag the elements along the bar. Logo: click = type your nickname.	Öğeleri çubuk boyunca sürükleyin. Logo: tıklama = takma adınızı yazın.
+monitor (ID)	monitör (kimlik)

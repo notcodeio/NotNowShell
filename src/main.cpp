@@ -993,6 +993,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         if (!flag(L"--autostart-key")) {
             shellrestore::undoWinlogon();
+            if (elevated_autostart::isElevated() && elevated_autostart::enabled())
+                elevated_autostart::applyDirect(false, L"", L"--user-config");
         }
         return 0;
     }

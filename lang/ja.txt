@@ -1469,3 +1469,18 @@ Desktop	デスクトップ
 File…	ファイル…
 Desktop wallpaper	デスクトップ壁紙
 Choose picture…	画像を選択…
+Active frame mode	アクティブ枠のモード
+Windows 11 border (0 ms)	Windows 11 標準の枠 (0 ms)
+Overlay frame (thickness / gradient)	オーバーレイ枠（太さ / グラデーション）
+Automatic (native + overlay)	自動（標準 + オーバーレイ）
+Start with administrator rights (manage admin windows)	管理者権限で起動（管理者ウィンドウを管理）
+Administrator confirmation is needed to change elevated startup.	管理者権限での自動起動を変更するには承認が必要です。
+Focus follows mouse pointer	マウスポインターにフォーカスを追従
+Center focused column in Ribbon layout	リボン配置で選択中の列を中央に表示
+Move/resize with Mod + mouse drag anywhere in a window	ウィンドウ内のどこでも Mod + ドラッグで移動/サイズ変更
+Admin	管理者
+Elevated program (Administrator)	昇格プログラム（管理者）
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	このウィンドウは管理者権限で実行されています。Windows (UIPI) により通常アプリからの移動・サイズ変更・非表示が制限されます。NotNow を管理者として再起動するか、管理者起動を有効にしてください。
+Add to group	グループに追加
+Drag the elements along the bar. Logo: click = type your nickname.	バーに沿って要素をドラッグ。ロゴ：クリックでニックネームを入力。
+monitor (ID)	モニター (ID)
