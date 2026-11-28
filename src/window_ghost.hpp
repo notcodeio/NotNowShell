@@ -6,14 +6,14 @@
 // start can uncover a window a crash left hidden.
 // A live resize uses the same cloak, but the picture is a flat plate with the program icon: the
 // neighbour's contents stay hidden until the drag ends and the real window is shown once.
-#include <servprov.h>
+#include "window_cloak.hpp"
 #include <vector>
 
 namespace winghost {
 constexpr wchar_t Mark[] = L"NotNow.MotionCloak";
 constexpr wchar_t ClipMark[] = L"NotNow.PlateClip";
-constexpr UINT Cloak = 13;   // DWMWA_CLOAK
-constexpr UINT Cloaked = 14; // DWMWA_CLOAKED
+constexpr UINT Cloak = cloak::DwmCloakAttr;     // DWMWA_CLOAK
+constexpr UINT Cloaked = cloak::DwmCloakedAttr; // DWMWA_CLOAKED
 
 inline bool nearRect(const RECT& a, const RECT& b) {
     auto close = [](LONG p, LONG q) { return p - q <= 2 && q - p <= 2; };
@@ -49,95 +49,15 @@ inline Ghost* findGhost(HWND source) {
     return nullptr;
 }
 
-// DWMWA_CLOAK is refused on other programs. The shell view (the same call Komorebi uses) is what actually hides them.
-struct ViewCollection : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetViews(void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetViewsByZOrder(void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetViewsByAppUserModelId(const wchar_t*, void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetViewForHwnd(HWND, void**) = 0;
-};
-struct AppView : IUnknown {
-    virtual HRESULT STDMETHODCALLTYPE GetIids(ULONG*, GUID**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetRuntimeClassName(void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetTrustLevel(void*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetFocus() = 0;
-    virtual HRESULT STDMETHODCALLTYPE SwitchTo() = 0;
-    virtual HRESULT STDMETHODCALLTYPE TryInvokeBack(UINT) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetThumbnailWindow(HWND*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetMonitor(void**) = 0;
-    virtual HRESULT STDMETHODCALLTYPE GetVisibility(void*) = 0;
-    virtual HRESULT STDMETHODCALLTYPE SetCloak(UINT type, INT flags) = 0;
-};
+inline bool shellCloak(HWND window, bool hide) { return cloak::shell(window, hide); }
 
-inline bool shellCloak(HWND window, bool hide) {
-    const GUID shellClass = {0xC2F03A33, 0x21F5, 0x47FA, {0xB4, 0xBB, 0x15, 0x63, 0x62, 0xA2, 0xF2, 0x39}};
-    const GUID collectionId = {0x1841C6D7, 0x4F9D, 0x42C0, {0xAF, 0x41, 0x87, 0x47, 0x53, 0x8F, 0x10, 0xE5}};
-    const GUID providerId = {0x6D5140C1, 0x7436, 0x11CE, {0x80, 0x34, 0x00, 0xAA, 0x00, 0x60, 0x09, 0xFA}};
-    HRESULT started = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    IServiceProvider* provider = nullptr;
-    HRESULT hr = CoCreateInstance(shellClass, nullptr, CLSCTX_LOCAL_SERVER, providerId, (void**)&provider);
-    if (FAILED(hr) || !provider) {
-        if (started == S_OK) CoUninitialize();
-        return false;
-    }
-    ViewCollection* views = nullptr;
-    hr = provider->QueryService(collectionId, collectionId, (void**)&views);
-    provider->Release();
-    if (FAILED(hr) || !views) {
-        if (started == S_OK) CoUninitialize();
-        return false;
-    }
-    AppView* view = nullptr;
-    hr = views->GetViewForHwnd(window, (void**)&view);
-    views->Release();
-    if (FAILED(hr) || !view) {
-        if (started == S_OK) CoUninitialize();
-        return false;
-    }
-    hr = view->SetCloak(1, hide ? 2 : 0);
-    view->Release();
-    if (started == S_OK) CoUninitialize();
-    return SUCCEEDED(hr);
-}
+inline void uncloak(HWND window) { cloak::uncloakWindow(window); }
 
-inline void uncloak(HWND window) {
-    if (!window || !IsWindow(window)) return;
-    shellCloak(window, false);
-    BOOL off = FALSE;
-    DwmSetWindowAttribute(window, Cloak, &off, sizeof(off));
-    RemovePropW(window, Mark);
-}
+inline bool cloakedNow(HWND window) { return cloak::cloakedNow(window); }
 
-inline bool cloakedNow(HWND window) {
-    DWORD state = 0;
-    return SUCCEEDED(DwmGetWindowAttribute(window, Cloaked, &state, sizeof(state))) && state;
-}
+inline bool cloak(HWND window) { return cloak::cloakWindow(window, Mark); }
 
-inline bool cloak(HWND window) {
-    if (shellCloak(window, true) && cloakedNow(window)) {
-        if (SetPropW(window, Mark, (HANDLE)1)) return true;
-        uncloak(window);
-        return false;
-    }
-    shellCloak(window, false);
-    BOOL on = TRUE;
-    if (FAILED(DwmSetWindowAttribute(window, Cloak, &on, sizeof(on)))) return false;
-    if (!cloakedNow(window)) {
-        uncloak(window);
-        return false;
-    }
-    if (!SetPropW(window, Mark, (HANDLE)1)) {
-        uncloak(window);
-        return false;
-    }
-    return true;
-}
-
-inline void clearClip(HWND window) {
-    if (!window || !IsWindow(window) || !GetPropW(window, ClipMark)) return;
-    SetWindowRgn(window, nullptr, TRUE);
-    RemovePropW(window, ClipMark);
-}
+inline void clearClip(HWND window) { cloak::clearClip(window); }
 
 // Keeps `window` from drawing anything outside `cover`. The program is not resized, so it does not reflow; the plate
 // paints the covered area. Works on windows that refuse to be cloaked.
@@ -152,7 +72,7 @@ inline void clipTo(HWND window, const RECT& cover) {
     else
         region = CreateRectRgn(inter.left - win.left, inter.top - win.top, inter.right - win.left, inter.bottom - win.top);
     if (!region) return;
-    if (SetWindowRgn(window, region, TRUE)) SetPropW(window, ClipMark, (HANDLE)1);
+    if (SetWindowRgn(window, region, TRUE)) SetPropW(window, ClipMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
     else DeleteObject(region);
 }
 
@@ -429,5 +349,10 @@ inline void dropAll() {
         return TRUE;
     }, (LPARAM)&clipped);
     for (auto window : clipped) clearClip(window);
+}
+
+inline void shutdown() {
+    dropAll();
+    ::cloak::sharedSession().release();
 }
 } // namespace winghost

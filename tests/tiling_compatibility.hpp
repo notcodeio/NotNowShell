@@ -115,6 +115,24 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
         check(settled && !GetPropW(probe, L"NotNow.Pinned") && !GetPropW(probe, L"NotNow.PinTop"),
               "watchdog restoration takes a pinned window off the top and clears the pin marks");
     }
+    {   // A window cloaked (glide/workspace), region-clipped, or border-styled when NotNow crashed: restore clears all three.
+        ShowWindow(probe, SW_SHOWNOACTIVATE);
+        remember(probe, original);
+        auto owner = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        winghost::cloak(probe);
+        SetPropW(probe, cloak::WorkspaceMark, owner);
+        RECT clipBox{100, 100, 120, 120};
+        winghost::clipTo(probe, clipBox);
+        SetPropW(probe, cloak::BorderMark, owner);
+        recovery::restore(probe, GetCurrentProcessId());
+        pump();
+        HRGN afterRgn = CreateRectRgn(0, 0, 1, 1);
+        int rgnKind = GetWindowRgn(probe, afterRgn);
+        DeleteObject(afterRgn);
+        check(!winghost::cloakedNow(probe) && rgnKind == ERROR && !GetPropW(probe, cloak::MotionMark) &&
+                  !GetPropW(probe, cloak::WorkspaceMark) && !GetPropW(probe, cloak::ClipMark) && !GetPropW(probe, cloak::BorderMark),
+              "watchdog restoration uncloaks, unclips and clears border markers");
+    }
     DestroyWindow(probe);
     refresh();
     pump();
