@@ -1,5 +1,14 @@
 # NotNow: расследования и замеры
 
+## Live resize: grip, throttle, arrangeLive - 28.11.2026
+- **Фазы 0–1:** кэш grip; без `trace("win tile …")` при `liveResizing`; throttle ~33 ms / `motionPending`; финальный `tileMonitor` на `MOVESIZEEND`.
+- **Фаза 2:** при `liveResizing` — `smart::arrangeLive`, `ribbon::arrangeLive`, `grouped::apply` вместо полного `arrange`; классический master/grid — прежний путь `tileMonitor` (только пропуск тянутого окна).
+- **Master вертикаль:** live resize без смены `ratio`, соседи перекладываются (`changed = true` при вертикальном drag).
+- **Фаза 3:** при старте live — `tileGlide.cancel` / `winghost::drop` соседей на мониторе (`motionPending` сброшен); `winghost::settle` не менялся (таймаут 250 ms уже снимал cloak).
+- **ui-freeze glide:** без изменений теста; сброс glide/cloak на live должен реже оставлять «застывшее» окно под тянутой границей.
+- **28.11 live resize близко к Windows snap:** vsync tick; тянутое окно нативно; соседи — DWM thumbnail (attach на start, move на кадр); на drop — ghost off + реальный layout; иначе throttle 33 ms + async SetWindowPos. Grip убран.
+- **28.11 плашка как в Windows:** сосед прячется через `IApplicationView::SetCloak`, поверх серая плашка цвета темы и иконка. Снимок не растягивается, регион не режется. Размер соседа — один раз на отпускании, плашка ещё четверть секунды, пока программа собирает окно. Тянутое окно раскладка не трогает. Перенос без смены размера — обмен местами: плашка не включается, сосед остаётся на месте до отпускания.
+
 ## Clean-up, recording, phone - 20.11.2026
 - Dead code removed (commit "Remove dead code"): unused helpers in agents, desktop icons, media, peek, toast, strings, panel editor and quick; the guide's two switched-off effects (the cross-fade of the leaving page and the piece-by-piece fade-in, taken out on the owner's wish in 11616e0) with their state (`fade`, `oldPage`, `revealRects`, ...). Test-only helpers (`matchScore`, `selectWordAt`, `isSealed`, `memoryText`, `hinted`, `clockformat::presets`, `changeDraftHeight`) are kept: removing them means editing their tests.
 - Regression programs that nobody ran (`tests/batch2_*.cpp`, `codex_regressions`, `panel_regressions`, `seven_header_regressions`) are now steps of `build.ps1 -Tests`. Two were out of date and were updated: `panel_regressions` called `destroyBackdrops` (the blur is gone), `batch2_gdi` expected the GDI panel to hide "Edit panel" (since 17.11.2026 it is always listed and the click explains). The probes (`media_probe`, `pdf_probe`, `phone_harness`, `batch2_panel_shots`) stay manual tools.

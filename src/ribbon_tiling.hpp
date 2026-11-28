@@ -133,6 +133,19 @@ inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = 
     }
     return result;
 }
+inline void arrangeLive(HMONITOR monitor) {
+    auto& state = stateFor(monitor);
+    auto input = columns(monitor, true);
+    auto dpi = monitorDpi(monitor);
+    auto work = workArea(monitor, dpi);
+    if (!state.model.sync(input)) return;
+    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input);
+    if (view.status != tiletree::Status::Ready) return;
+    state.last = view;
+    for (const auto& placement : view.visible)
+        if (auto client = smart::clientFor(placement.window))
+            if (!IsIconic(client->w)) smart::position(*client, placement.bounds);
+}
 inline void arrange(HMONITOR monitor) {
     auto input = columns(monitor, true);
     auto& state = stateFor(monitor);
