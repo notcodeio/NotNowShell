@@ -312,8 +312,15 @@ inline void settle() {
             ghost.phase = 2;
             ghost.phaseAt = now;
         }
-        // A plate stays up after the window is shown, so the program can lay itself out underneath before it is seen.
-        ULONGLONG hold = ghost.plate ? 250 : 90;
+        // Heavy webview/office apps need ~200 ms to redraw after uncloak; native apps settle cleanly in 90 ms.
+        auto plateHoldMs = [](HWND w) -> ULONGLONG {
+            wchar_t cls[64]{};
+            if (!GetClassNameW(w, cls, 64)) return 200;
+            for (auto slow : {L"Chrome_WidgetWin", L"MozillaWindowClass", L"ApplicationFrameWindow", L"OpusApp", L"XLMAIN"})
+                if (wcsstr(cls, slow)) return 200;
+            return 90;
+        };
+        ULONGLONG hold = ghost.plate ? plateHoldMs(ghost.source) : 90;
         if (ghost.phase == 2 && now - ghost.phaseAt > hold) {
             destroyHost(ghost);
             all.erase(all.begin() + (std::ptrdiff_t)i);

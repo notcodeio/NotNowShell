@@ -234,10 +234,20 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
     }
     auto left = std::abs(after.left-before.left), right = std::abs(after.right-before.right);
     auto top = std::abs(after.top-before.top), bottom = std::abs(after.bottom-before.bottom);
-    bool horizontal = std::max(left,right) >= std::max(top,bottom);
-    bool trailing = horizontal ? right >= left : bottom >= top;
-    int coordinate = horizontal ? (trailing ? after.right : after.left) : (trailing ? after.bottom : after.top);
-    if (!horizontal && !trailing && state.board.model().groupFor(client.generation)) coordinate -= MulDiv(28,monitorDpi(monitor),96);
-    if (state.board.resize(client.generation,horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical,trailing,coordinate)) save(state,snapshot);
+    bool wantH = std::max(left, right) > 2;
+    bool wantV = std::max(top, bottom) > 2;
+    bool changed = false;
+    if (wantH) {
+        bool trailingH = right >= left;
+        if (state.board.resize(client.generation, tiletree::Axis::Horizontal, trailingH, trailingH ? after.right : after.left))
+            changed = true;
+    }
+    if (wantV) {
+        bool trailingV = bottom >= top;
+        int coordV = trailingV ? after.bottom : after.top;
+        if (!trailingV && state.board.model().groupFor(client.generation)) coordV -= MulDiv(28, monitorDpi(monitor), 96);
+        if (state.board.resize(client.generation, tiletree::Axis::Vertical, trailingV, coordV)) changed = true;
+    }
+    if (changed) save(state, snapshot);
 }
 }

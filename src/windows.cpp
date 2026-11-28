@@ -146,6 +146,7 @@ static std::vector<layout::Rule> layoutRules;
 static layout::Mode shownMode = layout::Mode::Master;
 static layout::Mode activeMode() { return layoutRules.empty() ? mode : shownMode; }
 static bool mouseFollowsFocus = false; // [windows] mouseFollowsFocus=1: after a focus shortcut the pointer moves into that window
+static bool mouseDragEnabled = true;   // [windows] mouseDrag=1: Mod+Left moves / Mod+Right resizes anywhere inside a tile
 constexpr UINT_PTR MouseFollowTimer = 14;
 static HWND dragging = nullptr;
 static ULONGLONG dragStartedAt = 0;
@@ -166,80 +167,7 @@ static tiletree::WindowId dragGeneration = 0;
 static HWND focused[9]{};
 static HWND pendingFocus = nullptr;
 static int focusAttempts = 0;
-// Mod+wheel anywhere scrolls the ribbon (up: the window to the left, down: to the right). A low-level mouse hook on its
-// own thread, installed only while the ribbon layout is active, so no other layout (and no game) pays for it. The
-// thread only posts to the sink; it keeps this DLL mapped until it has left.
-namespace ribbonwheel {
-constexpr UINT Message = WM_APP + 40; // to the sink: wParam 1 = previous, 0 = next
-constexpr UINT MaskMessage = WM_APP + 41; // to the hook thread itself: send the dummy key
-inline std::atomic<UINT> modifiers{0};
-inline std::atomic<HWND> target{nullptr};
-inline HANDLE thread = nullptr;
-inline DWORD threadId = 0;
-inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
-    if (code == HC_ACTION && message == WM_MOUSEWHEEL) {
-        auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
-        UINT mods = modifiers.load();
-        bool held = mods == MOD_WIN ? down(VK_LWIN) || down(VK_RWIN) : down(VK_CONTROL) && down(VK_MENU);
-        if (held) {
-            short delta = (short)HIWORD(((MSLLHOOKSTRUCT*)data)->mouseData);
-            PostMessageW(target.load(), Message, delta > 0 ? 1 : 0, 0);
-            // Like the Win shortcuts, a dummy key keeps Win's release from opening Start. It is sent by this thread's
-            // loop after the hook has returned: injecting input from inside a low-level hook can make the hook run
-            // late, and Windows silently removes a late hook (Win+wheel then reaches Explorer and opens Start).
-            if (mods == MOD_WIN) PostThreadMessageW(GetCurrentThreadId(), MaskMessage, 0, 0);
-            return 1; // the window under the pointer does not scroll as well
-        }
-    }
-    return CallNextHookEx(nullptr, code, message, data);
-}
-inline DWORD WINAPI loop(void* ready) {
-    HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&proc, &self);
-    MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    auto hook = SetWindowsHookExW(WH_MOUSE_LL, proc, GetModuleHandleW(nullptr), 0);
-    SetEvent((HANDLE)ready);
-    if (hook) {
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            if (msg.message != MaskMessage) continue;
-            MSG more; // several notches in one go need one dummy key
-            while (PeekMessageW(&more, nullptr, MaskMessage, MaskMessage, PM_REMOVE)) {
-            }
-            INPUT dummy[2]{};
-            dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
-            dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8;
-            dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
-            SendInput(2, dummy, sizeof(INPUT));
-        }
-        UnhookWindowsHookEx(hook);
-    }
-    if (self) FreeLibraryAndExitThread(self, 0);
-    return 0;
-}
-inline void stop() {
-    if (!thread) return;
-    PostThreadMessageW(threadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(thread, 2000); // it only waits in GetMessage; the pinned DLL makes a late exit safe
-    CloseHandle(thread);
-    thread = nullptr;
-    threadId = 0;
-}
-inline void sync(HWND sink, bool wanted, UINT modifier) {
-    target = sink;
-    modifiers = (modifier & MOD_WIN) ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
-    if (!wanted) {
-        stop();
-        return;
-    }
-    if (thread) return;
-    auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!ready) return;
-    thread = CreateThread(nullptr, 0, loop, ready, 0, &threadId);
-    if (thread) WaitForSingleObject(ready, 2000);
-    CloseHandle(ready);
-}
-} // namespace ribbonwheel
+#include "mouse_drag.hpp"
 namespace ribbon { inline void select(HWND window); }
 namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
 struct Client;
@@ -834,8 +762,57 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (b) explainWindow((HWND)a, *(whyhere::Facts*)b);
         return b != 0;
     }
-    if (m == ribbonwheel::Message) {
+    static HWND mdWindow = nullptr;
+    static POINT mdStart{};
+    static RECT mdRect{};
+    static mousehook::ResizeEdges mdEdges{};
+    if (m == mousehook::MessageWheel) {
         if (ribbonTiling && tiling) action(a ? FocusPrevious : FocusNext);
+        return 0;
+    }
+    if (m == mousehook::MessageMove) {
+        HWND target = mousehook::pendingWindow.exchange(nullptr);
+        POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+        auto client = target && IsWindow(target) ? find(target) : nullptr;
+        if (tiling && client && client->space == current && !client->hidden && !isGame(*client) &&
+            !smart::fullscreen(*client)) {
+            SetForegroundWindow(target);
+            PostMessageW(target, WM_SYSCOMMAND, SC_MOVE | 2, MAKELPARAM(pt.x, pt.y));
+        }
+        return 0;
+    }
+    if (m == mousehook::MessageResizeStart) {
+        HWND target = mousehook::pendingWindow.exchange(nullptr);
+        POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+        auto client = target && IsWindow(target) ? find(target) : nullptr;
+        if (!tiling || !client || client->floating || client->space != current || client->hidden ||
+            isGame(*client) || smart::fullscreen(*client) || IsZoomed(target)) {
+            mousehook::rightDragging.store(false, std::memory_order_relaxed);
+            return 0;
+        }
+        GetWindowRect(target, &mdRect);
+        mdWindow = target;
+        mdStart = pt;
+        mdEdges = mousehook::resizeEdgesForPoint(mdRect, pt);
+        SetForegroundWindow(target);
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, target);
+        return 0;
+    }
+    if (m == mousehook::MessageResizeMove) {
+        if (mdWindow && IsWindow(mdWindow)) {
+            POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+            UINT dpi = monitorDpi(MonitorFromWindow(mdWindow, MONITOR_DEFAULTTONEAREST));
+            RECT next = mousehook::applyResizeDelta(mdRect, mdEdges, pt.x - mdStart.x, pt.y - mdStart.y,
+                                                    MulDiv(160, dpi, 96), MulDiv(120, dpi, 96));
+            SetWindowPos(mdWindow, nullptr, next.left, next.top, next.right - next.left, next.bottom - next.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        return 0;
+    }
+    if (m == mousehook::MessageResizeEnd) {
+        HWND finished = mdWindow;
+        mdWindow = nullptr;
+        if (finished && IsWindow(finished)) dragEvent(EVENT_SYSTEM_MOVESIZEEND, finished);
         return 0;
     }
     if (m == WM_TIMER && a == 2) {
@@ -975,6 +952,7 @@ static void configure() {
                                       : layout::Mode::Master;
     layoutRules = layout::parseRules(ini(h->config, L"windows", L"layoutRules", L""));
     mouseFollowsFocus = GetPrivateProfileIntW(L"windows", L"mouseFollowsFocus", 0, h->config) != 0;
+    mouseDragEnabled = GetPrivateProfileIntW(L"windows", L"mouseDrag", 1, h->config) != 0;
     windowRules.clear();
     loadRules();
     for (int index = 0; index < scratchpad::Count; ++index) {
@@ -1156,7 +1134,9 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     else if (m == EV_DRAG)
         dragEvent((DWORD)a, (HWND)b);
-    else if (m == EV_CONFIG) {
+    else if (m == EV_GAME) {
+        mousehook::paused.store(a != 0, std::memory_order_relaxed);
+    } else if (m == EV_CONFIG) {
         ++displayEpoch;
         unbindAll(sink);
         for (auto& client : clients) {
@@ -1311,7 +1291,7 @@ extern "C" __declspec(dllexport) void Stop() {
     winghost::shutdown();
     frameGate.on = false;
     applicationFront.clear();
-    ribbonwheel::stop();
+    mousehook::stop();
     PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
     PostMessageW(host.window, EV_GROUPS, 0, 0);
     groupsPublished = false;

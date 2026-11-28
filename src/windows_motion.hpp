@@ -624,7 +624,7 @@ static void refresh(HWND hintWindow) {
         if (c.space >= 0 && c.space < 32) occupied |= (WPARAM)1 << c.space;
     SetPropW(host.window, L"NotNow.CurrentSpace", (HANDLE)(UINT_PTR)(current + 1));
     PostMessageW(host.window, EV_STATUS, current, tiling ? 1 | (ribbonTiling ? 2 : 0) : 0); // bit 0 tiling, bit 1 ribbon
-    ribbonwheel::sync(sink, tiling && ribbonTiling, modifierFor(host.config, host.shell));
+    mousehook::sync(sink, tiling && ribbonTiling, tiling && mouseDragEnabled, modifierFor(host.config, host.shell));
     PostMessageW(host.window, EV_SPACES, occupied, 0);
     // While windows glide, the frame stays hidden: the glide end places it on the settled layout. Showing it here would draw it
     // on the old rectangle (a stale box that trails the moving windows, worst when a new window opens and everything reflows).
