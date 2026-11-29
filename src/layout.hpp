@@ -63,6 +63,18 @@ inline const wchar_t* name(Mode mode) {
         default: return L"MASTER";
     }
 }
+// True when the dragged frame moved the border between the main column and the stack.
+// The main window's border is its right edge; a stack window's border is its left edge.
+// Carrying a window (onto another monitor, or across this one) moves both edges together and must not change the share.
+// `slack` is how far the resting edge may drift, in pixels, and still count as a resize (frame jitter, scale).
+inline bool splitEdgeMoved(long leftDelta, long rightDelta, bool mainWindow, long slack) {
+    if (leftDelta < 0) leftDelta = -leftDelta;
+    if (rightDelta < 0) rightDelta = -rightDelta;
+    if (slack < 0) slack = 0;
+    long moved = mainWindow ? rightDelta : leftDelta;
+    long rested = mainWindow ? leftDelta : rightDelta;
+    return moved > 2 && rested <= slack;
+}
 // `columnShares` / `rowShares` (per mille, grid and columns only): the user's own column widths and row heights; ignored when their count does not match.
 inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode mode = Mode::Master, const std::vector<int>* columnShares = nullptr,
                               const std::vector<int>* rowShares = nullptr, int masterShare = 0) {

@@ -160,6 +160,15 @@ int main() {
     auto columns = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{650, 100}, {100, 100}});
     check(columns[0].w >= 650 && columns[0].x + columns[0].w < columns[1].x,
           "columns redistribute space for a larger minimum width");
+    auto kept = layout::tile({0, 0, 1000, 800}, 3, 10, 53);
+    auto left = layout::tile({0, 0, 1000, 800}, 2, 10, 53);
+    check(kept[0].w == left[0].w && kept[1].w == left[1].w && left[1].h > kept[1].h,
+          "main column keeps its width when one stack window leaves");
+    check(layout::splitEdgeMoved(0, 80, true, 16) && layout::splitEdgeMoved(80, 2, false, 16),
+          "dragging the border between the main column and the stack changes the share");
+    check(!layout::splitEdgeMoved(600, 590, true, 16) && !layout::splitEdgeMoved(600, 640, false, 16) &&
+              !layout::splitEdgeMoved(0, 0, false, 16),
+          "carrying a window, including onto another monitor, does not change the share");
     auto master = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Master,
                                       {{100, 100}, {550, 500}, {100, 100}});
     check(master[1].w >= 550 && master[1].h >= 500 && master[0].x + master[0].w < master[1].x &&
