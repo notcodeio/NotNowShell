@@ -163,6 +163,8 @@ static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
+static int dragRatioSnapshot = -1; // master share at press; -1 until a drag starts. A carry must put this back.
+static int dragShareSnapshot = 0;
 static bool liveResizing = false; // a frame of the live resize is being laid out: the dragged window takes part in the layout but is not moved
 static bool liveResizeSession = false; // the border drag is in progress, from press to release
 static bool liveNeighborsGhost = false; // every tiled neighbour on the drag monitor is covered by a plate

@@ -102,7 +102,8 @@ static void dropFloating(Client& client, POINT point) {
 }
 // Master layout: the master share (per 10,000 of width) that matches the dragged window's visible frame, taken from the master
 // column's right edge: the dragged window is the master (its width) or a stack window whose left edge moved (room left of it).
-static int liveMasterShareFor(HWND w, const RECT& visible, HMONITOR mon) {
+// `before` is the frame at the press. Both edges travelling together is a carry, not a resize, so the share stays.
+static int liveMasterShareFor(HWND w, const RECT& visible, const RECT& before, HMONITOR mon) {
     if (classicModeFor(mon) != layout::Mode::Master || smartTiling || ribbonTiling || groupTiling || !dragSplit) return 0;
     HWND master = nullptr;
     int count = 0;
@@ -113,6 +114,8 @@ static int liveMasterShareFor(HWND w, const RECT& visible, HMONITOR mon) {
         }
     if (count < 2 || !master) return 0;
     UINT dpi = monitorDpi(mon);
+    long slack = MulDiv(16, (int)dpi, 96);
+    if (!layout::splitEdgeMoved(visible.left - before.left, visible.right - before.right, w == master, slack)) return 0;
     auto area = workArea(mon, dpi);
     int edge = std::clamp(MulDiv(gap, dpi, 96), 0, (int)std::max(0L, std::min(area.right - area.left, area.bottom - area.top) / 8));
     int width = area.right - area.left - 3 * edge;
@@ -121,6 +124,40 @@ static int liveMasterShareFor(HWND w, const RECT& visible, HMONITOR mon) {
     return (int)(((long long)masterWidth * 10000 + width / 2) / width);
 }
 static void gripHide() {} // resize grip removed: the user sees the window border only (owner 28.11.2026)
+static void rememberMasterRatio() {
+    if (!dragMonitor) return;
+    auto& cs = classicStateFor(dragMonitor);
+    dragRatioSnapshot = cs.ratio;
+    dragShareSnapshot = cs.masterShare;
+}
+static void restoreMasterRatioSnapshot() {
+    if (dragRatioSnapshot < 0 || !dragMonitor) return;
+    auto& cs = classicStateFor(dragMonitor);
+    cs.ratio = dragRatioSnapshot;
+    cs.masterShare = dragShareSnapshot;
+    if (dragMonitor == activeClassicMonitor() || monitors.size() <= 1) ratio = dragRatioSnapshot;
+}
+// Carrying a tiled window (both edges move) is not a resize of the main column, even when the frame size jitters by a pixel or the scale changes on the way to another monitor.
+static bool masterFrameIsCarry(HWND w, const RECT& visible, const RECT& before) {
+    if (smartTiling || ribbonTiling || groupTiling || !dragSplit || !dragMonitor) return false;
+    if (classicModeFor(dragMonitor) != layout::Mode::Master) return false;
+    HWND master = nullptr;
+    int count = 0;
+    for (auto& cl : clients)
+        if (cl.space == current && !cl.floating && !cl.hidden && !cl.overlapping && !IsIconic(cl.w) && IsWindowVisible(cl.w) && monitorFor(cl) == dragMonitor) {
+            if (!master) master = cl.w;
+            ++count;
+        }
+    if (count < 2 || !master) return false;
+    long slack = MulDiv(16, (int)monitorDpi(dragMonitor), 96);
+    return !layout::splitEdgeMoved(visible.left - before.left, visible.right - before.right, w == master, slack);
+}
+static void finishMasterRatio(bool committed) {
+    if (!committed && !smartTiling && !ribbonTiling && !groupTiling && dragMonitor &&
+        classicModeFor(dragMonitor) == layout::Mode::Master)
+        restoreMasterRatioSnapshot();
+    dragRatioSnapshot = -1;
+}
 // What the live resize puts back before the drop is settled: the layouts keep their own undo steps and measure the drop against the
 // layout as it was when the drag began, so the live frames must not leave their changes in the models.
 static std::optional<tiletree::Tree> liveTree;
@@ -330,7 +367,7 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
     auto dragClassicMode = classicModeFor(dragMonitor);
     if (dragClassicMode == layout::Mode::Master) {
         if (!wantH) return false;
-        int raw = liveMasterShareFor(w, visible, dragMonitor);
+        int raw = liveMasterShareFor(w, visible, visibleDragBefore, dragMonitor);
         if (!raw) return false;
         int wantedShare = std::clamp(raw, 2000, 8000);
         int wantedRatio = std::clamp((wantedShare + 50) / 100, 20, 80);
@@ -380,7 +417,18 @@ static void liveResizeTick() {
     if (dragWasMaximized) return;
     auto client = find(dragging);
     if (!client) return;
-    // A move that keeps the size is a swap, not a resize: the neighbours stay as they are until the button is released.
+    // A carry is not a resize, even when the frame size changes by a pixel or by the other monitor's scale.
+    // The neighbours stay put; a share written by an earlier frame of this drag is put back.
+    if (masterFrameIsCarry(dragging, visible, before)) {
+        if (liveResizeSession) {
+            restoreMasterRatioSnapshot();
+            liveLayoutDirty = true;
+            liveResizeApplyLayout(true);
+            liveReleaseNeighborGhosts();
+            liveResizeEnd(dragging);
+        }
+        return;
+    }
     if (!liveResizeSession) liveResizeBegin(*client);
     auto leftD = std::abs(visible.left - before.left), rightD = std::abs(visible.right - before.right);
     auto topD = std::abs(visible.top - before.top), bottomD = std::abs(visible.bottom - before.bottom);
@@ -445,6 +493,7 @@ static void dragEvent(DWORD event, HWND w) {
         dragInsets = validInset ? inset : RECT{0, 0, 0, 0};
         visibleDragBefore = validInset ? cand : dragBefore;
         dragSplit = !client->overlapping;
+        rememberMasterRatio();
         if (dragSplit && !dragWasMaximized && (smartTiling || ribbonTiling || groupTiling || classicModeFor(dragMonitor) != layout::Mode::Monocle))
             resizeTicksStart(w);
         return;
@@ -455,7 +504,8 @@ static void dragEvent(DWORD event, HWND w) {
     bool wasLive = liveResizeSession;
     if (liveResizeSession) {
         RECT visibleDrop = visibleFrameFor(w);
-        if (liveResizeUpdateModel(w, visibleDrop, visibleDragBefore, *client)) liveLayoutDirty = true;
+        if (masterFrameIsCarry(w, visibleDrop, visibleDragBefore)) restoreMasterRatioSnapshot();
+        else if (liveResizeUpdateModel(w, visibleDrop, visibleDragBefore, *client)) liveLayoutDirty = true;
         liveResizeApplyLayout(true); // places each neighbour, then takes its plate down
         liveReleaseNeighborGhosts();
     }
@@ -463,6 +513,7 @@ static void dragEvent(DWORD event, HWND w) {
     liveResizeEnd(w);
     if (IsZoomed(w)) {
         // Dropping on the native maximize edge is not a master-column resize or a tile swap.
+        finishMasterRatio(false);
         dragGeneration = 0;
         refresh();
         return;
@@ -477,6 +528,7 @@ static void dragEvent(DWORD event, HWND w) {
     if (EqualRect(&after, &dragBefore)) {
         client->monitorOverride = dragOverride;
         client->preferredMonitor = dragPreference;
+        finishMasterRatio(false);
         dragGeneration = 0;
         refresh();
         return;
@@ -499,12 +551,14 @@ static void dragEvent(DWORD event, HWND w) {
         return;
     }
     auto monMode = classicModeFor(mon);
+    bool masterRatioCommitted = false;
     if (widthChanged && monMode == layout::Mode::Master && mon == dragMonitor && dragSplit) {
-        if (int dropped = liveMasterShareFor(w, visibleAfter, mon)) {
+        if (int dropped = liveMasterShareFor(w, visibleAfter, visibleDragBefore, mon)) {
             int clampedShare = std::clamp(dropped, 2000, 8000);
             int clampedRatio = std::clamp((clampedShare + 50) / 100, 20, 80);
             setRatio(clampedRatio, mon); // persists ratio; restore pixel-exact share immediately below
             classicStateFor(mon).masterShare = clampedShare;
+            masterRatioCommitted = true;
         }
     } else if (!wasLive && resized && (monMode == layout::Mode::Grid || monMode == layout::Mode::Columns) &&
                mon == dragMonitor && dragSplit) {
@@ -538,6 +592,7 @@ static void dragEvent(DWORD event, HWND w) {
             std::iter_swap(first, second);
         }
     }
+    finishMasterRatio(masterRatioCommitted);
     dragGeneration = 0;
     refresh();
 }
