@@ -50,7 +50,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return editing ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
-            p->theme.init(host.config, p->dpi);
+            p->theme.init(host.config, p->dpi, 14, true);
             if (editing) SetPropW(w, L"NotNow.PanelEditing", (HANDLE)1);
             SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
             DragAcceptFiles(w, TRUE); // a file let go on a button opens in that program (WM_DROPFILES)
@@ -517,8 +517,9 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_DPICHANGED:
             p->dpi = HIWORD(a);
             p->theme.free();
-            p->theme.init(host.config, p->dpi);
+            p->theme.init(host.config, p->dpi, 14, true);
             place(p);
+            InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DISPLAYCHANGE:
             if (p) scheduleWorkArea(p, workarea_sync::Trigger::Display);

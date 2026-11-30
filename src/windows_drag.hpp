@@ -393,6 +393,7 @@ static bool liveResizeUpdateModel(HWND w, const RECT& visible, const RECT& befor
     return false;
 }
 static RECT dragInsets{};
+static UINT dragDpi = 96;
 // Reads the visible frame and computes fallback from `GetWindowRect` minus the DWM frame insets if DWM has not yet committed a frame (headless desktops / rapid releases).
 static RECT visibleFrameFor(HWND w, RECT* outerOut = nullptr) {
     RECT outer{};
@@ -401,8 +402,10 @@ static RECT visibleFrameFor(HWND w, RECT* outerOut = nullptr) {
     RECT visible = outer;
     if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible))) ||
         (!EqualRect(&outer, &dragBefore) && EqualRect(&visible, &visibleDragBefore))) {
-        return {outer.left + dragInsets.left, outer.top + dragInsets.top,
-                outer.right - dragInsets.right, outer.bottom - dragInsets.bottom};
+        UINT curDpi = monitorDpi(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST));
+        auto scaled = framebounds::scaleInsets({dragInsets.left, dragInsets.top, dragInsets.right, dragInsets.bottom}, dragDpi, curDpi);
+        return {outer.left + scaled.left, outer.top + scaled.top,
+                outer.right - scaled.right, outer.bottom - scaled.bottom};
     }
     return visible;
 }
@@ -417,9 +420,11 @@ static void liveResizeTick() {
     if (dragWasMaximized) return;
     auto client = find(dragging);
     if (!client) return;
+    HMONITOR curMon = MonitorFromWindow(dragging, MONITOR_DEFAULTTONEAREST);
+    bool dpiCarry = curMon != dragMonitor && framebounds::isDpiScaledCarry(before, visible, dragDpi, monitorDpi(curMon));
     // A carry is not a resize, even when the frame size changes by a pixel or by the other monitor's scale.
     // The neighbours stay put; a share written by an earlier frame of this drag is put back.
-    if (masterFrameIsCarry(dragging, visible, before)) {
+    if (dpiCarry || masterFrameIsCarry(dragging, visible, before)) {
         if (liveResizeSession) {
             restoreMasterRatioSnapshot();
             liveLayoutDirty = true;
@@ -481,7 +486,7 @@ static void dragEvent(DWORD event, HWND w) {
         GetWindowRect(w, &dragBefore);
         visibleDragBefore = dragBefore;
         dragMonitor = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-        UINT dragDpi = monitorDpi(dragMonitor);
+        dragDpi = monitorDpi(dragMonitor);
         int maxInset = MulDiv(24, dragDpi, 96);
         RECT cand = dragBefore;
         bool hasDwm = SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &cand, sizeof(cand)));
@@ -523,8 +528,11 @@ static void dragEvent(DWORD event, HWND w) {
     // the outer rect includes invisible DWM resize borders and made the ratio drift.
     RECT visibleAfter = visibleFrameFor(w, &after);
     dragging = nullptr;
-    bool resized = !dragWasMaximized && (after.right - after.left != dragBefore.right - dragBefore.left ||
-                   after.bottom - after.top != dragBefore.bottom - dragBefore.top);
+    auto mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
+    bool crossDpiCarry = mon != dragMonitor && framebounds::isDpiScaledCarry(dragBefore, after, dragDpi, monitorDpi(mon));
+    bool resized = !dragWasMaximized && !crossDpiCarry &&
+                   (after.right - after.left != dragBefore.right - dragBefore.left ||
+                    after.bottom - after.top != dragBefore.bottom - dragBefore.top);
     if (EqualRect(&after, &dragBefore)) {
         client->monitorOverride = dragOverride;
         client->preferredMonitor = dragPreference;
@@ -533,8 +541,7 @@ static void dragEvent(DWORD event, HWND w) {
         refresh();
         return;
     }
-    auto mon = MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST);
-    bool widthChanged = !dragWasMaximized && visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
+    bool widthChanged = !dragWasMaximized && !crossDpiCarry && visibleAfter.right - visibleAfter.left != visibleDragBefore.right - visibleDragBefore.left;
     client->minimumChecked = 0;
     if (groupTiling) {
         grouped::finishDrag(*client, visibleDragBefore, visibleAfter, resized, mon);
