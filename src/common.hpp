@@ -1107,6 +1107,7 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.Managed");
     RemovePropW(w, L"NotNow.Generation");
     RemovePropW(w, L"NotNow.Floating");
+    RemovePropW(w, L"NotNow.FullTile");
     RemovePropW(w, L"NotNow.Hidden");
     RemovePropW(w, L"NotNow.RibbonParked");
     RemovePropW(w, L"NotNow.ParkedCloak");
