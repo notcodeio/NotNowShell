@@ -186,13 +186,12 @@ namespace grouped { inline void select(HWND window, bool restoreMinimized = fals
 struct Client;
 static Client* find(HWND w);
 static HMONITOR monitorFor(Client& c);
-static bool isGame(HWND w);
 static void focusWindow(HWND window) {
     if (ribbonTiling) ribbon::select(window);
     if (groupTiling) grouped::select(window);
     focused[current] = window;
     if (IsWindowVisible(window)) {
-        activate(window, isGame(window));
+        activate(window);
         pendingFocus = nullptr;
         KillTimer(sink, 1);
     } else {
@@ -421,10 +420,6 @@ static bool isGame(const Client& c) {
     if (c.isGame || c.floatSource == whyhere::SourceGame) return true;
     if (borderlessFullscreen(c.w) && !keepHooksProcess(c.pid) && !shellSurfaceProcess(c.pid)) return true;
     return false;
-}
-static bool isGame(HWND w) {
-    auto c = find(w);
-    return c && isGame(*c);
 }
 // Window effects (window_effects.hpp): corner style and see-through windows not in front, on every managed window.
 static effects::Settings windowEffects;
