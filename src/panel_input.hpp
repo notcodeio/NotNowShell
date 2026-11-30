@@ -55,7 +55,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
             DragAcceptFiles(w, TRUE); // a file let go on a button opens in that program (WM_DROPFILES)
             SetTimer(w, 1, clockSeconds ? 1000 : 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
-            SetTimer(w, 5, 5000, nullptr);
+            SetTimer(w, FocusTimer, 5000, nullptr);
+            scheduleWorkArea(p, workarea_sync::Trigger::Startup);
             return 0;
         case WM_DROPFILES: {
             POINT at{};
@@ -75,7 +76,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_SETTINGCHANGE:
-            if (a == SPI_SETWORKAREA) SetTimer(w, 5, 300, nullptr); // debounced: our own write comes back here too
+            if (a == SPI_SETWORKAREA && p) scheduleWorkArea(p, workarea_sync::Trigger::SettingChange);
             return 0;
         case WM_MOUSEMOVE: {
             // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
@@ -489,14 +490,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 refresh(p);
                 return 0;
             }
-            if (a == 5) {
-                SetTimer(w, 5, 2000, nullptr);
-                if (!gameFront) keepWorkArea(p);
-                if (int minutes = focusMinutesNow(); minutes != p->focusShown) { // a Focus session started, ran a minute down or ended
-                    bool widthChanges = (minutes > 0) != (p->focusShown > 0);
-                    p->focusShown = minutes;
-                    if (widthChanges) updatePanelLayout(p); // the clock is as wide as its longer line
-                    InvalidateRect(w, nullptr, FALSE);
+            if (a == WorkAreaTimer) {
+                KillTimer(w, WorkAreaTimer);
+                if (!gameFront) keepWorkArea(p, false);
+                return 0;
+            }
+            if (a == FocusTimer) {
+                if (!gameFront) {
+                    if (int minutes = focusMinutesNow(); minutes != p->focusShown) { // a Focus session started, ran a minute down or ended
+                        bool widthChanges = (minutes > 0) != (p->focusShown > 0);
+                        p->focusShown = minutes;
+                        if (widthChanges) updatePanelLayout(p); // the clock is as wide as its longer line
+                        InvalidateRect(w, nullptr, FALSE);
+                    }
                 }
                 return 0;
             }
@@ -514,7 +520,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             p->theme.init(host.config, p->dpi);
             place(p);
             return 0;
-        case WM_DISPLAYCHANGE: place(p); return 0;
+        case WM_DISPLAYCHANGE:
+            if (p) scheduleWorkArea(p, workarea_sync::Trigger::Display);
+            place(p);
+            return 0;
         case WM_WINDOWPOSCHANGED:
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
@@ -727,7 +736,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             RemovePropW(w, L"NotNow.TaskOverlays");
             KillTimer(w, 1);
             KillTimer(w, 4);
-            KillTimer(w, 5);
+            KillTimer(w, WorkAreaTimer);
+            KillTimer(w, FocusTimer);
             KillTimer(w, 6);
             p->surface.detach();
             freeIcons(p);
