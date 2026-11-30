@@ -13,6 +13,7 @@
 #include "../src/recovery_restore.hpp"
 #include "../src/config_transaction.hpp"
 #include "noredir_tests.hpp"
+#include "ghost_tests.hpp"
 #include <iostream>
 #include <algorithm>
 #include <memory>
@@ -328,6 +329,7 @@ int wmain(int argc, wchar_t** argv) {
     journalLeftovers();
     configWriters();
     runNoRedirMatrixTests(check);
+    ghost_tests::runGhostReadyTests(check);
     RemoveDirectoryW(directory.c_str());
     std::cout << count << " resilience checks passed" << std::endl;
     return 0;
