@@ -29,6 +29,11 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
     if (hasMotionCloak || hasWorkspaceCloak || hasParkedCloak) cloak::uncloakWindow(w);
     if (hasBorder) cloak::clearBorderColor(w);
     if (managedMatch) {
+        bool hiddenByUs = GetPropW(w, L"NotNow.Hidden") != nullptr;
+        if (hiddenByUs) {
+            ShowWindowAsync(w, SW_SHOWNA);
+            cloak::refreshNoRedirection(w);
+        }
         WINDOWPLACEMENT p{sizeof(p)};
         if (GetWindowPlacement(w, &p)) {
             int v[5];
@@ -37,11 +42,10 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
                 p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
                 p.showCmd = v[4];
                 // A window its application hid itself (closed to the tray) keeps its place but stays hidden (windows.cpp Stop).
-                if (!IsWindowVisible(w) && !GetPropW(w, L"NotNow.Hidden")) p.showCmd = SW_HIDE;
+                if (!IsWindowVisible(w) && !hiddenByUs) p.showCmd = SW_HIDE;
                 restorePlacement(w, p);
             }
         }
-        if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
         // A window pinned on top stays on top after a crash: take it off again (asynchronously, the window may be hung).
         if (GetPropW(w, L"NotNow.PinTop"))
             SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);

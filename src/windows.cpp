@@ -737,7 +737,10 @@ static void show(Client& c) {
             if (wasCloaked) cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
             // Always balance an earlier async SW_HIDE even if IsWindowVisible has not flipped yet.
             if (isGame(c)) ShowWindowAsync(c.w, SW_RESTORE);
-            else if (!wasCloaked || !IsWindowVisible(c.w)) ShowWindowAsync(c.w, SW_SHOWNA);
+            else if (!wasCloaked || !IsWindowVisible(c.w)) {
+                ShowWindowAsync(c.w, SW_SHOWNA);
+                cloak::refreshNoRedirection(c.w);
+            }
         }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
