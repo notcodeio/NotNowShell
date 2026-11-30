@@ -13,6 +13,7 @@ Short working notes for the team. Submission texts and answers live in `docs/sto
 - Product "NotNow Shell", Store ID `9NJM75WF4LQM`, package name `NotNow.NotNowShell`, PFN `NotNow.NotNowShell_n8qzvpev0sh7j`,
   publisher `CN=DC3C893C-F32A-419E-99A3-AE6DB0F90B25`, display name `NotNow`. These are set by `-Store` in `package-msix.ps1`.
 - Manifest: `packaging/msix/AppxManifest.xml` (capability `runFullTrust`, StartupTask `NotNowShellStartup`, execution alias `notnow-agent.exe`).
+- Elevation / `uiAccess`: `assets/icons/app.manifest` stays `level="asInvoker" uiAccess="false"`. Windows limits `uiAccess="true"` to Authenticode-signed executables installed under `Program Files` / `System32` and Microsoft Store MSIX (`Windows.FullTrustApplication` in `WindowsApps`) does not permit arbitrary `uiAccess` elevation, so elevated windows remain unmanaged by UIPI and are marked with an Administrator indicator on the panel.
 
 ## What is different in an installed package
 - The program folder (`C:\Program Files\WindowsApps\...`) is read-only and changes with every update: settings live in `%APPDATA%\NotNow`
