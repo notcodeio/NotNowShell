@@ -147,6 +147,7 @@ struct Panel {
     ULONGLONG uncoveredSince = 0;
     ULONGLONG coverAt = 0; // the covering-window check costs ~0.3 ms (cross-process window calls): redone at most every 150 ms, at once on a foreground change
     bool covered = false;
+    bool onGameMonitor = false;
     UINT autoHideInterval = 0;
     // The last auto-hide check found a reason to hide the panel (a maximized or fullscreen window in front, mode `always`), or
     // none was made yet. Without one, the pointer and Win key do not matter and the 20 Hz poll stops (panel_hide.hpp).
@@ -789,6 +790,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 for (auto p : panels) {
                     p->coverAt = 0;
                     p->covered = true;
+                    p->onGameMonitor = true;
                     p->hide.fullscreen = true;
                     p->hide.shown = false;
                     p->concealed = true;
@@ -810,6 +812,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 for (auto p : panels) {
                     p->coverAt = 0;
                     p->covered = false;
+                    p->onGameMonitor = false;
                     p->hide.fullscreen = false;
                     SetTimer(p->w, FocusTimer, 5000, nullptr);
                     scheduleWorkArea(p, workarea_sync::Trigger::GameExit);
@@ -825,6 +828,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             bool onGame = a != 0 && p->monitor == gm;
             p->coverAt = 0;
             p->covered = onGame;
+            p->onGameMonitor = onGame;
             p->hide.fullscreen = onGame;
             if (onGame) {
                 p->hide.shown = false;
@@ -833,6 +837,12 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 KillTimer(p->w, WorkAreaTimer);
                 KillTimer(p->w, FocusTimer);
                 finishSlide(p);
+                for (auto& entry : p->icons) {
+                    render::release(entry.second.bitmap);
+                    render::release(entry.second.overlayBitmap);
+                    entry.second.size = 0;
+                }
+                p->iconOwner = {};
             } else {
                 SetTimer(p->w, FocusTimer, 5000, nullptr);
                 if (a == 0 || p->workSync.isPaused()) scheduleWorkArea(p, workarea_sync::Trigger::GameExit);
