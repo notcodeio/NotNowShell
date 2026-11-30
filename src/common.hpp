@@ -23,6 +23,7 @@
 #include "safe_mode.hpp"
 #include "skin.hpp"
 #include "tiling_types.hpp"
+#include "uipi.hpp"
 #include "strings.hpp"
 
 struct TilingPreview {
@@ -444,24 +445,40 @@ inline bool gameInFront() { return gameMonitorInFront() != nullptr; }
 // never came up from the panel, while Explorer's taskbar opened the prompt. The Alt+Tab switch does both inside the window manager.
 // Only a user's click asks for it (`userChoice`): the tiling focus calls activate() on its own, and the Alt+Tab switch there
 // moved windows of the layout (integration test "foreign smart window restores its previous layout slot").
-inline void activate(HWND w, bool userChoice = false) {
-    bool iconic = IsIconic(w);
-    if (iconic) ShowWindowAsync(w, SW_RESTORE);
-    auto inFront = [&] { return GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(w, GA_ROOT); };
-    bool front = SetForegroundWindow(w) && inFront();
+struct ActivateOps {
+    bool (*isIconic)(HWND) = [](HWND h) -> bool { return IsIconic(h) != FALSE; };
+    void (*restoreAsync)(HWND) = [](HWND h) { ShowWindowAsync(h, SW_RESTORE); };
+    bool (*setForeground)(HWND) = [](HWND h) -> bool { return SetForegroundWindow(h) != FALSE; };
+    bool (*inFront)(HWND) = [](HWND h) -> bool { return GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(h, GA_ROOT); };
+    HWND (*foreground)() = []() -> HWND { return GetForegroundWindow(); };
+    DWORD (*threadPid)(HWND, DWORD*) = [](HWND h, DWORD* pid) -> DWORD { return GetWindowThreadProcessId(h, pid); };
+    DWORD (*selfThread)() = []() -> DWORD { return GetCurrentThreadId(); };
+    bool (*isHung)(HWND) = [](HWND h) -> bool { return IsHungAppWindow(h) != FALSE; };
+    bool (*attach)(DWORD, DWORD, BOOL) = [](DWORD a, DWORD b, BOOL f) -> bool { return AttachThreadInput(a, b, f) != FALSE; };
+    void (*bringToTop)(HWND) = [](HWND h) { BringWindowToTop(h); };
+    bool (*uipiBlocked)(HWND) = [](HWND h) -> bool { return uipi::blocksInput(h); };
+    void (*switchTo)(HWND) = [](HWND h) { SwitchToThisWindow(h, TRUE); };
+};
+inline void activateWith(HWND w, bool userChoice, const ActivateOps& ops) {
+    bool iconic = ops.isIconic(w);
+    if (iconic) ops.restoreAsync(w);
+    bool front = ops.setForeground(w) && ops.inFront(w);
     if (userChoice && !front) {
         // A resident background program (the Alt+Tab strip) has no right to take the focus: Windows hands it only to the program
         // that got the last input. Joining the input queue of the window that has the focus borrows that right for a moment.
-        HWND currentFront = GetForegroundWindow();
-        DWORD mine = GetCurrentThreadId(), theirs = currentFront ? GetWindowThreadProcessId(currentFront, nullptr) : 0;
-        bool joined = theirs && theirs != mine && !IsHungAppWindow(currentFront) && AttachThreadInput(mine, theirs, TRUE);
-        BringWindowToTop(w);
-        SetForegroundWindow(w);
-        if (joined) AttachThreadInput(mine, theirs, FALSE);
-        front = inFront();
+        HWND currentFront = ops.foreground();
+        DWORD mine = ops.selfThread(), theirs = currentFront ? ops.threadPid(currentFront, nullptr) : 0;
+        bool joined = theirs && theirs != mine && !ops.isHung(currentFront) && ops.attach(mine, theirs, TRUE);
+        ops.bringToTop(w);
+        ops.setForeground(w);
+        if (joined) ops.attach(mine, theirs, FALSE);
+        front = ops.inFront(w);
     }
-    if (userChoice && (!front || (iconic && IsIconic(w)))) SwitchToThisWindow(w, TRUE);
+    // Same-IL ShowWindowAsync(SW_RESTORE) is queued asynchronously and does not flip IsIconic instantaneously: reserve
+    // SwitchToThisWindow strictly as the final fallback when foreground activation failed or UIPI dropped SW_RESTORE.
+    if (userChoice && (!front || (iconic && ops.uipiBlocked(w) && ops.isIconic(w)))) ops.switchTo(w);
 }
+inline void activate(HWND w, bool userChoice = false) { activateWith(w, userChoice, ActivateOps{}); }
 // Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
 // the tray). A hotkey asks the same element, so the flyout stands in the same place however it was opened. The panel and the
 // tray answer this message with the screen point where the flyout hangs (packed, see packAnchor), 0 for "not mine".

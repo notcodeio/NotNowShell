@@ -136,9 +136,9 @@ class TilingGroups {
             request.operation=operation;request.source=tab.member.window;request.generation=tab.member.generation;
             return groupui::execute(request);
         }
-        void activateTab(const Tab& tab) {
+        void activateTab(const Tab& tab,bool fromClick=false) {
             if(IsWindow(tab.member.window)&&(std::uint64_t)(UINT_PTR)GetPropW(tab.member.window,L"NotNow.Generation")==tab.member.generation)
-                activate(tab.member.window);
+                activate(tab.member.window,fromClick);
         }
         void step(int direction) {
             auto current=std::find_if(tabs.begin(),tabs.end(),[&](const auto& tab){return tab.id==focused;});
@@ -173,12 +173,12 @@ class TilingGroups {
             busy=false;
             if(choice>0&&choice<=(int)tabs.size()) {
                 auto chosen=tabs[choice-1];
-                if(request(GroupSelect,chosen))activateTab(chosen);
+                if(request(GroupSelect,chosen))activateTab(chosen,true);
             } else if(choice>=1001&&choice<=1003)
                 request(choice==1001?GroupLeave:choice==1002?GroupDissolve:UndoTiling,captured);
             publish();PostMessageW(owner->host_.window,EV_GROUPS,0,0);
         }
-        bool invoke(LONG id,bool focusOnly=false) {
+        bool invoke(LONG id,bool focusOnly=false,bool fromClick=false) {
             if(id==More){if(!focusOnly)menu(true);else focused=id;return true;}
             if(id==Previous||id==Next) {
                 focused=id;
@@ -187,7 +187,7 @@ class TilingGroups {
             }
             for(const auto& tab:tabs)if(tab.id==id&&tab.member.available) {
                 focused=id;
-                if(!focusOnly&&request(GroupSelect,tab))activateTab(tab);
+                if(!focusOnly&&request(GroupSelect,tab))activateTab(tab,fromClick);
                 return true;
             }
             return false;
@@ -274,7 +274,7 @@ class TilingGroups {
             // still has to end on the same tab, and a cancelled press must not activate its neighbour.
             bool invoke=strip->press.key==Press::None||(strip->press.held&&strip->press.key==id);
             strip->press.up();if(GetCapture()==window)ReleaseCapture();
-            if(invoke)strip->invoke(id);strip->publish();strip->wake();return 0;
+            if(invoke)strip->invoke(id,false,true);strip->publish();strip->wake();return 0;
         }
         if(message==WM_CAPTURECHANGED){strip->press.up();strip->wake();return 0;}
         if(message==WM_RBUTTONUP){strip->menu(false,strip->hit({GET_X_LPARAM(second),GET_Y_LPARAM(second)}));return 0;}
