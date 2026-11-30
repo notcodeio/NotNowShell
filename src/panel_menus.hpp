@@ -492,6 +492,7 @@ static void taskMenu(HWND w, HWND task) {
     MenuItem why;
     why.id = 8;
     why.label = tr::pick(L"Why is it here?", L"Почему здесь?");
+    if (taskElevated(task)) why.detail = tr::pick(L"Administrator", L"Администратор");
     items.insert(items.begin() + 4, why);
     if (ini(host.config, L"windows", L"layout") == L"smart" || ini(host.config, L"windows", L"layout") == L"ribbon" || ini(host.config,L"windows",L"layout")==L"groups") {
         auto focus = item(0, tr::SmartFocus);

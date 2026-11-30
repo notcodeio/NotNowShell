@@ -218,7 +218,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 style.init(host.config, p->dpi);
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
-                std::wstring text = target >= 0 ? title(p->tasks[target])
+                std::wstring text = target >= 0 ? taskLabel(p->tasks[target], true)
                                     : overLaunch ? tr::pick(L"Search", L"Поиск")
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
@@ -227,7 +227,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (target >= 0 && previewOn && !editing && !p->dragging && !isPinProxy(p->tasks[target])) {
                     p->tip.leave();
                     std::vector<ui::TaskPreview::Item> items;
-                    for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, title(member), isForegroundRoot(member)});
+                    for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, taskLabel(member, false), isForegroundRoot(member)});
                     p->preview.hover(device, style, items, anchor, side);
                 } else {
                     p->preview.leave();

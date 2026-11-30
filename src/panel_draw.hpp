@@ -340,6 +340,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 render::fillRound(dc, D2D1::RectF(px - r - 1.5f * s, py - r - 1.5f * s, px + r + 1.5f * s, py + r + 1.5f * s), r + 1.5f * s, render::color(t.bg));
                 render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r, render::color(t.accent));
             }
+            bool hasOverlay = false;
             if (auto state = groupEntry(p, p->tasks[i])) {
                 if (state->attention && !focused) {
                     render::strokeRound(dc, render::rect(tile), ui::radius::Button * s, render::color(t.warning, .9f), 1.5f * s);
@@ -360,6 +361,7 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     if (to > from) render::fillRound(dc, D2D1::RectF(from, track.top, to, track.bottom), bar / 2, render::color(tone));
                 }
                 if (state->overlay) {
+                    hasOverlay = true;
                     auto& entry = p->icons[p->tasks[i]];
                     int badge = std::max(10, (int)(12 * s));
                     if (!entry.overlayBitmap || entry.overlayRevision != state->revision || entry.overlaySize != badge) {
@@ -369,6 +371,14 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                     }
                     if (entry.overlayBitmap) dc->DrawBitmap(entry.overlayBitmap, D2D1::RectF(tile.right-badge,tile.bottom-badge,(float)tile.right,(float)tile.bottom),1.f,D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
                 }
+            }
+            if (!hasOverlay && taskElevated(p->tasks[i])) {
+                float r = 4.5f * s, px = (float)tile.right - r - 1.5f * s, py = (float)tile.bottom - r - 1.5f * s;
+                auto halo = render::color(t.bg);
+                render::fillRound(dc, D2D1::RectF(px - r - 1.2f * s, py - r - 1.2f * s, px + r + 1.2f * s, py + r + 1.2f * s), r + 1.2f * s, halo);
+                render::fillRound(dc, D2D1::RectF(px - r, py - r, px + r, py + r), r * .7f, render::color(t.warning));
+                render::fillRound(dc, D2D1::RectF(px - .7f * s, py - 2.3f * s, px + .7f * s, py + .7f * s), .4f * s, halo);
+                render::fillRound(dc, D2D1::RectF(px - .7f * s, py + 1.3f * s, px + .7f * s, py + 2.5f * s), .5f * s, halo);
             }
             continue;
         }
@@ -610,6 +620,9 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
                     RECT dot{row.left+2,row.bottom-8,row.left+8,row.bottom-2};
                     auto warning = CreateSolidBrush(p->theme.warning); FillRect(dc,&dot,warning); DeleteObject(warning);
                 }
+            } else if (taskElevated(p->tasks[i])) {
+                RECT dot{row.right - 8, row.bottom - 8, row.right - 2, row.bottom - 2};
+                auto warning = CreateSolidBrush(p->theme.warning); FillRect(dc, &dot, warning); DeleteObject(warning);
             }
             continue;
         }

@@ -96,6 +96,23 @@ int main() {
     p->tasks = {a, b, c, d};
     groupTasks(p);
     check(p->tasks.size() == 2 && p->pinOf.empty(), "nothing pinned, nothing marked");
+    // --- UIPI / Administrator badge & label formatting ---
+    check(!taskElevated(a) && !taskElevated(nullptr), "panel buttons belonging to the shell are never treated as elevated");
+    {
+        static int probeCalls = 0;
+        auto probeOnce = [](HWND) -> bool { ++probeCalls; return true; };
+        check(taskElevatedWith(a, probeOnce) && probeCalls == 1, "elevated probe runs once and caches per PID");
+        check(taskElevatedWith(a, probeOnce) && probeCalls == 1, "elevated state is served from PID cache within TTL");
+        bool wasRu = tr::russian();
+        tr::setLanguage(L"en");
+        check(formatTaskLabel(L"AdminApp", true, false) == L"AdminApp — Administrator", "EN button preview appends Administrator");
+        check(formatTaskLabel(L"AdminApp", true, true) == L"AdminApp — Administrator (not tiled)", "EN button tooltip explains not tiled");
+        check(formatTaskLabel(L"Normal", false, true) == L"Normal", "non-elevated label stays untouched");
+        tr::setLanguage(L"ru");
+        check(formatTaskLabel(L"AdminApp", true, false) == L"AdminApp — Администратор", "RU button preview appends Администратор");
+        check(formatTaskLabel(L"AdminApp", true, true) == L"AdminApp — Администратор (без тайлинга)", "RU button tooltip explains not tiled");
+        tr::setLanguage(wasRu ? L"ru" : L"en");
+    }
     // --- other workspaces: a window hidden by the tiler is listed only when asked ---
     check(!appWindow(a) && !appWindow(a, true), "a window of this process is never a task (the shell's own windows)");
     for (auto w : {a, b, c, d}) DestroyWindow(w);
