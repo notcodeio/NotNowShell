@@ -230,4 +230,50 @@ inline void runGhostReadyTests(CheckFn& check) {
     winghost::dropAll();
 }
 
+template <typename CheckFn>
+inline void runGhostSoakTests(CheckFn& check) {
+    RECT startRect{80, 80, 320, 260};
+    MsgWindowThread targetWin;
+    check(targetWin.start(L"NotNow.SoakGhostProbe", startRect), "soak: target window started");
+    HWND w = targetWin.hwnd.load();
+    DWORD baselineGdi = 0, baselineUser = 0, baselineHandles = 0;
+
+    for (int i = 0; i < 200; ++i) {
+        RECT a{80 + (i % 5) * 10, 80, 320 + (i % 5) * 10, 260};
+        RECT b{140 + (i % 4) * 15, 100, 420 + (i % 4) * 15, 300};
+        bool ok = (i & 1) ? winghost::attachPlate(w, a, RGB(30, 32, 36)) : winghost::attach(w, a);
+        check(ok, "soak: ghost attached");
+        for (int step = 1; step <= 3; ++step) {
+            RECT mid{a.left + (b.left - a.left) * step / 4, a.top + (b.top - a.top) * step / 4,
+                     a.right + (b.right - a.right) * step / 4, a.bottom + (b.bottom - a.bottom) * step / 4};
+            winghost::move(w, mid);
+        }
+        if ((i & 3) == 1) winghost::clipTo(w, b);
+        winghost::finish(w, b);
+        double t0 = vsync::nowMs();
+        while (winghost::busy() && vsync::nowMs() - t0 < 500.0) {
+            winghost::settle(true);
+            Sleep(1);
+        }
+        winghost::dropAll();
+
+        if (i == 29) {
+            baselineGdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+            baselineUser = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+            GetProcessHandleCount(GetCurrentProcess(), &baselineHandles);
+        }
+    }
+
+    DWORD afterGdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    DWORD afterUser = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+    DWORD afterHandles = 0;
+    GetProcessHandleCount(GetCurrentProcess(), &afterHandles);
+    long deltaGdi = (long)afterGdi - (long)baselineGdi;
+    long deltaUser = (long)afterUser - (long)baselineUser;
+    long deltaHandles = (long)afterHandles - (long)baselineHandles;
+    check(!winghost::busy() && !FindWindowW(L"NotNow.TileGhost", nullptr), "soak: no lingering ghost hosts after 200 cycles");
+    check(deltaGdi <= 12 && deltaUser <= 12 && deltaHandles <= 16,
+          "soak: GDI, USER, and kernel handles stay bounded across 200 ghost/region cycles");
+}
+
 } // namespace ghost_tests

@@ -330,6 +330,7 @@ int wmain(int argc, wchar_t** argv) {
     configWriters();
     runNoRedirMatrixTests(check);
     ghost_tests::runGhostReadyTests(check);
+    ghost_tests::runGhostSoakTests(check);
     RemoveDirectoryW(directory.c_str());
     std::cout << count << " resilience checks passed" << std::endl;
     return 0;
