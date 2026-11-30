@@ -66,6 +66,7 @@
 #include "elevated_autostart_tests.hpp"
 #include "wave4_tests.hpp"
 #include "license_tests.hpp"
+#include "cloak_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1927,5 +1928,6 @@ int main() {
     runCompatRulesTests(check);
     runElevatedAutostartTests(check);
     runWave4Tests(check);
+    runCloakTests(check);
     std::cout << checks << " checks passed\n";
 }

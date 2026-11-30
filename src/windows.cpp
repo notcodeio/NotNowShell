@@ -673,26 +673,31 @@ static void hide(Client& c) {
         c.ownHideAt = GetTickCount64();
         ShowWindowAsync(c.w, SW_MINIMIZE);
         ShowWindowAsync(c.w, SW_HIDE);
+        cloak::sharedSession().noteSwHide(false);
         c.hidden = true;
         return;
     }
+    bool triedCloak = false;
     if (!GetPropW(c.w, cloak::MotionMark)) {
         if (GetPropW(c.w, cloak::ParkedMark)) {
             SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
             c.hidden = true;
             return;
         }
+        triedCloak = true;
         auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
-        if (SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true) && cloak::cloakedNow(c.w)) {
+        bool shelled = SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true);
+        if (shelled && cloak::cloakedNow(c.w)) {
             c.hidden = true;
             return;
         }
-        cloak::shell(c.w, false);
+        if (shelled) cloak::shell(c.w, false);
         RemovePropW(c.w, cloak::WorkspaceMark);
     }
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
     ShowWindowAsync(c.w, SW_HIDE);
+    cloak::sharedSession().noteSwHide(triedCloak);
     c.hidden = true;
 }
 // EV_HIDDEN: a window hidden for another workspace got hidden. Our own SW_HIDE comes back as such an event; any other is its
@@ -1214,6 +1219,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     effectsWorker.start();
     effectsWorker.sweepStale(); // looks left by a core that died with its watcher
     winghost::dropAll(); // a crash during a glide can leave the real window cloaked; uncover it before anything is tiled
+    cloak::sharedSession().resetStats();
+    cloak::sharedSession().setLogger([](void*, const wchar_t* msg) { startupLog(host, msg); });
+    cloak::sharedSession().probeStartup(wc.hInstance);
     bindKeys();
     return TRUE;
 }
@@ -1444,6 +1452,7 @@ extern "C" __declspec(dllexport) void Stop() {
     resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
+    if (auto summary = cloak::sharedSession().formatSummary(); !summary.empty()) startupLog(host, summary.c_str());
     winghost::shutdown();
     frameGate.on = false;
     applicationFront.clear();
