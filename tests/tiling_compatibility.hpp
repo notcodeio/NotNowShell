@@ -68,6 +68,19 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
     check(!minimumInitialOnly, "cold fullscreen client cannot indefinitely suppress stale-cache refresh");
     SetWindowLongPtrW(second, GWL_STYLE, secondStyle);
     SetWindowPlacement(second, &secondPlacement);
+    {   // Dota 2-style borderless popup carries WS_CAPTION bits alongside WS_POPUP (0x96CA0000): must count as captionless.
+        check(!styleHasCaption((LONG_PTR)0x96CA0000u) && styleHasCaption(WS_OVERLAPPEDWINDOW) && !styleHasCaption(WS_POPUP),
+              "WS_POPUP | WS_CAPTION counts as borderless captionless style");
+        SetWindowLongPtrW(second, GWL_STYLE, WS_POPUP | WS_CAPTION | WS_VISIBLE);
+        SetWindowPos(second, nullptr, fullscreenMonitor.rcMonitor.left, fullscreenMonitor.rcMonitor.top,
+                     fullscreenMonitor.rcMonitor.right - fullscreenMonitor.rcMonitor.left,
+                     fullscreenMonitor.rcMonitor.bottom - fullscreenMonitor.rcMonitor.top,
+                     SWP_NOACTIVATE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        check(hasNoCaption(second) && borderlessFullscreen(second),
+              "WS_POPUP | WS_CAPTION fullscreen window is recognized as borderless fullscreen");
+        SetWindowLongPtrW(second, GWL_STYLE, secondStyle);
+        SetWindowPlacement(second, &secondPlacement);
+    }
     refresh();
     pump();
     auto probe = CreateWindowExW(WS_EX_TOOLWINDOW, L"NotNow.TilingFixture", L"Recovery compatibility",
