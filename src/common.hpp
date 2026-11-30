@@ -398,13 +398,16 @@ inline HWND foregroundWindow() {
         if (IsWindowVisible(w) && !IsIconic(w)) return w;
     return nullptr;
 }
+inline bool styleHasCaption(LONG_PTR style) { return (style & WS_CAPTION) && !(style & WS_POPUP); }
+inline bool hasNoCaption(HWND window);
 // The foreground window when it covers `monitor` like a fullscreen game or
 // video: borderless or exclusive, not maximized. Shell surfaces are ignored.
 inline HWND coveringWindow(HWND w, HMONITOR monitor) {
     if (!w || !IsWindowVisible(w) || IsIconic(w)) return nullptr;
     // A browser can enter video fullscreen in the same HWND that was our FullTile. Its caption disappears,
     // so the old FullTile marker (or WS_MAXIMIZE) must not exempt the video from hiding the panel.
-    bool caption = (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) != 0;
+    // Borderless popups (e.g. Dota 2: WS_POPUP | WS_CAPTION) have no visible title bar, so treat them via hasNoCaption().
+    bool caption = !hasNoCaption(w);
     if (caption && (IsZoomed(w) || GetPropW(w, L"NotNow.FullTile"))) return nullptr;
     // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
     // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
@@ -521,8 +524,7 @@ inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
 // A window with no title bar. Dota 2 is a WS_POPUP covering the whole monitor yet carries the WS_CAPTION bits (style
 // 0x96CA0000, owner test 11.11.2026); a popup has no visible caption, so it counts as borderless too.
 inline bool hasNoCaption(HWND window) {
-    auto style = GetWindowLongPtrW(window, GWL_STYLE);
-    return !(style & WS_CAPTION) || (style & WS_POPUP);
+    return !styleHasCaption(GetWindowLongPtrW(window, GWL_STYLE));
 }
 inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
     if ((!includeHidden && !IsWindowVisible(window)) || IsIconic(window) || IsZoomed(window) ||
