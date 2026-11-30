@@ -383,7 +383,7 @@ static void syncHooks();
 // Return them before this core starts managing the desktop.
 static BOOL CALLBACK adoptOrphan(HWND w, LPARAM) {
     auto owner = (DWORD)(UINT_PTR)GetPropW(w, L"NotNow.Managed");
-    if (!owner || owner == GetCurrentProcessId() || recovery::controller(owner)) return TRUE;
+    if (!owner || owner == GetCurrentProcessId() || effects::ownerAlive(owner) || recovery::controller(owner)) return TRUE;
     recovery::restore(w, (LPARAM)owner);
     return TRUE;
 }
@@ -1042,7 +1042,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         else if (flag(L"--user-config") && !paths::roamingAppData().empty()) config = paths::roamingAppData() + L"\\NotNow\\notnow.ini";
         else config = base + L"\\notnow.ini";
         auto done = recovery::healStale(journal::path(config), cuttingConfig(config.c_str(), flag(L"--shell") || flag(L"--hot-swap")));
-        return done.found || done.workAreas ? 0 : 1;
+        int orphans = recovery::restoreOrphans();
+        return done.found || done.workAreas || orphans > 0 ? 0 : 1;
     }
     if (flag(L"--watch"))
         return recovery::watch(
