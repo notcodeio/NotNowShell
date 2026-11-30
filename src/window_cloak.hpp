@@ -353,10 +353,58 @@ inline bool cloakWindow(HWND window, const wchar_t* mark = MotionMark, Session* 
     return false;
 }
 
+struct RegionTask {
+    HWND window = nullptr;
+    HRGN region = nullptr;
+    HMODULE self = nullptr;
+};
+
+inline DWORD WINAPI regionWorkerThread(void* param) {
+    auto* task = static_cast<RegionTask*>(param);
+    DWORD_PTR reply = 0;
+    bool applied = false;
+    if (task->window && IsWindow(task->window) && !IsHungAppWindow(task->window) &&
+        SendMessageTimeoutW(task->window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 80, &reply)) {
+        applied = SetWindowRgn(task->window, task->region, FALSE) != FALSE;
+        if (applied) RedrawWindow(task->window, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME);
+    }
+    if (!applied && task->region) DeleteObject(task->region);
+    HMODULE mod = task->self;
+    delete task;
+    if (mod) FreeLibraryAndExitThread(mod, 0);
+    return 0;
+}
+
+// SetWindowRgn is synchronous when called on another thread's HWND (~3s+ hang if the owner stalls). Same-thread
+// windows update synchronously; foreign windows first confirm responsiveness off-thread so the UI thread never blocks.
+inline bool applyWindowRegion(HWND window, HRGN region) {
+    if (!window || !IsWindow(window) || IsHungAppWindow(window)) {
+        if (region) DeleteObject(region);
+        return false;
+    }
+    DWORD tid = GetWindowThreadProcessId(window, nullptr);
+    if (tid == GetCurrentThreadId()) {
+        if (SetWindowRgn(window, region, TRUE)) return true;
+        if (region) DeleteObject(region);
+        return false;
+    }
+    auto* task = new RegionTask{window, region, nullptr};
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&regionWorkerThread, &task->self);
+    HANDLE thread = CreateThread(nullptr, 0, regionWorkerThread, task, 0, nullptr);
+    if (!thread) {
+        if (task->self) FreeLibrary(task->self);
+        if (region) DeleteObject(region);
+        delete task;
+        return false;
+    }
+    CloseHandle(thread);
+    return true;
+}
+
 inline void clearClip(HWND window) {
     if (!window || !IsWindow(window) || !GetPropW(window, ClipMark)) return;
-    if (!IsHungAppWindow(window)) SetWindowRgn(window, nullptr, TRUE);
     RemovePropW(window, ClipMark);
+    applyWindowRegion(window, nullptr);
 }
 
 inline void clearBorderColor(HWND window) {
