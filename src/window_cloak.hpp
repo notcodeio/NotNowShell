@@ -302,6 +302,18 @@ inline bool cloakedNow(HWND window) {
     return SUCCEEDED(DwmGetWindowAttribute(window, DwmCloakedAttr, &state, sizeof(state))) && state != 0;
 }
 
+inline bool isNoRedirectionBitmap(HWND window) {
+    return window && IsWindow(window) && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_NOREDIRECTIONBITMAP) != 0;
+}
+
+// Restores DirectComposition/DXGI frame presentation on a WS_EX_NOREDIRECTIONBITMAP window without resizing it.
+// Only runs when visible (or immediately after unhiding), never unhiding tray-hidden windows on hiddenEvent.
+inline void refreshNoRedirection(HWND window) {
+    if (!isNoRedirectionBitmap(window) || IsHungAppWindow(window)) return;
+    if (IsWindowVisible(window)) ShowWindowAsync(window, SW_SHOWNOACTIVATE);
+    RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN);
+}
+
 inline bool isParkedNow(HWND window) {
     return IsIconic(window) || GetPropW(window, ParkedMark) != nullptr;
 }
@@ -325,6 +337,7 @@ inline void uncloakWindow(HWND window, const wchar_t* mark = nullptr, Session* s
     shell(window, false, session);
     BOOL off = FALSE;
     DwmSetWindowAttribute(window, DwmCloakAttr, &off, sizeof(off));
+    if (IsWindowVisible(window)) refreshNoRedirection(window);
 }
 
 inline bool cloakWindow(HWND window, const wchar_t* mark = MotionMark, Session* session = &sharedSession()) {
