@@ -175,6 +175,11 @@ inline void runGhostReadyTests(CheckFn& check) {
 
         bool attached = winghost::attachPlate(wh, pos, RGB(28, 30, 34));
         check(attached, "ghost: plate attached on stalled probe window");
+        double clipT0 = vsync::nowMs();
+        winghost::clipTo(wh, RECT{80, 80, 180, 180});
+        winghost::clearClip(wh);
+        double clipDur = vsync::nowMs() - clipT0;
+        check(clipDur < 20.0, "ghost: clipTo and clearClip never block UI thread on stalled window");
         if (attached) {
             winghost::finish(wh, pos); // already at target rect, so Phase 1 -> Phase 2 starts at once while stalled
             double maxSettleMs = 0.0;

@@ -113,7 +113,7 @@ inline void clearClip(HWND window) { cloak::clearClip(window); }
 // Keeps `window` from drawing anything outside `cover`. The program is not resized, so it does not reflow; the plate
 // paints the covered area. Works on windows that refuse to be cloaked.
 inline void clipTo(HWND window, const RECT& cover) {
-    if (!window || !IsWindow(window) || cloak::isNoRedirectionBitmap(window)) return;
+    if (!window || !IsWindow(window) || IsHungAppWindow(window) || cloak::isNoRedirectionBitmap(window)) return;
     RECT win{};
     if (!GetWindowRect(window, &win)) return;
     RECT inter{};
@@ -123,8 +123,7 @@ inline void clipTo(HWND window, const RECT& cover) {
     else
         region = CreateRectRgn(inter.left - win.left, inter.top - win.top, inter.right - win.left, inter.bottom - win.top);
     if (!region) return;
-    if (SetWindowRgn(window, region, TRUE)) SetPropW(window, ClipMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
-    else DeleteObject(region);
+    if (cloak::applyWindowRegion(window, region)) SetPropW(window, ClipMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
 }
 
 inline void destroyHost(Ghost& ghost) {
