@@ -43,16 +43,9 @@ inline bool foreignAppbarIn(const journal::Box& band) {
 }
 // Writes the flags until Explorer reports them back (a taskbar that is busy right now misses the first message).
 inline bool ensureTaskbar(int flags) {
-    const int mask = ABS_AUTOHIDE | ABS_ALWAYSONTOP;
-    for (int attempt = 0; attempt < 3; ++attempt) {
-        if (taskbar::set(flags, true)) {
-            taskbar::reveal();
-            int now = taskbar::state();
-            if (now >= 0 && (now & mask) == (flags & mask)) return true;
-        }
-        Sleep(200);
-    }
-    return false;
+    bool ok = taskbar::ensureState(flags);
+    if (ok) taskbar::reveal();
+    return ok;
 }
 // `expectPid` (non-zero): only a journal of that owner, so a watcher cannot undo what a newer core has set up.
 // The lock is held only to read and to settle the file, not across the calls to Explorer (they can take seconds):

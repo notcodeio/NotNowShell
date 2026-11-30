@@ -3,6 +3,40 @@
 
 static constexpr DWORD EventCloaked = 0x8017, EventUncloaked = 0x8018;
 
+struct ExplorerBars {
+    HWND handles[16]{};
+    int count = 0;
+    bool contains(HWND w) const {
+        for (int i = 0; i < count; ++i)
+            if (handles[i] == w) return true;
+        return false;
+    }
+    void refresh() {
+        count = 0;
+        for (auto w : taskbar::windows())
+            if (count < 16) handles[count++] = w;
+    }
+    void consider(DWORD event, HWND w) {
+        if (event == EVENT_OBJECT_DESTROY) {
+            for (int i = 0; i < count; ++i)
+                if (handles[i] == w) { handles[i] = handles[--count]; break; }
+            return;
+        }
+        if (contains(w)) return;
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (!pid || pid == GetCurrentProcessId()) return;
+        wchar_t cls[32]{};
+        if (!GetClassNameW(w, cls, 32)) return;
+        if (wcscmp(cls, L"Shell_TrayWnd") && wcscmp(cls, L"Shell_SecondaryTrayWnd")) return;
+        if (auto proc = hotSwap::explorerForWindow(w)) {
+            CloseHandle(proc);
+            if (count < 16) handles[count++] = w;
+        }
+    }
+};
+static ExplorerBars explorerBars;
+
 static void recordRefreshTarget(HWND w) {
     if (dirtyRefreshAll.load(std::memory_order_relaxed)) return;
     HWND expected = nullptr;
@@ -11,6 +45,16 @@ static void recordRefreshTarget(HWND w) {
 }
 
 static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
+    if (w && object == OBJID_WINDOW) {
+        if (event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_DESTROY)
+            explorerBars.consider(event, w);
+        if ((event == EVENT_OBJECT_CREATE || event == EVENT_OBJECT_SHOW || event == EVENT_OBJECT_LOCATIONCHANGE) &&
+            explorerBars.contains(w)) {
+            if (!explorerBarPosted.exchange(true) && !PostMessageW(controller, EV_EXPLORER_BAR, event, (LPARAM)w))
+                explorerBarPosted = false;
+            if (event == EVENT_OBJECT_LOCATIONCHANGE) return;
+        }
+    }
     if (event == EVENT_OBJECT_LOCATIONCHANGE) {
         // Fullscreen video changes geometry without changing foreground. Avoid feeding ordinary animated tiles
         // back into the layout on every frame; remember the borderless candidate so its exit is reported too.
@@ -66,6 +110,7 @@ static DWORD WINAPI eventLoop(void* ready) {
         }
     };
     for (int slot = 0; slot < 7; ++slot) hook(slot, true);
+    explorerBars.refresh();
     SetEvent((HANDLE)ready);
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         if (!message.hwnd && message.message == WM_APP + 1) {
@@ -74,6 +119,7 @@ static DWORD WINAPI eventLoop(void* ready) {
         }
         DispatchMessageW(&message);
     }
+    explorerBars.count = 0;
     for (int slot = 0; slot < 7; ++slot) hook(slot, false);
     return 0;
 }

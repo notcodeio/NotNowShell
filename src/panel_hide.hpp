@@ -1,7 +1,8 @@
 #pragma once
 // Part of panel.cpp: auto-hide, slide animation, panel placement and work area
 // ---- Auto-hide (panel_autohide.hpp) ----
-constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11, EditFocusTimer = 95;
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11, EditFocusTimer = 95,
+                   WorkAreaTimer = 5, FocusTimer = 12;
 // The name of the application window in front for Block::Title ("" when the desktop, the panel or a system window has the focus).
 static std::wstring frontTitle() {
     HWND root = GetAncestor(GetForegroundWindow(), GA_ROOT);
@@ -296,7 +297,7 @@ static void place(Panel* p) {
     publishSlide(p);
     updatePanelLayout(p);
     autoHideArm(p);
-    keepWorkArea(p); // restored in releaseWorkArea
+    keepWorkArea(p, true); // restored in releaseWorkArea
     // Icons the user left in the strip the panel now covers move out of it (the work area alone does not move them).
     RECT barScreen = p->layout.bar;
     OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
@@ -314,5 +315,6 @@ static void releaseWorkArea(const Panel* p) {
     auto file = journal::path(host.config);
     journal::Box bounds, original;
     if (journal::originalOf(file, mi.device, bounds, original) && bounds == journal::box(mi.bounds)) target = journal::rect(original);
-    if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
+    if (EqualRect(&mi.work, &target)) journal::clearCutFile(file, mi.device);
+    else if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
 }

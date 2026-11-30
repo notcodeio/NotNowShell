@@ -54,6 +54,7 @@ static HANDLE eventThread = nullptr;
 static DWORD eventThreadId = 0;
 // At most one refresh request of each kind waits in the UI queue; the controller clears the flag when it takes it.
 static std::atomic<bool> urgentRefreshPosted{false}, lazyRefreshPosted{false};
+static std::atomic<bool> explorerBarPosted{false};
 static std::atomic<HWND> dirtyRefreshWindow{nullptr};
 static std::atomic<bool> dirtyRefreshAll{false};
 static UINT shellMessage;
@@ -196,6 +197,7 @@ static void applyGameSettings() {
     auto list = ini(configPath.c_str(), L"game", L"keepHooks", DefaultKeepHooks);
     SetEnvironmentVariableW(KeepHooksVariable, list.empty() ? nullptr : list.c_str());
 }
+static void trace(const std::wstring& text);
 static void applyTaskbar() {
     applyGameSettings();
     bool wanted = !safeActive && !shellMode && !licenseHold && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
@@ -206,24 +208,25 @@ static void applyTaskbar() {
         // Auto-hide first (no reserved area, no hover pop-up), then take the window off the screen and keep it off.
         journal::setTaskbarChanged(journal::path(configPath), true); // written before the change; the watcher clears it
         taskbar::rememberOriginal(taskbarOriginal);
-        if (!taskbar::hidden(taskbarOriginal)) taskbar::set(taskbarOriginal | ABS_AUTOHIDE);
+        int targetFlags = taskbarOriginal | ABS_AUTOHIDE;
+        trace(L"taskbar: ABM_SETSTATE original=" + std::to_wstring(taskbarOriginal) + L" target=" + std::to_wstring(targetFlags));
+        if (!taskbar::hidden(taskbarOriginal)) taskbar::set(targetFlags);
         taskbar::conceal();
-        SetTimer(controller, 3, 1000, nullptr);
+        SetTimer(controller, 3, 5000, nullptr); // rare restart safety fallback; WinEvent on Explorer bar drives immediate conceal
         taskbarHidden = true;
     } else if (!wanted && taskbarHidden) {
         KillTimer(controller, 3);
-        if (taskbar::set(taskbarOriginal)) taskbar::forgetOriginal();
+        if (taskbar::ensureState(taskbarOriginal)) taskbar::forgetOriginal();
         taskbar::reveal();
         taskbarHidden = false;
     } else if (!wanted && !safeActive && taskbarOwed && taskbarOriginal >= 0) {
-        if (taskbar::set(taskbarOriginal)) taskbar::forgetOriginal(); // the journal entry stays: the watcher writes the same flags again at the end
+        if (taskbar::ensureState(taskbarOriginal)) taskbar::forgetOriginal(); // the journal entry stays: the watcher writes the same flags again at the end
         taskbar::reveal();
     }
     taskbarOwed = false;
 }
 // `[windows] disableSnap=1`: Windows' own Snap would fight the tiler. The original is journaled before anything changes (the
 // watcher gives it back after a crash, `--recover` by hand). Safe mode changes nothing.
-static void trace(const std::wstring& text);
 static void applySnap() {
     bool wanted = !safeActive && GetPrivateProfileIntW(L"windows", L"disableSnap", 1, configPath.c_str()) != 0; // a missing key: Snap off, NotNow tiles (R24)
     auto file = journal::path(configPath);
@@ -800,6 +803,12 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (x.event) x.event(m, a, b);
             if (m == EV_MINIMIZE) PostMessageW(w, EV_REFRESH, 0, 0);
             return 0;
+        case EV_EXPLORER_BAR:
+            explorerBarPosted = false;
+            if (taskbarHidden) taskbar::conceal();
+            for (auto& x : modules)
+                if (x.name == L"panel" && x.event) x.event(EV_EXPLORER_BAR, a, b);
+            return 0;
         case EV_LAUNCH_FAILED: // the launch worker already showed the box; only the error code arrives here
             trace(L"Launch failed (" + std::to_wstring((unsigned long)a) + L")");
             return 0;
@@ -1374,10 +1383,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         FreeLibrary(it->library);
     }
     if (taskbarHidden) {
-        if (taskbar::set(taskbarOriginal, true)) {
+        bool restored = taskbar::ensureState(taskbarOriginal);
+        if (restored) {
             taskbar::forgetOriginal(); // last call before exit
             journal::setTaskbarChanged(journal::path(configPath), false);
         }
+        trace(restored ? L"taskbar: ABM_SETSTATE restored original=" + std::to_wstring(taskbarOriginal)
+                       : L"taskbar: ABM_SETSTATE restore incomplete; leaving journal");
         taskbar::reveal();
         KillTimer(controller, 3);
         taskbarHidden = false;

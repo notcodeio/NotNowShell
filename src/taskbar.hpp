@@ -119,6 +119,17 @@ inline bool set(int flags, bool wait = false) {
     bool sent = appBarMessage(ABM_SETSTATE, &data, nullptr, wait ? 1000 : 0);
     return wait ? sent : true;
 }
+inline bool ensureState(int flags) {
+    if (flags < 0) return false;
+    const int mask = ABS_AUTOHIDE | ABS_ALWAYSONTOP;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        if (!set(flags, true)) return false;
+        int now = state();
+        if (now >= 0 && (now & mask) == (flags & mask)) return true;
+        if (attempt + 1 < 3) Sleep(150);
+    }
+    return false;
+}
 // Explorer's taskbar windows (the primary and one per extra monitor); NotNow Shell's own tray window has the same
 // class in takeover/shell mode but belongs to another process and is skipped.
 inline std::vector<HWND> windows() {

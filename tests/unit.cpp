@@ -68,6 +68,7 @@
 #include "license_tests.hpp"
 #include "cloak_tests.hpp"
 #include "activate_tests.hpp"
+#include "workarea_sync_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1931,5 +1932,6 @@ int main() {
     runWave4Tests(check);
     runCloakTests(check);
     runActivateTests(check);
+    runWorkAreaSyncTests(check);
     std::cout << checks << " checks passed\n";
 }

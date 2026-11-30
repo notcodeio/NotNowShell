@@ -49,7 +49,9 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_GAME = WM_APP + 25,
                // To the modules: lParam = a window that carries `NotNow.Hidden` (kept hidden for another workspace) just got hidden. When
                // that was not our own SW_HIDE, its application hid it (closed to the tray) and it must not be shown on return (windows.cpp).
-               EV_HIDDEN = WM_APP + 26;
+               EV_HIDDEN = WM_APP + 26,
+               // Posted when Explorer's own Shell_TrayWnd/Shell_SecondaryTrayWnd shows, moves, or appears (P1 workarea/taskbar).
+               EV_EXPLORER_BAR = WM_APP + 27;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
 inline constexpr wchar_t GameProperty[] = L"NotNow.GameFront";
 inline constexpr wchar_t GameMonitorProperty[] = L"NotNow.GameMonitor";
