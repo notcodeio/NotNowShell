@@ -7,6 +7,7 @@
 //   4. WinEvent storm: the hooks were set on the UI thread, which received every event of the session.
 //   5. Tile glide of a window that answers a ping and then stalls in WM_WINDOWPOSCHANGING (EndDeferWindowPos waited for it).
 // Usage: ui-freeze-tests.exe <NotNow.exe>
+#include "suite_lock.hpp"
 #include <windows.h>
 #include <shellapi.h>
 #include <algorithm>
@@ -92,6 +93,10 @@ static Core start(const std::wstring& exe, const wchar_t* tag, bool windowsModul
     write(core.config, L"windows", L"unfocusedGraceMs", L"0");
     write(core.config, L"windows", L"layout", L"master");
     write(core.config, L"windows", L"tiling", L"1");
+    write(core.config, L"launcher", L"fileIndex", L"0");
+    write(core.config, L"clipboard", L"enabled", L"0");
+    write(core.config, L"notifications", L"systemToasts", L"0");
+    write(core.config, L"media", L"mode", L"off");
     if (extra) extra(core.config);
     std::wstring deskName = std::wstring(L"NotNow.Freeze.") + tag + L"." + std::to_wstring(GetCurrentProcessId());
     core.desk = CreateDesktopW(deskName.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
@@ -404,15 +409,27 @@ static void stormScenario(const std::wstring& exe) {
 static volatile LONG stallArmed = 0;
 static volatile LONG stalls = 0;
 static LRESULT CALLBACK stallProc(HWND w, UINT m, WPARAM a, LPARAM b) {
-    if (m == WM_WINDOWPOSCHANGING && InterlockedCompareExchange(&stallArmed, 0, 1) == 1) {
-        InterlockedIncrement(&stalls);
-        Sleep(2000); // the thread of this window is busy, it answers nothing meanwhile
+    if (m == WM_WINDOWPOSCHANGING) {
+        const auto* wp = reinterpret_cast<const WINDOWPOS*>(b);
+        if (wp && (!(wp->flags & SWP_NOMOVE) || !(wp->flags & SWP_NOSIZE)) &&
+            InterlockedCompareExchange(&stallArmed, 0, 1) == 1) {
+            InterlockedIncrement(&stalls);
+            Sleep(2000); // the thread of this window is busy, it answers nothing meanwhile
+        }
     }
     return DefWindowProcW(w, m, a, b);
 }
 static HDESK stallDesk;
 static HANDLE stallGo, stallStop;
 static HWND stallWindow;
+static size_t countOccurrences(const std::wstring& hay, const wchar_t* needle) {
+    size_t n = 0, pos = 0, step = wcslen(needle);
+    while ((pos = hay.find(needle, pos)) != std::wstring::npos) {
+        ++n;
+        pos += step;
+    }
+    return n;
+}
 static DWORD WINAPI stallingWindow(void*) {
     SetThreadDesktop(stallDesk);
     stallWindow = CreateWindowExW(0, L"NotNow.StallFixture", L"Stalling", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 200, 200, 400, 300, nullptr, nullptr,
@@ -427,6 +444,9 @@ static DWORD WINAPI stallingWindow(void*) {
     return 0;
 }
 static void glideStallScenario(const std::wstring& exe) {
+    InterlockedExchange(&stallArmed, 0);
+    InterlockedExchange(&stalls, 0);
+    stallWindow = nullptr;
     auto core = start(exe, L"glide", true, false, true, [](const std::wstring& config) { write(config, L"windows", L"motion", L"system"); });
     check(core.controller != nullptr, "glide: core started");
     for (int i = 0; i < 100 && !FindWindowW(L"NotNow.Windows", nullptr); ++i) Sleep(50);
@@ -440,53 +460,99 @@ static void glideStallScenario(const std::wstring& exe) {
     stallStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     auto thread = CreateThread(nullptr, 0, stallingWindow, nullptr, 0, nullptr);
     WaitForSingleObject(stallGo, 5000);
-    HWND normal = CreateWindowExW(0, wc.lpszClassName, L"Normal", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300, nullptr, nullptr,
-                                  wc.hInstance, nullptr);
-    pump(2500); // both are tiled and settled
+    // Wait for the lone stallWindow to settle fullscreen first: then a second window MUST resize/move it whether it lands in master or stack.
+    HMONITOR mon = MonitorFromWindow(stallWindow, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(mon, &mi);
+    LONG monW = mi.rcMonitor.right - mi.rcMonitor.left;
+    for (int i = 0; i < 60; ++i) {
+        pump(50);
+        RECT r{};
+        GetWindowRect(stallWindow, &r);
+        if (r.right - r.left >= monW * 3 / 4) break;
+    }
+    pump(400);
+    size_t glidesBefore = countOccurrences(logText(core.config), L"tile motion:");
     RECT before{};
     GetWindowRect(stallWindow, &before);
     InterlockedExchange(&stallArmed, 1);
-    HWND third = CreateWindowExW(0, wc.lpszClassName, L"Third", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 150, 150, 400, 300, nullptr, nullptr,
-                                 wc.hInstance, nullptr); // a third tile: the others glide to their new places
+    HWND second = CreateWindowExW(0, wc.lpszClassName, L"Second", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 100, 400, 300, nullptr, nullptr,
+                                  wc.hInstance, nullptr); // 1 -> 2 windows: stallWindow shrinks from fullscreen to master or stack
     auto pings = watch(core.controller, 3500);
-    printf("  glide: %d pings answered, %d missed, longest gap %lu ms, stalls hit %ld\n", pings.answered, pings.missed, pings.longestGap, stalls);
-    check(stalls == 1, "glide: the fixture window really stalled inside WM_WINDOWPOSCHANGING");
-    check(pings.missed == 0 && pings.longestGap < 500, "glide: UI thread keeps answering while a gliding window is stalled");
-    check(waitForLog(core.config, L"tile motion:", 3000), "glide: the glide ran and ended");
     RECT after{};
     GetWindowRect(stallWindow, &after);
-    check(!EqualRect(&before, &after), "glide: the stalled window still reached its new place");
+    printf("  glide: %d pings answered, %d missed, longest gap %lu ms, stalls hit %ld, before=(%ld,%ld,%ld,%ld), after=(%ld,%ld,%ld,%ld)\n",
+           pings.answered, pings.missed, pings.longestGap, stalls, before.left, before.top, before.right, before.bottom,
+           after.left, after.top, after.right, after.bottom);
+    check(stalls == 1, "glide: the fixture window really stalled inside WM_WINDOWPOSCHANGING");
+    check(pings.missed == 0 && pings.longestGap < 500, "glide: UI thread keeps answering while a gliding window is stalled");
+    bool glideRan = false;
+    for (int i = 0; i < 60; ++i) {
+        if (countOccurrences(logText(core.config), L"tile motion:") > glidesBefore) {
+            glideRan = true;
+            break;
+        }
+        Sleep(50);
+    }
+    check(glideRan, "glide: the glide ran and ended");
+    bool moved = !EqualRect(&before, &after);
+    if (!moved) {
+        auto log = logText(core.config);
+        printf("--- glide log on fail ---\n%ls\n--- end glide log ---\n", log.c_str());
+    }
+    check(moved, "glide: the stalled window still reached its new place");
     SetEvent(stallStop);
     WaitForSingleObject(thread, 5000);
-    DestroyWindow(normal);
-    DestroyWindow(third);
+    CloseHandle(thread);
+    CloseHandle(stallGo);
+    CloseHandle(stallStop);
+    DestroyWindow(second);
     pump(300);
     stop(core);
+    UnregisterClassW(wc.lpszClassName, wc.hInstance);
 }
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
-        printf("usage: ui-freeze-tests.exe <NotNow.exe>\n");
+        printf("usage: ui-freeze-tests.exe <NotNow.exe> [--only launch|appbar|refresh|glide|storm] [--repeat N]\n");
         return 2;
     }
+    SuiteLock suiteLock;
+    SetProcessDPIAware();
+    std::wstring fakeSnap = tempDirectory() + L"aui-freeze-snap-" + std::to_wstring(GetCurrentProcessId()) + L".dat";
+    SetEnvironmentVariableW(L"NOTNOW_FAKE_SNAP", fakeSnap.c_str());
     std::wstring exe = argv[1];
     wchar_t full[MAX_PATH];
     GetFullPathNameW(exe.c_str(), MAX_PATH, full, nullptr);
     exe = full;
+    std::wstring only;
+    int repeat = 1;
+    for (int i = 2; i < argc; ++i) {
+        if (!wcscmp(argv[i], L"--only") && i + 1 < argc) only = argv[++i];
+        else if (!wcscmp(argv[i], L"--repeat") && i + 1 < argc) repeat = std::max(1, _wtoi(argv[++i]));
+    }
     original = GetThreadDesktop(GetCurrentThreadId());
-    launchScenario(exe); // no COM on this thread: an STA window would stop SetThreadDesktop
-    appBarScenario(exe, true);
-    appBarScenario(exe, false);
-    refreshScenario(exe);
-    glideStallScenario(exe);
-    // A fresh thread: the main thread already owned fixture windows, and SetThreadDesktop refuses a thread with windows.
-    static std::wstring stormExe;
-    stormExe = exe;
-    if (auto thread = CreateThread(nullptr, 0, [](void*) -> DWORD { stormScenario(stormExe); return 0; }, nullptr, 0, nullptr)) {
-        WaitForSingleObject(thread, INFINITE);
-        CloseHandle(thread);
-    } else
-        check(false, "storm: test thread started");
+    for (int iter = 0; iter < repeat; ++iter) {
+        if (repeat > 1) printf("=== iter %d/%d ===\n", iter + 1, repeat);
+        if (only.empty() || only == L"launch") launchScenario(exe); // no COM on this thread: an STA window would stop SetThreadDesktop
+        if (only.empty() || only == L"appbar") {
+            appBarScenario(exe, true);
+            appBarScenario(exe, false);
+        }
+        if (only.empty() || only == L"refresh") refreshScenario(exe);
+        if (only.empty() || only == L"glide") glideStallScenario(exe);
+        if (only.empty() || only == L"storm") {
+            // A fresh thread: the main thread already owned fixture windows, and SetThreadDesktop refuses a thread with windows.
+            static std::wstring stormExe;
+            stormExe = exe;
+            if (auto thread = CreateThread(nullptr, 0, [](void*) -> DWORD { stormScenario(stormExe); return 0; }, nullptr, 0, nullptr)) {
+                WaitForSingleObject(thread, INFINITE);
+                CloseHandle(thread);
+            } else
+                check(false, "storm: test thread started");
+        }
+    }
+    DeleteFileW(fakeSnap.c_str());
     printf("%d checks, %d failed, %d skipped\n", checks, failures, skipped);
     fflush(stdout);
     return failures ? 1 : 0;
