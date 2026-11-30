@@ -477,7 +477,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == TitleTimer) { // repaint only when the name of the window in front changed (another window, or a new tab title)
-                if (!gameFront && frontTitle() != p->shownTitle) { updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); }
+                if (!gameFront && !p->concealed && frontTitle() != p->shownTitle) { updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); }
                 return 0;
             }
             if (a == SlideTimer) {
@@ -512,7 +512,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetLocalTime(&now);
                 SetTimer(w, 1, clockSeconds ? 1000 - now.wMilliseconds : (60 - now.wSecond) * 1000 - now.wMilliseconds, nullptr);
             }
-            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
+            if (!gameFront && !p->concealed) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
             p->dpi = HIWORD(a);
@@ -752,7 +752,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case PanelIconsReady:
             acceptIcons(p);
-            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
+            if (!gameFront && !p->concealed) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_APP+95: {
             DWORD pid=0; auto foreground=GetForegroundWindow(); GetWindowThreadProcessId(foreground,&pid);

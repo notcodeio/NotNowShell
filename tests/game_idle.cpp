@@ -263,7 +263,12 @@ static Measure measure(HANDLE process, DWORD pid, int seconds) {
         auto h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, ui);
         if (!h) std::cout << "open failed " << GetLastError() << std::endl;
         if (h) {
-            for (ULONGLONG end = GetTickCount64() + (ULONGLONG)seconds * 1000; GetTickCount64() < end; Sleep(2)) {
+            using TimePeriod = UINT(WINAPI*)(UINT);
+            HMODULE winmm = LoadLibraryW(L"winmm.dll");
+            auto beginP = winmm ? (TimePeriod)GetProcAddress(winmm, "timeBeginPeriod") : nullptr;
+            auto endP = winmm ? (TimePeriod)GetProcAddress(winmm, "timeEndPeriod") : nullptr;
+            if (beginP) beginP(1);
+            for (ULONGLONG end = GetTickCount64() + (ULONGLONG)seconds * 1000; GetTickCount64() < end; Sleep(1)) {
                 if (SuspendThread(h) == (DWORD)-1) { static bool once = false; if (!once) { once = true; std::cout << "suspend failed " << GetLastError() << std::endl; } continue; }
                 CONTEXT ctx{};
                 ctx.ContextFlags = CONTEXT_CONTROL;
@@ -279,6 +284,8 @@ static Measure measure(HANDLE process, DWORD pid, int seconds) {
                 }
                 ResumeThread(h);
             }
+            if (endP) endP(1);
+            if (winmm) FreeLibrary(winmm);
             CloseHandle(h);
         }
         std::vector<std::pair<int, std::wstring>> sorted;
@@ -366,8 +373,10 @@ static void shiftedRestore() {
     check(r.right - r.left == now.bounds.right - now.bounds.left && r.bottom - r.top == now.bounds.bottom - now.bounds.top,
           "shifted game: its size is left as it was");
     check(until([&] { return panelWindow() && !IsWindowVisible(panelWindow()); }, 15000), "shifted game: then the panel hides for it");
-    check(until([&] { return GetPropW(controller(), L"NotNow.GameFront") != nullptr; }, 15000),
-          "shifted game: and the core sleeps as for any game");
+    check(until([&] {
+        return GetPropW(controller(), GetSystemMetrics(SM_CMONITORS) > 1 ? L"NotNow.GameMonitor" : L"NotNow.GameFront") != nullptr;
+    }, 15000),
+          "shifted game: and the core tracks the game as for any game");
     PostMessageW(game, WM_CLOSE, 0, 0);
     check(until([&] { return panelWindow() && IsWindowVisible(panelWindow()); }, 15000), "shifted game: the panel comes back when it ends");
     kill(fixture);

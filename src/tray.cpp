@@ -399,15 +399,17 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_GAME) {
-        if (b) {
-            systemSampler.pause(a != 0);
-            HMONITOR trayMon = tray ? MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) : nullptr;
-            gameFront = a != 0 && trayMon == (HMONITOR)b;
-            if (!a && tray) { syncIndicators(); showNotice(); }
+        HMONITOR trayMon = tray ? MonitorFromWindow(tray, MONITOR_DEFAULTTONEAREST) : nullptr;
+        bool nextGame = a != 0 && (!b || (trayMon && trayMon == (HMONITOR)b));
+        systemSampler.pause(b ? (a != 0) : nextGame); // no counters are read while a game is in front
+        if (nextGame == gameFront) {
+            if (!nextGame && b && !a && tray) {
+                syncIndicators();
+                showNotice();
+            }
             return;
         }
-        gameFront = a != 0;
-        systemSampler.pause(gameFront); // no counters are read while a game is in front
+        gameFront = nextGame;
         if (!tray) return;
         if (gameFront) {
             KillTimer(tray, IndicatorTimer);

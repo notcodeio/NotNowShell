@@ -176,7 +176,7 @@ static void autoHideTick(Panel* p) {
     if (gameFront) {
         p->covered = true;
         p->coverAt = now;
-    } else if (now - p->coverAt >= 150 || !p->autoHideInterval) { // without the poll every check is an event: look again
+    } else if (now - p->coverAt >= (p->onGameMonitor && p->covered ? 1000 : 150) || !p->autoHideInterval) { // without the poll every check is an event: look again
         p->covered = coveredApplication(p) != nullptr;
         p->coverAt = now;
     }
@@ -214,7 +214,7 @@ static void autoHideTick(Panel* p) {
     // A fullscreen game on THIS monitor: with two monitors the core never goes into game mode (gameFront stays false, the other
     // screen's bar must live on), so the game is asked about here, per panel (owner, 19.11.2026: Dota, two screens, the bar slid
     // up over the chat when the mouse went to the bottom edge). Videos and browsers keep their edge reveal (fullscreenForeground).
-    bool gameHere = fullscreen && (gameFront || fullscreenForeground(p->monitor) != nullptr);
+    bool gameHere = fullscreen && (gameFront || p->onGameMonitor || fullscreenForeground(p->monitor) != nullptr);
     bool pointerMatters = !(gameHere && !p->hide.shown);
     bool pointer = pointerMatters && GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
     RECT m = mi.rcMonitor;
@@ -247,8 +247,9 @@ static void autoHideTick(Panel* p) {
 // foreground window (its location change reaches the core) and every window refresh call autoHideTick (it used to tick 20
 // times a second all day: ~9 ms of CPU per second live, 7.11.2026).
 static void autoHideArm(Panel* p) {
-    bool poll = (gameFront || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown) && !(offSaved(p) && !editing);
-    UINT interval = poll ? (gameFront ? 250 : 50) : 0;
+    bool gameSlow = gameFront || p->onGameMonitor;
+    bool poll = (gameSlow || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown) && !(offSaved(p) && !editing);
+    UINT interval = poll ? (gameSlow ? 250 : 50) : 0;
     if (interval == p->autoHideInterval) return;
     p->autoHideInterval = interval;
     if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);
