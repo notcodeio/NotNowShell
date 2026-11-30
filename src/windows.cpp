@@ -808,8 +808,9 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
     GetWindowRect(client.w, &outer);
     visible = outer;
     DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
-    return {std::max(1L, client.minimumTrack.x - ((outer.right - outer.left) - (visible.right - visible.left))),
-            std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
+    UINT shadowDpi = monitorDpi(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST));
+    return {framebounds::visibleMinimumFromOuter(client.minimumTrack.x, outer.right - outer.left, visible.right - visible.left, shadowDpi ? shadowDpi : dpi, targetDpi),
+            framebounds::visibleMinimumFromOuter(client.minimumTrack.y, outer.bottom - outer.top, visible.bottom - visible.top, shadowDpi ? shadowDpi : dpi, targetDpi)};
 }
 #include "windows_motion.hpp"
 #include "windows_classic_nav.hpp"
