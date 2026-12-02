@@ -1469,3 +1469,18 @@ Desktop	桌面
 File…	檔案…
 Desktop wallpaper	桌面桌布
 Choose picture…	選擇圖片…
+Active frame mode	作用中視窗邊框模式
+Windows 11 border (0 ms)	Windows 11 原生邊框 (0 ms)
+Overlay frame (thickness / gradient)	疊加邊框（粗細 / 漸層）
+Automatic (native + overlay)	自動（原生 + 疊加）
+Start with administrator rights (manage admin windows)	以系統管理員權限啟動（管理管理員視窗）
+Administrator confirmation is needed to change elevated startup.	變更提升權限自動啟動需要系統管理員確認。
+Focus follows mouse pointer	焦點跟隨滑鼠游標
+Center focused column in Ribbon layout	在長條版面中置中聚焦欄
+Move/resize with Mod + mouse drag anywhere in a window	於視窗任意處按 Mod + 滑鼠拖曳移動或調整大小
+Admin	管理員
+Elevated program (Administrator)	提升權限程式（系統管理員）
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	此視窗以系統管理員身分執行。Windows (UIPI) 會封鎖一般應用程式移動、調整大小或隱藏它。請以系統管理員重新啟動 NotNow 或啟用提權自動啟動。
+Add to group	新增至群組
+Drag the elements along the bar. Logo: click = type your nickname.	沿著工具列拖曳項目。標誌：點擊輸入暱稱。
+monitor (ID)	螢幕 (ID)

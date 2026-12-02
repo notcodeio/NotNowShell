@@ -351,6 +351,37 @@ static void runSmartTilingTests(HWND first, HWND second) {
     DestroyWindow(video);
     refresh();
 
+    {   // 2D corner resize adjusts both horizontal and vertical splits simultaneously in Smart layout.
+        auto corner = createClient();
+        auto side = createClient();
+        refresh();
+        pump();
+        auto firstId = find(first)->generation, secondId = find(second)->generation;
+        auto cornerId = find(corner)->generation, sideId = find(side)->generation;
+        tiletree::Tree gridTree;
+        gridTree.insert(firstId);
+        gridTree.insert(secondId, firstId, tiletree::Axis::Horizontal);
+        gridTree.insert(cornerId, firstId, tiletree::Axis::Vertical);
+        gridTree.insert(sideId, secondId, tiletree::Axis::Vertical);
+        smart::stateFor(monitor).tree = gridTree;
+        refresh();
+        pump();
+        auto before = bounds(first);
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, first);
+        SetWindowPos(first, nullptr, before.left, before.top,
+                     (before.right - before.left) + 50, (before.bottom - before.top) - 40,
+                     SWP_NOACTIVATE | SWP_NOZORDER);
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, first);
+        pump();
+        auto after = bounds(first);
+        check(after.right > before.right + 15 && after.bottom < before.bottom - 10,
+              "smart 2D corner resize updates both horizontal and vertical splits together");
+        DestroyWindow(corner);
+        DestroyWindow(side);
+        refresh();
+        pump();
+    }
+
     checkWorkspaceModel();
     checkWorkspaceTransfers(first, second);
 

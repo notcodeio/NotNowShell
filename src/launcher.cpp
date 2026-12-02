@@ -693,6 +693,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
 extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     if (m == EV_GAME) {
+        if (b) return; // multi-monitor: leave launcher instantaneous on secondary monitors
         if (a) settingswin::gameStarted();
         // A game in front: the GPU device goes back (a launcher that is open stays as it is and keeps its device).
         if (a && !(wantShown && IsWindowVisible(window))) {

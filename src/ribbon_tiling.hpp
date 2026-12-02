@@ -31,6 +31,7 @@ inline State& stateFor(HMONITOR monitor) {
     return states.back();
 }
 inline void clearParking(Client& client) {
+    if (GetPropW(client.w, cloak::ParkedMark)) cloak::uncloakWindow(client.w, cloak::ParkedMark);
     client.ribbonParked = false;
     client.ribbonGoal = 0;
     client.ribbonAttempts = 0;
@@ -40,17 +41,22 @@ inline void clearParking(Client& client) {
 inline bool transition(Client& client, bool park) {
     if (!valid(client)) return false;
     bool iconic = IsIconic(client.w) != FALSE;
+    bool cloakedPark = GetPropW(client.w, cloak::ParkedMark) != nullptr;
     if (!park && !client.ribbonParked) return true;
     int goal = park ? 1 : -1;
     if (park) client.ribbonRestoreReveal = false;
     bool reversing = client.ribbonGoal && client.ribbonGoal != goal;
-    if (iconic == park && !reversing) {
+    if (!park && cloakedPark) {
+        cloak::uncloakWindow(client.w, cloak::ParkedMark);
+        cloakedPark = false;
+    }
+    bool parked = iconic || (cloakedPark && cloak::cloakedNow(client.w));
+    if (parked == park && !reversing) {
         if (!park) clearParking(client);
         else { client.ribbonGoal = 0; client.ribbonAttempts = 0; client.ribbonAt = 0; }
         return true;
     }
     if (client.ribbonFailed) return false;
-    if (park && !(GetWindowLongPtrW(client.w, GWL_STYLE) & WS_MINIMIZEBOX)) { failed(client); return false; }
     if (park && GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) == client.w) {
         // The window that has just lost its tab may still be in the foreground for a moment (focus follows
         // asynchronously, or the system delayed it): wait a bounded time before declaring the parking unsafe.
@@ -61,6 +67,20 @@ inline bool transition(Client& client, bool park) {
         failed(client); return false;
     }
     client.ribbonForegroundAt = 0;
+    if (park && !iconic && !cloakedPark && !client.ribbonParked) {
+        auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        if (SetPropW(client.w, L"NotNow.RibbonParked", pid) && SetPropW(client.w, cloak::ParkedMark, pid) &&
+            cloak::shell(client.w, true) && cloak::cloakedNow(client.w)) {
+            client.ribbonParked = true;
+            client.ribbonGoal = 0;
+            client.ribbonAttempts = 0;
+            client.ribbonAt = 0;
+            return true;
+        }
+        cloak::uncloakWindow(client.w, cloak::ParkedMark);
+        RemovePropW(client.w, L"NotNow.RibbonParked");
+    }
+    if (park && !(GetWindowLongPtrW(client.w, GWL_STYLE) & WS_MINIMIZEBOX)) { failed(client); return false; }
     if (client.ribbonGoal != goal) { client.ribbonGoal = goal; client.ribbonAttempts = 0; client.ribbonAt = 0; }
     auto now = GetTickCount64();
     if (client.ribbonAt && now - client.ribbonAt < 250) { SetTimer(sink, 2, 100, nullptr); return false; }
@@ -119,25 +139,38 @@ inline layout::Size minimum(Client& client, UINT dpi, bool measure) {
     auto height = client.ribbonMinimumDip.h > 0 ? MulDiv(client.ribbonMinimumDip.h, dpi, 96) : GetSystemMetricsForDpi(SM_CYMINTRACK, dpi);
     return {std::max({1, width, MulDiv(smartMinimumWidth, dpi, 96)}), std::max({1, height, MulDiv(smartMinimumHeight, dpi, 96)})};
 }
-inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = false) {
-    auto protectedOwners = popupOwners();
+inline std::vector<tileribbon::Column> columns(HMONITOR monitor, bool measure = false, bool checkPopups = true) {
+    auto protectedOwners = checkPopups ? popupOwners() : std::set<tiletree::WindowId>{};
     auto dpi = monitorDpi(monitor);
     std::vector<tileribbon::Column> result;
     for (auto& client : clients) if (valid(client) && client.space == current && !client.floating && !client.smartFloating &&
         monitorFor(client) == monitor && !smart::fullscreen(client)) {
         bool active = !client.hidden && IsWindowVisible(client.w) && (!IsIconic(client.w) || client.ribbonParked) &&
                       !protectedOwners.count(client.generation);
-        if (protectedOwners.count(client.generation)) transition(client, false);
+        if (checkPopups && protectedOwners.count(client.generation)) transition(client, false);
         result.push_back({client.generation, minimum(client, dpi, measure && active),
                           client.ribbonWidthDip > 0 ? MulDiv(client.ribbonWidthDip, dpi, 96) : 0, active});
     }
     return result;
 }
+inline void arrangeLive(HMONITOR monitor) {
+    auto& state = stateFor(monitor);
+    auto input = columns(monitor, false, false);
+    auto dpi = monitorDpi(monitor);
+    auto work = workArea(monitor, dpi);
+    if (!state.model.sync(input)) return;
+    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input, ribbonCenter);
+    if (view.status != tiletree::Status::Ready) return;
+    state.last = view;
+    for (const auto& placement : view.visible)
+        if (auto client = smart::clientFor(placement.window))
+            if (!IsIconic(client->w)) smart::position(*client, placement.bounds);
+}
 inline void arrange(HMONITOR monitor) {
     auto input = columns(monitor, true);
     auto& state = stateFor(monitor);
     for (auto& client : clients) if (client.space == current && valid(client) && monitorFor(client) == monitor &&
-        client.ribbonParked && !IsIconic(client.w) && !client.ribbonGoal && IsWindowVisible(client.w)) {
+        cloak::parkedRevealedExternally(client.w, client.ribbonParked, client.ribbonGoal, client.hidden)) {
         state.model.selected = client.generation;
         clearParking(client);
     }
@@ -147,7 +180,7 @@ inline void arrange(HMONITOR monitor) {
         for (const auto& column : input) if (auto client = smart::clientFor(column.window)) { smart::defer(*client, 1); transition(*client, false); }
         return;
     }
-    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input);
+    auto view = state.model.solve({work.left, work.top, work.right - work.left, work.bottom - work.top}, MulDiv(gap, dpi, 96), ribbonPercent, input, ribbonCenter);
     if (view.status != tiletree::Status::Ready) {
         for (const auto& column : input) if (auto client = smart::clientFor(column.window)) { smart::defer(*client, 1); transition(*client, false); }
         return;
@@ -157,6 +190,7 @@ inline void arrange(HMONITOR monitor) {
     state.last = view;
     for (auto window : view.rejected) if (auto client = smart::clientFor(window)) { smart::defer(*client, 1); transition(*client, false); }
     for (const auto& placement : view.visible) if (auto client = smart::clientFor(placement.window)) {
+        if (GetPropW(client->w, cloak::ParkedMark) && !IsIconic(client->w)) smart::position(*client, placement.bounds);
         transition(*client, false);
         if (!IsIconic(client->w)) smart::position(*client, placement.bounds);
     }

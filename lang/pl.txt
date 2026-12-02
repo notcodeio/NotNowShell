@@ -1469,3 +1469,18 @@ Desktop	Pulpit
 File…	Plik…
 Desktop wallpaper	Tapeta pulpitu
 Choose picture…	Wybierz obraz…
+Active frame mode	Tryb aktywnej ramki
+Windows 11 border (0 ms)	Obramowanie Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Ramka nakładki (grubość / gradient)
+Automatic (native + overlay)	Automatycznie (natywna + nakładka)
+Start with administrator rights (manage admin windows)	Uruchamiaj jako administrator (zarządzaj oknami administratora)
+Administrator confirmation is needed to change elevated startup.	Do zmiany autostartu z uprawnieniami administratora potrzebne jest potwierdzenie.
+Focus follows mouse pointer	Fokus podąża za kursorem
+Center focused column in Ribbon layout	Wyśrodkuj aktywną kolumnę w układzie wstęgi
+Move/resize with Mod + mouse drag anywhere in a window	Przenoś/zmieniaj rozmiar za pomocą Mod + przeciągania w dowolnym miejscu okna
+Admin	Admin
+Elevated program (Administrator)	Program z uprawnieniami administratora
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	To okno działa jako administrator. Zabezpieczenie Windows (UIPI) blokuje zwykłym aplikacjom przenoszenie, zmianę rozmiaru i ukrywanie go. Uruchom NotNow ponownie jako administrator lub włącz podniesiony autostart.
+Add to group	Dodaj do grupy
+Drag the elements along the bar. Logo: click = type your nickname.	Przeciągaj elementy wzdłuż paska. Logo: kliknięcie = wpisz swój pseudonim.
+monitor (ID)	monitor (ID)

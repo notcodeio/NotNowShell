@@ -73,6 +73,30 @@ template <class Check> void runWindowEffectsTests(Check check) {
     check(sweep(4242) == 1 && !marked(window) && !(GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED),
           "effects: the watcher's sweep removes the layer and the marks");
 
+    {   // Native DWM active border (DWMWA_BORDER_COLOR): sets mark/border prop and resets cleanly on deactivation or sweep.
+        Settings border;
+        border.activeBorder = true;
+        border.borderColor = RGB(30, 120, 220);
+        Facts activeTile = plain, inactiveTile = plain, floatingTile = plain;
+        activeTile.active = true;
+        floatingTile.active = true;
+        floatingTile.borderAllowed = false;
+        auto activeLook = want(border, activeTile);
+        check(activeLook.border && activeLook.borderColor == RGB(30, 120, 220),
+              "effects: active tiled window receives native border colour");
+        check(!want(border, inactiveTile).border && !want(border, floatingTile).border,
+              "effects: inactive and floating windows do not receive active border");
+        apply(window, activeLook, 4343);
+        if ((UINT_PTR)GetPropW(window, MarkProp) & MarkBorder) {
+            check((UINT_PTR)GetPropW(window, L"NotNow.BorderStyled") == 4343,
+                  "effects: styled native border records process ownership");
+            check(sweep(4343) == 1 && !GetPropW(window, L"NotNow.BorderStyled") && !marked(window),
+                  "effects: sweep restores default border and clears ownership marks");
+        } else {
+            undo(window);
+        }
+    }
+
     // A window the application made layered itself is never restyled or un-layered by us.
     SetWindowLongPtrW(window, GWL_EXSTYLE, GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_LAYERED);
     SetLayeredWindowAttributes(window, 0, 200, LWA_ALPHA);

@@ -346,7 +346,7 @@
         if (field.section == L"@more") return 6007;
         if (field.section == L"@paneledit") return 6008;
         if (field.section == L"@give") return field.key == L"keys" ? 6009 : 6011;
-        if (field.section == L"@sys") return field.key == L"taskbar" ? 6012 : field.key == L"snap" ? 6013 : 6014;
+        if (field.section == L"@sys") return field.key == L"taskbar" ? 6012 : field.key == L"snap" ? 6013 : field.key == L"elevatedAutostart" ? 6015 : 6014;
         if (field.section == L"@go") return field.key == L"guide" ? 6020 : 6021 + _wtoi(field.key.c_str());
         if (field.section == L"@theme") {
             for (size_t index = 0; index < packs.size(); ++index) if (packs[index].id == field.key) return 6200 + (LONG)index;

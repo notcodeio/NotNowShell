@@ -292,7 +292,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 // Explorer in the panel's own flat style, still read as the Windows folder: a darker back with a tab, the
                 // lighter front and the coloured strip along it (theme warning = the folder yellow, accent = the strip).
                 float k = size / 20.f * (1 - ui::press::Scale * held);
-                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]);
+                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") &&
+                                 (!IsWindowVisible(p->tasks[i]) || GetPropW(p->tasks[i], L"NotNow.WorkspaceCloak"));
                 float a = elsewhere ? .6f : 1.f;
                 auto back = render::color(ui::blend(t.warning, t.bg, 70), a), front = render::color(t.warning, a);
                 render::fillRound(dc, D2D1::RectF(cx - 9 * k, cy - 7.5f * k, cx - 1 * k, cy - 3 * k), 1.5f * k, back);
@@ -301,7 +302,8 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
                 render::fillRound(dc, D2D1::RectF(cx - 5 * k, cy + 3.2f * k, cx + 5 * k, cy + 5 * k), .9f * k, render::color(t.accent, a));
             } else if (bitmap) {
                 float half = size / 2.f * (1 - ui::press::Scale * held);
-                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") && !IsWindowVisible(p->tasks[i]); // another workspace
+                bool elsewhere = GetPropW(p->tasks[i], L"NotNow.Hidden") &&
+                                 (!IsWindowVisible(p->tasks[i]) || GetPropW(p->tasks[i], L"NotNow.WorkspaceCloak")); // another workspace
                 // Full strength like the Windows taskbar (a dimmed icon looks washed out); only another workspace is faded.
                 dc->DrawBitmap(bitmap, render::iconRect((float)cx, (float)cy, half), elsewhere ? .6f : 1.f,
                                D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);

@@ -115,7 +115,87 @@ static void checkTilingCompatibility(HWND first, HWND second, HMONITOR monitor) 
         check(settled && !GetPropW(probe, L"NotNow.Pinned") && !GetPropW(probe, L"NotNow.PinTop"),
               "watchdog restoration takes a pinned window off the top and clears the pin marks");
     }
+    {   // A window cloaked (glide/workspace), region-clipped, or border-styled when NotNow crashed: restore clears all three.
+        ShowWindow(probe, SW_SHOWNOACTIVATE);
+        remember(probe, original);
+        auto owner = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        winghost::cloak(probe);
+        SetPropW(probe, cloak::WorkspaceMark, owner);
+        RECT clipBox{100, 100, 120, 120};
+        winghost::clipTo(probe, clipBox);
+        SetPropW(probe, cloak::BorderMark, owner);
+        recovery::restore(probe, GetCurrentProcessId());
+        pump();
+        HRGN afterRgn = CreateRectRgn(0, 0, 1, 1);
+        int rgnKind = GetWindowRgn(probe, afterRgn);
+        DeleteObject(afterRgn);
+        check(!winghost::cloakedNow(probe) && rgnKind == ERROR && !GetPropW(probe, cloak::MotionMark) &&
+                  !GetPropW(probe, cloak::WorkspaceMark) && !GetPropW(probe, cloak::ClipMark) && !GetPropW(probe, cloak::BorderMark),
+              "watchdog restoration uncloaks, unclips and clears border markers");
+    }
     DestroyWindow(probe);
+    {   // Late title change on a newly opened window triggers PiP auto-float unless overridden by user ToggleFloat.
+        auto pip = CreateWindowExW(0, L"NotNow.TilingFixture", L"Video Stream", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                   120, 120, 360, 220, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        check(pip != nullptr && adopt(pip) != nullptr, "late PiP fixture created and adopted");
+        refresh();
+        pump();
+        check(find(pip) && !find(pip)->floating, "regular window starts tiled before PiP title appears");
+        SetWindowTextW(pip, L"Picture in picture");
+        refresh(pip);
+        pump();
+        check(find(pip) && find(pip)->floating && find(pip)->floatSource == whyhere::SourceClass,
+              "late NAMECHANGE title to Picture in picture switches young window to floating");
+        action(ToggleFloat, pip);
+        pump();
+        check(find(pip) && !find(pip)->floating, "manual ToggleFloat returns PiP window back to tiling");
+        SetWindowTextW(pip, L"Picture-in-Picture");
+        refresh(pip);
+        pump();
+        check(find(pip) && !find(pip)->floating, "late compat check respects manual ToggleFloat override");
+        DestroyWindow(pip);
+    }
+    {   // Classic spatial focus/swap (Columns mode) and durable monitorKey rules work cleanly.
+        auto savedMode = mode;
+        auto savedSmart = smartTiling;
+        auto savedRibbon = ribbonTiling;
+        auto savedGroups = groupTiling;
+        smartTiling = ribbonTiling = groupTiling = false;
+        mode = layout::Mode::Columns;
+        refresh();
+        pump();
+        auto leftBefore = bounds(first), rightBefore = bounds(second);
+        HWND starter = leftBefore.left < rightBefore.left ? first : second;
+        HWND neighbor = starter == first ? second : first;
+        action(FocusRight, starter);
+        check(focused[current] == neighbor, "classic spatial FocusRight moves focus to right neighbor");
+        action(SwapRight, starter);
+        pump();
+        check(bounds(starter).left > bounds(neighbor).left, "classic spatial SwapRight swaps column slots");
+        action(SwapLeft, starter);
+        pump();
+        rules::Rule keyRule;
+        keyRule.name = L"durableMonitorTest";
+        keyRule.monitorKey = monitorRegistry.key(monitor);
+        auto savedOverride = find(starter)->monitorOverride;
+        auto savedPref = find(starter)->preferredMonitor;
+        auto savedRuleName = find(starter)->ruleName;
+        auto savedRuleStamp = find(starter)->ruleStamp;
+        applyRule(*find(starter), keyRule);
+        check(find(starter)->monitorOverride == monitor && find(starter)->preferredMonitor == keyRule.monitorKey,
+              "durable monitorKey rule resolves monitor identity cleanly");
+        find(starter)->monitorOverride = savedOverride;
+        find(starter)->preferredMonitor = savedPref;
+        find(starter)->ruleName = savedRuleName;
+        find(starter)->ruleStamp = savedRuleStamp;
+        find(starter)->monitorMovePending = false;
+        mode = savedMode;
+        smartTiling = savedSmart;
+        ribbonTiling = savedRibbon;
+        groupTiling = savedGroups;
+        refresh();
+        pump();
+    }
     refresh();
     pump();
 }

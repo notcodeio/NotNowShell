@@ -27,7 +27,11 @@ inline std::vector<Rule> load(const wchar_t* file, int workspaces) {
         rule.title = ini(file, section.c_str(), L"title", L"*");
         rule.floating = number(file, section.c_str(), L"floating", -1, -1, 1);
         rule.workspace = number(file, section.c_str(), L"workspace", 0, 0, workspaces);
-        rule.monitor = number(file, section.c_str(), L"monitor", 0, 0, MaxMonitors);
+        auto rawMonitor = ini(file, section.c_str(), L"monitor", L"0");
+        if (!rawMonitor.empty() && std::all_of(rawMonitor.begin(), rawMonitor.end(), [](wchar_t ch) { return iswdigit(ch); }))
+            rule.monitor = number(file, section.c_str(), L"monitor", 0, 0, MaxMonitors);
+        else if (!rawMonitor.empty() && rawMonitor != L"0" && rawMonitor.size() <= 255)
+            rule.monitorKey = rawMonitor;
         rule.width = number(file, section.c_str(), L"width", 0, 0, 100);
         rule.height = number(file, section.c_str(), L"height", 0, 0, 100);
         rule.pin = number(file, section.c_str(), L"pin", 0, 0, 1) != 0;
@@ -54,7 +58,8 @@ inline bool save(const wchar_t* file, const std::vector<Rule>& list, int workspa
         if (rule.title != L"*" && !rule.title.empty()) ok = ok && transaction.write(section.c_str(), L"title", rule.title);
         if (rule.floating >= 0) ok = ok && transaction.write(section.c_str(), L"floating", std::to_wstring(rule.floating));
         if (rule.workspace) ok = ok && transaction.write(section.c_str(), L"workspace", std::to_wstring(rule.workspace));
-        if (rule.monitor) ok = ok && transaction.write(section.c_str(), L"monitor", std::to_wstring(rule.monitor));
+        if (!rule.monitorKey.empty()) ok = ok && transaction.write(section.c_str(), L"monitor", rule.monitorKey);
+        else if (rule.monitor) ok = ok && transaction.write(section.c_str(), L"monitor", std::to_wstring(rule.monitor));
         if (rule.width) ok = ok && transaction.write(section.c_str(), L"width", std::to_wstring(rule.width));
         if (rule.height) ok = ok && transaction.write(section.c_str(), L"height", std::to_wstring(rule.height));
         if (rule.pin) ok = ok && transaction.write(section.c_str(), L"pin", L"1");

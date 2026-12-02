@@ -6,6 +6,7 @@
 #include "paths.hpp"
 #include "onboarding_state.hpp"
 #include "autostart.hpp"
+#include "elevated_autostart.hpp"
 #include "config_transaction.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
@@ -53,6 +54,8 @@ static HANDLE eventThread = nullptr;
 static DWORD eventThreadId = 0;
 // At most one refresh request of each kind waits in the UI queue; the controller clears the flag when it takes it.
 static std::atomic<bool> urgentRefreshPosted{false}, lazyRefreshPosted{false};
+static std::atomic<HWND> dirtyRefreshWindow{nullptr};
+static std::atomic<bool> dirtyRefreshAll{false};
 static UINT shellMessage;
 static bool pending = false, pendingLazy = false, shellMode = false;
 static bool hotSwapMode = false, sessionEnding = false;
@@ -73,7 +76,8 @@ static int taskbarOriginal = -1;
 static bool taskbarHidden = false;
 static snap::Values snapOriginal; // Windows' Snap switches before `[windows] disableSnap=1` turned them off (snap.hpp)
 static bool snapOff = false;
-static bool gameMode = false;       // a fullscreen game or video is in front (see setGame)
+static bool gameMode = false;       // a fullscreen game or video is in front (single monitor: full sleep)
+static HMONITOR gameMonitor = nullptr; // on multi-monitor setups, only the gaming monitor sleeps
 static bool refreshMissed = false;   // an EV_REFRESH was held back while the game was in front
 static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
@@ -438,85 +442,6 @@ static void reload() {
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
 }
-static void CALLBACK changed(HWINEVENTHOOK, DWORD event, HWND w, LONG object, LONG, DWORD, DWORD) {
-    if (event == EVENT_OBJECT_LOCATIONCHANGE) {
-        // Fullscreen video changes geometry without changing foreground. Avoid feeding ordinary animated tiles
-        // back into the layout on every frame; remember the borderless candidate so its exit is reported too.
-        static HWND candidate = nullptr;
-        if (!w || object != OBJID_WINDOW || w != foregroundWindow()) return;
-        bool borderless = hasNoCaption(w) || IsZoomed(w);
-        bool relevant = borderless || w == candidate;
-        candidate = borderless ? w : nullptr;
-        if (!relevant) return;
-    }
-    if (event == EVENT_SYSTEM_FOREGROUND && w) PostMessageW(controller, EV_FOREGROUND, 0, (LPARAM)w);
-    if ((event == EVENT_SYSTEM_MINIMIZESTART || event == EVENT_SYSTEM_MINIMIZEEND) && w) {
-        PostMessageW(controller, EV_MINIMIZE, event, (LPARAM)w); return;
-    }
-    if (event == EVENT_SYSTEM_MOVESIZESTART || event == EVENT_SYSTEM_MOVESIZEEND) {
-        PostMessageW(controller, EV_DRAG, event, (LPARAM)w);
-        return;
-    }
-    // A window kept hidden for another workspace got hidden (again): ours, or its application closed it to the tray (windows.cpp).
-    if (event == EVENT_OBJECT_HIDE && w && object == OBJID_WINDOW && GetPropW(w, L"NotNow.Hidden")) PostMessageW(controller, EV_HIDDEN, 0, (LPARAM)w);
-    // Only top-level windows matter to the shell; a title change is batched longer (terminals and players retitle at 10+ Hz).
-    if (w && object == OBJID_WINDOW && GetAncestor(w, GA_PARENT) == GetDesktopWindow()) {
-        bool lazy = event == EVENT_OBJECT_NAMECHANGE;
-        auto& posted = lazy ? lazyRefreshPosted : urgentRefreshPosted;
-        if (!posted.exchange(true) && !PostMessageW(controller, EV_REFRESH, lazy ? 1 : 0, 0)) posted = false;
-    }
-}
-static DWORD WINAPI eventLoop(void* ready) {
-    MSG message;
-    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE); // creates the queue before the hooks exist
-    // Slot 1 (foreground) always stays: it is what tells the core that a game came and went. The others only matter for the
-    // tiling and the panel, which sleep while a game is in front, so they are taken off then (WM_APP + 1 to this thread).
-    HWINEVENTHOOK hooks[6] = {};
-    auto hook = [&](int slot, bool on) {
-        if (!on) {
-            if (hooks[slot]) UnhookWinEvent(hooks[slot]);
-            hooks[slot] = nullptr;
-            return;
-        }
-        if (hooks[slot]) return;
-        switch (slot) {
-            case 0: hooks[0] = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_HIDE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            case 1: hooks[1] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT); break;
-            case 2: hooks[2] = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            case 3: hooks[3] = SetWinEventHook(EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_MOVESIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            case 4: hooks[4] = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-            default: hooks[5] = SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, changed, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS); break;
-        }
-    };
-    for (int slot = 0; slot < 6; ++slot) hook(slot, true);
-    SetEvent((HANDLE)ready);
-    while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        if (!message.hwnd && message.message == WM_APP + 1) {
-            for (int slot : {0, 2, 3, 4, 5}) hook(slot, message.wParam == 0);
-            continue;
-        }
-        DispatchMessageW(&message);
-    }
-    for (int slot = 0; slot < 6; ++slot) hook(slot, false);
-    return 0;
-}
-// The event thread only posts to the controller and never waits for the UI thread, so joining it cannot deadlock.
-static void stopEvents() {
-    if (!eventThread) return;
-    PostThreadMessageW(eventThreadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(eventThread, 5000);
-    CloseHandle(eventThread);
-    eventThread = nullptr;
-    eventThreadId = 0;
-}
-static void startEvents() {
-    auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!ready) return;
-    eventThread = CreateThread(nullptr, 0, eventLoop, ready, 0, &eventThreadId);
-    if (eventThread) WaitForSingleObject(ready, 5000);
-    else trace(L"WinEvent thread could not be created");
-    CloseHandle(ready);
-}
 // Starts a fresh core (same arguments, safe mode on or off) that waits for this one to end, then closes this one.
 static void restartSelf(bool safe) {
     wchar_t exe[32768];
@@ -582,73 +507,7 @@ static bool askSafeMode() {
     }
     return answer != IDNO;
 }
-// A fullscreen game or video is in front (only with one monitor: with several, the panel of another monitor stays alive). The modules
-// get EV_GAME and give back what they can (GPU device, timers, polls); EV_REFRESH is held back; the heavy WinEvent hooks come off.
-// Leaving restores everything and asks for one full refresh. Never touches a window of the game.
-static void setGame(bool on) {
-    if (on == gameMode) return;
-    if (on) {
-        for (auto& x : modules)
-            if (x.event) x.event(EV_REFRESH, 0, 0); // the panel hides, as it always did, before it is told to sleep
-        gameMode = true;
-        SetPropW(controller, GameProperty, (HANDLE)1);
-        trace(L"game in front: background work suspended");
-    } else {
-        gameMode = false;
-        RemovePropW(controller, GameProperty);
-        trace(L"game left the front: background work resumed");
-    }
-    SetTimer(controller, 6, on ? 2000 : 1000, nullptr); // a late fullscreen is caught within a second, the end of a game within two
-    if (eventThreadId) PostThreadMessageW(eventThreadId, WM_APP + 1, on ? 1 : 0, 0);
-    for (auto& x : modules)
-        if (x.event) x.event(EV_GAME, on ? 1 : 0, 0);
-    if (!on) {
-        SetTimer(controller, 4, 300, nullptr); // look at the wallpaper again (timer 5 does not run meanwhile)
-        refreshMissed = false;
-        PostMessageW(controller, EV_REFRESH, 0, 0);
-    }
-}
-// A fullscreen game restored from minimized one panel band away (fullscreen_shift.hpp) goes back over its monitor; the game
-// watch looks again once the asynchronous move is done (timer 8). Only the position changes, nothing is sent to the game.
-// The same window is moved at most once in 2 s, so an application that insists on the work area cannot make a loop.
-static bool reseatShiftedFullscreen(HWND w) {
-    static HWND lastWindow = nullptr;
-    static ULONGLONG lastAt = 0;
-    if (!w || !IsWindowVisible(w) || IsIconic(w) || IsZoomed(w) || GetPropW(w, L"NotNow.FullTile")) return false;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(w, &pid);
-    if (pid == GetCurrentProcessId() || shellSurfaceProcess(pid)) return false;
-    workarea::Monitor monitor;
-    if (!workarea::info(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), monitor)) return false;
-    RECT frame{}, outer{};
-    if (!GetWindowRect(w, &outer)) return false;
-    if (FAILED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &frame, sizeof(frame)))) frame = outer;
-    int dx = 0, dy = 0;
-    if (!fullshift::offset(frame, monitor.bounds, monitor.work, dx, dy)) return false;
-    auto now = GetTickCount64();
-    if (w == lastWindow && now - lastAt < 2000) return false;
-    lastWindow = w;
-    lastAt = now;
-    wchar_t cls[64]{};
-    GetClassNameW(w, cls, 64);
-    trace(L"fullscreen window restored one panel band away, moved back over the monitor: " + std::wstring(cls) + L" by " +
-          std::to_wstring(dx) + L"," + std::to_wstring(dy));
-    SetWindowPos(w, nullptr, outer.left + dx, outer.top + dy, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    return true;
-}
-static void watchGame() {
-    static HWND previousCover = nullptr;
-    auto front = foregroundWindow();
-    auto covered = front ? coveringForeground(MonitorFromWindow(front, MONITOR_DEFAULTTONULL)) : nullptr;
-    if (covered != previousCover) {
-        previousCover = covered;
-        PostMessageW(controller, EV_REFRESH, 0, 0);
-    }
-    if (!sessionEnding && reseatShiftedFullscreen(foregroundWindow())) SetTimer(controller, 8, 150, nullptr);
-    bool game = !sessionEnding && GetSystemMetrics(SM_CMONITORS) == 1 && gameInFront();
-    if (game != gameMode) setGame(game);
-}
+#include "core_events.hpp"
 // Refresh requests of the WinEvent hooks come in bursts (a window being created fires several events): after the first one
 // is served, the rest within BatchMs are folded into one more refresh.
 constexpr UINT BatchMs = 16;
@@ -662,11 +521,14 @@ static double qpcMs() {
 }
 static void refreshModules() {
     watchGame(); // may put the modules to sleep (after one last refresh)
+    bool all = dirtyRefreshAll.exchange(false);
+    HWND hint = dirtyRefreshWindow.exchange(nullptr);
+    HWND targetHint = (!all && hint) ? hint : nullptr;
     if (gameMode)
         refreshMissed = true;
     else
         for (auto& x : modules)
-            if (x.event) x.event(EV_REFRESH, 0, 0);
+            if (x.event) x.event(EV_REFRESH, 0, x.name == L"windows" ? (LPARAM)targetHint : 0);
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == shellMessage && shellMessage) {
@@ -718,6 +580,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case EV_REFRESH:
             (a ? lazyRefreshPosted : urgentRefreshPosted) = false; // the event thread may post the next one
+            if (!b) dirtyRefreshAll.store(true, std::memory_order_relaxed);
             // Leading edge: the first urgent request after a quiet moment is served at once (a 16 ms WM_TIMER fires 16..31 ms
             // later, which is a visible delay before a layout starts to move); requests that follow within BatchMs are batched.
             if (!pending && !a && qpcMs() - lastRefreshMs >= BatchMs) {
@@ -1130,6 +993,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         }
         if (!flag(L"--autostart-key")) {
             shellrestore::undoWinlogon();
+            if (elevated_autostart::isElevated() && elevated_autostart::enabled())
+                elevated_autostart::applyDirect(false, L"", L"--user-config");
         }
         return 0;
     }
@@ -1144,6 +1009,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (action == L"on") return autostart::apply(true, line, key) ? 0 : 12;
         if (action == L"off") return autostart::apply(false, line, key) ? 0 : 12;
         return autostart::enabled(key) ? 0 : 1;
+    }
+    if (flag(L"--elevated-autostart")) {
+        auto action = option(L"--elevated-autostart", L"status");
+        wchar_t exe[32768]{};
+        GetModuleFileNameW(nullptr, exe, 32768);
+        if (action == L"status") return elevated_autostart::enabled() ? 0 : 1;
+        if (action == L"on") return elevated_autostart::applyDirect(true, exe, L"--user-config") ? 0 : 5;
+        if (action == L"off") return elevated_autostart::applyDirect(false, exe, L"--user-config") ? 0 : 5;
+        return elevated_autostart::enabled() ? 0 : 1;
     }
     // --explorer-after <pid>: wait until that NotNow core is gone, then start Explorer when no taskbar is running.
     if (flag(L"--explorer-after")) {

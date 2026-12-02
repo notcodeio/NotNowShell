@@ -110,6 +110,12 @@ template <class Check> void runWindowReasonTests(Check check) {
     Facts notable;
     notable.managed = NotManageable;
     check(explain(notable, false).verdict == Verdict::NotManageable, "a window that is not manageable is said so");
+    Facts elevated;
+    elevated.managed = Elevated;
+    auto ev = explain(elevated, true);
+    check(ev.verdict == Verdict::Elevated && !ev.canFloat && !ev.canTile && !ev.canRetry && !ev.canRule &&
+              has(ev, L"UIPI") && explain(elevated, false).title.find(L"Administrator") != std::wstring::npos,
+          "an elevated UIPI window explains why NotNow cannot manage it in both languages");
 
     Facts hidden = managed();
     hidden.hidden = true;
