@@ -160,6 +160,15 @@ int main() {
     auto columns = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{650, 100}, {100, 100}});
     check(columns[0].w >= 650 && columns[0].x + columns[0].w < columns[1].x,
           "columns redistribute space for a larger minimum width");
+    auto kept = layout::tile({0, 0, 1000, 800}, 3, 10, 53);
+    auto left = layout::tile({0, 0, 1000, 800}, 2, 10, 53);
+    check(kept[0].w == left[0].w && kept[1].w == left[1].w && left[1].h > kept[1].h,
+          "main column keeps its width when one stack window leaves");
+    check(layout::splitEdgeMoved(0, 80, true, 16) && layout::splitEdgeMoved(80, 2, false, 16),
+          "dragging the border between the main column and the stack changes the share");
+    check(!layout::splitEdgeMoved(600, 590, true, 16) && !layout::splitEdgeMoved(600, 640, false, 16) &&
+              !layout::splitEdgeMoved(0, 0, false, 16),
+          "carrying a window, including onto another monitor, does not change the share");
     auto master = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Master,
                                       {{100, 100}, {550, 500}, {100, 100}});
     check(master[1].w >= 550 && master[1].h >= 500 && master[0].x + master[0].w < master[1].x &&
@@ -173,6 +182,22 @@ int main() {
     auto fallback = layout::constrained({0, 0, 1000, 800}, 10, 58, layout::Mode::Columns, {{700, 100}, {700, 100}});
     check(fallback[0].x == fallback[1].x && fallback[0].w == 980 && fallback[1].w == 980,
           "impossible columns temporarily use full-area monocle");
+    auto shrunkGap = layout::constrained({0, 0, 1000, 800}, 20, 58, layout::Mode::Columns, {{330, 100}, {330, 100}, {330, 100}});
+    check(shrunkGap.size() == 3 && shrunkGap[0].x + shrunkGap[0].w <= shrunkGap[1].x && shrunkGap[1].x + shrunkGap[1].w <= shrunkGap[2].x,
+          "tight column overflow shrinks gaps cleanly instead of falling back to monocle");
+    {
+        RECT winBox{100, 100, 700, 500};
+        auto tl = mousehook::resizeEdgesForPoint(winBox, {120, 120});
+        auto br = mousehook::resizeEdgesForPoint(winBox, {650, 460});
+        auto rightEdge = mousehook::resizeEdgesForPoint(winBox, {650, 300});
+        auto center = mousehook::resizeEdgesForPoint(winBox, {420, 320});
+        check(tl.left && tl.top && !tl.right && !tl.bottom && br.right && br.bottom &&
+                  rightEdge.right && !rightEdge.top && !rightEdge.bottom && center.right && center.bottom,
+              "3x3 zone and center corner math selects expected resize edges");
+        RECT applied = mousehook::applyResizeDelta(winBox, br, 80, -50);
+        check(applied.left == 100 && applied.top == 100 && applied.right == 780 && applied.bottom == 450,
+              "resize delta adjusts dragged edges cleanly within minimum size");
+    }
 
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
     SetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND",L"NotNow.TilingFixture");
@@ -437,10 +462,39 @@ int main() {
         check(current == 0 && other()->space == 0, "workspace follow test leaves the clients where they were");
     }
     runSmartTilingTests(first, legacy);
+    {
+        smartTiling = ribbonTiling = groupTiling = false;
+        tiling = true;
+        mode = layout::Mode::Master;
+        classicStateFor(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST)).mode = layout::Mode::Master;
+        setRatio(58);
+        refresh();
+        pump();
+        HWND masterW = clients.front().w;
+        RECT before = bounds(masterW);
+        int draggedWidth = (before.right - before.left) + 17;
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, masterW);
+        SetWindowPos(masterW, nullptr, before.left, before.top, draggedWidth, before.bottom - before.top, SWP_NOACTIVATE | SWP_NOZORDER);
+        liveResizeTick();
+        dragEvent(EVENT_SYSTEM_MOVESIZEEND, masterW);
+        pump();
+        RECT after = bounds(masterW);
+        check(std::abs((after.right - after.left) - draggedWidth) <= 2,
+              "master live resize drop keeps sub-percent width without bouncing back");
+        setRatio(58);
+        refresh();
+        pump();
+        mousehook::rightDragging.store(true, std::memory_order_relaxed);
+        mousehook::paused.store(true, std::memory_order_relaxed);
+        mousehook::target.store(sink);
+        MSLLHOOKSTRUCT hookInfo{};
+        mousehook::proc(HC_ACTION, WM_RBUTTONUP, (LPARAM)&hookInfo);
+        check(!mousehook::rightDragging.load(std::memory_order_relaxed),
+              "mousehook clears rightDragging even when paused monitor/game guard activates mid-drag");
+        mousehook::paused.store(false, std::memory_order_relaxed);
+    }
     runTilingMotionTests();
     clients.clear();
-    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
-    dpiProbes.clear();
     DestroyWindow(first);
     DestroyWindow(legacy);
     DestroyWindow(sink);

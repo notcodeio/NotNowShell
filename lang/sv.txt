@@ -1469,3 +1469,18 @@ Desktop	Skrivbord
 File…	Fil…
 Desktop wallpaper	Skrivbordsbakgrund
 Choose picture…	Välj bild…
+Active frame mode	Läge för aktiv ram
+Windows 11 border (0 ms)	Windows 11-kantlinje (0 ms)
+Overlay frame (thickness / gradient)	Överläggsram (tjocklek / toning)
+Automatic (native + overlay)	Automatisk (system + överlägg)
+Start with administrator rights (manage admin windows)	Starta som administratör (hantera admin-fönster)
+Administrator confirmation is needed to change elevated startup.	Administratörsbekräftelse krävs för att ändra förhöjd autostart.
+Focus follows mouse pointer	Fokus följer muspekaren
+Center focused column in Ribbon layout	Centrera fokuserad kolumn i menyfliksläge
+Move/resize with Mod + mouse drag anywhere in a window	Flytta/ändra storlek med Mod + dra var som helst i fönstret
+Admin	Admin
+Elevated program (Administrator)	Förhöjt program (Administratör)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Detta fönster körs som administratör. Windows (UIPI) hindrar vanliga appar från att flytta, ändra storlek på eller dölja det. Starta om NotNow som administratör eller aktivera förhöjd autostart.
+Add to group	Lägg till i grupp
+Drag the elements along the bar. Logo: click = type your nickname.	Dra elementen längs fältet. Logotyp: klick = skriv smeknamn.
+monitor (ID)	bildskärm (ID)

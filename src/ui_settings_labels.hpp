@@ -117,6 +117,7 @@ inline std::wstring fieldName(const Field& field) {
         {L"appearance/muted", {L"Muted text", L"Приглушённый текст"}},
         {L"windows/workspaces", {L"Desktops", L"Рабочих столов"}},
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
+        {L"windows/borderStyle", {L"Active frame mode", L"Режим активной рамки"}},
         {L"appearance/accentFrom", {L"Accent colour", L"Цвет акцента"}},
         {L"appearance/cornerRadius", {L"Corner rounding of menus, buttons and cards (0 = square)", L"Скругление меню, кнопок и карточек (0 — острые)"}},
         {L"appearance/motionSpeed", {L"Animation speed", L"Скорость анимаций"}},
@@ -198,6 +199,9 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/switchMotion", {L"Switching workspaces", L"Смена рабочего стола"}},
         {L"windows/layoutRules", {L"Layout by number of windows (for example 4:grid;7:columns)", L"Раскладка по числу окон (например 4:grid;7:columns)"}},
         {L"windows/mouseFollowsFocus", {L"Pointer follows focus shortcuts", L"Курсор следует за переключением фокуса"}},
+        {L"windows/focusFollowsMouse", {L"Focus follows mouse pointer", L"Фокус следует за курсором мыши"}},
+        {L"windows/ribbonCenter", {L"Center focused column in Ribbon layout", L"Центрировать активную колонку в ленте (Ribbon)"}},
+        {L"windows/mouseDrag", {L"Move/resize with Mod + mouse drag anywhere in a window", L"Двигать и менять размер по Mod + мышь в любой точке окна"}},
         {L"windows/motionLimit", {L"How many windows glide at once (0 = none)", L"Сколько окон скользит одновременно (0 — ни одно)"}},
         {L"wallpapers/livePause", {L"Live wallpaper behind windows", L"Живые обои под окнами"}},
         {L"appearance/monoFont", {L"Monospace font for code (empty = automatic)", L"Моноширинный шрифт для кода (пусто — сам)"}},
@@ -282,6 +286,8 @@ inline std::wstring fieldName(const Field& field) {
     if (field.section == L"@sys") {
         if (field.key == L"taskbar") return tr::pick(L"Windows taskbar", L"Панель задач Windows");
         if (field.key == L"snap") return tr::pick(L"Windows Snap (window snapping)", L"Прилипание окон Windows (Snap)");
+        if (field.key == L"elevatedAutostart")
+            return tr::pick(L"Start with administrator rights (manage admin windows)", L"Запускать от администратора (управлять окнами администратора)");
         return tr::pick(L"Start NotNow together with Windows", L"Запускать NotNow вместе с Windows");
     }
     if (field.section == L"@safe")
@@ -352,6 +358,10 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
                                      : tr::pick(L"Never", L"Никогда");
     if (field.section == L"windows" && field.key == L"motion")
         return tr::get(value == L"off" ? tr::SmartMotionOff : tr::SmartMotionSystem);
+    if (field.section == L"windows" && field.key == L"borderStyle")
+        return value == L"native" ? tr::pick(L"Windows 11 border (0 ms)", L"Нативная рамка Windows 11 (без задержек)")
+               : value == L"frame" ? tr::pick(L"Overlay frame (thickness / gradient)", L"Оверлей-рамка (толщина и градиент)")
+                                   : tr::pick(L"Automatic (native + overlay)", L"Автоматически (нативная и оверлей)");
     if (field.section == L"snip" && field.key == L"recordQuality")
         return value == L"normal" ? tr::pick(L"Normal (smaller files)", L"Обычное (файлы меньше)") : tr::pick(L"High (sharp text)", L"Высокое (чёткий текст)");
     if (field.section == L"snip" && field.key == L"recordFps")

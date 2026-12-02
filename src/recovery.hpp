@@ -4,6 +4,7 @@
 #include "taskbar.hpp"
 #include "recovery_restore.hpp"
 #include "window_effects.hpp"
+#include "window_cloak.hpp"
 
 namespace recovery {
 inline HANDLE runningSignal = nullptr;
@@ -16,24 +17,36 @@ inline void ready() {
     }
 }
 inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
-    if ((UINT_PTR)GetPropW(w, L"NotNow.Managed") != (UINT_PTR)pid) return TRUE;
-    WINDOWPLACEMENT p{sizeof(p)};
-    if (GetWindowPlacement(w, &p)) {
-        int v[5];
-        for (int i = 0; i < 5; ++i) v[i] = (int)(INT_PTR)GetPropW(w, recoveryKeys[i]) - 1;
-        if (v[2] > 0 && v[3] > 0) {
-            p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
-            p.showCmd = v[4];
-            // A window its application hid itself (closed to the tray) keeps its place but stays hidden (windows.cpp Stop).
-            if (!IsWindowVisible(w) && !GetPropW(w, L"NotNow.Hidden")) p.showCmd = SW_HIDE;
-            restorePlacement(w, p);
+    DWORD ownerPid = (DWORD)(UINT_PTR)pid;
+    bool managedMatch = (UINT_PTR)GetPropW(w, L"NotNow.Managed") == (UINT_PTR)pid;
+    bool hasMotionCloak = cloak::ownsProp(w, cloak::MotionMark, ownerPid, managedMatch);
+    bool hasWorkspaceCloak = cloak::ownsProp(w, cloak::WorkspaceMark, ownerPid, managedMatch);
+    bool hasParkedCloak = cloak::ownsProp(w, cloak::ParkedMark, ownerPid, managedMatch);
+    bool hasClip = cloak::ownsProp(w, cloak::ClipMark, ownerPid, managedMatch);
+    bool hasBorder = cloak::ownsProp(w, cloak::BorderMark, ownerPid, managedMatch);
+    if (!managedMatch && !hasMotionCloak && !hasWorkspaceCloak && !hasParkedCloak && !hasClip && !hasBorder) return TRUE;
+    if (managedMatch) {
+        WINDOWPLACEMENT p{sizeof(p)};
+        if (GetWindowPlacement(w, &p)) {
+            int v[5];
+            for (int i = 0; i < 5; ++i) v[i] = (int)(INT_PTR)GetPropW(w, recoveryKeys[i]) - 1;
+            if (v[2] > 0 && v[3] > 0) {
+                p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
+                p.showCmd = v[4];
+                // A window its application hid itself (closed to the tray) keeps its place but stays hidden (windows.cpp Stop).
+                if (!IsWindowVisible(w) && !GetPropW(w, L"NotNow.Hidden")) p.showCmd = SW_HIDE;
+                restorePlacement(w, p);
+            }
         }
+        if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
+        // A window pinned on top stays on top after a crash: take it off again (asynchronously, the window may be hung).
+        if (GetPropW(w, L"NotNow.PinTop"))
+            SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
-    if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
-    // A window pinned on top stays on top after a crash: take it off again (asynchronously, the window may be hung).
-    if (GetPropW(w, L"NotNow.PinTop"))
-        SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    forget(w);
+    if (hasClip) cloak::clearClip(w);
+    if (hasMotionCloak || hasWorkspaceCloak || hasParkedCloak) cloak::uncloakWindow(w);
+    if (hasBorder) cloak::clearBorderColor(w);
+    if (managedMatch) forget(w);
     return TRUE;
 }
 struct Find {
@@ -136,6 +149,7 @@ inline int watch(DWORD pid, const std::wstring& readyName, bool explorer, int ti
     CloseHandle(parent);
     if (running) CloseHandle(running);
     EnumWindows(restore, (LPARAM)pid);
+    cloak::sharedSession().release();
     effects::sweep(pid); // corners and see-through looks the core set (window_effects.hpp)
     // The journal lists everything the core changed (taskbar, work areas, tray takeover); the plain --taskbar-state is
     // the fallback for a core started without one.

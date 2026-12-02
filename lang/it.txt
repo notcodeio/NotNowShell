@@ -1469,3 +1469,18 @@ Desktop	Desktop
 File…	File…
 Desktop wallpaper	Sfondo del desktop
 Choose picture…	Scegli immagine…
+Active frame mode	Modalità cornice attiva
+Windows 11 border (0 ms)	Bordo di Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Cornice sovrapposta (spessore / sfumatura)
+Automatic (native + overlay)	Automatico (nativo + sovrapposto)
+Start with administrator rights (manage admin windows)	Avvia come amministratore (gestisci finestre amministratore)
+Administrator confirmation is needed to change elevated startup.	È necessaria la conferma amministratore per modificare l’avvio con privilegi elevati.
+Focus follows mouse pointer	Il focus segue il puntatore
+Center focused column in Ribbon layout	Centra colonna attiva nel layout Nastro
+Move/resize with Mod + mouse drag anywhere in a window	Sposta/ridimensiona con Mod + trascinamento ovunque nella finestra
+Admin	Admin
+Elevated program (Administrator)	Programma con privilegi elevati (Amministratore)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Questa finestra viene eseguita come amministratore. Windows (UIPI) impedisce alle app standard di spostarla, ridimensionarla o nasconderla. Riavvia NotNow come amministratore o attiva l’avvio con privilegi elevati.
+Add to group	Aggiungi al gruppo
+Drag the elements along the bar. Logo: click = type your nickname.	Trascina gli elementi lungo la barra. Logo: clic = scrivi il tuo soprannome.
+monitor (ID)	monitor (ID)

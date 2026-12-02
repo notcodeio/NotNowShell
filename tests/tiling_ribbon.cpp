@@ -74,6 +74,24 @@ static void modelTests() {
     check(model.solve({INT32_MAX-20,0,20,20}, 1, 100, {{1,{1,1}}}).visible.front().bounds.w == 18,
           "edge coordinates do not overflow final cursor");
     check(model.solve({0,0,20,20}, 10, 45, columns).status != tiletree::Status::Ready, "tiny area never creates strips");
+    {
+        tileribbon::Model centeredModel;
+        std::vector<tileribbon::Column> single{{1, {100, 100}, 450, true}};
+        centeredModel.sync(single);
+        auto singleCentered = centeredModel.solve({0, 0, 1020, 800}, 10, 45, single, true);
+        check(singleCentered.visible.size() == 1 && singleCentered.visible.front().bounds.x == 10 + (1000 - 450) / 2,
+              "centered ribbon places solitary narrow column in center of workspace");
+
+        std::vector<tileribbon::Column> five{{1,{100,100},300,true},{2,{100,100},300,true},{3,{100,100},300,true},{4,{100,100},300,true},{5,{100,100},300,true}};
+        centeredModel = tileribbon::Model{};
+        centeredModel.sync(five);
+        centeredModel.selected = 3;
+        auto multiCentered = centeredModel.solve({0, 0, 1020, 800}, 10, 45, five, true);
+        check(multiCentered.visible.size() == 3 && multiCentered.visible[0].window == 2 &&
+                  multiCentered.visible[1].window == 3 && multiCentered.visible[2].window == 4 &&
+                  multiCentered.parked.size() == 2,
+              "centered ribbon keeps active middle column flanked by neighbors");
+    }
     std::mt19937 random(0x52494242);
     for (int sample = 0; sample < 5000; ++sample) {
         int count = 1 + random() % 30;

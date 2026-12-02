@@ -63,9 +63,21 @@ inline const wchar_t* name(Mode mode) {
         default: return L"MASTER";
     }
 }
+// True when the dragged frame moved the border between the main column and the stack.
+// The main window's border is its right edge; a stack window's border is its left edge.
+// Carrying a window (onto another monitor, or across this one) moves both edges together and must not change the share.
+// `slack` is how far the resting edge may drift, in pixels, and still count as a resize (frame jitter, scale).
+inline bool splitEdgeMoved(long leftDelta, long rightDelta, bool mainWindow, long slack) {
+    if (leftDelta < 0) leftDelta = -leftDelta;
+    if (rightDelta < 0) rightDelta = -rightDelta;
+    if (slack < 0) slack = 0;
+    long moved = mainWindow ? rightDelta : leftDelta;
+    long rested = mainWindow ? leftDelta : rightDelta;
+    return moved > 2 && rested <= slack;
+}
 // `columnShares` / `rowShares` (per mille, grid and columns only): the user's own column widths and row heights; ignored when their count does not match.
 inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode mode = Mode::Master, const std::vector<int>* columnShares = nullptr,
-                              const std::vector<int>* rowShares = nullptr) {
+                              const std::vector<int>* rowShares = nullptr, int masterShare = 0) {
     std::vector<Rect> out;
     if (count < 1) return out;
     gap = std::clamp(gap, 0, std::max(0, std::min(area.w, area.h) / 8));
@@ -111,7 +123,8 @@ inline std::vector<Rect> tile(Rect area, int count, int gap, int percent, Mode m
         }
         return out;
     }
-    int master = std::clamp((area.w - gap) * percent / 100, 1, std::max(1, area.w - gap - 1));
+    int share = masterShare > 0 ? masterShare : percent * 100;
+    int master = std::clamp((int)((long long)(area.w - gap) * share / 10000), 1, std::max(1, area.w - gap - 1));
     out.push_back({area.x, area.y, master, area.h});
     int n = count - 1, verticalGap = n > 1 ? std::min(gap, std::max(0, (area.h - n) / (n - 1))) : 0;
     int available = std::max(n, area.h - verticalGap * (n - 1));
@@ -131,10 +144,11 @@ inline std::vector<int> distribute(int extent, int gap, const std::vector<int>& 
         sizes[index] += (int)((index + 1) * available / sizes.size() - index * available / sizes.size());
     return sizes;
 }
-inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
-                                    const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr) {
+inline std::vector<Rect> constrainedOne(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
+                                        const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr,
+                                        int masterShare = 0) {
     int count = (int)minimums.size();
-    auto rects = tile(area, count, gap, percent, mode, columnShares, rowShares);
+    auto rects = tile(area, count, gap, percent, mode, columnShares, rowShares, masterShare);
     bool fits = true;
     for (int index = 0; index < count; ++index)
         fits = fits && rects[index].w >= minimums[index].w && rects[index].h >= minimums[index].h;
@@ -151,7 +165,8 @@ inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode,
         auto rows = distribute(inner.h, gap, heights);
         if (!rows.empty() && minimums.front().h <= inner.h &&
             minimums.front().w + gap + stackWidth <= inner.w) {
-            int masterWidth = std::clamp((inner.w - gap) * percent / 100, minimums.front().w,
+            int share = masterShare > 0 ? masterShare : percent * 100;
+            int masterWidth = std::clamp((int)((long long)(inner.w - gap) * share / 10000), minimums.front().w,
                                          inner.w - gap - stackWidth);
             rects = {{inner.x, inner.y, masterWidth, inner.h}};
             int top = inner.y;
@@ -183,6 +198,19 @@ inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode,
             }
             return rects;
         }
+    }
+    return {};
+}
+inline std::vector<Rect> constrained(Rect area, int gap, int percent, Mode mode, const std::vector<Size>& minimums,
+                                     const std::vector<int>* columnShares = nullptr, const std::vector<int>* rowShares = nullptr,
+                                     int masterShare = 0) {
+    int count = (int)minimums.size();
+    // Before degrading into stacked Monocle on a tight monitor, try halving or dropping gaps so windows stay tiled.
+    int tries[3] = {gap, gap / 2, 0};
+    for (int i = 0; i < 3; ++i) {
+        if (i > 0 && tries[i] == tries[i - 1]) continue;
+        auto solved = constrainedOne(area, tries[i], percent, mode, minimums, columnShares, rowShares, masterShare);
+        if (!solved.empty()) return solved;
     }
     return tile(area, count, gap, percent, Mode::Monocle);
 }

@@ -1469,3 +1469,18 @@ Desktop	Área trab.
 File…	Arquivo…
 Desktop wallpaper	Papel de parede da área de trabalho
 Choose picture…	Escolher imagem…
+Active frame mode	Modo da borda ativa
+Windows 11 border (0 ms)	Borda do Windows 11 (0 ms)
+Overlay frame (thickness / gradient)	Borda sobreposta (espessura / gradiente)
+Automatic (native + overlay)	Automático (nativo + sobreposição)
+Start with administrator rights (manage admin windows)	Iniciar como administrador (gerenciar janelas de administrador)
+Administrator confirmation is needed to change elevated startup.	É necessária confirmação de administrador para alterar a inicialização elevada.
+Focus follows mouse pointer	O foco segue o ponteiro do mouse
+Center focused column in Ribbon layout	Centralizar coluna em foco no layout Faixa
+Move/resize with Mod + mouse drag anywhere in a window	Mover/redimensionar com Mod + arrastar em qualquer ponto da janela
+Admin	Admin
+Elevated program (Administrator)	Programa elevado (Administrador)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	Esta janela é executada como administrador. O Windows (UIPI) impede aplicativos comuns de movê-la, redimensioná-la ou ocultá-la. Reinicie o NotNow como administrador ou ative a inicialização elevada.
+Add to group	Adicionar ao grupo
+Drag the elements along the bar. Logo: click = type your nickname.	Arraste os elementos pela barra. Logo: clique = digitar seu apelido.
+monitor (ID)	monitor (ID)

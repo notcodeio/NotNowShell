@@ -51,11 +51,12 @@ inline void apply(State& state, HMONITOR monitor) {
     state.last = state.board.solve();
     if (state.last.status != tiletree::Status::Ready) return;
     std::set<tiletree::WindowId> parked(state.last.parked.begin(),state.last.parked.end());
-    auto protectedOwners = ribbon::popupOwners();
+    auto protectedOwners = liveResizing ? std::set<tiletree::WindowId>{} : ribbon::popupOwners();
     for (auto& client : clients) if (valid(client) && client.space == current && monitorFor(client) == monitor && client.ribbonParked &&
         (!parked.count(client.generation) || client.floating || client.smartFloating || protectedOwners.count(client.generation)))
         ribbon::transition(client,false);
     for (const auto& placement : state.last.visible) if (auto client = smart::clientFor(placement.slot.window)) {
+        if (GetPropW(client->w, cloak::ParkedMark) && !IsIconic(client->w)) smart::position(*client, placement.geometry.content);
         ribbon::transition(*client,false);
         if (!IsIconic(client->w)) smart::position(*client,placement.geometry.content);
     }
@@ -108,7 +109,7 @@ inline void arrange(HMONITOR monitor) {
     auto protectedOwners = ribbon::popupOwners();
     std::set<tilegroups::GroupId> handled;
     for (auto& client : clients) if (client.space == current && valid(client) && monitorFor(client) == monitor) {
-        if (client.ribbonParked && !IsIconic(client.w) && !client.ribbonGoal && IsWindowVisible(client.w)) {
+        if (cloak::parkedRevealedExternally(client.w, client.ribbonParked, client.ribbonGoal, client.hidden)) {
             state.board.select(client.generation,windows);
             ribbon::clearParking(client);
         }
@@ -208,6 +209,21 @@ inline void foreground(HWND window) {
     select(owner ? owner : window);
     PostMessageW(host.window,EV_REFRESH,0,0);
 }
+inline const tilegroups::PlacedSlot* tabDropTarget(const tilegroups::BoardSolution& last, tiletree::WindowId moving, POINT cursor,
+                                                  int tabBand, RECT* fullOut = nullptr) {
+    for (const auto& placement : last.visible) {
+        if (placement.slot.window == moving) continue;
+        const auto& g = placement.geometry;
+        int top = g.header.h > 0 ? g.header.y : g.content.y;
+        int left = g.header.h > 0 ? g.header.x : g.content.x;
+        int headerBottom = g.header.h > 0 ? g.header.y + g.header.h : top + tabBand;
+        if (cursor.x >= left && cursor.x < left + g.content.w && cursor.y >= top && cursor.y < headerBottom) {
+            if (fullOut) *fullOut = {left, top, left + g.content.w, g.content.y + g.content.h};
+            return &placement;
+        }
+    }
+    return nullptr;
+}
 inline void finishDrag(Client& client, const RECT& before, const RECT& after, bool resized, HMONITOR monitor) {
     client.monitorOverride = dragOverride;
     client.preferredMonitor = dragPreference;
@@ -221,6 +237,12 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
         return;
     }
     if (!resized) {
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        if (auto* target = tabDropTarget(state.last, client.generation, cursor, MulDiv(34, monitorDpi(monitor), 96))) {
+            if (state.board.join(client.generation, target->slot.window, input(dragMonitor))) save(state, snapshot);
+            return;
+        }
         auto centerX = (std::int64_t(after.left)+after.right)/2;
         auto centerY = (std::int64_t(after.top)+after.bottom)/2;
         for (const auto& placement : state.last.visible) if (placement.slot.window != client.generation &&
@@ -233,10 +255,20 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
     }
     auto left = std::abs(after.left-before.left), right = std::abs(after.right-before.right);
     auto top = std::abs(after.top-before.top), bottom = std::abs(after.bottom-before.bottom);
-    bool horizontal = std::max(left,right) >= std::max(top,bottom);
-    bool trailing = horizontal ? right >= left : bottom >= top;
-    int coordinate = horizontal ? (trailing ? after.right : after.left) : (trailing ? after.bottom : after.top);
-    if (!horizontal && !trailing && state.board.model().groupFor(client.generation)) coordinate -= MulDiv(28,monitorDpi(monitor),96);
-    if (state.board.resize(client.generation,horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical,trailing,coordinate)) save(state,snapshot);
+    bool wantH = std::max(left, right) > 2;
+    bool wantV = std::max(top, bottom) > 2;
+    bool changed = false;
+    if (wantH) {
+        bool trailingH = right >= left;
+        if (state.board.resize(client.generation, tiletree::Axis::Horizontal, trailingH, trailingH ? after.right : after.left))
+            changed = true;
+    }
+    if (wantV) {
+        bool trailingV = bottom >= top;
+        int coordV = trailingV ? after.bottom : after.top;
+        if (!trailingV && state.board.model().groupFor(client.generation)) coordV -= MulDiv(28, monitorDpi(monitor), 96);
+        if (state.board.resize(client.generation, tiletree::Axis::Vertical, trailingV, coordV)) changed = true;
+    }
+    if (changed) save(state, snapshot);
 }
 }

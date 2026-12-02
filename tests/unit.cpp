@@ -62,6 +62,9 @@
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "auto_minimize_games_tests.hpp"
+#include "compat_rules_tests.hpp"
+#include "elevated_autostart_tests.hpp"
+#include "wave4_tests.hpp"
 #include "license_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
@@ -1921,5 +1924,8 @@ int main() {
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     runAutoMinimizeGamesTests(check);
+    runCompatRulesTests(check);
+    runElevatedAutostartTests(check);
+    runWave4Tests(check);
     std::cout << checks << " checks passed\n";
 }

@@ -75,7 +75,8 @@ inline const std::vector<Field>& fields() {
         {NoPage, L"windows", L"preset", L"manual", Kind::Preset, 0, 0, {L"manual", L"comfortable", L"compact", L"spacious"}}, // off the page (R7, 11.11.2026): a preset also picks the smart layout
         {1, L"windows", L"masterPercent", L"58", Kind::Number, 20, 80},
         {1, L"windows", L"workspaces", L"5", Kind::Number, 1, 9},
-        {1, L"windows", L"activeBorder", L"0", Kind::Toggle},
+        {1, L"windows", L"activeBorder", L"1", Kind::Toggle},
+        {1, L"windows", L"borderStyle", L"auto", Kind::Choice, 0, 0, {L"auto", L"native", L"frame"}},
         {1, L"windows", L"borderWidth", L"2", Kind::Number, 1, 4},
         {1, L"windows", L"borderColor", L"", Kind::Color},  // the frame of the window in front; empty = the accent (frame_style.hpp)
         {1, L"windows", L"borderColor2", L"", Kind::Color}, // set: a gradient from borderColor to this one
@@ -88,6 +89,8 @@ inline const std::vector<Field>& fields() {
         {1, L"windows", L"switchMotion", L"fade", Kind::Choice, 0, 0, {L"fade", L"slide"}},               // the old workspace fades or slides away
         {1, L"windows", L"layoutRules", L"", Kind::Text},                                                  // "4:grid;7:columns": the layout follows the number of windows (layout::parseRules)
         {1, L"windows", L"mouseFollowsFocus", L"0", Kind::Toggle},                                         // the pointer follows a focus shortcut into the window
+        {1, L"windows", L"focusFollowsMouse", L"0", Kind::Toggle},                                         // active pointer dwell focuses the hovered managed window
+        {1, L"windows", L"mouseDrag", L"1", Kind::Toggle},                                                 // Mod+Left moves / Mod+Right resizes from anywhere in a tile
         {1, L"appearance", L"motionSpeed", L"normal", Kind::Choice, 0, 0, {L"calm", L"normal", L"snappy"}}, // motion::useSpeed
         {1, L"windows", L"dragPreview", L"1", Kind::Toggle},
         {1, L"windows", L"gameFloat", L"1", Kind::Toggle},
@@ -218,6 +221,7 @@ inline const std::vector<Field>& fields() {
         {AdvancedGroup, L"windows", L"smartMinWidth", L"320", Kind::Number, 0, 1600},
         {AdvancedGroup, L"windows", L"smartMinHeight", L"200", Kind::Number, 0, 1200},
         {AdvancedGroup, L"windows", L"ribbonPercent", L"45", Kind::Number, 25, 100},
+        {AdvancedGroup, L"windows", L"ribbonCenter", L"0", Kind::Toggle},
         {AdvancedGroup, L"windows", L"motionLimit", L"64", Kind::Number, 0, 128},
         {AdvancedGroup, L"windows", L"includeProcesses", L"", Kind::Text},
         {AdvancedGroup, L"windows", L"excludeProcesses", L"", Kind::Text},
@@ -284,7 +288,7 @@ inline bool secondary(const Field& field) {
     return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
                                                 L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
            fieldIs(field, L"wallpapers", {L"livePause"}) ||
-           fieldIs(field, L"windows", {L"masterPercent", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"motionStyle", L"appearMotion", L"switchMotion", L"layoutRules", L"mouseFollowsFocus", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
+           fieldIs(field, L"windows", {L"masterPercent", L"borderStyle", L"borderWidth", L"borderColor", L"borderColor2", L"borderAngle", L"corners", L"inactiveOpacity", L"motion", L"motionStyle", L"appearMotion", L"switchMotion", L"layoutRules", L"mouseFollowsFocus", L"mouseDrag", L"dragPreview", L"gameFloat", L"autoMinimizeGames"}) ||
            field.section == L"mouse" || fieldIs(field, L"keys", {L"winNumbersTasks"}) ||
            fieldIs(field, L"launcher", {L"width", L"iconShape", L"iconRadius", L"fileIndexDrives", L"fileIndexExclude"}) ||
            fieldIs(field, L"tray", {L"collapse"});

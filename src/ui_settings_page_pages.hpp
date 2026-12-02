@@ -21,9 +21,11 @@
     Field giveKeysRow{RestoreGroup, L"@give", L"keys", L"", Kind::Action};
     // The three plain switches of "Give Windows back" (R25): the Windows taskbar, Windows Snap, the start with Windows. Each is applied at once.
     Field sysTaskbarRow{RestoreGroup, L"@sys", L"taskbar", L"", Kind::Toggle}, sysSnapRow{RestoreGroup, L"@sys", L"snap", L"", Kind::Toggle},
-        sysAutostartRow{RestoreGroup, L"@sys", L"autostart", L"", Kind::Toggle};
+        sysAutostartRow{RestoreGroup, L"@sys", L"autostart", L"", Kind::Toggle},
+        sysElevatedAutostartRow{RestoreGroup, L"@sys", L"elevatedAutostart", L"", Kind::Toggle};
     bool selectionShown = false; // the highlighted row appears once the pointer or the keyboard picked one: a fresh page highlights nothing (R110)
     bool autostartKnown = false; // asked once when the page opens and after a change (the Store build asks WinRT: never per frame, R43)
+    bool elevatedAutostartKnown = false;
     Field giveModeRow{RestoreGroup, L"@give", L"winmode", L"", Kind::Action}; // only while a theme changed the Windows dark/light mode
     Field emergencyRow{RestoreGroup, L"@about", L"emergency", L"", Kind::Text};
     std::set<int> unfolded; // pages whose "More settings" are open; kept while the shell runs
@@ -51,6 +53,7 @@
     std::wstring sysValue(const std::wstring& key) const {
         if (key == L"taskbar") return read(L"explorer", L"hideTaskbar", L"0") == L"0" ? L"1" : L"0"; // on = the Windows taskbar is shown
         if (key == L"snap") return read(L"windows", L"disableSnap", L"1") == L"0" ? L"1" : L"0";     // on = Windows Snap is left on
+        if (key == L"elevatedAutostart") return elevatedAutostartKnown ? L"1" : L"0";
         return autostartKnown ? L"1" : L"0";
     }
     static std::wstring startupCommand() {
@@ -76,6 +79,17 @@
             notice = tr::pick(L"The Windows taskbar is switched. Tray icons move after NotNow restarts.", L"Панель задач Windows переключена. Значки трея переедут после перезапуска NotNow.");
         } else if (field.key == L"snap") {
             queue(L"windows", L"disableSnap", on ? L"0" : L"1");
+        } else if (field.key == L"elevatedAutostart") {
+            wchar_t module[32768]{};
+            GetModuleFileNameW(nullptr, module, 32768);
+            if (elevated_autostart::apply(on, module, L"--user-config", !storepkg::packaged())) {
+                elevatedAutostartKnown = elevated_autostart::enabled();
+                if (on && autostart::enabled()) setAutostart(false);
+            } else {
+                noticeBad = true;
+                notice = tr::pick(L"Administrator confirmation is needed to change elevated startup.",
+                                  L"Для изменения повышенного автозапуска требуется подтверждение администратора.");
+            }
         } else if (!setAutostart(on)) {
             noticeBad = true;
             notice = autostart::taskState() == autostart::TaskDisabledByUser
@@ -618,7 +632,11 @@
         else if (key == L"title") rule.title = value;
         else if (key == L"floating") rule.floating = value == L"float" ? 1 : value == L"tile" ? 0 : -1;
         else if (key == L"workspace") rule.workspace = std::stoi(value);
-        else if (key == L"monitor") rule.monitor = std::stoi(value);
+        else if (key == L"monitor") {
+            int n = std::stoi(value);
+            if (n != rule.monitor) rule.monitorKey.clear();
+            rule.monitor = n;
+        }
         else if (key == L"width") rule.width = std::stoi(value);
         else if (key == L"height") rule.height = std::stoi(value);
         else if (key == L"pin") rule.pin = value == L"1";
@@ -646,6 +664,7 @@
             if (rule.floating == 0) add(tr::pick(L"tiled", L"в авто-раскладке"));
             if (rule.workspace) add(tr::pick(L"desktop ", L"рабочий стол ") + std::to_wstring(rule.workspace));
             if (rule.monitor) add(tr::pick(L"monitor ", L"монитор ") + std::to_wstring(rule.monitor));
+            else if (!rule.monitorKey.empty()) add(tr::pick(L"monitor (ID)", L"монитор (по ID)"));
             if (rule.width || rule.height)
                 add((rule.width ? std::to_wstring(rule.width) : std::wstring(L"–")) + L"×" +
                     (rule.height ? std::to_wstring(rule.height) : std::wstring(L"–")) + L" %");

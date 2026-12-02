@@ -1469,3 +1469,18 @@ Desktop	Desktop
 File…	File…
 Desktop wallpaper	Desktop wallpaper
 Choose picture…	Choose picture…
+Active frame mode	Active frame mode
+Windows 11 border (0 ms)	Windows 11 border (0 ms)
+Overlay frame (thickness / gradient)	Overlay frame (thickness / gradient)
+Automatic (native + overlay)	Automatic (native + overlay)
+Start with administrator rights (manage admin windows)	Start with administrator rights (manage admin windows)
+Administrator confirmation is needed to change elevated startup.	Administrator confirmation is needed to change elevated startup.
+Focus follows mouse pointer	Focus follows mouse pointer
+Center focused column in Ribbon layout	Center focused column in Ribbon layout
+Move/resize with Mod + mouse drag anywhere in a window	Move/resize with Mod + mouse drag anywhere in a window
+Admin	Admin
+Elevated program (Administrator)	Elevated program (Administrator)
+This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.	This window runs as administrator. Windows (UIPI) blocks standard apps from moving, resizing or hiding it. Restart NotNow as administrator or enable elevated startup.
+Add to group	Add to group
+Drag the elements along the bar. Logo: click = type your nickname.	Drag the elements along the bar. Logo: click = type your nickname.
+monitor (ID)	monitor (ID)

@@ -19,6 +19,8 @@
 #include "tiling_group_ui_types.hpp"
 #include "panel_autohide.hpp"
 #include "window_effects.hpp"
+#include "window_cloak.hpp"
+#include "tiling_compat_rules.hpp"
 #include "layout_conflict.hpp"
 #include <thread>
 MODULE_ABI_EXPORT
@@ -77,6 +79,11 @@ struct Client {
     // A window that answers a placement with a size of its own (a WinForms window snapping to its grid: 1 px off, seen 26
     // times in a row in the owner's log, 11.11.2026) is not asked again for the same place while it stays there.
     RECT refusedTarget{}, refusedOuter{};
+    HMONITOR lastTiledMonitor = nullptr;
+    ULONGLONG adoptedAt = 0;
+    bool userToggledFloat = false;
+    bool autoCompatFloat = false;
+    std::wstring compatTitle;
 };
 static Host host;
 static HWND sink;
@@ -99,6 +106,7 @@ static bool ribbonTiling = false;
 static bool groupTiling = false;
 static bool groupsPublished = false;
 static int ribbonPercent = 45;
+static bool ribbonCenter = false;
 static tiletree::WindowId nextGeneration = 0;
 static int smartMinimumWidth = 320, smartMinimumHeight = 200;
 static std::wstring smartInsertion = L"auto";
@@ -144,14 +152,25 @@ static std::vector<layout::Rule> layoutRules;
 static layout::Mode shownMode = layout::Mode::Master;
 static layout::Mode activeMode() { return layoutRules.empty() ? mode : shownMode; }
 static bool mouseFollowsFocus = false; // [windows] mouseFollowsFocus=1: after a focus shortcut the pointer moves into that window
+static bool focusFollowsMouse = false; // [windows] focusFollowsMouse=1: hovering over a managed window focuses it after a brief dwell
+static bool mouseDragEnabled = true;   // [windows] mouseDrag=1: Mod+Left moves / Mod+Right resizes anywhere inside a tile
 constexpr UINT_PTR MouseFollowTimer = 14;
+constexpr UINT_PTR HoverFocusTimer = 15;
+static ULONGLONG suppressHoverUntil = 0;
 static HWND dragging = nullptr;
 static ULONGLONG dragStartedAt = 0;
 static RECT dragBefore{};
 static RECT visibleDragBefore{};
 static HMONITOR dragMonitor = nullptr;
 static bool dragSplit = false;
+static int dragRatioSnapshot = -1; // master share at press; -1 until a drag starts. A carry must put this back.
+static int dragShareSnapshot = 0;
 static bool liveResizing = false; // a frame of the live resize is being laid out: the dragged window takes part in the layout but is not moved
+static bool liveResizeSession = false; // the border drag is in progress, from press to release
+static bool liveNeighborsGhost = false; // every tiled neighbour on the drag monitor is covered by a plate
+static bool liveUseNeighborGhosts = false; // live frame: move plates only; drop frame: real SetWindowPos
+static bool dragHookDriven = false;
+static COLORREF tilePlateColor = 0;
 constexpr UINT_PTR ResizeTimer = 12;
 static std::vector<int> gridColumns, gridRows; // grid and columns layouts: the user's column widths and row heights, per mille (empty = equal)
 static bool dragWasMaximized = false;
@@ -161,84 +180,12 @@ static tiletree::WindowId dragGeneration = 0;
 static HWND focused[9]{};
 static HWND pendingFocus = nullptr;
 static int focusAttempts = 0;
-// Mod+wheel anywhere scrolls the ribbon (up: the window to the left, down: to the right). A low-level mouse hook on its
-// own thread, installed only while the ribbon layout is active, so no other layout (and no game) pays for it. The
-// thread only posts to the sink; it keeps this DLL mapped until it has left.
-namespace ribbonwheel {
-constexpr UINT Message = WM_APP + 40; // to the sink: wParam 1 = previous, 0 = next
-constexpr UINT MaskMessage = WM_APP + 41; // to the hook thread itself: send the dummy key
-inline std::atomic<UINT> modifiers{0};
-inline std::atomic<HWND> target{nullptr};
-inline HANDLE thread = nullptr;
-inline DWORD threadId = 0;
-inline LRESULT CALLBACK proc(int code, WPARAM message, LPARAM data) {
-    if (code == HC_ACTION && message == WM_MOUSEWHEEL) {
-        auto down = [](int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; };
-        UINT mods = modifiers.load();
-        bool held = mods == MOD_WIN ? down(VK_LWIN) || down(VK_RWIN) : down(VK_CONTROL) && down(VK_MENU);
-        if (held) {
-            short delta = (short)HIWORD(((MSLLHOOKSTRUCT*)data)->mouseData);
-            PostMessageW(target.load(), Message, delta > 0 ? 1 : 0, 0);
-            // Like the Win shortcuts, a dummy key keeps Win's release from opening Start. It is sent by this thread's
-            // loop after the hook has returned: injecting input from inside a low-level hook can make the hook run
-            // late, and Windows silently removes a late hook (Win+wheel then reaches Explorer and opens Start).
-            if (mods == MOD_WIN) PostThreadMessageW(GetCurrentThreadId(), MaskMessage, 0, 0);
-            return 1; // the window under the pointer does not scroll as well
-        }
-    }
-    return CallNextHookEx(nullptr, code, message, data);
-}
-inline DWORD WINAPI loop(void* ready) {
-    HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&proc, &self);
-    MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-    auto hook = SetWindowsHookExW(WH_MOUSE_LL, proc, GetModuleHandleW(nullptr), 0);
-    SetEvent((HANDLE)ready);
-    if (hook) {
-        while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            if (msg.message != MaskMessage) continue;
-            MSG more; // several notches in one go need one dummy key
-            while (PeekMessageW(&more, nullptr, MaskMessage, MaskMessage, PM_REMOVE)) {
-            }
-            INPUT dummy[2]{};
-            dummy[0].type = dummy[1].type = INPUT_KEYBOARD;
-            dummy[0].ki.wVk = dummy[1].ki.wVk = 0xE8;
-            dummy[1].ki.dwFlags = KEYEVENTF_KEYUP;
-            SendInput(2, dummy, sizeof(INPUT));
-        }
-        UnhookWindowsHookEx(hook);
-    }
-    if (self) FreeLibraryAndExitThread(self, 0);
-    return 0;
-}
-inline void stop() {
-    if (!thread) return;
-    PostThreadMessageW(threadId, WM_QUIT, 0, 0);
-    WaitForSingleObject(thread, 2000); // it only waits in GetMessage; the pinned DLL makes a late exit safe
-    CloseHandle(thread);
-    thread = nullptr;
-    threadId = 0;
-}
-inline void sync(HWND sink, bool wanted, UINT modifier) {
-    target = sink;
-    modifiers = (modifier & MOD_WIN) ? MOD_WIN : (MOD_CONTROL | MOD_ALT);
-    if (!wanted) {
-        stop();
-        return;
-    }
-    if (thread) return;
-    auto ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!ready) return;
-    thread = CreateThread(nullptr, 0, loop, ready, 0, &threadId);
-    if (thread) WaitForSingleObject(ready, 2000);
-    CloseHandle(ready);
-}
-} // namespace ribbonwheel
+#include "mouse_drag.hpp"
 namespace ribbon { inline void select(HWND window); }
 namespace grouped { inline void select(HWND window, bool restoreMinimized = false); }
 struct Client;
 static Client* find(HWND w);
+static HMONITOR monitorFor(Client& c);
 static bool isGame(HWND w);
 static void focusWindow(HWND window) {
     if (ribbonTiling) ribbon::select(window);
@@ -254,26 +201,35 @@ static void focusWindow(HWND window) {
         SetTimer(sink, 1, 25, nullptr);
     }
 }
-struct DpiProbe {
-    HMONITOR monitor;
-    HWND window;
-};
-static std::vector<DpiProbe> dpiProbes;
 static UINT monitorDpi(HMONITOR monitor) {
-    MONITORINFO info{sizeof(info)};
-    if (!GetMonitorInfoW(monitor, &info)) return GetDpiForSystem();
-    for (auto& probe : dpiProbes)
-        if (probe.monitor == monitor) {
-            SetWindowPos(probe.window, nullptr, info.rcMonitor.left, info.rcMonitor.top, 1, 1,
-                         SWP_NOACTIVATE | SWP_NOZORDER);
-            return GetDpiForWindow(probe.window);
-        }
-    auto window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP,
-                                  info.rcMonitor.left, info.rcMonitor.top, 1, 1, nullptr, nullptr,
-                                  GetModuleHandleW(nullptr), nullptr);
-    if (!window) return GetDpiForSystem();
-    dpiProbes.push_back({monitor, window});
-    return GetDpiForWindow(window);
+    if (monitor) {
+        using Fn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);
+        static auto fn = []() -> Fn {
+            HMODULE mod = GetModuleHandleW(L"shcore.dll");
+            if (!mod) mod = LoadLibraryW(L"shcore.dll");
+            return mod ? (Fn)GetProcAddress(mod, "GetDpiForMonitor") : nullptr;
+        }();
+        UINT x = 0, y = 0;
+        if (fn && SUCCEEDED(fn(monitor, 0, &x, &y)) && x) return x;
+    }
+    return GetDpiForSystem();
+}
+#include "windows_monitor_state.hpp"
+static HMONITOR activeClassicMonitor() {
+    HWND fg = GetForegroundWindow();
+    if (fg)
+        if (auto m = MonitorFromWindow(fg, MONITOR_DEFAULTTONULL)) return m;
+    if (auto c = find(focused[current]))
+        if (auto m = monitorFor(*c)) return m;
+    return monitors.empty() ? nullptr : monitors.front();
+}
+static ClassicMonitorState& classicStateFor(HMONITOR monitor) {
+    if (!monitor) monitor = activeClassicMonitor();
+    auto key = monitor ? monitorRegistry.key(monitor) : std::wstring();
+    return classicstate::stateFor(current, key, ratio, gridColumns, gridRows, mode);
+}
+static HMONITOR gameMonitorOnHost() {
+    return host.window ? (HMONITOR)GetPropW(host.window, GameMonitorProperty) : nullptr;
 }
 static RECT workArea(HMONITOR monitor, UINT dpi) {
     MONITORINFO info{sizeof(info)};
@@ -360,8 +316,13 @@ static void persistMode() {
     if (!writeConfigValue(host.config, L"windows", L"layout", groupTiling ? L"groups" : ribbonTiling ? L"ribbon" : smartTiling ? L"smart" : names[(int)mode]))
         startupLog(host, L"Failed to save layout.");
 }
-static void setRatio(int value) {
-    ratio = std::clamp(value, 20, 80);
+static void setRatio(int value, HMONITOR monitor = nullptr) {
+    int clamped = std::clamp(value, 20, 80);
+    HMONITOR target = monitor ? monitor : activeClassicMonitor();
+    auto& cs = classicStateFor(target);
+    cs.ratio = clamped;
+    cs.masterShare = clamped * 100;
+    if (!monitor || target == activeClassicMonitor() || monitors.size() <= 1) ratio = clamped;
     auto text = std::to_wstring(ratio);
     if (!writeConfigValue(host.config, L"windows", L"masterPercent", text.c_str()))
         startupLog(host, L"Failed to save masterPercent; current ratio remains active until reload.");
@@ -423,6 +384,11 @@ static bool excluded(HWND w) {
     if (!wcscmp(cls, L"NotNow.Keys")) return true; // the on-screen keyboard: always floating (it is an ordinary window while minimized, so the panel lists it)
     auto list = L";" + floatClasses + L";";
     return list.find(L";" + std::wstring(cls) + L";") != std::wstring::npos;
+}
+static compat::Decision compatDecisionFor(HWND w, LONG_PTR style) {
+    wchar_t cls[128]{};
+    GetClassNameW(w, cls, 128);
+    return compat::classify(cls, title(w).c_str(), style, GetWindowLongPtrW(w, GWL_EXSTYLE), GetWindow(w, GW_OWNER) != nullptr);
 }
 static bool valid(const Client& c) {
     DWORD pid = 0;
@@ -488,6 +454,9 @@ static void paintEffects() {
         facts.noRedirection = (style & WS_EX_NOREDIRECTIONBITMAP) != 0;
         facts.game = c.floatSource == whyhere::SourceGame;
         facts.fullscreen = borderlessFullscreen(c.w) || coversWholeMonitor(c.w); // a game window may still carry a caption style
+        HMONITOR gm = gameMonitorOnHost();
+        facts.borderAllowed = tiling && !c.floating && !c.smartFloating && !c.scratchpad &&
+                              !IsZoomed(c.w) && !GetPropW(host.window, GameProperty) && (!gm || monitorFor(c) != gm);
         effectsWorker.want(c.w, effects::want(windowEffects, facts));
     }
     effectsWorker.release([](HWND window) { return find(window) != nullptr; });
@@ -594,7 +563,7 @@ static void setPinned(Client& cl, bool on) {
 }
 static std::wstring ruleStamp(const rules::Rule& rule) {
     return rule.name + L"|" + std::to_wstring(rule.floating) + L"|" + std::to_wstring(rule.workspace) + L"|" + std::to_wstring(rule.monitor) + L"|" +
-           std::to_wstring(rule.width) + L"x" + std::to_wstring(rule.height) + L"|" + (rule.pin ? L"pin" : L"");
+           rule.monitorKey + L"|" + std::to_wstring(rule.width) + L"x" + std::to_wstring(rule.height) + L"|" + (rule.pin ? L"pin" : L"");
 }
 // What a rule does to a managed window (also called for a window that was already open when the rule appeared or changed).
 static void applyRule(Client& client, const rules::Rule& rule) {
@@ -603,14 +572,17 @@ static void applyRule(Client& client, const rules::Rule& rule) {
     if (rule.floating >= 0) {
         client.floating = rule.floating != 0;
         client.floatSource = client.floating ? whyhere::SourceRule : whyhere::SourceNone;
+        client.autoCompatFloat = false;
     }
     if (rule.workspace > 0) client.space = std::min(rule.workspace, spaces) - 1;
-    if (rule.monitor > 0 && rule.monitor <= (int)monitors.size()) {
-        client.monitorOverride = monitors[rule.monitor - 1];
-        client.preferredMonitor = monitorRegistry.key(client.monitorOverride);
+    HMONITOR ruleMonitor = !rule.monitorKey.empty() ? monitorRegistry.resolve(rule.monitorKey) : nullptr;
+    if (!ruleMonitor && rule.monitor > 0 && rule.monitor <= (int)monitors.size()) ruleMonitor = monitors[rule.monitor - 1];
+    if (ruleMonitor) {
+        client.monitorOverride = ruleMonitor;
+        client.preferredMonitor = !rule.monitorKey.empty() ? rule.monitorKey : monitorRegistry.key(ruleMonitor);
         client.monitorMovePending = true;
         MONITORINFO mi{sizeof(mi)};
-        GetMonitorInfoW(client.monitorOverride, &mi);
+        GetMonitorInfoW(ruleMonitor, &mi);
         SetWindowPos(client.w, nullptr, mi.rcWork.left + gap, mi.rcWork.top + gap, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     }
     if (rule.pin) setPinned(client, true);
@@ -632,8 +604,18 @@ static Client* adopt(HWND w, bool forced = false) {
     // A non-elevated shell cannot safely manage elevated windows.
     if (!SetPropW(w, L"NotNow.Managed", (HANDLE)(UINT_PTR)GetCurrentProcessId())) return nullptr;
     remember(w, p);
-    Client client{w, pid, current, excluded(w) || !(style & WS_THICKFRAME), false, p};
-    if (client.floating) client.floatSource = excluded(w) ? whyhere::SourceClass : whyhere::SourceFrame;
+    bool byExcluded = excluded(w);
+    bool byFrame = !(style & WS_THICKFRAME);
+    auto compatDecision = forced ? compat::Decision{} : compatDecisionFor(w, style);
+    Client client{w, pid, current, byExcluded || byFrame || compatDecision.floating, false, p};
+    client.adoptedAt = GetTickCount64();
+    client.compatTitle = title(w);
+    if (byExcluded) client.floatSource = whyhere::SourceClass;
+    else if (byFrame || compatDecision.whySourceFrame()) client.floatSource = whyhere::SourceFrame;
+    else if (compatDecision.floating) {
+        client.floatSource = whyhere::SourceClass;
+        client.autoCompatFloat = true;
+    }
     if (!assignGeneration(client)) {
         forget(w);
         return nullptr;
@@ -677,7 +659,7 @@ static void trace(const wchar_t* what, HWND w) {
     startupLog(host, line.c_str());
 }
 static void hide(Client& c) {
-    if (!IsWindowVisible(c.w)) return;
+    if (!IsWindowVisible(c.w) || GetPropW(c.w, cloak::WorkspaceMark)) return;
     if (!isGame(c) && borderlessFullscreen(c.w)) return; // a video keeps its screen whatever workspace is shown
     if (!c.hidden) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
@@ -686,9 +668,30 @@ static void hide(Client& c) {
         SetPropW(c.w, L"NotNow.Hidden", (HANDLE)(UINT_PTR)GetCurrentProcessId());
     c.appHidden = false;
     trace(L"win hide", c.w);
+    if (autoMinimizeGames && isGame(c)) {
+        ++c.ownHides;
+        c.ownHideAt = GetTickCount64();
+        ShowWindowAsync(c.w, SW_MINIMIZE);
+        ShowWindowAsync(c.w, SW_HIDE);
+        c.hidden = true;
+        return;
+    }
+    if (!GetPropW(c.w, cloak::MotionMark)) {
+        if (GetPropW(c.w, cloak::ParkedMark)) {
+            SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
+            c.hidden = true;
+            return;
+        }
+        auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
+        if (SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true) && cloak::cloakedNow(c.w)) {
+            c.hidden = true;
+            return;
+        }
+        cloak::shell(c.w, false);
+        RemovePropW(c.w, cloak::WorkspaceMark);
+    }
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
-    if (autoMinimizeGames && isGame(c)) ShowWindowAsync(c.w, SW_MINIMIZE);
     ShowWindowAsync(c.w, SW_HIDE);
     c.hidden = true;
 }
@@ -705,6 +708,7 @@ static void hiddenEvent(Client& c) {
     c.ownHides = 0;
     if (IsWindowVisible(c.w)) return; // shown again since: refresh() looks at it
     c.appHidden = true;
+    cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
     RemovePropW(c.w, L"NotNow.Hidden");
     trace(L"win hidden by its application", c.w);
 }
@@ -716,6 +720,7 @@ static bool reclaimed(Client& c) {
     if (!c.hidden || !IsWindowVisible(c.w) || GetForegroundWindow() != c.w) return false;
     if (GetTickCount64() - c.hiddenAt < 750) return false;
     if (c.space == current) { // hidden on this very workspace: nothing to switch to, it is simply shown again
+        cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
         return true;
@@ -728,8 +733,11 @@ static void show(Client& c) {
         if (c.appHidden && !IsWindowVisible(c.w)) trace(L"win stays hidden (its application hid it)", c.w);
         else {
             trace(L"win show", c.w);
+            bool wasCloaked = GetPropW(c.w, cloak::WorkspaceMark) != nullptr;
+            if (wasCloaked) cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
+            // Always balance an earlier async SW_HIDE even if IsWindowVisible has not flipped yet.
             if (isGame(c)) ShowWindowAsync(c.w, SW_RESTORE);
-            else ShowWindowAsync(c.w, SW_SHOWNA);
+            else if (!wasCloaked || !IsWindowVisible(c.w)) ShowWindowAsync(c.w, SW_SHOWNA);
         }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
@@ -760,7 +768,7 @@ static HMONITOR monitorFor(Client& c) {
 static layout::Size minimumSize(Client& client, UINT targetDpi) {
     UINT dpi = GetDpiForWindow(client.w);
     auto now = GetTickCount64();
-    if (!client.minimumChecked || client.minimumDpi != targetDpi || now - client.minimumChecked >= 2000) {
+    if (!client.minimumChecked || client.minimumDpi != targetDpi || (!liveResizing && now - client.minimumChecked >= 2000)) {
         bool adaptive = smartTiling || ribbonTiling || groupTiling;
         bool query = tiletree::queryMinimum(adaptive, minimumQueries, minimumInitialOnly,
                                             !client.minimumChecked, client.minimumDpi != targetDpi);
@@ -801,6 +809,7 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
             std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
 }
 #include "windows_motion.hpp"
+#include "windows_classic_nav.hpp"
 #include "windows_scratchpad.hpp"
 #include "windows_drag.hpp"
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -809,8 +818,113 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         if (b) explainWindow((HWND)a, *(whyhere::Facts*)b);
         return b != 0;
     }
-    if (m == ribbonwheel::Message) {
+    static HWND mdWindow = nullptr;
+    static POINT mdStart{};
+    static RECT mdRect{};
+    static int mdMinW = 160, mdMinH = 120;
+    static mousehook::ResizeEdges mdEdges{};
+    if (m == mousehook::MessageWheel) {
         if (ribbonTiling && tiling) action(a ? FocusPrevious : FocusNext);
+        return 0;
+    }
+    if (m == mousehook::MessageMove) {
+        HWND target = mousehook::pendingWindow.exchange(nullptr);
+        POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+        auto client = target && IsWindow(target) ? find(target) : nullptr;
+        if (tiling && client && client->space == current && !client->hidden && !isGame(*client) &&
+            !smart::fullscreen(*client)) {
+            SetForegroundWindow(target);
+            PostMessageW(target, WM_SYSCOMMAND, SC_MOVE | 2, MAKELPARAM(pt.x, pt.y));
+        }
+        return 0;
+    }
+    if (m == mousehook::MessageResizeStart) {
+        HWND target = mousehook::pendingWindow.exchange(nullptr);
+        POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+        auto client = target && IsWindow(target) ? find(target) : nullptr;
+        if (!tiling || !client || client->floating || client->space != current || client->hidden ||
+            isGame(*client) || smart::fullscreen(*client) || IsZoomed(target)) {
+            mousehook::rightDragging.store(false, std::memory_order_relaxed);
+            dragHookDriven = false;
+            return 0;
+        }
+        GetWindowRect(target, &mdRect);
+        RECT vis = mdRect;
+        DwmGetWindowAttribute(target, DWMWA_EXTENDED_FRAME_BOUNDS, &vis, sizeof(vis));
+        UINT dpi = monitorDpi(MonitorFromWindow(target, MONITOR_DEFAULTTONEAREST));
+        auto minSz = minimumSize(*client, dpi);
+        mdMinW = std::max<int>(MulDiv(160, dpi, 96), minSz.w + ((mdRect.right - mdRect.left) - (vis.right - vis.left)));
+        mdMinH = std::max<int>(MulDiv(120, dpi, 96), minSz.h + ((mdRect.bottom - mdRect.top) - (vis.bottom - vis.top)));
+        mdWindow = target;
+        mdStart = pt;
+        mdEdges = mousehook::resizeEdgesForPoint(mdRect, pt);
+        dragHookDriven = true;
+        SetForegroundWindow(target);
+        dragEvent(EVENT_SYSTEM_MOVESIZESTART, target);
+        return 0;
+    }
+    if (m == mousehook::MessageResizeMove) {
+        MSG newer{};
+        while (PeekMessageW(&newer, w, mousehook::MessageResizeMove, mousehook::MessageResizeMove, PM_REMOVE)) b = newer.lParam;
+        if (mdWindow && IsWindow(mdWindow)) {
+            POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+            RECT next = mousehook::applyResizeDelta(mdRect, mdEdges, pt.x - mdStart.x, pt.y - mdStart.y, mdMinW, mdMinH);
+            SetWindowPos(mdWindow, nullptr, next.left, next.top, next.right - next.left, next.bottom - next.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        }
+        return 0;
+    }
+    if (m == mousehook::MessageResizeEnd) {
+        HWND finished = mdWindow;
+        mdWindow = nullptr;
+        dragHookDriven = false;
+        if (finished && IsWindow(finished)) dragEvent(EVENT_SYSTEM_MOVESIZEEND, finished);
+        return 0;
+    }
+    static HWND hoverCandidate = nullptr;
+    if (m == mousehook::MessageHoverFocus) {
+        if (tiling && focusFollowsMouse && !dragging && !liveResizing && GetTickCount64() >= suppressHoverUntil) {
+            POINT pt{(short)LOWORD(b), (short)HIWORD(b)};
+            HWND raw = WindowFromPoint(pt);
+            HWND root = raw ? GetAncestor(raw, GA_ROOT) : nullptr;
+            auto c = root ? find(root) : nullptr;
+            HMONITOR gm = gameMonitorOnHost();
+            if (c && valid(*c) && c->space == current && !c->hidden && IsWindowVisible(root) && !IsIconic(root) &&
+                !isGame(*c) && root != foregroundWindow() && (!gm || monitorFor(*c) != gm)) {
+                hoverCandidate = root;
+                SetTimer(sink, HoverFocusTimer, 110, nullptr);
+            } else {
+                hoverCandidate = nullptr;
+                KillTimer(sink, HoverFocusTimer);
+            }
+        }
+        return 0;
+    }
+    if (m == WM_TIMER && a == HoverFocusTimer) {
+        KillTimer(w, HoverFocusTimer);
+        if (!tiling || !focusFollowsMouse || dragging || liveResizing || arranging || GetTickCount64() < suppressHoverUntil)
+            return 0;
+        if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) || (GetAsyncKeyState(VK_MBUTTON) & 0x8000))
+            return 0;
+        if (FindWindowW(L"#32768", nullptr)) return 0; // active popup menu
+        HWND front = foregroundWindow();
+        if (front) {
+            wchar_t fcls[64]{};
+            GetClassNameW(front, fcls, 64);
+            if (!wcsncmp(fcls, L"NotNow.", 7)) return 0; // our panel, launcher or popup is open
+        }
+        POINT cur{};
+        if (!hoverCandidate || !GetCursorPos(&cur)) return 0;
+        HWND nowRaw = WindowFromPoint(cur);
+        HWND nowRoot = nowRaw ? GetAncestor(nowRaw, GA_ROOT) : nullptr;
+        auto c = nowRoot && nowRoot == hoverCandidate ? find(nowRoot) : nullptr;
+        HMONITOR gm = gameMonitorOnHost();
+        if (c && valid(*c) && c->space == current && !c->hidden && IsWindowVisible(nowRoot) && !IsIconic(nowRoot) &&
+            !isGame(*c) && !coveringForeground(monitorFor(*c)) && (!gm || monitorFor(*c) != gm) && nowRoot != front) {
+            focused[current] = nowRoot;
+            SetForegroundWindow(nowRoot);
+        }
+        hoverCandidate = nullptr;
         return 0;
     }
     if (m == WM_TIMER && a == 2) {
@@ -918,10 +1032,13 @@ static void configure() {
     switchSlideOn = ini(h->config, L"windows", L"switchMotion", L"fade") == L"slide";
     motion::useSpeed(ini(h->config, L"appearance", L"motionSpeed", L"normal")); // the tiling glide follows motionSpeed too
     if (!tileMotionOn) {
-        tileGlide.clear(); tilePump.enable(false); KillTimer(sink, TileTimer);
+        tileGlide.clear();
+        winghost::dropAll();
+        frameGate.on = false;
+        tilePump.enable(false); KillTimer(sink, TileTimer);
         if (tileOverlaysHidden && host.window) { // no tick will come to show the active-window frame again
             tileOverlaysHidden = false;
-            PostMessageW(host.window, EV_TILING_FRAME, tiling, (LPARAM)GetForegroundWindow());
+            publishTilingFrame();
         }
     }
     ratio = number(h->config, L"windows", L"masterPercent", 58, 20, 80);
@@ -935,18 +1052,46 @@ static void configure() {
     ribbonTiling = configured == L"ribbon";
     groupTiling = configured == L"groups";
     ribbonPercent = number(h->config, L"windows", L"ribbonPercent", 45, 25, 100);
+    ribbonCenter = GetPrivateProfileIntW(L"windows", L"ribbonCenter", 0, h->config) != 0;
     if (wasRibbon && ((!ribbonTiling && !groupTiling) || !tiling)) ribbon::resetTransitions();
     smartMinimumWidth = number(h->config, L"windows", L"smartMinWidth", 320, 0, 1600);
     smartMinimumHeight = number(h->config, L"windows", L"smartMinHeight", 200, 0, 1200);
     smartInsertion = ini(h->config, L"windows", L"smartInsertion", L"auto");
     windowEffects = effects::read(h->config);
+    tilePlateColor = color(h->config, L"background", L"181B24");
     if (smartInsertion != L"horizontal" && smartInsertion != L"vertical") smartInsertion = L"auto";
     mode = configured == L"grid"      ? layout::Mode::Grid
            : configured == L"columns" ? layout::Mode::Columns
            : configured == L"monocle" ? layout::Mode::Monocle
                                       : layout::Mode::Master;
+    {
+        static bool syncedDefaults = false;
+        static int prevRatio = 58;
+        static std::vector<int> prevCols, prevRows;
+        static layout::Mode prevMode = layout::Mode::Master;
+        if (!syncedDefaults) {
+            syncedDefaults = true;
+            prevRatio = ratio;
+            prevCols = gridColumns;
+            prevRows = gridRows;
+            prevMode = mode;
+        } else {
+            for (auto& st : classicstate::states) {
+                if (ratio != prevRatio && st.ratio == prevRatio) { st.ratio = ratio; st.masterShare = 0; }
+                if (gridColumns != prevCols && st.gridColumns == prevCols) st.gridColumns = gridColumns;
+                if (gridRows != prevRows && st.gridRows == prevRows) st.gridRows = gridRows;
+                if (mode != prevMode && st.mode == prevMode) st.mode = mode;
+            }
+            prevRatio = ratio;
+            prevCols = gridColumns;
+            prevRows = gridRows;
+            prevMode = mode;
+        }
+    }
     layoutRules = layout::parseRules(ini(h->config, L"windows", L"layoutRules", L""));
     mouseFollowsFocus = GetPrivateProfileIntW(L"windows", L"mouseFollowsFocus", 0, h->config) != 0;
+    focusFollowsMouse = GetPrivateProfileIntW(L"windows", L"focusFollowsMouse", 0, h->config) != 0;
+    mouseDragEnabled = GetPrivateProfileIntW(L"windows", L"mouseDrag", 1, h->config) != 0;
     windowRules.clear();
     loadRules();
     for (int index = 0; index < scratchpad::Count; ++index) {
@@ -1032,7 +1177,8 @@ static void bindKeys() {
     const wchar_t* optionalKeys[] = {L"focusLeft", L"focusRight", L"focusUp", L"focusDown",
                                     L"swapLeft", L"swapRight", L"swapUp", L"swapDown", L"undoTiling"};
     for (int index = 0; index < 9; ++index) {
-        if (!smartTiling && !ribbonTiling && !groupTiling) break;
+        if (!tiling) break;
+        if (index == 8 && !smartTiling && !ribbonTiling && !groupTiling) continue;
         auto value = ini(h->config, L"keys", optionalKeys[index]);
         if (value.empty()) continue;
         std::pair<UINT, UINT> chord;
@@ -1067,6 +1213,7 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     SetPropW(host.window, L"NotNow.WhySink", (HANDLE)sink); // the panel asks "why is this window here?" through it
     effectsWorker.start();
     effectsWorker.sweepStale(); // looks left by a core that died with its watcher
+    winghost::dropAll(); // a crash during a glide can leave the real window cloaked; uncover it before anything is tiled
     bindKeys();
     return TRUE;
 }
@@ -1081,7 +1228,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         if (IsWindow((HWND)b)) trace(L"win foreground", (HWND)b);
         ribbon::foreground((HWND)b);
         grouped::foreground((HWND)b);
-        PostMessageW(host.window, EV_TILING_FRAME, tiling, b);
+        publishTilingFrame();
     }
     if (m == EV_FOREGROUND && autoMinimizeGames && !arranging && !dragging) {
         HWND front = (HWND)b;
@@ -1115,9 +1262,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         monitorRegistry.invalidate();
         for (auto& client : clients) { client.minimumChecked = 0; client.frameInsets.clear(); client.restoreTargetWritten = false; }
     }
-    if (m == EV_REFRESH || m == EV_DISPLAY)
+    if (m == EV_DISPLAY)
         refresh();
+    else if (m == EV_REFRESH)
+        refresh((HWND)b);
     else if (m == EV_COMMAND) {
+        if ((a >= FocusLeft && a <= SwapDown) || a == FocusNext || a == FocusPrevious ||
+            (a >= (WPARAM)Workspace && a < (WPARAM)(Workspace + spaces)))
+            suppressHoverUntil = GetTickCount64() + 350;
         action((int)a, (HWND)b);
         // Only the keyboard shortcuts that change focus bring the pointer along; a click never does.
         if (mouseFollowsFocus && !b && ((a >= FocusLeft && a <= FocusDown) || a == FocusNext || a == FocusPrevious))
@@ -1125,7 +1277,14 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
     }
     else if (m == EV_DRAG)
         dragEvent((DWORD)a, (HWND)b);
-    else if (m == EV_CONFIG) {
+    else if (m == EV_GAME) {
+        if (!b) {
+            mousehook::paused.store(a != 0, std::memory_order_relaxed);
+            if (!a) mousehook::pausedMonitor.store(nullptr, std::memory_order_relaxed);
+        } else {
+            mousehook::pausedMonitor.store(a ? (HMONITOR)b : nullptr, std::memory_order_relaxed);
+        }
+    } else if (m == EV_CONFIG) {
         ++displayEpoch;
         unbindAll(sink);
         for (auto& client : clients) {
@@ -1156,6 +1315,14 @@ static BOOL swapPreview(HWND window, POINT point, TilingPreview& result) {
     bool found = false;
     if (groupTiling) {
         if (monitor != dragMonitor) return FALSE;
+        RECT tabBounds{};
+        if (grouped::tabDropTarget(grouped::stateFor(dragMonitor).last, client->generation, point,
+                                   MulDiv(34, monitorDpi(monitor), 96), &tabBounds)) {
+            result.zone = tiletree::DropZone::Tab;
+            result.bounds = tabBounds;
+            result.allowed = TRUE;
+            return TRUE;
+        }
         auto centerX = (std::int64_t(now.left) + now.right) / 2, centerY = (std::int64_t(now.top) + now.bottom) / 2;
         for (const auto& placement : grouped::stateFor(dragMonitor).last.visible) {
             const auto& content = placement.geometry.content;
@@ -1277,8 +1444,10 @@ extern "C" __declspec(dllexport) void Stop() {
     resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
+    winghost::shutdown();
+    frameGate.on = false;
     applicationFront.clear();
-    ribbonwheel::stop();
+    mousehook::stop();
     PostMessageW(host.window, EV_TILING_FRAME, 0, 0);
     PostMessageW(host.window, EV_GROUPS, 0, 0);
     groupsPublished = false;
@@ -1305,18 +1474,16 @@ extern "C" __declspec(dllexport) void Stop() {
             forget(c.w);
         }
     clients.clear();
+    classicstate::states.clear();
     for (auto& pad : pads) {
         pad.window = nullptr;
         pad.shown = pad.launching = pad.placed = false;
         pad.before.clear();
     }
-    for (auto& probe : dpiProbes) DestroyWindow(probe.window);
-    dpiProbes.clear();
     std::fill(std::begin(focused), std::end(focused), nullptr);
     dragging = nullptr;
     pendingFocus = nullptr;
     RemovePropW(host.window, L"NotNow.WhySink");
-    if (gripWindow) { DestroyWindow(gripWindow); gripWindow = nullptr; }
     switchFadeEnd();
     if (switchFadeWindow) { DestroyWindow(switchFadeWindow); switchFadeWindow = nullptr; }
     DestroyWindow(sink);

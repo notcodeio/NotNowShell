@@ -51,6 +51,7 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_HIDDEN = WM_APP + 26;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
 inline constexpr wchar_t GameProperty[] = L"NotNow.GameFront";
+inline constexpr wchar_t GameMonitorProperty[] = L"NotNow.GameMonitor";
 // Sent to the windows module's sink window (the handle is the property `NotNow.WhySink` of the controller): wParam = the window, lParam = a
 // whyhere::Facts to fill (window_reason.hpp). Answered synchronously on the sink's thread.
 constexpr UINT MSG_EXPLAIN_WINDOW = WM_APP + 93;
@@ -296,7 +297,12 @@ inline bool appWindow(HWND w, bool allowHidden = false) {
     if (GetWindow(w, GW_OWNER) && !(ex & WS_EX_APPWINDOW)) return false;
     DWORD cloaked = 0;
     DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof(cloaked));
-    if (cloaked) return false;
+    // A tile glide or parked tab/column keeps the real window on the task list of its workspace.
+    // A workspace cloak belongs to another space and appears only when `allowHidden` (taskAllSpaces=1) is asked.
+    if (cloaked && !GetPropW(w, L"NotNow.MotionCloak") &&
+        !(GetPropW(w, L"NotNow.RibbonParked") && !GetPropW(w, L"NotNow.WorkspaceCloak")) &&
+        !(allowHidden && GetPropW(w, L"NotNow.WorkspaceCloak")))
+        return false;
     wchar_t cls[128];
     GetClassNameW(w, cls, 128);
     return wcscmp(cls, L"Progman") && wcscmp(cls, L"WorkerW") && wcscmp(cls, L"Shell_TrayWnd") &&
@@ -424,13 +430,15 @@ inline HWND fullscreenForeground(HMONITOR monitor) {
     if (w) GetWindowThreadProcessId(w, &pid);
     return w && !keepHooksProcess(pid) ? w : nullptr;
 }
-// True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
-inline bool gameInFront() {
+// Monitor of a fullscreen game or video in front, else null.
+inline HMONITOR gameMonitorInFront() {
     auto w = foregroundWindow();
-    if (!w) return false;
+    if (!w) return nullptr;
     auto monitor = MonitorFromWindow(w, MONITOR_DEFAULTTONULL);
-    return monitor && fullscreenForeground(monitor) != nullptr;
+    return monitor && fullscreenForeground(monitor) != nullptr ? monitor : nullptr;
 }
+// True while a fullscreen game or video is in front: shell hotkeys must not touch windows then.
+inline bool gameInFront() { return gameMonitorInFront() != nullptr; }
 // ShowWindowAsync is a posted message, and UIPI drops it for a window of a higher integrity level; SetForegroundWindow can be
 // refused too. An installer waiting for its UAC prompt (the consent "interim" window, 5.11.2026 owner report: Hamachi) then
 // never came up from the panel, while Explorer's taskbar opened the prompt. The Alt+Tab switch does both inside the window manager.
@@ -1084,6 +1092,11 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.Floating");
     RemovePropW(w, L"NotNow.Hidden");
     RemovePropW(w, L"NotNow.RibbonParked");
+    RemovePropW(w, L"NotNow.ParkedCloak");
     RemovePropW(w, L"NotNow.Pinned");
     RemovePropW(w, L"NotNow.PinTop");
+    RemovePropW(w, L"NotNow.MotionCloak");
+    RemovePropW(w, L"NotNow.WorkspaceCloak");
+    RemovePropW(w, L"NotNow.PlateClip");
+    RemovePropW(w, L"NotNow.BorderStyled");
 }

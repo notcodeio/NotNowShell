@@ -205,6 +205,21 @@ inline void position(Client& client, layout::Rect target) {
     SetTimer(sink, 2, 16, nullptr);
 }
 
+inline void arrangeLive(HMONITOR monitor) {
+    auto& state = stateFor(monitor);
+    auto dpi = monitorDpi(monitor);
+    auto work = workArea(monitor, dpi);
+    layout::Rect area{work.left, work.top, work.right - work.left, work.bottom - work.top};
+    int spacing = MulDiv(gap, dpi, 96);
+    auto solution = state.tree.solve(area, spacing);
+    state.last = solution;
+    if (solution.status != tiletree::Status::Ready) return;
+    for (const auto& placement : solution.placements)
+        if (auto client = clientFor(placement.window)) {
+            client->overlapping = false;
+            position(*client, placement.bounds);
+        }
+}
 inline void arrange(HMONITOR monitor) {
     auto& state = stateFor(monitor);
     auto dpi = monitorDpi(monitor);
@@ -681,15 +696,27 @@ inline void finishDrag(Client& client, RECT before, RECT after, bool resized, HM
     auto& state = stateFor(monitor);
     auto proposal = state.tree;
     if (resized && monitor == dragMonitor) {
-        auto leftDelta = std::abs(after.left - before.left);
-        auto rightDelta = std::abs(after.right - before.right);
-        auto topDelta = std::abs(after.top - before.top);
-        auto bottomDelta = std::abs(after.bottom - before.bottom);
-        bool horizontal = std::max(leftDelta, rightDelta) >= std::max(topDelta, bottomDelta);
-        bool trailing = horizontal ? rightDelta >= leftDelta : bottomDelta >= topDelta;
-        int coordinate = horizontal ? (trailing ? after.right : after.left) : (trailing ? after.bottom : after.top);
-        if (!proposal.resizeBoundary(client.generation, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical,
-                                      trailing, coordinate, state.last, MulDiv(gap, monitorDpi(monitor), 96))) return;
+        auto dpi = monitorDpi(monitor);
+        int gapPx = MulDiv(gap, dpi, 96);
+        auto leftDelta = std::abs(after.left - before.left), rightDelta = std::abs(after.right - before.right);
+        auto topDelta = std::abs(after.top - before.top), bottomDelta = std::abs(after.bottom - before.bottom);
+        bool wantH = std::max(leftDelta, rightDelta) > 2;
+        bool wantV = std::max(topDelta, bottomDelta) > 2;
+        if (!wantH && !wantV) return;
+        bool resizedAny = false;
+        if (wantH) {
+            bool trailingH = rightDelta >= leftDelta;
+            int coordH = trailingH ? after.right : after.left;
+            if (proposal.resizeBoundary(client.generation, tiletree::Axis::Horizontal, trailingH, coordH, state.last, gapPx))
+                resizedAny = true;
+        }
+        if (wantV) {
+            bool trailingV = bottomDelta >= topDelta;
+            int coordV = trailingV ? after.bottom : after.top;
+            if (proposal.resizeBoundary(client.generation, tiletree::Axis::Vertical, trailingV, coordV, state.last, gapPx))
+                resizedAny = true;
+        }
+        if (!resizedAny) return;
     } else return;
     auto dpi = monitorDpi(monitor);
     auto area = workArea(monitor, dpi);

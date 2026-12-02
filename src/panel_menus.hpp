@@ -266,7 +266,7 @@ static void whyHere(HWND w, HWND task) {
 }
 // A button of another workspace (taskAllSpaces): go to its workspace first, the window is shown there and gets the focus.
 static void activateTask(HWND w) {
-    if (GetPropW(w, L"NotNow.Hidden") && !IsWindowVisible(w)) {
+    if (GetPropW(w, L"NotNow.Hidden") && (!IsWindowVisible(w) || GetPropW(w, L"NotNow.WorkspaceCloak"))) {
         int space = (int)(UINT_PTR)GetPropW(w, L"NotNow.Workspace") - 1;
         if (space >= 0) command(host, Workspace + space);
         pendingActivate = w;

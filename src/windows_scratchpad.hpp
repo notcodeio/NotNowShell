@@ -201,7 +201,10 @@ static void explainWindow(HWND w, whyhere::Facts& f) {
     if (!client) {
         const rules::Rule* rule = IsWindow(w) ? ruleFor(w, process) : nullptr;
         if (rule) copyName(f.ruleNow, rule->name);
-        f.managed = rule && rule->ignore ? whyhere::RuleIgnores : !inScope(process) ? whyhere::OutOfScope : whyhere::NotManageable;
+        f.managed = IsWindow(w) && outOfReach(w) ? whyhere::Elevated
+                    : rule && rule->ignore      ? whyhere::RuleIgnores
+                    : !inScope(process)         ? whyhere::OutOfScope
+                                                : whyhere::NotManageable;
         return;
     }
     f.managed = whyhere::Managed;
@@ -232,6 +235,10 @@ static void explainWindow(HWND w, whyhere::Facts& f) {
                 f.ruleFloating = rule.floating;
                 f.ruleWorkspace = rule.workspace;
                 f.ruleMonitor = rule.monitor;
+                if (!rule.monitorKey.empty())
+                    if (auto m = monitorRegistry.resolve(rule.monitorKey))
+                        for (size_t idx = 0; idx < monitors.size(); ++idx)
+                            if (monitors[idx] == m) f.ruleMonitor = (int)idx + 1;
                 f.rulePin = rule.pin;
             }
     if (client->ruleName.empty())
@@ -333,6 +340,8 @@ static void action(int c, HWND target = nullptr) {
         else if (mode == layout::Mode::Monocle) smartTiling = true;
         else mode = (layout::Mode)((int)mode + 1);
         persistMode();
+        for (auto& st : classicstate::states)
+            if (st.space == current) st.mode = mode;
         unbindAll(sink);
         bindKeys();
         refresh();
@@ -342,24 +351,34 @@ static void action(int c, HWND target = nullptr) {
         groupTiling = c == LayoutGroups;
         ribbonTiling = c == LayoutRibbon;
         smartTiling = c == LayoutSmart;
-        if (!smartTiling && !ribbonTiling && !groupTiling) mode = (layout::Mode)(c - LayoutMaster);
+        if (!smartTiling && !ribbonTiling && !groupTiling) {
+            mode = (layout::Mode)(c - LayoutMaster);
+            for (auto& st : classicstate::states)
+                if (st.space == current) st.mode = mode;
+        }
         persistMode();
         unbindAll(sink);
         bindKeys();
         refresh();
     } else if (c == GrowMaster || c == ShrinkMaster) {
-        if (groupTiling) grouped::command(c,target ? target : GetForegroundWindow());
+        HWND win = target ? target : GetForegroundWindow();
+        if (groupTiling) grouped::command(c, win);
         else if (ribbonTiling) {
             ribbonPercent = std::clamp(ribbonPercent + (c == GrowMaster ? 5 : -5), 25, 100);
             writeConfigValue(host.config, L"windows", L"ribbonPercent", std::to_wstring(ribbonPercent).c_str());
-        } else if (smartTiling) smart::adjust(target ? target : GetForegroundWindow(), c == GrowMaster ? 500 : -500);
-        else setRatio(ratio + (c == GrowMaster ? 5 : -5));
+        } else if (smartTiling) smart::adjust(win, c == GrowMaster ? 500 : -500);
+        else {
+            HMONITOR mon = win && IsWindow(win) ? MonitorFromWindow(win, MONITOR_DEFAULTTONULL) : nullptr;
+            if (!mon) mon = activeClassicMonitor();
+            setRatio(classicStateFor(mon).ratio + (c == GrowMaster ? 5 : -5), mon);
+        }
         refresh();
     } else if (c == ToggleFloat) {
         if (auto cl = find(target ? target : GetForegroundWindow())) {
             if (cl->pinned || cl->scratchpad) return; // pinned and scratchpad windows always float: unpin first
-            if ((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) cl->floating = false;
-            else cl->floating = !cl->floating;
+            cl->floating = !((smartTiling || ribbonTiling || groupTiling) && cl->smartFloating && !cl->floating) ? !cl->floating : false;
+            cl->userToggledFloat = true;
+            cl->autoCompatFloat = false;
             cl->floatSource = cl->floating ? whyhere::SourceUser : whyhere::SourceNone;
             cl->smartFloating = false;
             cl->positionAttempts = 0;
@@ -391,6 +410,8 @@ static void action(int c, HWND target = nullptr) {
     } else if (((c >= FocusLeft && c <= UndoTiling) || c == FocusNext || c == FocusPrevious) && smartTiling) {
         smart::command(c, target ? target : GetForegroundWindow());
         refresh();
+    } else if (c >= FocusLeft && c <= SwapDown) {
+        if (classicnav::command(c, target ? target : GetForegroundWindow())) refresh();
     } else if (c == FocusNext || c == FocusPrevious) {
         std::vector<HWND> list;
         for (auto& cl : clients)

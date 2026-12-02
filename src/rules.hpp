@@ -44,6 +44,7 @@ struct Rule {
     int floating = -1;         // -1 leave as is, 0 tile, 1 float
     int workspace = 0;         // 0 leave as is, else 1-based
     int monitor = 0;           // 0 leave as is, else 1-based
+    std::wstring monitorKey;   // optional durable monitor identity ("device:..." / "gdi:...")
     int width = 0, height = 0; // percent of the work area for a floating window, 0 leave as is
     bool pin = false;          // keep above all windows on every workspace
     bool ignore = false;       // never manage the window at all
@@ -93,7 +94,7 @@ inline Problem check(const Rule& rule, const std::vector<Rule>& others, int work
     if (matchesEverything(rule)) return Problem::Everything;
     auto percent = [](int value) { return value >= 0 && value <= 100; }; // below 10 % the window is sized to 10 %
     if (rule.floating < -1 || rule.floating > 1 || rule.workspace < 0 || rule.workspace > workspaces || rule.monitor < 0 ||
-        rule.monitor > MaxMonitors || !percent(rule.width) || !percent(rule.height))
+        rule.monitor > MaxMonitors || rule.monitorKey.size() > 255 || !percent(rule.width) || !percent(rule.height))
         return Problem::Number;
     return Problem::None;
 }

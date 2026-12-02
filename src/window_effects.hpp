@@ -11,6 +11,7 @@
 // fullscreen windows. Style changes send messages to the application, so they run on a worker thread, never on the UI
 // thread (CLAUDE.md), and a hung window is skipped.
 #include "common.hpp"
+#include "frame_style.hpp"
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -18,7 +19,7 @@
 
 namespace effects {
 enum class Corners { System, Round, Small, Square };
-constexpr UINT_PTR MarkCorner = 1, MarkLayer = 2;
+constexpr UINT_PTR MarkCorner = 1, MarkLayer = 2, MarkBorder = 4;
 constexpr const wchar_t* MarkProp = L"NotNow.Effects";
 constexpr const wchar_t* OwnerProp = L"NotNow.EffectsOwner";
 constexpr int MinimumOpacity = 50;
@@ -26,7 +27,10 @@ constexpr int MinimumOpacity = 50;
 struct Settings {
     Corners corners = Corners::System;
     int inactiveOpacity = 100;
-    bool any() const { return corners != Corners::System || inactiveOpacity < 100; }
+    bool activeBorder = false;
+    bool nativeBorder = true;
+    COLORREF borderColor = 0;
+    bool any() const { return corners != Corners::System || inactiveOpacity < 100 || activeBorder; }
 };
 inline Corners parseCorners(const std::wstring& value) {
     if (value == L"round") return Corners::Round;
@@ -38,6 +42,11 @@ inline Settings read(const wchar_t* config) {
     Settings settings;
     settings.corners = parseCorners(ini(config, L"windows", L"corners", L"system"));
     settings.inactiveOpacity = number(config, L"windows", L"inactiveOpacity", 100, MinimumOpacity, 100);
+    settings.activeBorder = GetPrivateProfileIntW(L"windows", L"activeBorder", 1, config) != 0;
+    settings.nativeBorder = ini(config, L"windows", L"borderStyle", L"auto") != L"frame";
+    COLORREF accent = color(config, L"accent", L"8CAAEE");
+    framestyle::parse(ini(config, L"windows", L"borderColor", L""), accent);
+    settings.borderColor = accent;
     return settings;
 }
 // DWMWA_WINDOW_CORNER_PREFERENCE values: 0 default, 1 do not round, 2 round, 3 round small.
@@ -57,12 +66,18 @@ struct Facts {
     bool noRedirection = false; // WS_EX_NOREDIRECTIONBITMAP
     bool game = false;
     bool fullscreen = false;
+    bool borderAllowed = true;
 };
 struct Look {
     int corner = 0;   // DWM corner preference; 0 = leave it to Windows
     bool layer = false; // keep our layered flag on the window
     BYTE alpha = 255;
-    bool operator==(const Look& other) const { return corner == other.corner && layer == other.layer && alpha == other.alpha; }
+    bool border = false;
+    COLORREF borderColor = 0;
+    bool operator==(const Look& other) const {
+        return corner == other.corner && layer == other.layer && alpha == other.alpha &&
+               border == other.border && (!border || borderColor == other.borderColor);
+    }
     bool operator!=(const Look& other) const { return !(*this == other); }
 };
 // Pure: the look a window should have. A window that can be see-through keeps the layered flag while it is in front
@@ -75,6 +90,10 @@ inline Look want(const Settings& settings, const Facts& facts) {
     if (settings.inactiveOpacity < 100 && !facts.layeredByApp && !facts.noRedirection && !facts.game && !facts.fullscreen) {
         look.layer = true;
         look.alpha = facts.active ? 255 : (BYTE)(std::clamp(settings.inactiveOpacity, MinimumOpacity, 100) * 255 / 100);
+    }
+    if (settings.activeBorder && settings.nativeBorder && facts.active && facts.borderAllowed && !facts.game && !facts.fullscreen) {
+        look.border = true;
+        look.borderColor = settings.borderColor;
     }
     return look;
 }
@@ -93,6 +112,18 @@ inline void apply(HWND window, const Look& look, DWORD owner) {
         int value = 0;
         DwmSetWindowAttribute(window, 33, &value, sizeof(value));
         marks &= ~MarkCorner;
+    }
+    if (look.border) {
+        COLORREF c = look.borderColor;
+        if (SUCCEEDED(DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &c, sizeof(c)))) {
+            marks |= MarkBorder;
+            SetPropW(window, L"NotNow.BorderStyled", (HANDLE)(UINT_PTR)owner);
+        }
+    } else if ((marks & MarkBorder) || GetPropW(window, L"NotNow.BorderStyled")) {
+        DWORD def = 0xFFFFFFFFu; // DWMWA_COLOR_DEFAULT
+        DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &def, sizeof(def));
+        RemovePropW(window, L"NotNow.BorderStyled");
+        marks &= ~MarkBorder;
     }
     auto style = GetWindowLongPtrW(window, GWL_EXSTYLE);
     if (look.layer) {
