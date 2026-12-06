@@ -17,7 +17,7 @@ Lightweight Windows 11 shell (C++17, Win32, Direct2D) that runs next to Explorer
 - Never name Claude as author or co-author: no `Co-Authored-By: Claude`, no "Generated with Claude Code" in commits, PRs or anything published.
 
 ## Build and test
-- Repo: `C:/notnow/NotNowShell`, branch `main`. Build and test in `build/` (`./build.ps1`, `./build.ps1 -Tests`; Zig `zig c++` from `tools/compiler`). No new `build-*` folders; never overwrite `build/notnow.ini` (tests use a temp ini via `--config`).
+- Repo: `C:/Users/notcode.io/NotNowShell`, branch `main`. Build and test in `build/` (`./build.ps1`, `./build.ps1 -Tests`; Zig `zig c++` from `tools/compiler`). No new `build-*` folders; never overwrite `build/notnow.ini` (tests use a temp ini via `--config`).
 - While working: build + only the suites you touched. Once at the end of a task, before the commit: the full `./build.ps1 -Tests`. Report only FAIL lines and the final "checks passed" lines. Never `-ElevateClipboardTests`, no UAC. A failure in a part you did not touch: name it, do not re-run everything. ui-freeze `glide`/`launch` fail on old baselines too.
 - A running shell locks `build/NotNow.exe`: check `tasklist`; close the owner's NotNow yourself (`NotNow.exe --quit`, force-kill if it hangs), check the taskbar and work area are back (`NotNow.exe --recover`), start it again from `build` when done.
 - Run test exes with an ABSOLUTE path to `NotNow.exe`. A failed test can leave a core holding Ctrl+Alt+Shift+F11/F12: check `Get-CimInstance Win32_Process`. Parallel runs collide (mutex `Local\NotNow.TestSuite`): check for other `*tests.exe` before judging a failure. A running game makes GPU/CPU-threshold tests flaky. Before judging tiling failures sample `SPI_GETWORKAREA` for a few seconds.
