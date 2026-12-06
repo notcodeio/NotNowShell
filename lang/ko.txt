@@ -395,31 +395,9 @@ Always on top	항상 위에 표시
 Why is it here?	왜 여기에 있나요?
 New window	새 창
 Pin to panel	패널에 고정
-today at 	오늘 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	이 7-Zip 압축 파일의 파일 목록 헤더를 읽을 수 없어 표시되지 않습니다.
 folder	개 폴더
-folders	개 폴더
-The file is empty.	파일이 비어 있습니다.
-The file is not available.	파일을 사용할 수 없습니다.
-This picture can't be shown.	이 이미지를 표시할 수 없습니다.
-+ lines	+ 줄
- lines	줄
-This PDF can't be shown (it may be protected).	이 PDF를 표시할 수 없습니다(보호되어 있을 수 있음).
- pages	페이지
-No text could be read from this document.	이 문서에서 텍스트를 읽을 수 없습니다.
-The contents of this archive can't be listed.	이 압축 파일의 내용을 표시할 수 없습니다.
-There is no preview for this file.	이 파일에 대한 미리 보기가 없습니다.
-Windows can't play this file here. Enter opens it in your player.	Windows에서 이 파일을 재생할 수 없습니다. Enter 키를 누르면 플레이어에서 열립니다.
-… the first 64 KB are shown	… 처음 64KB만 표시됨
-The folder is empty.	폴더가 비어 있습니다.
-Loading…	로드 중…
-NotNow Shell — preview	NotNow Shell — 미리 보기
 Folder	폴더
 Text	텍스트
-Log	로그
-Icon	아이콘
-File	파일
-file	개 파일
 files	개 파일
 Power saver	최고의 전원 효율성
 Balanced	균형 잡힌
@@ -942,9 +920,6 @@ Run a command (opens search)	명령 실행 (검색 열기)
 Terminal (Windows Terminal)	터미널 (Windows 터미널)
 Microphone off / on	마이크 켜기 / 끄기
 Show an icon while the microphone is off	마이크가 꺼져 있을 때 아이콘 표시
-Quick preview on Space	Space 키로 빠른 미리 보기
-Quick preview key	빠른 미리 보기 키
-Quick preview on Space in Windows Explorer and on the desktop	Windows 파일 탐색기 및 바탕 화면에서 Space 키로 빠른 미리 보기
 Programs whose full screen is no game (NotNow shortcuts keep working there)	전체 화면이지만 게임이 아닌 프로그램 (NotNow 바로 가기 유지)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows 도구 대신 NotNow 화면 캡처 사용 (Win+Shift+S 및 PrintScreen)
 Screenshot	화면 캡처

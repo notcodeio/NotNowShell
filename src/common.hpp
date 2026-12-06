@@ -199,7 +199,7 @@ inline COLORREF color(const wchar_t* f, const wchar_t* key, const wchar_t* def) 
     if (v.size() != 6 || *end) x = wcstoul(def, nullptr, 16);
     return RGB((x >> 16) & 255, (x >> 8) & 255, x & 255);
 }
-inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=` (empty = Cascadia Mono; Peek falls back to Consolas when it is not installed)
+inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=` (empty = Cascadia Mono)
     auto face = ini(f, L"appearance", L"monoFont", L"");
     return face.empty() ? L"Cascadia Mono" : face;
 }
@@ -653,18 +653,8 @@ struct Entry {
     HWND window;
     int id;
     bool block = false; // swallowed only: the chord does nothing and Windows never sees it
-    bool (*when)() = nullptr; // an extra condition checked on the hook thread (a bare Space only counts in a file manager); must be quick
+    bool (*when)() = nullptr; // an extra condition checked on the hook thread; must be quick
 };
-// When the last key that is no modifier went down (before the one being looked at): a Space within a second of another key is
-// part of typing ("type to find" in a file list), not a request for a preview.
-inline ULONGLONG& previousKeyAt() {
-    static ULONGLONG at = 0;
-    return at;
-}
-inline ULONGLONG& lastKeyAt() {
-    static ULONGLONG at = 0;
-    return at;
-}
 inline std::vector<Entry>& table() {
     static std::vector<Entry> entries;
     return entries;
@@ -723,12 +713,6 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
                 }
             } else if (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) {
                 if (at != keys.end()) return 1; // auto-repeat of a swallowed key
-                if (key->vkCode != VK_SHIFT && key->vkCode != VK_LSHIFT && key->vkCode != VK_RSHIFT && key->vkCode != VK_CONTROL && key->vkCode != VK_LCONTROL &&
-                    key->vkCode != VK_RCONTROL && key->vkCode != VK_MENU && key->vkCode != VK_LMENU && key->vkCode != VK_RMENU && key->vkCode != VK_LWIN &&
-                    key->vkCode != VK_RWIN) {
-                    previousKeyAt() = lastKeyAt();
-                    lastKeyAt() = GetTickCount64();
-                }
                 // Most keys are no chord at all: look at the table by key code first, and ask for the modifier state (four system calls)
                 // only for a key that some chord uses.
                 bool used = false;

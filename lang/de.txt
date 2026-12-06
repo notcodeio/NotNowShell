@@ -395,31 +395,9 @@ Always on top	Immer im Vordergrund
 Why is it here?	Warum ist das hier?
 New window	Neues Fenster
 Pin to panel	An Leiste anheften
-today at 	heute um 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Die Dateiliste dieses 7-Zip-Archivs verwendet ein Header-Layout, das nicht gelesen werden kann: nicht angezeigt.
 folder	Ordner
-folders	Ordner
-The file is empty.	Die Datei ist leer.
-The file is not available.	Die Datei ist nicht verfügbar.
-This picture can't be shown.	Dieses Bild kann nicht angezeigt werden.
-+ lines	+ Zeilen
- lines	 Zeilen
-This PDF can't be shown (it may be protected).	Dieses PDF kann nicht angezeigt werden (möglicherweise geschützt).
- pages	 Seiten
-No text could be read from this document.	Aus diesem Dokument konnte kein Text gelesen werden.
-The contents of this archive can't be listed.	Der Inhalt dieses Archivs kann nicht aufgelistet werden.
-There is no preview for this file.	Für diese Datei ist keine Vorschau verfügbar.
-Windows can't play this file here. Enter opens it in your player.	Windows kann diese Datei hier nicht wiedergeben. Enter öffnet sie im Standard-Player.
-… the first 64 KB are shown	… die ersten 64 KB werden angezeigt
-The folder is empty.	Der Ordner ist leer.
-Loading…	Wird geladen…
-NotNow Shell — preview	NotNow Shell — Vorschau
 Folder	Ordner
 Text	Text
-Log	Protokoll
-Icon	Symbol
-File	Datei
-file	Datei
 files	Dateien
 Power saver	Stromsparmodus
 Balanced	Ausbalanciert
@@ -942,9 +920,6 @@ Run a command (opens search)	Befehl ausführen (öffnet Suche)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Mikrofon aus / ein
 Show an icon while the microphone is off	Symbol anzeigen, während das Mikrofon ausgeschaltet ist
-Quick preview on Space	Schnellvorschau mit Leertaste
-Quick preview key	Taste für Schnellvorschau
-Quick preview on Space in Windows Explorer and on the desktop	Schnellvorschau mit Leertaste im Windows-Explorer und auf dem Desktop
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programme, deren Vollbild kein Spiel ist (NotNow-Tastenkombinationen bleiben aktiv)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-Screenshots statt des Windows-Tools (Win+Umschalt+S und Druck)
 Screenshot	Screenshot

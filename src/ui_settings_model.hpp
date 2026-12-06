@@ -23,7 +23,7 @@ struct Field {
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
-inline constexpr int FilesGroup = 9; // quick preview
+inline constexpr int FilesGroup = 9; // free id (no rows)
 inline constexpr int ExperimentalGroup = 10; // unfinished features: saved layouts (ordinary fields of this group)
 inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
@@ -198,10 +198,6 @@ inline const std::vector<Field>& fields() {
         {ExperimentalGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
         {ExperimentalGroup, L"clipboard", L"encrypt", L"1", Kind::Toggle},
         {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
-        // ---- Files
-        {ExperimentalGroup, L"peek", L"enabled", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"peek", L"explorer", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
         // ---- Screenshots and recording: Windows' own tool by default (3.11.2026, owner), ours on request
         {ExperimentalGroup, L"snip", L"hotkeys", L"0", Kind::Toggle},
         {ExperimentalGroup, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},

@@ -157,7 +157,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (a == 17) openFlyout(L"NotNowSnip.exe", L"--record");
             else if (a == 14) openTerminal(false);
             else if (a == 10) command(host, OpenFiles);
-            else if (a == 11) openPeekForExplorer();
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back

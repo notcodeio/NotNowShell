@@ -395,31 +395,9 @@ Always on top	常に最前面に表示
 Why is it here?	なぜここに配置されているのか?
 New window	新しいウィンドウ
 Pin to panel	パネルにピン留め
-today at 	今日 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	この 7-Zip アーカイブのファイル一覧は読み取れないヘッダー構造のため、表示されません。
 folder	フォルダー
-folders	フォルダー
-The file is empty.	ファイルは空です。
-The file is not available.	ファイルを利用できません。
-This picture can't be shown.	この画像を表示できません。
-+ lines	+ 行
- lines	 行
-This PDF can't be shown (it may be protected).	この PDF を表示できません (保護されている可能性があります)。
- pages	 ページ
-No text could be read from this document.	このドキュメントからテキストを読み取れませんでした。
-The contents of this archive can't be listed.	このアーカイブの内容を一覧表示できません。
-There is no preview for this file.	このファイルのプレビューはありません。
-Windows can't play this file here. Enter opens it in your player.	Windows はこのファイルをここで再生できません。Enter で既定のプレーヤーで開きます。
-… the first 64 KB are shown	… 最初の 64 KB を表示中
-The folder is empty.	フォルダーは空です。
-Loading…	読み込み中…
-NotNow Shell — preview	NotNow Shell — プレビュー
 Folder	フォルダー
 Text	テキスト
-Log	ログ
-Icon	アイコン
-File	ファイル
-file	ファイル
 files	ファイル
 Power saver	トップ クラスの電力効率
 Balanced	バランス
@@ -942,9 +920,6 @@ Run a command (opens search)	コマンドを実行 (検索を開く)
 Terminal (Windows Terminal)	ターミナル (Windows ターミナル)
 Microphone off / on	マイクのオン/オフ
 Show an icon while the microphone is off	マイクがオフのときにアイコンを表示
-Quick preview on Space	Space でクイック プレビュー
-Quick preview key	クイック プレビュー キー
-Quick preview on Space in Windows Explorer and on the desktop	エクスプローラーとデスクトップで Space によるクイック プレビューを有効化
 Programs whose full screen is no game (NotNow shortcuts keep working there)	全画面表示でもゲームではないアプリ (NotNow のショートカットが動作)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows ツールに代わり NotNow スクリーンショットを使用 (Win+Shift+S、PrintScreen)
 Screenshot	スクリーンショット

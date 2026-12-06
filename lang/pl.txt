@@ -395,31 +395,9 @@ Always on top	Zawsze na wierzchu
 Why is it here?	Dlaczego tutaj?
 New window	Nowe okno
 Pin to panel	Przypnij do panelu
-today at 	dzisiaj o 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Lista plików w tym archiwum 7-Zip ma układ nagłówka, którego nie można odczytać: nie pokazano.
 folder	folder
-folders	folderów
-The file is empty.	Plik jest pusty.
-The file is not available.	Plik jest niedostępny.
-This picture can't be shown.	Nie można wyświetlić tego obrazu.
-+ lines	+ wierszy
- lines	 wierszy
-This PDF can't be shown (it may be protected).	Nie można wyświetlić tego pliku PDF (może być chroniony).
- pages	 str.
-No text could be read from this document.	Nie udało się odczytać tekstu z tego dokumentu.
-The contents of this archive can't be listed.	Nie można wyświetlić zawartości tego archiwum.
-There is no preview for this file.	Brak podglądu dla tego pliku.
-Windows can't play this file here. Enter opens it in your player.	System Windows nie może odtworzyć tego pliku tutaj. Klawisz Enter otworzy go w odtwarzaczu.
-… the first 64 KB are shown	… pokazano pierwsze 64 KB
-The folder is empty.	Folder jest pusty.
-Loading…	Ładowanie…
-NotNow Shell — preview	NotNow Shell — podgląd
 Folder	Folder
 Text	Tekst
-Log	Dziennik
-Icon	Ikona
-File	Plik
-file	plik
 files	plików
 Power saver	Oszczędzanie energii
 Balanced	Zrównoważony
@@ -942,9 +920,6 @@ Run a command (opens search)	Uruchom polecenie (otwiera wyszukiwanie)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Wyłącz / włącz mikrofon
 Show an icon while the microphone is off	Pokaż ikonę, gdy mikrofon jest wyłączony
-Quick preview on Space	Szybki podgląd klawiszem Spacja
-Quick preview key	Klawisz szybkiego podglądu
-Quick preview on Space in Windows Explorer and on the desktop	Szybki podgląd Spacją w Eksploratorze i na pulpicie
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programy pełnoekranowe niebędące grami (skróty NotNow nadal działają)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Zrzuty ekranu NotNow zamiast narzędzia Windows (Win+Shift+S i PrintScreen)
 Screenshot	Zrzut ekranu

@@ -395,31 +395,9 @@ Always on top	Luôn ở trên cùng
 Why is it here?	Tại sao ở đây?
 New window	Cửa sổ mới
 Pin to panel	Ghim vào bảng điều khiển
-today at 	hôm nay lúc 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Danh sách tệp trong kho lưu trữ 7-Zip này sử dụng cấu trúc phần đầu không đọc được: không hiển thị.
 folder	thư mục
-folders	thư mục
-The file is empty.	Tệp trống.
-The file is not available.	Tệp không khả dụng.
-This picture can't be shown.	Không thể hiển thị hình ảnh này.
-+ lines	+ dòng
- lines	 dòng
-This PDF can't be shown (it may be protected).	Không thể hiển thị PDF này (có thể đã được bảo vệ).
- pages	 trang
-No text could be read from this document.	Không thể đọc được văn bản từ tài liệu này.
-The contents of this archive can't be listed.	Không thể liệt kê nội dung kho lưu trữ này.
-There is no preview for this file.	Không có bản xem trước cho tệp này.
-Windows can't play this file here. Enter opens it in your player.	Windows không thể phát tệp này ở đây. Nhấn Enter để mở trong trình phát của bạn.
-… the first 64 KB are shown	… hiển thị 64 KB đầu tiên
-The folder is empty.	Thư mục trống.
-Loading…	Đang tải…
-NotNow Shell — preview	NotNow Shell — xem trước
 Folder	Thư mục
 Text	Văn bản
-Log	Nhật ký
-Icon	Biểu tượng
-File	Tệp
-file	tệp
 files	tệp
 Power saver	Tiết kiệm pin
 Balanced	Cân bằng
@@ -942,9 +920,6 @@ Run a command (opens search)	Chạy lệnh (mở tìm kiếm)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Bật / tắt micrô
 Show an icon while the microphone is off	Hiển thị biểu tượng khi micrô tắt
-Quick preview on Space	Xem trước nhanh bằng phím Cách
-Quick preview key	Phím xem trước nhanh
-Quick preview on Space in Windows Explorer and on the desktop	Xem trước nhanh bằng phím Cách trong Windows Explorer và trên màn hình nền
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Các chương trình toàn màn hình không phải trò chơi (phím tắt NotNow vẫn hoạt động)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Chụp màn hình NotNow thay vì công cụ Windows (Win+Shift+S và PrintScreen)
 Screenshot	Ảnh chụp màn hình

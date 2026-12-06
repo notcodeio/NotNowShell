@@ -395,31 +395,9 @@ Always on top	Mindig legfelül
 Why is it here?	Miért van itt?
 New window	Új ablak
 Pin to panel	Rögzítés a panelre
-today at 	ma ekkor: 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	A 7-Zip archívum fájllistájának fejléce nem olvasható: nincs megjelenítve.
 folder	mappa
-folders	mappa
-The file is empty.	A fájl üres.
-The file is not available.	A fájl nem érhető el.
-This picture can't be shown.	Ez a kép nem jeleníthető meg.
-+ lines	+ sor
- lines	 sor
-This PDF can't be shown (it may be protected).	Ez a PDF nem jeleníthető meg (lehet, hogy védett).
- pages	 oldal
-No text could be read from this document.	Nem sikerült szöveget olvasni ebből a dokumentumból.
-The contents of this archive can't be listed.	Az archívum tartalma nem listázható.
-There is no preview for this file.	Ehhez a fájlhoz nincs előnézet.
-Windows can't play this file here. Enter opens it in your player.	A Windows nem tudja lejátszani ezt a fájlt itt. Az Enter megnyitja a lejátszóban.
-… the first 64 KB are shown	… az első 64 KB látható
-The folder is empty.	A mappa üres.
-Loading…	Betöltés…
-NotNow Shell — preview	NotNow Shell — előnézet
 Folder	Mappa
 Text	Szöveg
-Log	Napló
-Icon	Ikon
-File	Fájl
-file	fájl
 files	fájl
 Power saver	Energiatakarékos
 Balanced	Kiegyensúlyozott
@@ -942,9 +920,6 @@ Run a command (opens search)	Parancs futtatása (megnyitja a keresést)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
 Microphone off / on	Mikrofon ki / be
 Show an icon while the microphone is off	Ikon megjelenítése, amíg a mikrofon ki van kapcsolva
-Quick preview on Space	Gyors előnézet a Szóköz billentyűvel
-Quick preview key	Gyors előnézet billentyűje
-Quick preview on Space in Windows Explorer and on the desktop	Gyors előnézet a Szóközzel az Explorerben és az asztalon
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programok, amelyek teljes képernyője nem játék (a NotNow billentyűk ott is működnek)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow képernyőképek a Windows eszköze helyett (Win+Shift+S és PrintScreen)
 Screenshot	Képernyőkép

@@ -3,7 +3,6 @@ common.hpp=2
 glass.hpp=6
 launcher_draw.hpp=2
 panel_draw.hpp=6
-peek_draw.hpp=1
 render.hpp=1
 skin.hpp=19
 snip.cpp=2

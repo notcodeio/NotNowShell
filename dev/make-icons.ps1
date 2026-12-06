@@ -13,7 +13,6 @@ $apps = @(
   @('NotNowQuick',      0xE9E9, '3CC9B5', '1E8F8F'),
   @('NotNowMixer',      0xE767, 'F06FA0', 'C23B7A'),
   @('NotNowOverview',   0xE7C4, 'A06BF0', '6B3FC2'),
-  @('NotNowPeek',       0xE7B3, '5FCB7B', '2E9A52'),
   @('NotNowSnip',       0xE8C6, 'EF5B6B', 'B02848'),
   @('NotNowClip',       0xE77F, 'B5CF4A', '7E9A25'),
   @('NotNowApps',       0xE71D, '5DD0A0', '2E9C74'),

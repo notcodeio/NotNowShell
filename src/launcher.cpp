@@ -502,49 +502,7 @@ static void hideNow() {
 }
 #include "launcher_apps.hpp"
 #include "launcher_icons.hpp"
-// Space on a file in Windows Explorer or on the desktop opens the quick preview (NotNowPeek.exe --explorer). The keyboard hook
-// asks this on its own thread, so it only looks at classes: the foreground window is a file manager window, the focus is its file
-// list (not a rename box, the address bar or the search box), and no other key came just before (typing to find a file).
-static std::atomic<UINT_PTR> peekTop{0}, peekFocus{0};
-static std::atomic<bool> peekPlain{true};
-static bool explorerListFocused() {
-    HWND top = GetForegroundWindow();
-    if (!top) return false;
-    wchar_t cls[64]{};
-    GetClassNameW(top, cls, 64);
-    bool explorer = !wcscmp(cls, L"CabinetWClass"), desktop = !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW");
-    if (!explorer && !desktop) return false;
-    GUITHREADINFO info{sizeof(info)};
-    if (!GetGUIThreadInfo(GetWindowThreadProcessId(top, nullptr), &info) || !info.hwndFocus) return false;
-    wchar_t focusClass[64]{};
-    GetClassNameW(info.hwndFocus, focusClass, 64);
-    if (wcscmp(focusClass, explorer ? L"DirectUIHWND" : L"SysListView32")) return false;
-    peekTop = (UINT_PTR)top;
-    peekFocus = (UINT_PTR)info.hwndFocus;
-    return true;
-}
 static bool altTabWanted() { return !gameInFront(); } // a fullscreen game keeps the system Alt+Tab
-static bool peekSpaceWanted() {
-    if (peekPlain && GetTickCount64() - winkeys::previousKeyAt() < 700) return false;
-    return explorerListFocused();
-}
-static void bindPeek(HWND w, const wchar_t* config, BOOL shell) {
-    unbind(w, 11);
-    // Space in Explorer is caught by the keyboard hook: only when the user let NotNow take keys from Windows (modifier=win).
-    if (shell || !keyboardHookAllowed(config, shell) || GetPrivateProfileIntW(L"peek", L"enabled", 0, config) == 0 ||
-        GetPrivateProfileIntW(L"peek", L"explorer", 0, config) == 0)
-        return;
-    UINT mods = 0, vk = 0;
-    if (!parseHotkey(ini(config, L"keys", L"peek", L"Space"), mods, vk, modifierFor(config, shell))) mods = 0, vk = VK_SPACE;
-    peekPlain = (mods & ~(UINT)MOD_NOREPEAT) == 0; // a plain key only counts when no other key came just before (typing to find)
-    winkeys::add(w, 11, mods, vk, false, peekSpaceWanted);
-}
-static void openPeekForExplorer() {
-    if (!peekTop) return;
-    auto arguments = L"--explorer --hwnd " + std::to_wstring((unsigned long long)peekTop.load()) + L" --focus " + std::to_wstring((unsigned long long)peekFocus.load()) +
-                     L" --config \"" + std::wstring(host.config) + L"\"";
-    run(window, L"NotNowPeek.exe", arguments.c_str());
-}
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
 // The launcher module's own hotkeys (WM_HOTKEY ids 1..6). False when the launcher chord itself could not be had.
@@ -597,7 +555,6 @@ static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     unbind(w, 10);
     bind(w, 10, config, L"files", L"Mod+E", shell); // Win+E opens the chosen file manager, not Explorer
     bindBlocked(w, config, shell);
-    bindPeek(w, config, shell);
     RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\Classes\\SystemFileAssociations\\image\\shell\\NotNowActions"); // the removed Actions tool left a menu item in early builds
     return launcherKey;
 }

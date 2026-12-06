@@ -395,31 +395,9 @@ Always on top	Alltid överst
 Why is it here?	Varför är den här?
 New window	Nytt fönster
 Pin to panel	Fäst på panelen
-today at 	i dag kl. 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Fillistan i detta 7-Zip-arkiv har en rubriklayout som inte kan läsas: visas inte.
 folder	mapp
-folders	mappar
-The file is empty.	Filen är tom.
-The file is not available.	Filen är inte tillgänglig.
-This picture can't be shown.	Den här bilden kan inte visas.
-+ lines	+ rader
- lines	 rader
-This PDF can't be shown (it may be protected).	Den här PDF-filen kan inte visas (den kan vara skyddad).
- pages	 sidor
-No text could be read from this document.	Ingen text kunde läsas från det här dokumentet.
-The contents of this archive can't be listed.	Innehållet i det här arkivet kan inte visas.
-There is no preview for this file.	Det finns ingen förhandsvisning för den här filen.
-Windows can't play this file here. Enter opens it in your player.	Windows kan inte spela upp den här filen här. Enter öppnar den i din mediespelare.
-… the first 64 KB are shown	… de första 64 KB visas
-The folder is empty.	Mappen är tom.
-Loading…	Läser in…
-NotNow Shell — preview	NotNow Shell — förhandsvisning
 Folder	Mapp
 Text	Text
-Log	Logg
-Icon	Ikon
-File	Fil
-file	fil
 files	filer
 Power saver	Energisparläge
 Balanced	Balanserat
@@ -942,9 +920,6 @@ Run a command (opens search)	Kör ett kommando (öppnar sökning)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Mikrofon av / på
 Show an icon while the microphone is off	Visa en ikon medan mikrofonen är av
-Quick preview on Space	Snabbvisning med Space
-Quick preview key	Tangent för snabbvisning
-Quick preview on Space in Windows Explorer and on the desktop	Snabbvisning med Space i Utforskaren och på skrivbordet
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Program vars helskärm inte är ett spel (NotNow-kortkommandon fortsätter fungera där)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-skärmbilder istället för Windows-verktyget (Win+Shift+S och PrintScreen)
 Screenshot	Skärmbild

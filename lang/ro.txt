@@ -395,31 +395,9 @@ Always on top	Întotdeauna deasupra
 Why is it here?	De ce este aici?
 New window	Fereastră nouă
 Pin to panel	Fixare pe panou
-today at 	astăzi la 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Lista de fișiere din această arhivă 7-Zip utilizează un antet care nu poate fi citit: nu se afișează.
 folder	folder
-folders	foldere
-The file is empty.	Fișierul este gol.
-The file is not available.	Fișierul nu este disponibil.
-This picture can't be shown.	Această imagine nu poate fi afișată.
-+ lines	+ linii
- lines	 linii
-This PDF can't be shown (it may be protected).	Acest PDF nu poate fi afișat (poate fi protejat).
- pages	 pag.
-No text could be read from this document.	Nu s-a putut citi niciun text din acest document.
-The contents of this archive can't be listed.	Conținutul acestei arhive nu poate fi listat.
-There is no preview for this file.	Nu există o previzualizare pentru acest fișier.
-Windows can't play this file here. Enter opens it in your player.	Windows nu poate reda acest fișier aici. Enter îl deschide în playerul dvs.
-… the first 64 KB are shown	… sunt afișați primii 64 KB
-The folder is empty.	Folderul este gol.
-Loading…	Se încarcă…
-NotNow Shell — preview	NotNow Shell — previzualizare
 Folder	Folder
 Text	Text
-Log	Jurnal
-Icon	Pictogramă
-File	Fișier
-file	fișier
 files	fișiere
 Power saver	Economizor de energie
 Balanced	Echilibrat
@@ -942,9 +920,6 @@ Run a command (opens search)	Executare comandă (deschide căutarea)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Microfon oprit / pornit
 Show an icon while the microphone is off	Afișare pictogramă cât timp microfonul este oprit
-Quick preview on Space	Previzualizare rapidă pe Spațiu
-Quick preview key	Tastă de previzualizare rapidă
-Quick preview on Space in Windows Explorer and on the desktop	Previzualizare rapidă pe Spațiu în Windows Explorer și pe desktop
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programe al căror ecran complet nu este un joc (comenzile NotNow continuă să funcționeze)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Capturi de ecran NotNow în locul instrumentului Windows (Win+Shift+S și PrintScreen)
 Screenshot	Captură de ecran
