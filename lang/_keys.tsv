@@ -496,25 +496,7 @@ Always on top	Поверх всех окон
 Why is it here?	Почему здесь?
 New window	Новое окно
 Pin to panel	Закрепить на панели
-NotNow Shell — preview	NotNow Shell — предпросмотр
-Windows can't play this file here. Enter opens it in your player.	Windows не может проиграть этот файл здесь. Enter откроет его в вашем проигрывателе.
-… the first 64 KB are shown	… показаны первые 64 КБ
-The folder is empty.	Папка пуста.
-Loading…	Загрузка…
-today at 	сегодня в 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Список файлов этого 7-Zip архива устроен так, что прочитать его не удалось: не показан.
 folder	папка
-folders	папок
-The file is empty.	Файл пуст.
-The file is not available.	Файл недоступен.
-This picture can't be shown.	Не удаётся показать это изображение.
-+ lines	+ строк
- lines	 строк
-This PDF can't be shown (it may be protected).	Не удаётся показать этот PDF (возможно, он защищён).
- pages	 стр.
-No text could be read from this document.	Из этого документа не удалось прочитать текст.
-The contents of this archive can't be listed.	Состав этого архива показать нельзя.
-There is no preview for this file.	Для этого файла нет предпросмотра.
 File received: 	Получен файл: 
 Sent to the phone: 	Отправлено на телефон: 
 NotNow Shell — quick settings	NotNow Shell — быстрые настройки
@@ -1093,9 +1075,6 @@ Terminal (Windows Terminal)	Терминал (Windows Terminal)
 Hidden tray icons (arrows, Enter, Esc)	Скрытые значки трея (стрелки, Enter, Esc)
 Microphone off / on	Выключить / включить микрофон
 Show an icon while the microphone is off	Значок на панели, пока микрофон выключен
-Quick preview on Space	Быстрый предпросмотр по Space
-Quick preview key	Клавиша быстрого предпросмотра
-Quick preview on Space in Windows Explorer and on the desktop	Быстрый предпросмотр по Space в Проводнике и на рабочем столе
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Программы, у которых полный экран — не игра (там работают сочетания NotNow)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Снимки NotNow вместо средства Windows (Win+Shift+S и PrintScreen)
 Screenshot	Снимок экрана
@@ -1431,10 +1410,6 @@ Retry	Повторить
 No Bluetooth adapter found	Bluetooth-адаптер не найден
 No paired devices	Нет сопряжённых устройств
 Folder	Папка
-Log	Журнал
-Icon	Значок
-File	Файл
-file	файл
 files	файлов
 The files stay where they are	Файлы останутся на своих местах
 Drag a row into any program	Тяните строку в любую программу

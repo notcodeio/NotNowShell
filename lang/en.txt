@@ -395,31 +395,9 @@ Always on top	Always on top
 Why is it here?	Why is it here?
 New window	New window
 Pin to panel	Pin to panel
-today at 	today at 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.
 folder	folder
-folders	folders
-The file is empty.	The file is empty.
-The file is not available.	The file is not available.
-This picture can't be shown.	This picture can't be shown.
-+ lines	+ lines
- lines	 lines
-This PDF can't be shown (it may be protected).	This PDF can't be shown (it may be protected).
- pages	 pages
-No text could be read from this document.	No text could be read from this document.
-The contents of this archive can't be listed.	The contents of this archive can't be listed.
-There is no preview for this file.	There is no preview for this file.
-Windows can't play this file here. Enter opens it in your player.	Windows can't play this file here. Enter opens it in your player.
-… the first 64 KB are shown	… the first 64 KB are shown
-The folder is empty.	The folder is empty.
-Loading…	Loading…
-NotNow Shell — preview	NotNow Shell — preview
 Folder	Folder
 Text	Text
-Log	Log
-Icon	Icon
-File	File
-file	file
 files	files
 Power saver	Power saver
 Balanced	Balanced
@@ -942,9 +920,6 @@ Run a command (opens search)	Run a command (opens search)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Microphone off / on
 Show an icon while the microphone is off	Show an icon while the microphone is off
-Quick preview on Space	Quick preview on Space
-Quick preview key	Quick preview key
-Quick preview on Space in Windows Explorer and on the desktop	Quick preview on Space in Windows Explorer and on the desktop
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programs whose full screen is no game (NotNow shortcuts keep working there)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)
 Screenshot	Screenshot

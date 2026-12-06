@@ -395,31 +395,9 @@ Always on top	Her zaman üstte
 Why is it here?	Neden burada?
 New window	Yeni pencere
 Pin to panel	Panele sabitle
-today at 	bugün 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Bu 7-Zip arşivindeki dosya listesi okunamayan bir başlık düzeni kullanıyor: gösterilmiyor.
 folder	klasör
-folders	klasör
-The file is empty.	Dosya boş.
-The file is not available.	Dosya kullanılamıyor.
-This picture can't be shown.	Bu resim gösterilemiyor.
-+ lines	+ satır
- lines	 satır
-This PDF can't be shown (it may be protected).	Bu PDF gösterilemiyor (korumalı olabilir).
- pages	 sayfa
-No text could be read from this document.	Bu belgeden metin okunamadı.
-The contents of this archive can't be listed.	Bu arşivin içeriği listelenemiyor.
-There is no preview for this file.	Bu dosya için önizleme yok.
-Windows can't play this file here. Enter opens it in your player.	Windows bu dosyayı burada oynatamıyor. Enter tuşu oynatıcınızda açar.
-… the first 64 KB are shown	… ilk 64 KB gösteriliyor
-The folder is empty.	Klasör boş.
-Loading…	Yükleniyor…
-NotNow Shell — preview	NotNow Shell — önizleme
 Folder	Klasör
 Text	Metin
-Log	Günlük
-Icon	Simge
-File	Dosya
-file	dosya
 files	dosya
 Power saver	Güç tasarrufu
 Balanced	Dengeli
@@ -942,9 +920,6 @@ Run a command (opens search)	Komut çalıştır (aramayı açar)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Mikrofon kapalı / açık
 Show an icon while the microphone is off	Mikrofon kapalıyken bir simge göster
-Quick preview on Space	Boşluk tuşu ile hızlı önizleme
-Quick preview key	Hızlı önizleme tuşu
-Quick preview on Space in Windows Explorer and on the desktop	Windows Explorer'da ve masaüstünde Boşluk ile hızlı önizleme
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Tam ekranı oyun olmayan programlar (NotNow kısayolları orada çalışmaya devam eder)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows aracı yerine NotNow ekran görüntüleri (Win+Shift+S ve PrintScreen)
 Screenshot	Ekran görüntüsü

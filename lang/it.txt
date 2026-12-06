@@ -395,31 +395,9 @@ Always on top	Sempre in primo piano
 Why is it here?	Perché è qui?
 New window	Nuova finestra
 Pin to panel	Fissa al pannello
-today at 	oggi alle
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	L'elenco dei file di questo archivio 7-Zip usa una struttura di intestazione non leggibile: non viene mostrato.
 folder	cartella
-folders	cartelle
-The file is empty.	Il file è vuoto.
-The file is not available.	Il file non è disponibile.
-This picture can't be shown.	Impossibile mostrare questa immagine.
-+ lines	+ righe
- lines	 righe
-This PDF can't be shown (it may be protected).	Impossibile mostrare questo PDF (potrebbe essere protetto).
- pages	 pag.
-No text could be read from this document.	Impossibile leggere testo da questo documento.
-The contents of this archive can't be listed.	Impossibile elencare il contenuto di questo archivio.
-There is no preview for this file.	Nessuna anteprima per questo file.
-Windows can't play this file here. Enter opens it in your player.	Windows non può riprodurre questo file qui. Invio lo apre nel tuo lettore.
-… the first 64 KB are shown	… sono mostrati i primi 64 KB
-The folder is empty.	La cartella è vuota.
-Loading…	Caricamento…
-NotNow Shell — preview	NotNow Shell — anteprima
 Folder	Cartella
 Text	Testo
-Log	Registro
-Icon	Icona
-File	File
-file	file
 files	file
 Power saver	Risparmio energia
 Balanced	Bilanciato
@@ -942,9 +920,6 @@ Run a command (opens search)	Esegui un comando (apre la ricerca)
 Terminal (Windows Terminal)	Terminale (Windows Terminal)
 Microphone off / on	Microfono disattivato / attivato
 Show an icon while the microphone is off	Mostra un'icona quando il microfono è disattivato
-Quick preview on Space	Anteprima rapida con Spazio
-Quick preview key	Tasto anteprima rapida
-Quick preview on Space in Windows Explorer and on the desktop	Anteprima rapida con Spazio in Windows Explorer e sul desktop
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programmi il cui schermo intero non è un gioco (le scorciatoie di NotNow continuano a funzionare)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Screenshot di NotNow invece dello strumento Windows (Win+Shift+S e Stamp)
 Screenshot	Screenshot

@@ -483,7 +483,7 @@ inline bool listRar(const Source& src, std::vector<Item>& items) {
     return !items.empty();
 }
 // ---- 7-Zip -----------------------------------------------------------------------------------------------------------------
-// The file list of a 7z file; the header is read plainly or unpacked from its LZMA form (lzma_decode.hpp). Whatever cannot be read: false, and the preview
+// The file list of a 7z file; the header is read plainly or unpacked from its LZMA form (lzma_decode.hpp). Whatever cannot be read: false, and the caller
 // says so instead of listing.
 #define NOTNOW_SEVEN_BUDGETS 1
 struct SevenLimits {

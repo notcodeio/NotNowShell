@@ -35,7 +35,7 @@ if (!$Version) { # product::Version (src/version.hpp) as major.minor.build.0: th
 
 foreach ($file in @('NotNow.exe', 'NotNowControl.exe', 'NotNowMixer.exe', 'NotNowApps.exe', 'NotNowIndex.exe', 'NotNowQuick.exe',
                     'NotNowOverview.exe', 'NotNowClip.exe', 'NotNowPhone.exe', 'NotNowPhone.apk', 'NotNowShelf.exe', 'NotNowAgent.exe', 'NotNowAgents.exe', 'NotNowKeys.exe',
-                    'NotNowSnip.exe', 'NotNowPeek.exe', 'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
+                    'NotNowSnip.exe', 'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
     $source = Join-Path $build $file
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     Copy-Item -LiteralPath $source -Destination $stage

@@ -395,31 +395,9 @@ Always on top	Selalu di atas
 Why is it here?	Mengapa ada di sini?
 New window	Jendela baru
 Pin to panel	Sematkan ke panel
-today at 	hari ini pukul
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Daftar file dalam arsip 7-Zip ini memakai tata letak header yang tidak dapat dibaca: tidak ditampilkan.
 folder	folder
-folders	folder
-The file is empty.	File kosong.
-The file is not available.	File tidak tersedia.
-This picture can't be shown.	Gambar ini tidak dapat ditampilkan.
-+ lines	+ baris
- lines	 baris
-This PDF can't be shown (it may be protected).	PDF ini tidak dapat ditampilkan (mungkin dilindungi).
- pages	 hal.
-No text could be read from this document.	Tidak ada teks yang dapat dibaca dari dokumen ini.
-The contents of this archive can't be listed.	Isi arsip ini tidak dapat ditampilkan.
-There is no preview for this file.	Tidak ada pratinjau untuk file ini.
-Windows can't play this file here. Enter opens it in your player.	Windows tidak dapat memutar file ini di sini. Enter membukanya di pemutar Anda.
-… the first 64 KB are shown	… 64 KB pertama ditampilkan
-The folder is empty.	Folder kosong.
-Loading…	Memuat…
-NotNow Shell — preview	NotNow Shell — pratinjau
 Folder	Folder
 Text	Teks
-Log	Log
-Icon	Ikon
-File	File
-file	file
 files	file
 Power saver	Penghemat daya
 Balanced	Seimbang
@@ -942,9 +920,6 @@ Run a command (opens search)	Jalankan perintah (membuka pencarian)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Mikrofon mati / aktif
 Show an icon while the microphone is off	Tampilkan ikon saat mikrofon mati
-Quick preview on Space	Pratinjau cepat dengan Spasi
-Quick preview key	Tombol pratinjau cepat
-Quick preview on Space in Windows Explorer and on the desktop	Pratinjau cepat dengan Spasi di Windows Explorer dan di desktop
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Program yang layar penuhnya bukan game (pintasan NotNow tetap berfungsi)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Tangkapan layar NotNow alih-alih alat Windows (Win+Shift+S dan PrintScreen)
 Screenshot	Tangkapan layar

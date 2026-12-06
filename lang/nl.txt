@@ -395,31 +395,9 @@ Always on top	Altijd op de voorgrond
 Why is it here?	Waarom staat dit hier?
 New window	Nieuw venster
 Pin to panel	Aan paneel vastmaken
-today at 	vandaag om 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	De bestandslijst in dit 7-Zip-archief heeft een headerindeling die niet kan worden gelezen: niet weergegeven.
 folder	map
-folders	mappen
-The file is empty.	Het bestand is leeg.
-The file is not available.	Het bestand is niet beschikbaar.
-This picture can't be shown.	Deze afbeelding kan niet worden weergegeven.
-+ lines	+ regels
- lines	 regels
-This PDF can't be shown (it may be protected).	Dit PDF-bestand kan niet worden weergegeven (mogelijk beveiligd).
- pages	 pagina's
-No text could be read from this document.	Er kon geen tekst uit dit document worden gelezen.
-The contents of this archive can't be listed.	De inhoud van dit archief kan niet worden weergegeven.
-There is no preview for this file.	Er is geen voorbeeld beschikbaar voor dit bestand.
-Windows can't play this file here. Enter opens it in your player.	Windows kan dit bestand hier niet afspelen. Druk op Enter om het in uw mediaspeler te openen.
-… the first 64 KB are shown	… de eerste 64 KB worden weergegeven
-The folder is empty.	De map is leeg.
-Loading…	Laden…
-NotNow Shell — preview	NotNow Shell — voorbeeld
 Folder	Map
 Text	Tekst
-Log	Logboek
-Icon	Pictogram
-File	Bestand
-file	bestand
 files	bestanden
 Power saver	Energiebesparing
 Balanced	Gebalanceerd
@@ -942,9 +920,6 @@ Run a command (opens search)	Een opdracht uitvoeren (opent zoeken)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
 Microphone off / on	Microfoon uit / aan
 Show an icon while the microphone is off	Pictogram weergeven terwijl microfoon uit staat
-Quick preview on Space	Snelle weergave met Spatie
-Quick preview key	Toets voor snelle weergave
-Quick preview on Space in Windows Explorer and on the desktop	Snelle weergave met Spatie in Windows Verkenner en op het bureaublad
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programma's waarvan het volledige scherm geen game is (NotNow-sneltoetsen blijven daar werken)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-schermafbeeldingen in plaats van Windows-hulpprogramma (Win+Shift+S en PrintScreen)
 Screenshot	Schermafbeelding

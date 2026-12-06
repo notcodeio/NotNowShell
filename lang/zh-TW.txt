@@ -395,31 +395,9 @@ Always on top	最上層顯示
 Why is it here?	為什麼在這裡？
 New window	開新視窗
 Pin to panel	釘選到面板
-today at 	今天 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	此 7-Zip 封存檔的檔案清單使用無法讀取的標頭配置：不予顯示。
 folder	個資料夾
-folders	個資料夾
-The file is empty.	檔案是空的。
-The file is not available.	檔案無法使用。
-This picture can't be shown.	無法顯示此圖片。
-+ lines	+ 行
- lines	 行
-This PDF can't be shown (it may be protected).	無法顯示此 PDF (可能受到保護)。
- pages	 頁
-No text could be read from this document.	無法從此文件讀取文字。
-The contents of this archive can't be listed.	無法列出此封存檔的內容。
-There is no preview for this file.	此檔案沒有預覽。
-Windows can't play this file here. Enter opens it in your player.	Windows 無法在此播放此檔案。按 Enter 在您的播放器中開啟。
-… the first 64 KB are shown	…僅顯示前 64 KB
-The folder is empty.	資料夾是空的。
-Loading…	正在載入…
-NotNow Shell — preview	NotNow Shell — 預覽
 Folder	資料夾
 Text	文字
-Log	記錄檔
-Icon	圖示
-File	檔案
-file	個檔案
 files	個檔案
 Power saver	最佳能源效率
 Balanced	平衡
@@ -942,9 +920,6 @@ Run a command (opens search)	執行命令 (開啟搜尋)
 Terminal (Windows Terminal)	終端機 (Windows Terminal)
 Microphone off / on	麥克風 開啟 / 關閉
 Show an icon while the microphone is off	麥克風關閉時顯示圖示
-Quick preview on Space	按空白鍵快速預覽
-Quick preview key	快速預覽按鍵
-Quick preview on Space in Windows Explorer and on the desktop	在 Windows 檔案總管與桌面上按空白鍵快速預覽
 Programs whose full screen is no game (NotNow shortcuts keep working there)	非遊戲的全螢幕程式 (NotNow 快速鍵在其中仍可運作)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	使用 NotNow 螢幕擷取取代 Windows 工具 (Win+Shift+S 和 PrintScreen)
 Screenshot	螢幕擷取

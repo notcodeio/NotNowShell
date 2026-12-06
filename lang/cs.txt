@@ -395,31 +395,9 @@ Always on top	Vždy navrchu
 Why is it here?	Proč je to tady?
 New window	Nové okno
 Pin to panel	Připnout na panel
-today at 	dnes v 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Seznam souborů v tomto archivu 7-Zip používá rozvržení záhlaví, které nelze přečíst: nezobrazeno.
 folder	složka
-folders	složek
-The file is empty.	Soubor je prázdný.
-The file is not available.	Soubor není k dispozici.
-This picture can't be shown.	Tento obrázek nelze zobrazit.
-+ lines	+ řádků
- lines	 řádků
-This PDF can't be shown (it may be protected).	Tento soubor PDF nelze zobrazit (může být chráněn).
- pages	 str.
-No text could be read from this document.	Z tohoto dokumentu se nepodařilo přečíst žádný text.
-The contents of this archive can't be listed.	Obsah tohoto archivu nelze vypsat.
-There is no preview for this file.	Pro tento soubor není k dispozici náhled.
-Windows can't play this file here. Enter opens it in your player.	Systém Windows zde nemůže přehrát tento soubor. Klávesa Enter jej otevře v přehrávači.
-… the first 64 KB are shown	… zobrazuje se prvních 64 KB
-The folder is empty.	Složka je prázdná.
-Loading…	Načítání…
-NotNow Shell — preview	NotNow Shell — náhled
 Folder	Složka
 Text	Text
-Log	Protokol
-Icon	Ikona
-File	Soubor
-file	soubor
 files	souborů
 Power saver	Úspora baterie
 Balanced	Rovnováha
@@ -942,9 +920,6 @@ Run a command (opens search)	Spustit příkaz (otevře hledání)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
 Microphone off / on	Vypnout / zapnout mikrofon
 Show an icon while the microphone is off	Zobrazovat ikonu, když je mikrofon vypnutý
-Quick preview on Space	Rychlý náhled pomocí klávesy Mezerník
-Quick preview key	Klávesa rychlého náhledu
-Quick preview on Space in Windows Explorer and on the desktop	Rychlý náhled Mezerníkem v Průzkumníku a na ploše
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programy na celou obrazovku, které nejsou hrami (zkratky NotNow fungují dál)
 NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Snímky NotNow místo nástroje Windows (Win+Shift+S a PrintScreen)
 Screenshot	Snímek obrazovky
