@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url'
 import {buildPlugin, headPlugin, versionPlugin} from './semantic-release-build.mjs'
 
 const baselineTag = 'v0.0.1'
-const baselineCommit = 'd671615df194e8127f9cb77bd50cccf6b93ddd3a' // v0.0.1 on main (Store/trial removed)
+const baselineCommit = 'ebaf8127640ff245e8d609471d8e4a6839ea5968' // v0.0.1 after author rewrite
 const publish = process.env.GITHUB_ACTIONS === 'true' && !process.argv.includes('--dry-run')
 const types = [
     {type: 'feat', section: 'Новое'},
