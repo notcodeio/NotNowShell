@@ -4,17 +4,15 @@
 
 Native Windows x64 shell in C++17 / Win32 with a Direct2D UI. The default mode runs alongside Explorer; hot-swap and logon-shell replacement are experimental. No Electron, Chromium, .NET, or Qt.
 
-**Source and releases:** [github.com/notcodeio/NotNowShell](https://github.com/notcodeio/NotNowShell), **[MIT](LICENSE.txt)** license (open source). Prebuilt binaries are on [Releases](https://github.com/notcodeio/NotNowShell/releases) (tag **`v0.0.1`**, then [semver](https://semver.org/) `MAJOR.MINOR.PATCH`). See [docs/SOURCE-AND-LICENSE.md](docs/SOURCE-AND-LICENSE.md).
-
-**Support the project (optional):** donations in **TON** via Telegram Wallet only — [docs/DONATIONS.md](docs/DONATIONS.md). In the app: *Settings → About → Support NotNow Shell*.
-
-## Screenshots
-
-Captured on Windows 11 at 3840×2160, 150% scale (preview mode next to Explorer). UI language follows Windows; strings come from `lang/*.txt`.
-
 | Panel (per monitor) | Launcher (Mod+Space) | Settings |
 | --- | --- | --- |
 | ![NotNow panel](docs/screenshots/panel.png) | ![NotNow launcher](docs/screenshots/launcher.png) | ![NotNow settings](docs/screenshots/settings.png) |
+
+*Windows 11, 3840×2160 at 150% scale. UI language follows Windows (`lang/*.txt`).*
+
+**Source and releases:** [github.com/notcodeio/NotNowShell](https://github.com/notcodeio/NotNowShell), **[MIT](LICENSE.txt)** license (open source). Prebuilt binaries are on [Releases](https://github.com/notcodeio/NotNowShell/releases) (tag **`v0.0.1`**, then [semver](https://semver.org/) `MAJOR.MINOR.PATCH`). See [docs/SOURCE-AND-LICENSE.md](docs/SOURCE-AND-LICENSE.md).
+
+**Support the project (optional):** donations in **TON** via Telegram Wallet only — [docs/DONATIONS.md](docs/DONATIONS.md). In the app: *Settings → About → Support NotNow Shell*.
 
 ## Features
 
