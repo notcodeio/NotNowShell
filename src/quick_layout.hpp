@@ -21,8 +21,25 @@ static unsigned long long fileTimeNow() {
 // ---- Geometry, animation ----------------------------------------------------------------------------------------------------
 using motion::lerp;
 static float openVisibility() { return ui::popupVisible(openedAt, closingAt, closing, nowMs()); }
+// The calendar grows from the clock for the open and the close. Once it is resting, a taller list still eases by heightShown.
+static bool centerGrowsFromClock() {
+    return mode == 2 && hasClock && !ui::reducedMotion() && (closing || ui::popupMoving(openedAt, closingAt, closing, nowMs()));
+}
+// Text and the notification list are laid out for the full card. A smaller window would crop them, so they wait until it has arrived.
+static bool centerShowsContent() {
+    if (mode != 2) return true;
+    if (ui::reducedMotion()) return !closing;
+    RECT client{};
+    if (!window || !GetClientRect(window, &client) || panelWidth < 1 || contentHeight < 1) return false;
+    return client.right + 2 >= panelWidth && client.bottom + 2 >= contentHeight;
+}
 static void applyGeometry() {
     float visible = openVisibility();
+    if (centerGrowsFromClock()) {
+        RECT rest = flyouts::frame(placement, 1.f, panelWidth, contentHeight, contentHeight, dpi);
+        frameShown.apply(window, flyouts::grow(clockFrom, rest, visible), visible, true);
+        return;
+    }
     int height = std::max(1, heightShown > 0 ? (int)lroundf(heightShown) : contentHeight);
     frameShown.apply(window, flyouts::frame(placement, visible, panelWidth, height, contentHeight, dpi), visible, true);
 }
@@ -413,6 +430,7 @@ static void relayout() {
 // volume slider, "..." before the settings row). The cross of a notification is the exception: it is drawn over its card, so
 // it comes after the card and wins here (without this the card took every click and no notification could be closed).
 static int itemAt(int x, int y) {
+    if (mode == 2 && !centerShowsContent()) return -1; // the card is still the size of the clock: nothing to press
     auto inside = [&](int i) {
         if (pageScrollMax > 0 && items[i].id != PageBack && y < px(52)) return false; // scrolled up under the header
         return x >= items[i].box.left && x < items[i].box.right && y >= items[i].box.top && y < items[i].box.bottom;

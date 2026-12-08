@@ -90,4 +90,56 @@ inline std::wstring headline(const Snapshot& s) {
     if (s.title.empty()) return s.app;
     return s.artist.empty() ? s.title : s.artist + L" — " + s.title;
 }
+// The line drawn as the track name: the title, or the program when the title is empty. Nothing, when no session.
+inline std::wstring coverTitle(const Snapshot& s) {
+    if (!s.present()) return L"";
+    return s.title.empty() ? s.app : s.title;
+}
+// True when the cover or the captions the card draws would change. The seek bar is not part of this.
+inline bool coverChanged(const Snapshot& a, const Snapshot& b) {
+    if (a.present() != b.present()) return true;
+    if (!a.present()) return false;
+    return coverTitle(a) != coverTitle(b) || a.artist != b.artist || a.artWidth != b.artWidth || a.artHeight != b.artHeight || a.art != b.art;
+}
+// The snapshot the card keeps. A new picture of the same track must not pull the seek bar backwards: while the names
+// stay and the new position is at most 2 s behind the forecast, the further position wins. A different track takes
+// the new position at once (the bar is not part of the dissolve).
+inline Snapshot adopt(const Snapshot& current, Snapshot next) {
+    if (current.present() && next.present() && current.title == next.title && current.artist == next.artist && current.app == next.app) {
+        uint64_t now = next.stamp ? next.stamp : current.stamp;
+        double kept = positionAt(current, now), reported = positionAt(next, now);
+        if (kept > reported && kept - reported <= 2.0) {
+            next.position = current.position;
+            next.stamp = current.stamp;
+        }
+    }
+    return next;
+}
+// Cover and captions dissolve over 180 ms (the open token). `progress` 0 is the previous track, 1 is the new one.
+// `shown()` is how much of the new cover and captions is visible (ease-out cubic, the same curve as motion::ease).
+// Reduced motion finishes at 1 immediately.
+struct CoverCrossfade {
+    static constexpr float Duration = .18f;
+    float progress = 1.f;
+    void begin(bool reduced) { progress = reduced ? 1.f : 0.f; }
+    bool moving() const { return progress < 1.f; }
+    float shown() const {
+        float t = progress < 0.f ? 0.f : progress > 1.f ? 1.f : progress;
+        float u = 1.f - t;
+        return 1.f - u * u * u;
+    }
+    bool step(float dt, bool reduced, float duration = Duration) {
+        if (reduced || !(duration > 0.f)) {
+            progress = 1.f;
+            return false;
+        }
+        if (progress >= 1.f) return false;
+        progress += dt / duration;
+        if (progress >= 1.f) {
+            progress = 1.f;
+            return false;
+        }
+        return true;
+    }
+};
 } // namespace media

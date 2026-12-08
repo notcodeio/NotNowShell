@@ -43,7 +43,6 @@ Not found on this PC: %s	Не найдены на этом ПК: %s
 Your own script or program	Свой скрипт или программа
 For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Для своих скриптов: добавьте название — скрипт будет сообщать своё состояние командой ниже. Записывается только состояние.
 Copied	Скопировано
-Copy	Копировать
 Remove	Удалить
 + Add agent	+ Добавить агента
 Disconnect all	Отключить всех
@@ -156,7 +155,6 @@ snippingtool	Snipping Tool ножницы скриншот
 taskmgr	Task Manager диспетчер задач
 cmd.exe	Command Prompt командная строка
 control.exe	Control Panel панель управления
-Screenshot or screen recording	Снимок или запись экрана
 Record the screen	Записать экран
 Phone	Телефон
 Pinned · 	Закреплено · 
@@ -249,7 +247,6 @@ Material (wallpaper)	Material (по обоям)
 Could not save the setting. Check access to the settings folder.	Не удалось сохранить настройку. Проверьте доступ к папке настроек.
 Changes apply at once.	Изменения применяются сразу.
 en-	ru-
-Video	Видео
 NEW	НОВОЕ
 WINDOWS	ОКНА
 PANEL AND LAUNCH	ПАНЕЛЬ И ЗАПУСК
@@ -288,12 +285,6 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Перетащите окно на другое окно: они поменяются местами.
 Drag a floating window to a screen edge: it joins the layout.	Перетащите плавающее окно к краю экрана: оно встанет в раскладку.
 Highlight the place a dragged window would take.	Подсвечивать место, куда встанет перетаскиваемое окно.
-Overview	Обзор окон
-Every workspace and window on one screen.	Все рабочие столы и окна на одном экране.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Нажмите клавишу обзора, и каждый рабочий стол появится панелью со значками его окон, в том числе спрятанных на других столах. Нажмите на окно, чтобы сразу перейти к нему, или перетащите его на другую панель, чтобы переместить. Esc закрывает обзор.
-Click a window to go to it; middle click closes it.	Нажмите на окно, чтобы перейти к нему; средняя кнопка мыши закрывает его.
-Drag a window onto another panel to move it there.	Перетащите окно на другую панель, чтобы переместить его туда.
-Show all windows at once	Показать все окна сразу
 Appearance	Внешний вид
 Theme, window style and panel look in one click.	Цветовая тема, стиль панели и вид окон.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Выберите цветовую тему или настройте оформление окон и панели. В «Все настройки» доступна галерея готовых тем и создание своих оформлений.
@@ -339,15 +330,7 @@ Open the notification center	Открыть центр уведомлений
 Notifications of programs appear as a card near the panel.	Уведомления программ появляются карточкой у панели.
 The standard Windows banner is not shown.	Стандартный баннер Windows не показывается.
 A player card with the track that is playing.	Карточка плеера с играющим треком.
-Screenshots and recording	Снимки и запись экрана
-A picture, a GIF or a video of any part of the screen.	Картинка, GIF или видео любой части экрана.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Снимки NotNow умеют больше, чем средство Windows: отметьте нужное стрелкой, рамкой, пером или размытием прямо на экране, скопируйте, сохраните или закрепите поверх окон. Кнопки GIF и «Видео» записывают выбранную область: GIF для чата в один клик, видео со звуком компьютера и, если хотите, с микрофоном. Вторая клавиша, PrintScreen, работает и в играх. По умолчанию клавиши отданы средству Windows; включите снимки NotNow переключателем ниже.
 Select an area with the mouse, then pick a tool on the bar under it.	Выделите область мышью, затем выберите инструмент на панели под ней.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Нажмите GIF или «Видео»: запись начнётся через 3 секунды. Нажмите на таймер, чтобы остановить; файл попадёт в «Видео», папку Recordings.
-Screenshot (once switched on below)	Снимок экрана (когда включено ниже)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S и PrintScreen открывают инструмент NotNow вместо средства Windows.
-What plays on the computer is recorded with the video.	То, что играет на компьютере, записывается вместе с видео.
-Your voice is recorded with the video too.	Ваш голос тоже записывается в видео.
 On-screen keyboard	Экранная клавиатура
 Type with the mouse or a touch screen.	Печатайте мышью или пальцем на сенсорном экране.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Небольшая клавиатура с английской и русской раскладками остаётся на экране и не забирает фокус у программы, в которую вы печатаете. Откройте её в быстрых настройках, перетащите куда угодно и меняйте размер за края.
@@ -361,7 +344,6 @@ The saved history is readable only from your Windows account.	Сохранённ
 How many entries are kept.	Сколько записей хранится.
 Entries older than this many days are deleted.	Записи старше этого числа дней удаляются.
 Start tiling	Включить авто-раскладку
-Use NotNow screenshots	Включить снимки NotNow
 Turn on clipboard history	Включить историю буфера
 Welcome	Добро пожаловать
 What's new	Что нового
@@ -373,8 +355,6 @@ Right-click → Edit panel	Правый клик → Редактировать 
 Themes	Темы
 Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.
 Settings → Appearance	Настройки → Внешний вид
-Always at hand	Всё под рукой
-Scissors: screenshots, GIFs and screen recording.	Ножницы: снимок, GIF и запись экрана.
 Settings → Laboratory	Настройки → Лаборатория
 Find and start anything	Найти и запустить что угодно
 WHAT NOTNOW CAN DO	ЧТО УМЕЕТ NOTNOW
@@ -423,7 +403,6 @@ All set	Всё готово
 Three things to start with:	Три вещи, с которых стоит начать:
 find and start anything	найти и запустить что угодно
 go to another desktop	перейти на другой рабочий стол
-see every window at once	увидеть все окна сразу
 Start NotNow together with Windows	Запускать NotNow вместе с Windows
 Open the guide to everything  ›	Открыть справочник по всему  ›
 Settings and this guide: right-click the panel.	Настройки и справочник: правой кнопкой по панели.
@@ -433,7 +412,6 @@ New workspace	Новый рабочий стол
 Workspace 	Рабочий стол 
 Empty	Пусто
 No open windows	Нет открытых окон
-NotNow Shell — overview	NotNow Shell — обзор окон
 Focus 	Фокус 
  min	 мин
 Tray icons	Значки
@@ -632,31 +610,19 @@ into any program	можно вытащить в любую программу
 To the phone	На телефон
 NotNow Shell — shelf	NotNow Shell — полка
 Change	Изменить
-Save	Сохранить
 NotNow Shell — pinned picture	NotNow Shell — закреплённый снимок
-Frame	Рамка
-Arrow	Стрелка
-Blur	Размыть
-Pen	Перо
 Pin	Закрепить
 Window	Окно
 Click a window  ·  W back to an area  ·  Esc cancel	Нажмите на окно  ·  W вернуться к области  ·  Esc отмена
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Что записать  ·  выделите область  ·  F весь экран  ·  W окно  ·  Esc отмена
 Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Выделите область  ·  F весь экран  ·  W окно  ·  Esc отмена
 Stop	Стоп
 Resume	Продолжить
-Recording starts in 	Запись начнётся через 
 Paused	Пауза
 Saving…	Сохранение…
 The disk is full: free some space and try again	Диск заполнен: освободите место и повторите
 Could not write the file: check the folder and access	Не удалось записать файл: проверьте папку и доступ
-No video encoder — try GIF	Нет видеокодека, попробуйте GIF
-Could not record	Не удалось записать
-NotNow Shell — recording	NotNow Shell — запись экрана
-Select a larger area to record	Выделите область побольше
 Saved: 	Сохранено: 
 Couldn't save the picture	Не удалось сохранить снимок
-NotNow Shell — screenshot	NotNow Shell — снимок экрана
 Apps	Программы
 AI	ИИ
 System	Система
@@ -798,7 +764,6 @@ Calculator and unit converter	Калькулятор и конвертер ед�
 Read the NTFS file table for a fast file index (asks for administrator rights)	Быстрый индекс файлов через таблицу NTFS (запросит права администратора)
 Folders for content search (semicolon-separated; empty = your user folder)	Папки для поиска по содержимому (через точку с запятой; пусто = ваша папка пользователя)
 Notifications and calendar	Уведомления и календарь
-Window overview	Обзор окон
 Follow Windows	Как в Windows
 English	Английский
 Russian	Русский
@@ -1069,21 +1034,12 @@ Show Windows notifications in NotNow Shell's card	Показывать увед�
 Hide the Windows banner of those notifications	Скрывать при этом системный баннер Windows
 Now playing player	Плеер «Сейчас играет»
 Clipboard history (turn it on in Laboratory)	История буфера обмена (включается в «Лаборатории»)
-Second screenshot key (works in games too)	Вторая клавиша снимка (работает и в играх)
 Run a command (opens search)	Выполнить команду (открывает поиск)
 Terminal (Windows Terminal)	Терминал (Windows Terminal)
 Hidden tray icons (arrows, Enter, Esc)	Скрытые значки трея (стрелки, Enter, Esc)
 Microphone off / on	Выключить / включить микрофон
 Show an icon while the microphone is off	Значок на панели, пока микрофон выключен
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Программы, у которых полный экран — не игра (там работают сочетания NotNow)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Снимки NotNow вместо средства Windows (Win+Shift+S и PrintScreen)
-Screenshot	Снимок экрана
-Computer sound in screen videos	Звук компьютера в видео
-Microphone in screen videos	Микрофон в видео
-Screen recording (needs the screenshot switch above)	Запись экрана (работает вместе с переключателем снимков выше)
-Quality of screen videos	Качество видео с экрана
-Frames per second of screen videos	Кадров в секунду в видео с экрана
-Highlight the pointer and clicks in screen videos	Подсвечивать курсор и клики в видео
 Folder for screen videos (empty: Videos\\Recordings)	Папка для видео с экрана (пусто: Видео\\Recordings)
 System load (processor, memory, graphics card)	Нагрузка системы (процессор, память, видеокарта)
 Network speed (download and upload)	Скорость сети (загрузка и отдача)

@@ -1,32 +1,60 @@
-Finished 	Terminó
- ago	 atrás
-Waiting for your answer	Esperando su respuesta
-Thinking	Pensando
-Ready for a task	Listo para una tarea
-Asks: 	Pregunta:
-Open	Abrir
+ waiting for you	 te espera
+ working	 trabajando
+waiting for your answer	espera tu respuesta
+needs permission: 	pide permiso: 
+thinking	pensando
+working	trabajando
 done	listo
-ready	listo
+no news for a while	sin noticias desde hace rato
+waiting for a task	espera una tarea
+Go to	Ir
+Show all	Mostrar todo
+Clear finished	Quitar terminadas
 AI agents	Agentes de IA
-waiting: 	esperando: 
- session	 sesión
- sessions	 sesiones
+%d more	%d más
 No sessions right now	No hay sesiones ahora
-Connect an agent below	Conecte un agente abajo
-Start a task in a connected agent: it shows here.	Inicie una tarea en un agente conectado y aparecerá aquí.
-Then you see here what it does and when it needs you.	Aquí verá lo que hace y cuándo lo necesita.
-No supported agent found on this PC	No hay agentes compatibles en este PC
-  connected	  conectado
-Disconnect	Desconectar
+Nobody is working right now	Nadie está trabajando ahora
+ or 	 o 
+Connect an agent on the Connections page.	Conecta un agente en la página Conexiones.
+Start a task in %s: it shows up here.	Inicia una tarea en %s: aparecerá aquí.
+Connections ›	Conexiones ›
+Not connected	No conectado
+Connected. Open a new session: it shows up here	Conectado. Abre una sesión nueva: aparecerá aquí
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectado. Codex preguntará por los hooks: escribe /hooks y elige Trust
+Working · last signal %s	Activo · última señal %s
+Could not change the settings file: it is busy or damaged	No se pudo cambiar el archivo de configuración: está en uso o dañado
+NotNow added %d commands to the file	NotNow añadió %d comandos al archivo
+NotNow adds %d commands to the file	NotNow añade %d comandos al archivo
+A copy from before the change: %s	Copia de antes del cambio: %s
+Other settings stay as they are. A copy of the file is kept: %s	El resto de la configuración no cambia. Se guarda una copia del archivo: %s
 Connect	Conectar
-Could not change its settings file	No se pudo cambiar su archivo de configuración
-Codex asks once to trust the hooks: confirm in /hooks	Codex pregunta una vez si confía en los hooks: confirme en /hooks
+Test connection	Probar conexión
+What changed	Qué ha cambiado
+Checking…	Comprobando…
+NotNow receives signals. Now start a session in the agent	NotNow recibe señales. Ahora inicia una sesión en el agente
+NotNow's helper did not answer. Turn the switch off and on	El programa de NotNow no responde. Apaga y enciende el interruptor
+Open folder	Abrir carpeta
+Own icon on the panel	Icono propio en el panel
+Connections	Conexiones
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow sabe qué hace un agente gracias a sus hooks: comandos cortos que el propio agente ejecuta. El texto de las peticiones y los comandos nunca se guarda ni se muestra.
+Found on this PC	Encontrados en este equipo
+No supported agent found on this PC	No hay agentes compatibles en este PC
+Not found on this PC: %s	No encontrados en este equipo: %s
+Your own script or program	Tu propio script o programa
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Para tus propios scripts: añade un nombre y el script informará de su estado con el comando de abajo. Solo se registra el estado.
+Copied	Copiado
+Remove	Quitar
++ Add agent	+ Añadir agente
+Disconnect all	Desconectar todos
+Do this before you uninstall NotNow	Hazlo antes de desinstalar NotNow
+Custom agent 	Custom agent 
+Agent name	Nombre del agente
+How the card and the panel call it	Así se verá en la tarjeta y en la barra
+Add	Añadir
+Back	Atrás
+Remove from the list	Quitar de la lista
 NotNow Shell — AI agents	NotNow Shell — Agentes de IA
-now	ahora
- min	 min
- h 	 h 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows no pudo iniciar la aplicación de Store.\nCódigo de error: 0x%08lX
-— Slide 	— Diapositiva 
 Microphone	Micrófono
 Output device	Dispositivo de salida
 Connecting…	Conectando…
@@ -37,24 +65,37 @@ Could not disconnect	No se pudo desconectar
 Windows could not connect it	Windows no pudo conectarlo
 Connected	Conectado
 Paired	Emparejado
-Not connected	No conectado
-Retry	Reintentar
-No Bluetooth adapter found	No se encontró ningún adaptador Bluetooth
-No paired devices	No hay dispositivos emparejados
 Pinned	Anclados
 Recent	Recientes
  item	 elemento
  items	 elementos
 Image 	Imagen
  and 	 y 
+All	Todo
+Text	Texto
+Links	Enlaces
+Images	Imágenes
+Files	Archivos
+Copied text appears here.	El texto copiado aparece aquí.
+Copied links appear here.	Los enlaces copiados aparecen aquí.
+Copied pictures appear here.	Las imágenes copiadas aparecen aquí.
+Copied files appear here.	Los archivos copiados aparecen aquí.
+Pin an entry and it stays here.	Ancla una entrada y se quedará aquí.
+Clipboard history is off	El historial del portapapeles está desactivado
 Nothing copied yet	Aún no hay nada copiado
+Nothing here yet	Aún no hay nada aquí
 Nothing found	No se encontró nada
+Turn it on in Settings → Laboratory	Actívalo en Ajustes → Laboratorio
 Text, files and images you copy appear here.	El texto, los archivos y las imágenes que copie aparecerán aquí.
 Clipboard	Portapapeles
 Search	Buscar
+Admin window: press Ctrl+V	Ventana de administrador: pulsa Ctrl+V
 Clear	Borrar
 NotNow Shell — clipboard	NotNow Shell — portapapeles
  more	 más
+Launching 	Iniciando 
+Drive not available: 	Unidad no disponible: 
+Did not start in time: 	No se inició a tiempo: 
 Could not launch: 	No se pudo iniciar:
 Disconnect from %s?	¿Desconectar de %s?
 Could not disconnect.	No se pudo desconectar.
@@ -67,6 +108,7 @@ No networks found nearby	No hay redes cercanas
 Looking for networks…	Buscando redes…
 Saved	Guardada
 Secured	Protegida
+Open	Abrir
 , build 	, compilación
 NotNow Shell version	Versión de NotNow Shell
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	No se encontró la carpeta del escritorio
 Cannot make a temporary folder	No se pudo crear una carpeta temporal
 Windows could not pack the files (tar.exe)	Windows no pudo empaquetar los archivos (tar.exe)
 Cannot start the work	No se pudo iniciar el trabajo
+Admin window: keys are blocked	Ventana de administrador: teclas bloqueadas
 Keyboard	Teclado
 NotNow Shell — keyboard	NotNow Shell — teclado
 uninstall	desinstalar
-All	Todo
 Programs	Programas
 Games	Juegos
-Files	Archivos
 Type a file or folder name	Escriba un nombre de archivo o carpeta
 Empty tab: right-click a program and add it here	Pestaña vacía: haga clic derecho en un programa y agréguelo aquí
 OK	Aceptar
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Escriba un nombre · Enter guardar · Esc cancelar
 No room for more tabs	No hay espacio para más pestañas
 New tab · Ctrl+T	Nueva pestaña · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter guarda la nota · Esc cerrar
 Enter opens the notes file · Esc close	Enter abre el archivo de notas · Esc cerrar
 ? web search · c text in files · Tab category · Esc close	? búsqueda web · c texto en archivos · Tab categoría · Esc cerrar
 NotNow setting	Opción de NotNow
-Screenshot or screen recording	Captura o grabación de pantalla
-Search apps and files	Buscar aplicaciones y archivos
-Search apps	Buscar aplicaciones
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Grabar la pantalla
+Phone	Teléfono
 Pinned · 	Anclado ·
 Hidden · 	Oculto ·
 Search the web for 	Buscar en la web:
+Search 	Buscar en 
 Web search · Enter opens the browser	Búsqueda web · Enter abre el navegador
  · Enter copies the result	 · Enter copia el resultado
 Calculator	Calculadora
 Percentage	Porcentaje
 Date	Fecha
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Guardar nota:
 Notes · Enter adds it to the notes file in Documents	Notas · Enter la agrega al archivo de notas en Documentos
 Open the notes file	Abrir el archivo de notas
 Notes · Enter opens it	Notas · Enter lo abre
 Searching file contents…	Buscando en el contenido de los archivos…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	No se encontró nada en el contenido de los archivos
 Text files in your folders · c text	Archivos de texto de sus carpetas · c texto
 Type text to look for inside files	Escriba el texto que busca dentro de los archivos
 c text · text files in your folders	c texto · archivos de texto de sus carpetas
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Buscar aplicaciones y archivos
+Search apps	Buscar aplicaciones
 Open terminal	Abrir terminal
 Run as administrator	Ejecutar como administrador
 NotNow Shell settings (panel, windows, keys)	Configuración de NotNow Shell (panel, ventanas, teclas)
@@ -165,10 +222,12 @@ Open file location	Abrir ubicación del archivo
 Remove from tab «	Quitar de la pestaña «
 Add to tab «	Agregar a la pestaña «
 Add to a new tab	Agregar a una pestaña nueva
-Remove from the list	Quitar de la lista
 Add application…	Agregar aplicación…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell se cerró inesperadamente varias veces seguidas. ¿Iniciar en modo seguro (sin enlaces de teclado ni mouse, sin tocar la barra de tareas del Explorador, sin mosaico)? El modo seguro se inicia solo en 10 segundos.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell no pudo abrir su carpeta de ajustes. Comprueba que tu carpeta de usuario permite escribir y vuelve a iniciar la aplicación.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	El Explorador sigue en ejecución. Use el modo de vista previa o inicie --shell después de iniciar sesión con NotNow Shell como shell.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell no pudo iniciar una de sus partes. Reinstala la aplicación; si sigue fallando, contacta con el soporte.
+ more — Windows mixer	 más — mezclador de Windows
 No microphone found	No se encontró ningún micrófono
 Sound	Sonido
 Input	Entrada
@@ -179,40 +238,15 @@ Microphone: 	Micrófono:
 , muted	, silenciado
 Arrow keys change the volume, M mutes	Las flechas cambian el volumen, M silencia
 Mute or unmute	Silenciar o activar el sonido
-Welcome to NotNow Shell	Bienvenido a NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell que se adapta a usted: las ventanas se acomodan solas y todo lo que necesita está a una tecla de distancia.
-Start typing and find anything: programs and files.	Empiece a escribir y encuentre lo que sea: programas y archivos.
-Panel	Panel
-Right-click → Edit panel	Clic derecho → Editar panel
-Themes	Temas
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Cambie todos los colores con un clic: temas listos o los colores de su fondo de pantalla.
-Settings → Appearance	Configuración → Apariencia
-Always at hand	Siempre a mano
-Find and start anything	Encuentre e inicie lo que sea
-WHAT NOTNOW CAN DO	QUÉ PUEDE HACER NOTNOW
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nada de la guía toca sus archivos ni ventanas. Vuelva a abrirla desde el menú del panel o en Configuración, Acerca de.
-What's new	Novedades
-Nothing new yet.	Aún no hay novedades.
-VERSION 	VERSIÓN
-GESTURES	GESTOS
-KEYS	TECLAS
-SETTINGS	CONFIGURACIÓN
-Start	Comenzar
-Next: 	Siguiente:
-Done	Listo
-Close	Cerrar
-Start tiling	Activar mosaico
+NotNow Shell · getting started	NotNow Shell · primeros pasos
+Open the settings	Abrir la configuración
+All settings	Toda la configuración
 on	activado
 off	desactivado
 Material (wallpaper)	Material (según el fondo)
 Could not save the setting. Check access to the settings folder.	No se pudo guardar la opción. Compruebe el acceso a la carpeta de configuración.
 Changes apply at once.	Los cambios se aplican al instante.
-Find a feature	Buscar una función
-NotNow Shell · getting started	NotNow Shell · primeros pasos
-All settings	Toda la configuración
-en	en
 en-	en-
-Video	Video
 NEW	NUEVO
 WINDOWS	VENTANAS
 PANEL AND LAUNCH	PANEL E INICIO
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Arrastre una ventana del mosaico sobre otra: intercambian lugares.
 Drag a floating window to a screen edge: it joins the layout.	Arrastre una ventana flotante al borde de la pantalla: se une al diseño.
 Highlight the place a dragged window would take.	Resaltar el lugar que ocuparía la ventana arrastrada.
-Overview	Vista general
-Every workspace and window on one screen.	Todos los escritorios y ventanas en una pantalla.
-Click a window to go to it; middle click closes it.	Haga clic en una ventana para ir a ella; el clic central la cierra.
-Drag a window onto another panel to move it there.	Arrastre una ventana a otro panel para moverla allí.
-Show all windows at once	Mostrar todas las ventanas a la vez
 Appearance	Apariencia
 Theme, window style and panel look in one click.	Tema, estilo de ventanas y aspecto del panel en un clic.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Elija un tema de color o cambie la apariencia de las ventanas y del panel. En Configuración puede explorar toda la galería y crear temas propios.
 Press "All settings of the section" for theme gallery.	Pulse «Toda la configuración de la sección» para ver la galería de temas.
-Open the settings	Abrir la configuración
 Colour theme of the shell.	Tema de color del shell.
 Font for interface and menus.	Fuente de la interfaz y los menús.
 Round, slightly round or square corners of windows.	Esquinas de las ventanas redondeadas, apenas redondeadas o rectas.
 Windows not in front let the wallpaper through (100 = solid).	Las ventanas en segundo plano dejan ver el fondo (100 = sólidas).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Programas, escritorios, bandeja y reloj en una sola barra.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	El panel muestra los programas abiertos y anclados, los escritorios y la bandeja. Apunte a un botón de programa para ver una vista previa en vivo de su ventana; varias ventanas de un programa pueden compartir un botón. Una barra fina bajo un botón indica que el programa está ocupado. El panel es suyo: puede cambiar su tamaño, esquinas, transparencia, el lado de la pantalla y cada parte que contiene.
 Point at a button: a preview of the window opens above it.	Apunte a un botón: sobre él se abre una vista previa de la ventana.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Las ventanas de un programa compar
 A click on the button of the active window minimizes it.	Un clic en el botón de la ventana activa la minimiza.
 Show the windows of every workspace on the panel.	Mostrar en el panel las ventanas de todos los escritorios.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Los atajos con los dígitos 1…9 pulsan los primeros nueve botones del panel.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Haz clic derecho en un hueco del panel y elige «Editar panel». Todo lo siguiente se hace allí y el resultado se ve al instante.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Mueve el panel a cualquier borde de la pantalla, estíralo por todo el borde o ajústalo al contenido y define la distancia al borde.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Arrastra las partes por la barra (logotipo, escritorios, programas, bandeja, reloj) y haz clic en una parte para ocultarla o mostrarla.
+Floating islands: the bar falls apart into separate floating plates.	Islas flotantes: la barra se separa en placas flotantes independientes.
+Drag a part anywhere along the bar: it stays where you let go of it.	Arrastra una parte a cualquier punto de la barra: se queda donde la sueltes.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Cualquier icono puede salir como isla propia: reproductor, micrófono, carga de dispositivos, estante de archivos, botón de iconos ocultos.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Isla de agentes de IA: lo que hacen tus agentes; se activa en el editor.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Estante de archivos: un icono en el panel con contador. Suelta archivos sobre él y arrástralos después a cualquier programa. Desactivado por defecto: actívalo en el editor (Widgets, Herramientas).
+Your own font and colours for the panel are in Settings → Panel.	La fuente y los colores propios del panel están en Configuración → Panel.
 One search box for programs, files and sums.	Un solo cuadro de búsqueda para programas, archivos y cálculos.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Pulse la tecla de búsqueda, escriba unas letras y pulse Enter. Encuentra programas y archivos, y además calcula. Se acabó buscar entre menús.
 Open search	Abrir la búsqueda
 Run a command from search	Ejecutar un comando desde la búsqueda
-Open the clipboard history	Abrir el historial del portapapeles
 Find files on your disks by name.	Buscar archivos en sus discos por nombre.
 Type a sum and search gives the answer.	Escriba una operación y la búsqueda da el resultado.
 Find apps from the Microsoft Store too.	Buscar también aplicaciones de Microsoft Store.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Recordar lo que inicia y ofrecerlo p
 How many results the list shows.	Cuántos resultados muestra la lista.
 Quick settings	Configuración rápida
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, sonido, luz nocturna y notificaciones a mano.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Una tarjeta pequeña con los interruptores de uso frecuente: Wi-Fi, Bluetooth, luz nocturna, no molestar y teclado en pantalla. El centro de notificaciones guarda tus últimas notificaciones. El mosaico «Concentración» abre una rueda para fijar el temporizador en minutos; mientras corre, la barra muestra bajo el reloj los minutos que quedan.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Pulse el mosaico «Concentración», gire las ruedas hasta el tiempo que necesite y pulse Iniciar.
 Open quick settings	Abrir la configuración rápida
 Open the notification center	Abrir el centro de notificaciones
 Notifications of programs appear as a card near the panel.	Las notificaciones de los programas aparecen como una tarjeta junto al panel.
 The standard Windows banner is not shown.	No se muestra el aviso estándar de Windows.
 A player card with the track that is playing.	Una tarjeta de reproductor con la pista en curso.
-Screenshots and recording	Capturas y grabación
-A picture, a GIF or a video of any part of the screen.	Una imagen, un GIF o un video de cualquier parte de la pantalla.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	La herramienta de capturas de NotNow hace más que la de Windows: marque la captura con una flecha, un marco, un lápiz o un desenfoque directamente en pantalla, cópiela, guárdela o ancle sobre las ventanas. Los botones GIF y Video graban el área elegida: un GIF para el chat en un clic, un video con el sonido del equipo y, si quiere, el micrófono. La segunda tecla, PrintScreen, funciona también en juegos. De forma predeterminada las teclas son de la herramienta de Windows; active la de NotNow abajo.
 Select an area with the mouse, then pick a tool on the bar under it.	Seleccione un área con el mouse y elija una herramienta en la barra inferior.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Pulse GIF o Video: la grabación empieza en 3 segundos. Haga clic en el temporizador para detenerla; el archivo va a Videos, carpeta Recordings.
-Screenshot (once switched on below)	Captura de pantalla (al activarla abajo)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S y PrintScreen abren la herramienta de NotNow en lugar de la de Windows.
-What plays on the computer is recorded with the video.	Lo que suena en el equipo se graba con el video.
-Your voice is recorded with the video too.	Su voz también se graba con el video.
 On-screen keyboard	Teclado en pantalla
 Type with the mouse or a touch screen.	Escriba con el mouse o con una pantalla táctil.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Un teclado pequeño con distribuciones en inglés y ruso permanece en pantalla y nunca quita el foco al programa en el que escribe. Ábralo desde la configuración rápida, arrástrelo a donde quiera y cambie su tamaño por los bordes.
 Paste something you copied a while ago.	Pegue algo que copió hace un rato.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Todo lo que copia se recuerda, así que puede abrir la lista, elegir un texto o imagen anterior y pegarlo. Las contraseñas copiadas desde un administrador de contraseñas nunca se guardan. De forma predeterminada el historial solo vive en memoria y desaparece al salir; puede dejarlo en el disco o desactivarlo. Las pestañas ordenan la lista en texto, enlaces, imágenes, archivos y fijados. El historial guardado está cifrado para su cuenta de Windows.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Pulse Tab o Ctrl+1…6 para cambiar de pestaña: Todo, Texto, Enlaces, Imágenes, Archivos, Fijados.
+Open the clipboard history	Abrir el historial del portapapeles
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow guarda el historial y lo abre con su atajo (página Teclas).
 Keep the history on the disk after you quit.	Conservar el historial en el disco después de salir.
+The saved history is readable only from your Windows account.	El historial guardado solo se puede leer desde su cuenta de Windows.
 How many entries are kept.	Cuántas entradas se conservan.
 Entries older than this many days are deleted.	Las entradas anteriores a este número de días se eliminan.
+Start tiling	Activar mosaico
+Turn on clipboard history	Activar el historial del portapapeles
 Welcome	Bienvenido
+What's new	Novedades
+Welcome to NotNow Shell	Bienvenido a NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell que se adapta a usted: las ventanas se acomodan solas y todo lo que necesita está a una tecla de distancia.
+Start typing and find anything: programs and files.	Empiece a escribir y encuentre lo que sea: programas y archivos.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Tu panel, tus reglas: muévelo a cualquier borde, estíralo, oculta iconos, agrúpalos en islas, elige tu fuente y tus colores.
+Right-click → Edit panel	Clic derecho → Editar panel
+Themes	Temas
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Cambie todos los colores con un clic: temas listos o los colores de su fondo de pantalla.
+Settings → Appearance	Configuración → Apariencia
+Settings → Laboratory	Ajustes → Laboratorio
+Find and start anything	Encuentre e inicie lo que sea
+WHAT NOTNOW CAN DO	QUÉ PUEDE HACER NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nada de la guía toca sus archivos ni ventanas. Vuelva a abrirla desde el menú del panel o en Configuración, Acerca de.
+Nothing new yet.	Aún no hay novedades.
+VERSION 	VERSIÓN
+Off for now: turn it on with the button below or in Settings → Laboratory.	Desactivado por ahora: actívalo con el botón de abajo o en Configuración → Laboratorio.
+YOUR PANEL, YOUR WAY	TU PANEL, A TU MANERA
+GESTURES	GESTOS
+KEYS	TECLAS
+SETTINGS	CONFIGURACIÓN
+Start	Comenzar
+Next: 	Siguiente:
+Done	Listo
+Close	Cerrar
+en	en
+Find a feature	Buscar una función
 Dark	Oscuro
 Light	Claro
 From wallpaper	Del fondo de pantalla
 NotNow replaced the taskbar	NotNow reemplazó la barra de tareas
 Windows itself is untouched. Three things work differently now:	Windows no ha cambiado. Tres cosas funcionan de forma diferente ahora:
+The Windows taskbar is hidden; the NotNow panel replaces it	La barra de tareas de Windows está oculta; la reemplaza el panel de NotNow
 The Win key opens the search for programs and files	La tecla Win abre la búsqueda de programas y archivos
 Windows take their places side by side by themselves	Las ventanas se organizan solas unas junto a otras
 Take everything back	Restaurar todo
@@ -330,6 +394,7 @@ I move and resize windows myself	Muevo y cambio el tamaño de las ventanas yo mi
 Switch it later with	Cambie más tarde con
 The main key	La tecla principal
 Every NotNow shortcut starts with it.	Cada atajo de NotNow comienza con ella.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recomendado. Atajos cortos: Win + Espacio abre la búsqueda, no el cambio de distribución.
 Nothing is taken from Windows; the shortcuts are longer.	No se quita nada de Windows; los atajos son más largos.
 It worked. Esc closes the search.	Funcionó. Esc cierra la búsqueda.
 Try it now: press	Pruébelo ahora: presione
@@ -338,17 +403,17 @@ All set	Todo listo
 Three things to start with:	Tres cosas para empezar:
 find and start anything	buscar y abrir cualquier cosa
 go to another desktop	ir a otro escritorio
-see every window at once	ver todas las ventanas a la vez
 Start NotNow together with Windows	Iniciar NotNow junto con Windows
 Open the guide to everything  ›	Abrir la guía completa  ›
 Settings and this guide: right-click the panel.	Configuración y esta guía: clic derecho en el panel.
 Skip	Omitir
-Back	Atrás
 Next	Siguiente
-Empty	Vacío
 New workspace	Nuevo escritorio
+Workspace 	Escritorio 
+Empty	Vacío
 No open windows	No hay ventanas abiertas
-NotNow Shell — overview	NotNow Shell — vista general
+Focus 	Concentración 
+ min	 min
 Tray icons	Iconos de la bandeja
 hidden	oculto
 Off	Desactivado
@@ -357,18 +422,29 @@ More	Más
 Cancel	Cancelar
 TILE	MOSAICO
 FREE	LIBRE
+Lang	Idioma
 Net	Red
+Speed	Velocidad
+Battery	Batería
+Quick	Rápido
 CPU	CPU
+Agents	Agentes
+Player	Reproductor
+Mic	Mic.
+Devs	Disp.
+Shelf	Estante
+Hidden	Oculto
 Could not save	No se pudo guardar
 Pictures	Imágenes
 Picture for the logo	Imagen para el logotipo
+Panel wallpaper	Fondo del panel
+Editing cancelled: the screens changed	Edición cancelada: cambiaron las pantallas
 Calendar and notifications	Calendario y notificaciones
 Tiling is on. Click to pause	Distribución activa. Haga clic para pausar
 Windows are free. Click to tile them	Ventanas libres. Haga clic para organizarlas
 Keyboard layout	Distribución del teclado
 Network	Red
 Network speed	Velocidad de red
-Battery	Batería
 System load	Carga del sistema
 Exit safe mode (restart)	Salir del modo seguro (reiniciar)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	El modo seguro se ejecuta sin intercepciones de teclado, cambios en la barra de tareas, control de bandeja ni mosaico
@@ -379,12 +455,15 @@ Clock	Reloj
 Window title	Título de la ventana
 File Explorer	Explorador de archivos
 Show desktop	Mostrar escritorio
+Device charge	Carga de dispositivos
+File shelf	Estante de archivos
+The panel editor needs graphics acceleration, which is not available on this computer right now.	El editor de la barra necesita aceleración gráfica, que ahora no está disponible en este equipo.
 Restart NotNow	Reiniciar NotNow
+Settings and help	Ajustes y ayuda
 Edit panel	Editar panel
 Restart in safe mode	Reiniciar en modo seguro
 Recovery	Recuperación
 Select block	Seleccionar bloque
-Workspace 	Escritorio 
 Toggle tiling	Alternar organización
 Remove divider	Quitar separador
 Unpin from panel	Desanclar del panel
@@ -396,13 +475,65 @@ Why is it here?	¿Por qué está aquí?
 New window	Nueva ventana
 Pin to panel	Anclar al panel
 folder	carpeta
-Folder	Carpeta
-Text	Texto
-files	archivos
-Power saver	Ahorro de energía
-Balanced	Equilibrado
-Better performance	Mejor rendimiento
-Best performance	Máximo rendimiento
+File received: 	Archivo recibido: 
+Sent to the phone: 	Enviado al teléfono: 
+NotNow Shell — quick settings	NotNow Shell — configuración rápida
+NotNow Shell — now playing	NotNow Shell — en reproducción
+NotNow Shell — notifications	NotNow Shell — notificaciones
+Show	Mostrar
+Volume	Volumen
+Brightness	Brillo
+PC screen only	Solo pantalla de PC
+Duplicate	Duplicar
+Extend	Extender
+Second screen only	Solo segunda pantalla
+  (recommended)	  (recomendado)
+ Hz	 Hz
+Mute	Silenciar
+Customize	Personalizar
+Add device	Agregar dispositivo
+Hours	Horas
+Minutes	Minutos
+Pause	Pausa
+Play	Reproducir
+Previous	Anterior
+Clear all	Borrar todo
+Do not disturb	No molestar
+Nothing is playing	No hay nada en reproducción
+History is off in Privacy	El historial está desactivado en «Privacidad»
+No notifications	No hay notificaciones
+h	h
+min	min
+Notifications pause until it ends.	Las notificaciones se pausan hasta que termine.
+Choose how long.	Elige cuánto tiempo.
+battery 	batería 
+, charging	, cargando
+Receive files from a phone	Recibir archivos de un teléfono
+Send files to a phone	Enviar archivos a un teléfono
+Scan with the phone's camera	Escanee con la cámara del teléfono
+ min left	 min restantes
+Stop sharing	Dejar de compartir
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Portapapeles compartido, archivos y enlaces, notificaciones del teléfono y control del PC desde su teléfono Android. Windows puede pedir permiso para NotNow en la red: permítalo en redes privadas.
+Turn on phone link	Activar el enlace con el teléfono
+ wants to connect	 quiere conectarse
+Is this the same number as on the phone?	¿Es el mismo número que en el teléfono?
+Now confirm on the phone…	Ahora confirme en el teléfono…
+Same	Coincide
+Different	No coincide
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	En el teléfono: abra NotNow, toque «Buscar equipo» y elija este PC. Ambas pantallas mostrarán un número.
+Forget	Olvidar
+Connect a phone	Conectar un teléfono
+Connect another phone	Conectar otro teléfono
+Sharing	Compartir
+Without the app	Sin la app
+Shared clipboard	Portapapeles compartido
+Phone notifications	Notificaciones del teléfono
+Receive files from the phone	Recibir archivos del teléfono
+Tick the programs the phone can start. The phone shows only these.	Marque los programas que el teléfono puede iniciar. El teléfono mostrará solo esos.
+Programs on the phone	Programas en el teléfono
+Choose	Elegir
+Received files	Archivos recibidos
+Phone app (APK)	App del teléfono (APK)
 Landscape	Horizontal
 Portrait	Vertical
 Landscape (flipped)	Horizontal (volteado)
@@ -410,8 +541,6 @@ Portrait (flipped)	Vertical (volteado)
 Monitors	Monitores
 Night light	Luz nocturna
 Colour filter	Filtro de color
-Built-in display	Pantalla integrada
-Display	Pantalla
 Grey	Gris
 Invert	Invertir
 None	Ninguno
@@ -419,25 +548,24 @@ Night, filter	Noche, filtro
 Night light on	Luz nocturna activada
 Filter: 	Filtro: 
 Monitors, colour	Monitores, color
+ h	 h
+ h 	 h 
 No adapter	Sin adaptador
 On	Activado
 Airplane mode	Modo avión
 Unavailable	No disponible
-Do not disturb	No molestar
 Power mode	Modo de energía
 Project	Proyectar
  display	 pantalla
 Focus	Concentración
- min left	 min restantes
 Theme	Tema
- h	 h
+Display	Pantalla
  d	 d
 Primary	Principal
 Resolution	Resolución
 Refresh rate	Frecuencia de actualización
 Scale	Escala
 Orientation	Orientación
- Hz	 Hz
 In Windows settings	En la configuración de Windows
 SDR brightness	Brillo SDR
 all screens	todas las pantallas
@@ -447,22 +575,14 @@ Keep these display settings?	¿Desea conservar esta configuración de pantalla?
 Keep	Conservar
 Revert	Revertir
 Brightness unavailable	Brillo no disponible
-Add device	Agregar dispositivo
 Windows display settings	Configuración de pantalla de Windows
-Nothing is playing	No hay nada en reproducción
-Clear all	Borrar todo
-No notifications	No hay notificaciones
-Show	Mostrar
-Volume	Volumen
-Brightness	Brillo
-PC screen only	Solo pantalla de PC
-Duplicate	Duplicar
-Extend	Extender
-Second screen only	Solo segunda pantalla
-  (recommended)	  (recomendado)
-NotNow Shell — quick settings	NotNow Shell — configuración rápida
-NotNow Shell — now playing	NotNow Shell — en reproducción
-NotNow Shell — notifications	NotNow Shell — notificaciones
+Power saver	Ahorro de energía
+Balanced	Equilibrado
+Better performance	Mejor rendimiento
+Best performance	Máximo rendimiento
+Built-in display	Pantalla integrada
+Search settings	Buscar ajustes
+NotNow Shell settings	Configuración de NotNow Shell
 Uninstall 	Desinstalar 
 The installer is damaged	El instalador está dañado
 Download it again.	Descárguelo de nuevo.
@@ -480,37 +600,29 @@ Finish	Finalizar
 Launch NotNow Shell	Iniciar NotNow Shell
 Remove 	Quitar 
 The program and its settings will be removed.	El programa y su configuración se eliminarán.
-Remove	Quitar
 Close it and try again.	Ciérrelo e intente de nuevo.
  is removed	 se ha quitado
 Could not remove everything	No se pudo quitar todo
-Shelf	Estante
 Drop files here	Suelte los archivos aquí
 Drag all	Arrastrar todo
-The files stay where they are	Los archivos se quedan donde están
-Drag a row into any program	Arrastre una fila a cualquier programa
+Drop files here, then drag them out	Suelta aquí los archivos y luego
+into any program	arrástralos a cualquier programa
+To the phone	Al teléfono
 NotNow Shell — shelf	NotNow Shell — estante
- file	 archivo
- files	 archivos
+Change	Cambiar
 NotNow Shell — pinned picture	NotNow Shell — imagen fijada
-Frame	Marco
-Arrow	Flecha
-Blur	Desenfocar
-Pen	Lápiz
 Pin	Fijar
-Save	Guardar
-Copy	Copiar
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Arrastre para seleccionar un área  ·  F pantalla completa  ·  Esc cancelar
-Recording starts in 	La grabación comienza en 
+Window	Ventana
+Click a window  ·  W back to an area  ·  Esc cancel	Haga clic en una ventana  ·  W volver a un área  ·  Esc cancelar
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Arrastre un área  ·  F pantalla completa  ·  W ventana  ·  Esc cancelar
 Stop	Detener
+Resume	Reanudar
+Paused	En pausa
 Saving…	Guardando…
-No video encoder — try GIF	Sin codificador de video: pruebe con GIF
-Could not record	No se pudo grabar
-NotNow Shell — recording	NotNow Shell — grabación
-Select a larger area to record	Seleccione un área más grande para grabar
+The disk is full: free some space and try again	El disco está lleno: libere espacio e inténtelo de nuevo
+Could not write the file: check the folder and access	No se pudo escribir el archivo: compruebe la carpeta y el acceso
 Saved: 	Guardado: 
 Couldn't save the picture	No se pudo guardar la imagen
-NotNow Shell — screenshot	NotNow Shell — captura de pantalla
 Apps	Aplicaciones
 AI	IA
 System	Sistema
@@ -543,7 +655,6 @@ Columns	Columnas
 Monocle	Monóculo
 File manager	Administrador de archivos
 Power settings	Configuración de energía
-NotNow Shell settings	Configuración de NotNow Shell
 Restore Windows Explorer & Exit	Restaurar Windows Explorer y salir
 Exit NotNow	Salir de NotNow
 Activate	Activar
@@ -653,7 +764,6 @@ Calculator and unit converter	Calculadora y convertidor de unidades
 Read the NTFS file table for a fast file index (asks for administrator rights)	Leer la tabla de archivos NTFS para un índice rápido (solicita permisos de administrador)
 Folders for content search (semicolon-separated; empty = your user folder)	Carpetas para búsqueda por contenido (separadas por punto y coma; vacío = su carpeta de usuario)
 Notifications and calendar	Notificaciones y calendario
-Window overview	Vista general de ventanas
 Follow Windows	Seguir a Windows
 English	Inglés
 Russian	Ruso
@@ -713,7 +823,6 @@ Motion	Animaciones
 Follow system	Como en el sistema
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Este deshacer también afecta a otro escritorio. Deshaga primero sus cambios más recientes. Si su historial ha expirado, esta transferencia ya no se puede deshacer.
 Got it	Entendido
-Change	Cambiar
 Smart layout templates (experimental)	Plantillas de diseño inteligente (experimental)
 Save this workspace layout	Guardar diseño de este escritorio
 Restore this workspace layout	Restaurar diseño de este escritorio
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Atajos con
 Show where a dragged window will land	Mostrar dónde se colocará la ventana arrastrada
 Tile here	Organizar aquí
 Show the charge of keyboard, mouse and gamepad	Mostrar la carga de teclado, ratón y mando
- of 	 de 
-memory	memoria
-GPU	GPU
-working	trabajando
 waiting for you	esperando respuesta
 AI agents: click to connect	Agentes de IA: haga clic para conectar
 AI agents: no sessions	Agentes de IA: sin sesiones
+No hidden icons	No hay iconos ocultos
 Order, names, and which icons stay on the panel	Orden, nombres y qué iconos quedan en el panel
 Order and names of the icons	Orden y nombres de los iconos
 No application icons yet	Todavía no hay iconos de aplicaciones
@@ -776,17 +882,22 @@ Network: Wi-Fi	Red: Wi-Fi
 Network: Ethernet	Red: Ethernet
 No network connection	Sin conexión de red
 Network speed: 	Velocidad de red: 
+Wireless devices: nothing to charge	Dispositivos inalámbricos: nada que cargar
 , charge it	, cárguela
+. Middle click turns it off	. El clic central lo apaga
 Microphone off: 	Micrófono apagado: 
 . Middle click turns it on	. El clic central lo activa
-Shelf: 	Estante: 
-. Click to open	. Haga clic para abrir
+ · right click: arrange	 · clic derecho: organizar
+Player: nothing is playing	Reproductor: no se reproduce nada
 Battery 	Batería 
 , on mains power	, conectado a la red eléctrica
 Microphone off	Micrófono apagado
 Microphone on	Micrófono encendido
+Focus is over	La concentración ha terminado
+Notifications are back on.	Las notificaciones vuelven a estar activas.
+Missed: 	Perdidas: 
+Nothing missed.	No te perdiste nada.
 Unmute	Activar sonido
-Mute	Silenciar
 Volume mixer	Mezclador de volumen
 Turn the microphone on	Activar el micrófono
 Networks and Wi-Fi	Redes y Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Configuración de idioma y teclado
 Task Manager	Administrador de tareas
 Open the shelf	Abrir el estante
 Turn the shelf off	Desactivar el estante
-Pause	Pausa
-Play	Reproducir
 Next track	Pista siguiente
 Previous track	Pista anterior
 Hide the player	Ocultar el reproductor
 Context menu	Menú contextual
- · right click: arrange	 · clic derecho: organizar
+Your free trial has ended	Tu prueba gratuita ha terminado
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Gracias por probar NotNow Shell. Para seguir usándolo, obtén la versión completa en Telegram. Tu configuración se conserva.
+Buy NotNow Shell	Comprar NotNow Shell
+Exit	Salir
 Style	Estilo
 Elements	Elementos
 Behavior	Comportamiento
@@ -841,19 +953,20 @@ Corner radius	Radio de esquina
 Opacity	Opacidad
 Distance from edge	Distancia desde el borde
 Width	Ancho
+Wallpaper dim	Atenuación del fondo
 How many desktops	Cuántos escritorios
 Fit content width	Ajustar ancho al contenido
 Show the panel on this screen	Mostrar el panel en esta pantalla
 Tray icons on this screen	Iconos de bandeja en esta pantalla
 Floating islands	Islas flotantes
-The mouse wheel over the panel switches desktops	La rueda del ratón sobre el panel cambia de escritorio
+Wheel over the panel switches desktops	La rueda sobre el panel cambia de escritorio
 Windows of one program share a button	Las ventanas de un programa comparten botón
 Windows of every desktop	Ventanas de todos los escritorios
 Window thumbnail on hover	Miniatura de ventana al pasar el cursor
 The middle mouse button closes a window	El botón central del ratón cierra una ventana
 Show desktop button in the corner	Botón Mostrar escritorio en la esquina
 AI agents: what your assistants are doing	Agentes de IA: qué hacen tus ayudantes
-File shelf at the screen edge	Estante de archivos en el borde de la pantalla
+File shelf: an icon on the panel	Estante de archivos: un icono en el panel
 Tray icons in a drawer	Iconos de bandeja en un cajón
 12-hour time (AM / PM)	Formato de 12 horas (AM / PM)
 Keyboard layout (EN / RU)	Distribución de teclado (EN / RU)
@@ -868,6 +981,8 @@ Accent	Énfasis
 Muted	Atenuado
 ‹ Previous	‹ Anterior
 Next ›	Siguiente ›
+Desktop	Escritorio
+File…	Archivo…
 Middle	Centro
 End	Fin
 When window maximized	Al maximizar ventana
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Color del texto del panel (vacío = del 
 Panel edge, px (0 = a thin line)	Borde del panel, px (0 = línea fina)
 Panel edge colour (empty = accent)	Color del borde del panel (vacío = énfasis)
 Panel shadow, %	Sombra del panel, %
+Panel wallpaper dim, %	Atenuación del fondo del panel, %
 Desktops on the panel	Escritorios en el panel
 Desktop labels, comma separated (up to 2 characters each)	Etiquetas de escritorios separadas por comas (hasta 2 caracteres cada una)
 Frame colour (empty = accent)	Color del marco (vacío = énfasis)
@@ -902,8 +1018,10 @@ Window corners	Esquinas de ventana
 Opacity of windows not in front, % (100 = solid)	Opacidad de ventanas en segundo plano, % (100 = sólida)
 Comfortable window width	Ancho cómodo de ventana
 Comfortable window height	Altura cómoda de ventana
+The mouse wheel over the panel switches desktops	La rueda del ratón sobre el panel cambia de escritorio
 Window management (tiling)	Administración de ventanas (mosaico)
 Tray icons in the panel	Iconos de bandeja en el panel
+Web search engine	Buscador web
 More games for the Games tab	Más juegos para la pestaña Juegos
 Drives to search for files (empty = all)	Unidades para buscar archivos (vacío = todas)
 Folders left out of the file search	Carpetas excluidas de la búsqueda de archivos
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Longitud del panel, % del bor
 Show Windows notifications in NotNow Shell's card	Mostrar notificaciones de Windows en la tarjeta de NotNow Shell
 Hide the Windows banner of those notifications	Ocultar el banner de Windows de esas notificaciones
 Now playing player	Reproductor En reproducción
-Second screenshot key (works in games too)	Segunda tecla de captura (funciona también en juegos)
+Clipboard history (turn it on in Laboratory)	Historial del portapapeles (se activa en Laboratorio)
 Run a command (opens search)	Ejecutar un comando (abre la búsqueda)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Iconos ocultos de la bandeja (flechas, Intro, Esc)
 Microphone off / on	Micrófono desactivado / activado
 Show an icon while the microphone is off	Mostrar un icono mientras el micrófono está apagado
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programas donde pantalla completa no es juego (los atajos de NotNow siguen funcionando allí)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Capturas de NotNow en lugar de la herramienta de Windows (Win+Shift+S e Impr Pant)
-Screenshot	Captura de pantalla
-Computer sound in screen videos	Sonido del equipo en grabaciones de pantalla
-Microphone in screen videos	Micrófono en grabaciones de pantalla
+Folder for screen videos (empty: Videos\\Recordings)	Carpeta de los vídeos de pantalla (vacía: Videos\\Recordings)
 System load (processor, memory, graphics card)	Carga del sistema (procesador, memoria, tarjeta gráfica)
 Network speed (download and upload)	Velocidad de red (descarga y subida)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Mantener menú Inicio de Windows (tecla Win) con la barra de tareas oculta
@@ -933,6 +1049,7 @@ Keep a clipboard history	Mantener un historial del portapapeles
 Clipboard entries kept	Entradas del portapapeles conservadas
 Clipboard history age, days (0 = no limit)	Antigüedad del historial del portapapeles, días (0 = sin límite)
 Keep the clipboard history after a restart	Conservar el historial del portapapeles después de reiniciar
+Encrypt the saved clipboard history for this Windows account	Cifrar el historial guardado del portapapeles para esta cuenta de Windows
 Application icon shape	Forma de los iconos de aplicaciones
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Radio de esquina para iconos personalizados, % del tamaño (0 cuadrado, 50 círculo)
 Seconds on the panel clock	Segundos en el reloj del panel
@@ -943,6 +1060,11 @@ Pin window on top	Fijar ventana en primer plano
 Floating console (show or hide)	Consola flotante (mostrar u ocultar)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Cómo se deslizan las ventanas
+A new window appears	Aparición de una ventana nueva
+Switching workspaces	Cambio de escritorio
+Layout by number of windows (for example 4:grid;7:columns)	Disposición según el número de ventanas (p. ej. 4:grid;7:columns)
+Pointer follows focus shortcuts	El puntero sigue los atajos de foco
 How many windows glide at once (0 = none)	Cuántas ventanas se desplazan a la vez (0 = ninguna)
 Live wallpaper behind windows	Fondo animado detrás de las ventanas
 Monospace font for code (empty = automatic)	Fuente monoespaciada para código (vacío = automático)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Comprobar reglas: mantenga aquí y
 Version	Versión
 Settings file	Archivo de configuración
 Emergency exit, at any moment	Salida de emergencia, en cualquier momento
+Licence	Licencia
+Free trial	Prueba gratuita
+Privacy policy (opens the web page)	Política de privacidad (abre la página web)
+Help	Ayuda
+Your settings	Tus ajustes
 Third-party licenses (opens the folder)	Licencias de terceros (abre la carpeta)
+Save settings to a file…	Guardar la configuración en un archivo…
+Load settings from a file…	Cargar la configuración desde un archivo…
 Open the data folder (settings and logs)	Abrir la carpeta de datos (configuración y registros)
 Collect report (a zip on the desktop)	Recopilar informe (un zip en el escritorio)
 Theme name	Nombre del tema
@@ -1001,14 +1130,14 @@ More settings (	Más opciones (
 Edit the panel…	Editar el panel…
 Give the Win key back to Windows	Devolver la tecla Win a Windows
 Give Windows its dark/light mode back	Devolver a Windows su modo oscuro/claro
-Do not start NotNow with Windows	No iniciar NotNow con Windows
+Windows taskbar	Barra de tareas de Windows
+Windows Snap (window snapping)	Ajuste de ventanas de Windows (Snap)
 Give everything back and exit (taskbar, Snap, Explorer)	Restaurar todo y salir (barra de tareas, Snap, Explorer)
 Leave as is	Dejar como está
 Tiled	En mosaico
 Floating	Flotante
 Custom	Personalizado
 Win (recommended)	Win (recomendado)
-Hidden	Oculto
 Icon with a player window	Icono con ventana de reproductor
 Just what is on it	Solo su contenido
 A share of the edge	Una proporción del borde
@@ -1027,12 +1156,51 @@ Numbers	Números
 While a window is maximized	Mientras una ventana está maximizada
 Always (shows at the edge or while Win is held)	Siempre (se muestra en el borde o al mantener Win)
 Never	Nunca
+Normal (smaller files)	Normal (archivos más pequeños)
+High (sharp text)	Alta (texto nítido)
+60 (smooth, bigger files)	60 (fluido, archivos más grandes)
+Springy (a little overshoot)	Elástico (ligero rebote)
+Quick and sharp	Rápido y seco
+Smooth	Suave
+Just there	Directamente en su sitio
+Grows out of its tile	Crece en su sitio
+Slides away and fades	Se desliza y se desvanece
+Fades	Se desvanece
 Slightly round	Ligeramente redondeado
 As Windows draws them	Como los dibuja Windows
 As they are	Como son
 Roomy	Amplio
 Never pause it	No pausar nunca
 Pause while windows cover the desktop	Pausar mientras las ventanas cubran el escritorio
+Programs and files	Programas y archivos
+ on the panel	 en el panel
+Cannot be applied: 	No se puede aplicar: 
+✓ applied	✓ aplicado
+yours	suyo
+licence: 	licencia: 
+New rule	Nueva regla
+New theme	Nuevo tema
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Aún no hay reglas. Una regla indica a NotNow qué hacer con las ventanas de un programa: flotar, fijar encima, en qué escritorio, qué tamaño.
+The Windows dark/light mode is back as it was	El modo oscuro/claro de Windows ha vuelto a su estado anterior
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Esto cerrará NotNow Shell y restaurará Windows al estado original:\n\n• la barra de tareas y el área del escritorio de Windows regresan;\n• el acoplamiento de ventanas (Snap) se vuelve a activar;\n• la configuración del shell de inicio de sesión vuelve a Explorer, si NotNow estaba configurado allí;\n• Explorer se inicia.\n\nSu configuración se conserva. ¿Desea continuar?
+• NotNow no longer starts with Windows;\n	• NotNow ya no se inicia con Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• el modo oscuro/claro de Windows vuelve a su estado anterior;\n
+Release the button over the window	Suelte el botón sobre la ventana
+Release the button over another program's window	Suelte el botón sobre la ventana de otro programa
+Program and class filled in	Programa y clase completados
+No rule matches this window	Ninguna regla coincide con esta ventana
+covered by an earlier rule	cubierto por una regla anterior
+Hold the mouse button on this row and release it over a window	Mantenga pulsado el botón del ratón en esta fila y suéltelo sobre una ventana
+The new emergency shortcut works after NotNow restarts.	El nuevo atajo de emergencia funciona al reiniciar NotNow.
+Choose a colour or enter six hex digits.	Elija un color o introduzca seis dígitos hexadecimales.
+Automatic	Automático
+Desktop wallpaper	Fondo de escritorio
+Choose picture…	Elegir imagen…
+Commercial software, all rights reserved	Software comercial, todos los derechos reservados
+Days left: %d	Días restantes: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	La barra de tareas de Windows ha cambiado. Los iconos de la bandeja se mueven al reiniciar NotNow.
+Switched off in Windows: Settings > Apps > Startup	Desactivado en Windows: Configuración > Aplicaciones > Inicio
+Could not change the start with Windows.	No se pudo cambiar el inicio con Windows.
 Looking at this computer…	Examinando este equipo…
 Collecting the report…	Recopilando el informe…
 The report is on the desktop	El informe está en el escritorio
@@ -1049,6 +1217,11 @@ Default look applied	Aspecto predeterminado aplicado
 This theme cannot be applied: 	Este tema no se puede aplicar: 
 Theme applied: 	Tema aplicado: 
 This build has no licenses folder	Esta versión no tiene carpeta de licencias
+Could not write the settings file	No se pudo escribir el archivo de configuración
+Settings saved to the file	Configuración guardada en el archivo
+This is not a NotNow settings file	Este no es un archivo de configuración de NotNow
+The file has a value NotNow does not accept: 	El archivo tiene un valor que NotNow no acepta: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ajustes cargados. Los anteriores se guardan en notnow.ini.before-load.bak; el atajo de emergencia cambia al reiniciar.
 ignored	ignorado
 floating	flotante
 tiled	en mosaico
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	Un patrón contiene caracteres no válidos
 Name a program, a class or a title: a rule for everything is not allowed	Indique un programa, clase o título: no se permite una regla para todo
 A number is out of range	Un número está fuera de rango
 Fix the highlighted fields first	Corrija primero los campos resaltados
-Release the button over another program's window	Suelte el botón sobre la ventana de otro programa
-Program and class filled in	Programa y clase completados
-No rule matches this window	Ninguna regla coincide con esta ventana
-✓ applied	✓ aplicado
-covered by an earlier rule	cubierto por una regla anterior
-Hold the mouse button on this row and release it over a window	Mantenga pulsado el botón del ratón en esta fila y suéltelo sobre una ventana
-Choose a colour or enter six hex digits.	Elija un color o introduzca seis dígitos hexadecimales.
-Automatic	Automático
-The Windows dark/light mode is back as it was	El modo oscuro/claro de Windows ha vuelto a su estado anterior
-Could not change the start with Windows.	No se pudo cambiar el inicio con Windows.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Esto cerrará NotNow Shell y restaurará Windows al estado original:\n\n• la barra de tareas y el área del escritorio de Windows regresan;\n• el acoplamiento de ventanas (Snap) se vuelve a activar;\n• la configuración del shell de inicio de sesión vuelve a Explorer, si NotNow estaba configurado allí;\n• Explorer se inicia.\n\nSu configuración se conserva. ¿Desea continuar?
-• the Windows dark/light mode returns to what it was;\n	• el modo oscuro/claro de Windows vuelve a su estado anterior;\n
-Release the button over the window	Suelte el botón sobre la ventana
-Programs and files	Programas y archivos
- on the panel	 en el panel
-Cannot be applied: 	No se puede aplicar: 
-yours	suyo
-licence: 	licencia: 
-New rule	Nueva regla
-New theme	Nuevo tema
 NotNow is running alongside 	NotNow se está ejecutando junto a 
 . Windows may jump around. Turn off tiling in one of the programs.	. Las ventanas pueden saltar. Desactive el mosaico en uno de los programas.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Esta ventana pertenece a un programa que se ejecuta como administrador y Windows no permite que NotNow la modifique. Para mantenerla en primer plano, inicie NotNow también como administrador.
@@ -1190,260 +1343,63 @@ Game bar	Barra de juegos
 Multitasking	Multitarea
 Remote Desktop	Escritorio remoto
 USB	USB
-Show all	Mostrar todo
+Finished 	Terminó
+ ago	 atrás
+Waiting for your answer	Esperando su respuesta
+Thinking	Pensando
+Ready for a task	Listo para una tarea
+Asks: 	Pregunta:
+ready	listo
+waiting: 	esperando: 
+ session	 sesión
+ sessions	 sesiones
+Connect an agent below	Conecte un agente abajo
+Start a task in a connected agent: it shows here.	Inicie una tarea en un agente conectado y aparecerá aquí.
+Then you see here what it does and when it needs you.	Aquí verá lo que hace y cuándo lo necesita.
+  connected	  conectado
+Disconnect	Desconectar
+Could not change its settings file	No se pudo cambiar su archivo de configuración
+Codex asks once to trust the hooks: confirm in /hooks	Codex pregunta una vez si confía en los hooks: confirme en /hooks
+now	ahora
+— Slide 	— Diapositiva 
+Retry	Reintentar
+No Bluetooth adapter found	No se encontró ningún adaptador Bluetooth
+No paired devices	No hay dispositivos emparejados
+Folder	Carpeta
+files	archivos
+The files stay where they are	Los archivos se quedan donde están
+Drag a row into any program	Arrastre una fila a cualquier programa
+ file	 archivo
+ files	 archivos
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Arrastre para seleccionar un área  ·  F pantalla completa  ·  Esc cancelar
+ of 	 de 
+memory	memoria
+GPU	GPU
+Shelf: 	Estante: 
+. Click to open	. Haga clic para abrir
+File shelf at the screen edge	Estante de archivos en el borde de la pantalla
+Do not start NotNow with Windows	No iniciar NotNow con Windows
   active	  activo
   custom	  propio
-+ Add agent	+ Añadir agente
 + Custom	+ Propio
 Add preset or custom agent:	Elige uno o añade el tuyo:
 Copied: 	Copiado: 
 Restore removed	Restaurar los quitados
-Search settings	Buscar ajustes
-Search 	Buscar en 
-Web search engine	Buscador web
-Privacy policy (opens the web page)	Política de privacidad (abre la página web)
-Licence	Licencia
-Commercial software, all rights reserved	Software comercial, todos los derechos reservados
-Agent name	Nombre del agente
-How the card and the panel call it	Así se verá en la tarjeta y en la barra
-Add	Añadir
-Save settings to a file…	Guardar la configuración en un archivo…
-Load settings from a file…	Cargar la configuración desde un archivo…
-Settings saved to the file	Configuración guardada en el archivo
 Settings loaded from the file	Configuración cargada desde el archivo
-This is not a NotNow settings file	Este no es un archivo de configuración de NotNow
-Could not write the settings file	No se pudo escribir el archivo de configuración
-Help	Ayuda
-Your settings	Tus ajustes
-Scissors: screenshots, GIFs and screen recording.	Recortes: capturas, GIF y grabación de pantalla.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Tu panel, tus reglas: muévelo a cualquier borde, estíralo, oculta iconos, agrúpalos en islas, elige tu fuente y tus colores.
-YOUR PANEL, YOUR WAY	TU PANEL, A TU MANERA
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Haz clic derecho en un hueco del panel y elige «Editar panel». Todo lo siguiente se hace allí y el resultado se ve al instante.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Mueve el panel a cualquier borde de la pantalla, estíralo por todo el borde o ajústalo al contenido y define la distancia al borde.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Arrastra las partes por la barra (logotipo, escritorios, programas, bandeja, reloj) y haz clic en una parte para ocultarla o mostrarla.
-Floating islands: the bar falls apart into separate floating plates.	Islas flotantes: la barra se separa en placas flotantes independientes.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Isla de agentes de IA: lo que hacen tus agentes; se activa en el editor.
-Your own font and colours for the panel are in Settings → Panel.	La fuente y los colores propios del panel están en Configuración → Panel.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Desactivado por ahora: actívalo con el botón de abajo o en Configuración → Laboratorio.
-Use NotNow screenshots	Usar las capturas de NotNow
-Turn on clipboard history	Activar el historial del portapapeles
-Windows taskbar	Barra de tareas de Windows
-Windows Snap (window snapping)	Ajuste de ventanas de Windows (Snap)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	La barra de tareas de Windows ha cambiado. Los iconos de la bandeja se mueven al reiniciar NotNow.
-Switched off in Windows: Settings > Apps > Startup	Desactivado en Windows: Configuración > Aplicaciones > Inicio
-• NotNow no longer starts with Windows;\n	• NotNow ya no se inicia con Windows;\n
-The new emergency shortcut works after NotNow restarts.	El nuevo atajo de emergencia funciona al reiniciar NotNow.
-The file has a value NotNow does not accept: 	El archivo tiene un valor que NotNow no acepta: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ajustes cargados. Los anteriores se guardan en notnow.ini.before-load.bak; el atajo de emergencia cambia al reiniciar.
-Wheel over the panel switches desktops	La rueda sobre el panel cambia de escritorio
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Aún no hay reglas. Una regla indica a NotNow qué hacer con las ventanas de un programa: flotar, fijar encima, en qué escritorio, qué tamaño.
-The Windows taskbar is hidden; the NotNow panel replaces it	La barra de tareas de Windows está oculta; la reemplaza el panel de NotNow
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recomendado. Atajos cortos: Win + Espacio abre la búsqueda, no el cambio de distribución.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Pulse la tecla de resumen y cada escritorio aparece como un panel con iconos de sus ventanas, incluso las ocultas en otros escritorios. Haga clic en una ventana para ir a ella o arrástrela a otro panel para moverla. Esc cierra el resumen.
-Settings → Laboratory	Ajustes → Laboratorio
-Clipboard history (turn it on in Laboratory)	Historial del portapapeles (se activa en Laboratorio)
 No news for a while	Sin novedades desde hace rato
-Clipboard history is off	El historial del portapapeles está desactivado
-Turn it on in Settings → Laboratory	Actívalo en Ajustes → Laboratorio
-Admin window: press Ctrl+V	Ventana de administrador: pulsa Ctrl+V
-Admin window: keys are blocked	Ventana de administrador: teclas bloqueadas
 Could not write the file: check free space and access	No se pudo escribir el archivo: revisa el espacio libre y el acceso
 The shelf clears when NotNow closes	La bandeja se vacía al cerrar NotNow
-History is off in Privacy	El historial está desactivado en «Privacidad»
-Focus is over	La concentración ha terminado
-Notifications are back on.	Las notificaciones vuelven a estar activas.
-Missed: 	Perdidas: 
-Nothing missed.	No te perdiste nada.
- more — Windows mixer	 más — mezclador de Windows
-Previous	Anterior
-Customize	Personalizar
-Lang	Idioma
-Speed	Velocidad
-Quick	Rápido
-Agents	Agentes
 Works for new sessions. Before uninstalling NotNow, press Remove.	Funciona en las sesiones nuevas. Antes de desinstalar NotNow, pulsa Quitar.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	El editor de la barra necesita aceleración gráfica, que ahora no está disponible en este equipo.
-Editing cancelled: the screens changed	Edición cancelada: cambiaron las pantallas
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell no pudo abrir su carpeta de ajustes. Comprueba que tu carpeta de usuario permite escribir y vuelve a iniciar la aplicación.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell no pudo iniciar una de sus partes. Reinstala la aplicación; si sigue fallando, contacta con el soporte.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Quitar terminadas
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Arrastra una isla al tercio izquierdo, central o derecho de la barra: las islas se reparten por todo el borde.
-Your free trial has ended	Tu prueba gratuita ha terminado
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Gracias por probar NotNow Shell. Para seguir usándolo, obtén la versión completa en Telegram. Tu configuración se conserva.
-Buy NotNow Shell	Comprar NotNow Shell
-Exit	Salir
-Free trial	Prueba gratuita
-Days left: %d	Días restantes: %d
-File shelf	Estante de archivos
-File shelf: an icon on the panel	Estante de archivos: un icono en el panel
-Drop files here, then drag them out	Suelta aquí los archivos y luego
-into any program	arrástralos a cualquier programa
-Settings and help	Ajustes y ayuda
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Estante de archivos: un icono en el panel con contador. Suelta archivos sobre él y arrástralos después a cualquier programa. Desactivado por defecto: actívalo en el editor (Widgets, Herramientas).
- waiting for you	 te espera
- working	 trabajando
-waiting for your answer	espera tu respuesta
-needs permission: 	pide permiso: 
-thinking	pensando
-no news for a while	sin noticias desde hace rato
-waiting for a task	espera una tarea
-Go to	Ir
-%d more	%d más
-Nobody is working right now	Nadie está trabajando ahora
- or 	 o 
-Connect an agent on the Connections page.	Conecta un agente en la página Conexiones.
-Start a task in %s: it shows up here.	Inicia una tarea en %s: aparecerá aquí.
-Connections ›	Conexiones ›
-Connected. Open a new session: it shows up here	Conectado. Abre una sesión nueva: aparecerá aquí
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectado. Codex preguntará por los hooks: escribe /hooks y elige Trust
-Working · last signal %s	Activo · última señal %s
-Could not change the settings file: it is busy or damaged	No se pudo cambiar el archivo de configuración: está en uso o dañado
-NotNow added %d commands to the file	NotNow añadió %d comandos al archivo
-NotNow adds %d commands to the file	NotNow añade %d comandos al archivo
-A copy from before the change: %s	Copia de antes del cambio: %s
-Other settings stay as they are. A copy of the file is kept: %s	El resto de la configuración no cambia. Se guarda una copia del archivo: %s
-Test connection	Probar conexión
-What changed	Qué ha cambiado
-Checking…	Comprobando…
-NotNow receives signals. Now start a session in the agent	NotNow recibe señales. Ahora inicia una sesión en el agente
-NotNow's helper did not answer. Turn the switch off and on	El programa de NotNow no responde. Apaga y enciende el interruptor
-Open folder	Abrir carpeta
-Own icon on the panel	Icono propio en el panel
-Connections	Conexiones
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow sabe qué hace un agente gracias a sus hooks: comandos cortos que el propio agente ejecuta. El texto de las peticiones y los comandos nunca se guarda ni se muestra.
-Found on this PC	Encontrados en este equipo
-Not found on this PC: %s	No encontrados en este equipo: %s
-Your own script or program	Tu propio script o programa
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Para tus propios scripts: añade un nombre y el script informará de su estado con el comando de abajo. Solo se registra el estado.
-Copied	Copiado
-Disconnect all	Desconectar todos
-Do this before you uninstall NotNow	Hazlo antes de desinstalar NotNow
 just now	ahora mismo
 %d min ago	hace %d min
 %d h ago	hace %d h
 %d d ago	hace %d d
-Player	Reproductor
-Mic	Mic.
-Devs	Disp.
-Device charge	Carga de dispositivos
-Wireless devices: nothing to charge	Dispositivos inalámbricos: nada que cargar
-. Middle click turns it off	. El clic central lo apaga
-Player: nothing is playing	Reproductor: no se reproduce nada
-Drag a part anywhere along the bar: it stays where you let go of it.	Arrastra una parte a cualquier punto de la barra: se queda donde la sueltes.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Cualquier icono puede salir como isla propia: reproductor, micrófono, carga de dispositivos, estante de archivos, botón de iconos ocultos.
-No hidden icons	No hay iconos ocultos
-Hidden tray icons (arrows, Enter, Esc)	Iconos ocultos de la bandeja (flechas, Intro, Esc)
-Launching 	Iniciando 
-Drive not available: 	Unidad no disponible: 
-Did not start in time: 	No se inició a tiempo: 
-Phone	Teléfono
-File received: 	Archivo recibido: 
-battery 	batería 
-, charging	, cargando
 Phone link is off	El enlace con el teléfono está desactivado
 No phone is paired yet	Aún no hay ningún teléfono vinculado
  paired	 vinculado(s)
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Portapapeles compartido, archivos y enlaces, notificaciones del teléfono y control del PC desde su teléfono Android. Windows puede pedir permiso para NotNow en la red: permítalo en redes privadas.
-Turn on phone link	Activar el enlace con el teléfono
- wants to connect	 quiere conectarse
-Is this the same number as on the phone?	¿Es el mismo número que en el teléfono?
-Same	Coincide
-Different	No coincide
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	En el teléfono: abra NotNow, toque «Buscar equipo» y elija este PC. Ambas pantallas mostrarán un número.
-Forget	Olvidar
-Connect a phone	Conectar un teléfono
-Connect another phone	Conectar otro teléfono
-Shared clipboard	Portapapeles compartido
-Phone notifications	Notificaciones del teléfono
-Receive files from the phone	Recibir archivos del teléfono
-Received files	Archivos recibidos
-Phone app (APK)	App del teléfono (APK)
 The phone app file was not found next to NotNow Shell.	No se encontró el archivo de la app del teléfono junto a NotNow Shell.
 NotNow Shell — phone	NotNow Shell: teléfono
-Now confirm on the phone…	Ahora confirme en el teléfono…
-Sharing	Compartir
-Without the app	Sin la app
-Send files to a phone	Enviar archivos a un teléfono
-Receive files from a phone	Recibir archivos de un teléfono
-Scan with the phone's camera	Escanee con la cámara del teléfono
-Stop sharing	Dejar de compartir
-To the phone	Al teléfono
-Programs on the phone	Programas en el teléfono
-Choose	Elegir
-Tick the programs the phone can start. The phone shows only these.	Marque los programas que el teléfono puede iniciar. El teléfono mostrará solo esos.
-Sent to the phone: 	Enviado al teléfono: 
-Links	Enlaces
-Images	Imágenes
-Nothing here yet	Aún no hay nada aquí
-Copied text appears here.	El texto copiado aparece aquí.
-Copied links appear here.	Los enlaces copiados aparecen aquí.
-Copied pictures appear here.	Las imágenes copiadas aparecen aquí.
-Copied files appear here.	Los archivos copiados aparecen aquí.
-Pin an entry and it stays here.	Ancla una entrada y se quedará aquí.
-Hours	Horas
-Minutes	Minutos
-Choose how long.	Elige cuánto tiempo.
-Notifications pause until it ends.	Las notificaciones se pausan hasta que termine.
-h	h
-min	min
-Focus 	Concentración 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Una tarjeta pequeña con los interruptores de uso frecuente: Wi-Fi, Bluetooth, luz nocturna, no molestar y teclado en pantalla. El centro de notificaciones guarda tus últimas notificaciones. El mosaico «Concentración» abre una rueda para fijar el temporizador en minutos; mientras corre, la barra muestra bajo el reloj los minutos que quedan.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Todo lo que copia se recuerda, así que puede abrir la lista, elegir un texto o imagen anterior y pegarlo. Las contraseñas copiadas desde un administrador de contraseñas nunca se guardan. De forma predeterminada el historial solo vive en memoria y desaparece al salir; puede dejarlo en el disco o desactivarlo. Las pestañas ordenan la lista en texto, enlaces, imágenes, archivos y fijados. El historial guardado está cifrado para su cuenta de Windows.
-Encrypt the saved clipboard history for this Windows account	Cifrar el historial guardado del portapapeles para esta cuenta de Windows
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Pulse Tab o Ctrl+1…6 para cambiar de pestaña: Todo, Texto, Enlaces, Imágenes, Archivos, Fijados.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Pulse el mosaico «Concentración», gire las ruedas hasta el tiempo que necesite y pulse Iniciar.
-The saved history is readable only from your Windows account.	El historial guardado solo se puede leer desde su cuenta de Windows.
-How windows glide into place	Cómo se deslizan las ventanas
-A new window appears	Aparición de una ventana nueva
-Switching workspaces	Cambio de escritorio
-Springy (a little overshoot)	Elástico (ligero rebote)
-Quick and sharp	Rápido y seco
-Smooth	Suave
-Just there	Directamente en su sitio
-Grows out of its tile	Crece en su sitio
-Slides away and fades	Se desliza y se desvanece
-Fades	Se desvanece
-Layout by number of windows (for example 4:grid;7:columns)	Disposición según el número de ventanas (p. ej. 4:grid;7:columns)
-Pointer follows focus shortcuts	El puntero sigue los atajos de foco
-Record the screen	Grabar la pantalla
-Window	Ventana
-Click a window  ·  W back to an area  ·  Esc cancel	Haga clic en una ventana  ·  W volver a un área  ·  Esc cancelar
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Qué grabar  ·  arrastre un área  ·  F pantalla completa  ·  W ventana  ·  Esc cancelar
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Arrastre un área  ·  F pantalla completa  ·  W ventana  ·  Esc cancelar
-Resume	Reanudar
-Paused	En pausa
-The disk is full: free some space and try again	El disco está lleno: libere espacio e inténtelo de nuevo
-Could not write the file: check the folder and access	No se pudo escribir el archivo: compruebe la carpeta y el acceso
-Screen recording (needs the screenshot switch above)	Grabación de pantalla (necesita el interruptor de capturas de arriba)
-Quality of screen videos	Calidad de los vídeos de pantalla
-Frames per second of screen videos	Fotogramas por segundo de los vídeos de pantalla
-Highlight the pointer and clicks in screen videos	Resaltar el puntero y los clics en los vídeos de pantalla
-Folder for screen videos (empty: Videos\\Recordings)	Carpeta de los vídeos de pantalla (vacía: Videos\\Recordings)
-Normal (smaller files)	Normal (archivos más pequeños)
-High (sharp text)	Alta (texto nítido)
-60 (smooth, bigger files)	60 (fluido, archivos más grandes)
-Panel wallpaper	Fondo del panel
-Panel wallpaper dim, %	Atenuación del fondo del panel, %
-Wallpaper dim	Atenuación del fondo
-Desktop	Escritorio
-File…	Archivo…
-Desktop wallpaper	Fondo de escritorio
-Choose picture…	Elegir imagen…
 Active frame mode	Modo del marco activo
 Windows 11 border (0 ms)	Borde de Windows 11 (0 ms)
 Overlay frame (thickness / gradient)	Marco superpuesto (grosor / degradado)

@@ -98,9 +98,7 @@ Out flow(const ui::Canvas* c) {
             {L"panel", L"Panel", L"Панель", L"Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.",
              L"Ваша панель — ваши правила: переносите к любому краю, растягивайте, прячьте значки, собирайте их в острова, выбирайте свой шрифт и цвета.", L"Right-click → Edit panel", L"Правый клик → Редактировать панель", false},
             {L"looks", L"Themes", L"Темы", L"Recolour everything in one click: ready-made themes or the colours of your wallpaper.",
-             L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false},
-            {L"snip", L"Always at hand", L"Всё под рукой", L"Scissors: screenshots, GIFs and screen recording.",
-             L"Ножницы: снимок, GIF и запись экрана.", L"Settings → Laboratory", L"Настройки → Лаборатория", false}};
+             L"Перекрасьте всё одним щелчком: готовые темы или цвета ваших обоев.", L"Settings → Appearance", L"Настройки → Внешний вид", false}};
         int gap = px(10), icols = cw >= px(1000) ? 4 : 2, introW = (cw - (icols - 1) * gap) / icols, innerW = introW - px(28);
         int introH = 0;
         for (auto& in : intros) { // every card is as tall as the tallest one
@@ -108,7 +106,7 @@ Out flow(const ui::Canvas* c) {
             introH = std::max(introH, h);
         }
         Key launcherKey{L"Find and start anything", L"Найти и запустить что угодно", L"launcher", L"Mod+Space"};
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 3; ++i) {
             auto& in = intros[i];
             int row = i / icols, col = i % icols;
             RECT card{x0 + col * (introW + gap), y + row * (introH + gap), 0, 0};
@@ -147,7 +145,7 @@ Out flow(const ui::Canvas* c) {
                 ty += px(4);
             wrap(*c, pick(in.bodyEn, in.bodyRu), RECT{at.left + px(14), ty, at.right - px(12), at.bottom - px(8)}, ui::font::Small, DWRITE_FONT_WEIGHT_NORMAL, c->fg(.72f));
         }
-        y += ((4 + icols - 1) / icols) * (introH + gap) + px(14);
+        y += ((3 + icols - 1) / icols) * (introH + gap) + px(14);
         {
             caption(pick(L"WHAT NOTNOW CAN DO", L"ЧТО УМЕЕТ NOTNOW"));
         }
@@ -435,7 +433,7 @@ void updateFooter() {
     int w = std::max(px(96), textWidth(pick(L"Start", L"Начать")));
     w = std::max(w, textWidth(pick(L"Done", L"Готово")));
     for (int p = 1; p < pageCount(); ++p) w = std::max(w, textWidth(pick(L"Next: ", L"Дальше: ") + pageName(p)));
-    for (auto id : {L"tiling", L"snip", L"clipboard"}) w = std::max(w, textWidth(pick(actionOf(id)->label)));
+    for (auto id : {L"tiling", L"clipboard"}) w = std::max(w, textWidth(pick(actionOf(id)->label)));
     int closeW = std::max(px(96), textWidth(pick(L"Close", L"Закрыть")));
     // Large text in the smallest window: the primary button gives up the rest (its text is clipped, the page name is in the list anyway).
     int room = right - (navWidth() + px(16));

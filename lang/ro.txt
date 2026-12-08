@@ -1,32 +1,60 @@
-Finished 	Terminat
- ago	 în urmă
-Waiting for your answer	Așteaptă răspunsul dvs.
-Thinking	Se gândește
-Ready for a task	Gata pentru o sarcină
-Asks: 	Întreabă:
-Open	Deschide
+ waiting for you	 vă așteaptă
+ working	 lucrează
+waiting for your answer	așteaptă răspunsul dvs.
+needs permission: 	cere permisiunea: 
+thinking	se gândește
+working	lucrează
 done	gata
-ready	gata
+no news for a while	fără vești de mult
+waiting for a task	așteaptă o sarcină
+Go to	Mergi la
+Show all	Afișează tot
+Clear finished	Elimină finalizate
 AI agents	Agenți AI
-waiting: 	în așteptare: 
- session	 sesiune
- sessions	 sesiuni
+%d more	Încă %d
 No sessions right now	Nicio sesiune acum
-Connect an agent below	Conectați un agent mai jos
-Start a task in a connected agent: it shows here.	Porniți o sarcină într-un agent conectat: apare aici.
-Then you see here what it does and when it needs you.	Apoi vedeți aici ce face și când are nevoie de dvs.
-No supported agent found on this PC	Niciun agent compatibil găsit pe acest PC
-  connected	  conectat
-Disconnect	Deconectează
+Nobody is working right now	Nimeni nu lucrează acum
+ or 	 sau 
+Connect an agent on the Connections page.	Conectați un agent pe pagina Conexiuni.
+Start a task in %s: it shows up here.	Porniți o sarcină în %s: apare aici.
+Connections ›	Conexiuni ›
+Not connected	Neconectat
+Connected. Open a new session: it shows up here	Conectat. Deschideți o sesiune nouă: apare aici
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectat. Codex va întreba de hooks: tastați /hooks și alegeți Trust
+Working · last signal %s	Activ · ultimul semnal %s
+Could not change the settings file: it is busy or damaged	Fișierul de setări nu a putut fi modificat: este ocupat sau deteriorat
+NotNow added %d commands to the file	NotNow a adăugat %d comenzi în fișier
+NotNow adds %d commands to the file	NotNow adaugă %d comenzi în fișier
+A copy from before the change: %s	Copie de dinainte de modificare: %s
+Other settings stay as they are. A copy of the file is kept: %s	Celelalte setări rămân neschimbate. Se păstrează o copie a fișierului: %s
 Connect	Conectează
-Could not change its settings file	Fișierul de setări nu a putut fi modificat
-Codex asks once to trust the hooks: confirm in /hooks	Codex cere o singură dată încredere în hook-uri: confirmați în /hooks
+Test connection	Testează conexiunea
+What changed	Ce s-a schimbat
+Checking…	Se verifică…
+NotNow receives signals. Now start a session in the agent	NotNow primește semnale. Acum porniți o sesiune în agent
+NotNow's helper did not answer. Turn the switch off and on	Programul NotNow nu răspunde. Opriți și porniți comutatorul
+Open folder	Deschide folderul
+Own icon on the panel	Pictogramă proprie pe panou
+Connections	Conexiuni
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow află ce face un agent prin hook-urile sale: comenzi scurte pe care agentul le rulează singur. Textul cererilor și comenzilor nu este niciodată salvat sau afișat.
+Found on this PC	Găsiți pe acest PC
+No supported agent found on this PC	Niciun agent compatibil găsit pe acest PC
+Not found on this PC: %s	Negăsiți pe acest PC: %s
+Your own script or program	Script sau program propriu
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pentru scripturi proprii: adăugați un nume, apoi scriptul își raportează starea cu comanda de mai jos. Se înregistrează doar starea.
+Copied	Copiat
+Remove	Eliminare
++ Add agent	+ Adaugă agent
+Disconnect all	Deconectează tot
+Do this before you uninstall NotNow	Faceți asta înainte de a dezinstala NotNow
+Custom agent 	Custom agent 
+Agent name	Numele agentului
+How the card and the panel call it	Astfel apare în card și pe panou
+Add	Adaugă
+Back	Înapoi
+Remove from the list	Elimină din listă
 NotNow Shell — AI agents	NotNow Shell — agenți AI
-now	acum
- min	 min
- h 	 h 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows nu a putut porni aplicația Store.\nCod de eroare: 0x%08lX
-— Slide 	— Diapozitiv 
 Microphone	Microfon
 Output device	Dispozitiv de ieșire
 Connecting…	Se conectează…
@@ -37,24 +65,37 @@ Could not disconnect	Nu s-a putut deconecta
 Windows could not connect it	Windows nu l-a putut conecta
 Connected	Conectat
 Paired	Asociat
-Not connected	Neconectat
-Retry	Reîncercare
-No Bluetooth adapter found	Nu s-a găsit niciun adaptor Bluetooth
-No paired devices	Niciun dispozitiv asociat
 Pinned	Fixate
 Recent	Recente
  item	 element
  items	 elemente
 Image 	Imagine
  and 	 și 
+All	Toate
+Text	Text
+Links	Linkuri
+Images	Imagini
+Files	Fișiere
+Copied text appears here.	Textul copiat apare aici.
+Copied links appear here.	Linkurile copiate apar aici.
+Copied pictures appear here.	Imaginile copiate apar aici.
+Copied files appear here.	Fișierele copiate apar aici.
+Pin an entry and it stays here.	Fixați o intrare și va rămâne aici.
+Clipboard history is off	Istoricul clipboardului este dezactivat
 Nothing copied yet	Nimic copiat încă
+Nothing here yet	Încă nu este nimic aici
 Nothing found	Nu s-a găsit nimic
+Turn it on in Settings → Laboratory	Activați-l în Setări → Laborator
 Text, files and images you copy appear here.	Textul, fișierele și imaginile copiate apar aici.
 Clipboard	Clipboard
 Search	Căutare
+Admin window: press Ctrl+V	Fereastră de administrator: apăsați Ctrl+V
 Clear	Șterge
 NotNow Shell — clipboard	NotNow Shell — clipboard
  more	 în plus
+Launching 	Se pornește 
+Drive not available: 	Unitatea nu este disponibilă: 
+Did not start in time: 	Nu a pornit la timp: 
 Could not launch: 	Nu s-a putut porni:
 Disconnect from %s?	Deconectați de la %s?
 Could not disconnect.	Nu s-a putut deconecta.
@@ -67,6 +108,7 @@ No networks found nearby	Nicio rețea găsită în apropiere
 Looking for networks…	Se caută rețele…
 Saved	Salvată
 Secured	Securizată
+Open	Deschide
 , build 	, build
 NotNow Shell version	Versiune NotNow Shell
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	Folderul Desktop nu a fost găsit
 Cannot make a temporary folder	Nu se poate crea un folder temporar
 Windows could not pack the files (tar.exe)	Windows nu a putut împacheta fișierele (tar.exe)
 Cannot start the work	Nu se poate începe lucrarea
+Admin window: keys are blocked	Fereastră de administrator: tastele sunt blocate
 Keyboard	Tastatură
 NotNow Shell — keyboard	NotNow Shell — tastatură
 uninstall	dezinstalare
-All	Toate
 Programs	Programe
 Games	Jocuri
-Files	Fișiere
 Type a file or folder name	Introduceți numele unui fișier sau folder
 Empty tab: right-click a program and add it here	Filă goală: clic dreapta pe un program și adăugați-l aici
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Introduceți un nume · Enter salvează · Esc anulează
 No room for more tabs	Nu mai e loc pentru file
 New tab · Ctrl+T	Filă nouă · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter salvează notița · Esc închide
 Enter opens the notes file · Esc close	Enter deschide fișierul de notițe · Esc închide
 ? web search · c text in files · Tab category · Esc close	? căutare web · c text în fișiere · Tab categorie · Esc închide
 NotNow setting	Setare NotNow
-Screenshot or screen recording	Captură sau înregistrare de ecran
-Search apps and files	Căutați aplicații și fișiere
-Search apps	Căutați aplicații
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Înregistrează ecranul
+Phone	Telefon
 Pinned · 	Fixat ·
 Hidden · 	Ascuns ·
 Search the web for 	Căutați pe web:
+Search 	Caută cu 
 Web search · Enter opens the browser	Căutare web · Enter deschide browserul
  · Enter copies the result	 · Enter copiază rezultatul
 Calculator	Calculator
 Percentage	Procent
 Date	Dată
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Salvează notița:
 Notes · Enter adds it to the notes file in Documents	Notițe · Enter o adaugă în fișierul de notițe din Documente
 Open the notes file	Deschide fișierul de notițe
 Notes · Enter opens it	Notițe · Enter îl deschide
 Searching file contents…	Se caută în conținutul fișierelor…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Nimic găsit în conținutul fișierelor
 Text files in your folders · c text	Fișiere text din folderele dvs. · c text
 Type text to look for inside files	Introduceți textul de căutat în fișiere
 c text · text files in your folders	c text · fișiere text din folderele dvs.
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Căutați aplicații și fișiere
+Search apps	Căutați aplicații
 Open terminal	Deschide terminalul
 Run as administrator	Rulează ca administrator
 NotNow Shell settings (panel, windows, keys)	Setări NotNow Shell (panou, ferestre, taste)
@@ -165,10 +222,12 @@ Open file location	Deschide locația fișierului
 Remove from tab «	Elimină din fila «
 Add to tab «	Adaugă la fila «
 Add to a new tab	Adaugă la o filă nouă
-Remove from the list	Elimină din listă
 Add application…	Adaugă aplicație…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell s-a închis neașteptat de mai multe ori la rând. Porniți în modul sigur (fără hook-uri de tastatură și mouse, bara de activități Explorer rămâne neatinsă, fără aranjare în mozaic)? Modul sigur pornește singur în 10 secunde.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer încă rulează. Folosiți modul alături de Explorer sau porniți --shell după autentificare cu NotNow Shell ca shell.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 în plus — mixer Windows
 No microphone found	Niciun microfon găsit
 Sound	Sunet
 Input	Intrare
@@ -179,40 +238,15 @@ Microphone: 	Microfon:
 , muted	, dezactivat
 Arrow keys change the volume, M mutes	Tastele săgeți schimbă volumul, M dezactivează sunetul
 Mute or unmute	Dezactivează sau activează sunetul
-Welcome to NotNow Shell	Bun venit la NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell care se adaptează la dvs.: ferestrele se așază singure, iar tot ce vă trebuie e la o tastă distanță.
-Start typing and find anything: programs and files.	Începeți să tastați și găsiți orice: programe și fișiere.
-Panel	Panou
-Right-click → Edit panel	Clic dreapta → Editează panoul
-Themes	Teme
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolorați totul dintr-un clic: teme gata făcute sau culorile fundalului.
-Settings → Appearance	Setări → Aspect
-Always at hand	Mereu la îndemână
-Find and start anything	Găsiți și porniți orice
-WHAT NOTNOW CAN DO	CE POATE FACE NOTNOW
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nimic din ghid nu atinge fișierele sau ferestrele dvs. Deschideți-l din nou din meniul panoului sau din Setări, Despre.
-What's new	Noutăți
-Nothing new yet.	Încă nimic nou.
-VERSION 	VERSIUNEA
-GESTURES	GESTURI
-KEYS	TASTE
-SETTINGS	SETĂRI
-Start	Start
-Next: 	Următorul:
-Done	Gata
-Close	Închide
-Start tiling	Pornește mozaicul
+NotNow Shell · getting started	NotNow Shell · primii pași
+Open the settings	Deschide setările
+All settings	Toate setările
 on	activat
 off	dezactivat
 Material (wallpaper)	Material (după fundal)
 Could not save the setting. Check access to the settings folder.	Setarea nu a putut fi salvată. Verificați accesul la folderul de setări.
 Changes apply at once.	Modificările se aplică imediat.
-Find a feature	Găsiți o funcție
-NotNow Shell · getting started	NotNow Shell · primii pași
-All settings	Toate setările
-en	en
 en-	en-
-Video	Video
 NEW	NOU
 WINDOWS	FERESTRE
 PANEL AND LAUNCH	PANOU ȘI LANSARE
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Trageți o fereastră din mozaic peste alta: își schimbă locurile.
 Drag a floating window to a screen edge: it joins the layout.	Trageți o fereastră flotantă la marginea ecranului: se alătură aranjamentului.
 Highlight the place a dragged window would take.	Evidențiază locul pe care l-ar ocupa fereastra trasă.
-Overview	Prezentare generală
-Every workspace and window on one screen.	Toate spațiile de lucru și ferestrele pe un singur ecran.
-Click a window to go to it; middle click closes it.	Faceți clic pe o fereastră pentru a merge la ea; clic mijlociu o închide.
-Drag a window onto another panel to move it there.	Trageți o fereastră pe alt panou pentru a o muta acolo.
-Show all windows at once	Arată toate ferestrele deodată
 Appearance	Aspect
 Theme, window style and panel look in one click.	Tema, stilul ferestrelor și aspectul panoului dintr-un clic.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Alegeți o temă de culori sau schimbați aspectul ferestrelor și al panoului. În Setări puteți explora galeria completă și crea teme proprii.
 Press "All settings of the section" for theme gallery.	Apăsați „Toate setările secțiunii” pentru galeria de teme.
-Open the settings	Deschide setările
 Colour theme of the shell.	Tema de culori a shell-ului.
 Font for interface and menus.	Fontul pentru interfață și meniuri.
 Round, slightly round or square corners of windows.	Colțuri ale ferestrelor rotunde, ușor rotunjite sau drepte.
 Windows not in front let the wallpaper through (100 = solid).	Ferestrele din fundal lasă fundalul să se vadă (100 = opace).
+Panel	Panou
 Programs, workspaces, tray and clock in one bar.	Programe, spații de lucru, zona de notificare și ceas într-o singură bară.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panoul arată programele rulate și fixate, spațiile de lucru și zona de notificare. Treceți cu mouse-ul peste butonul unui program pentru o previzualizare live a ferestrei; mai multe ferestre ale aceluiași program pot partaja un buton. O bară subțire sub buton înseamnă că programul e ocupat. Panoul se modelează după dorință: dimensiunea, colțurile, transparența, marginea ecranului și fiecare parte din el pot fi schimbate.
 Point at a button: a preview of the window opens above it.	Treceți peste un buton: deasupra lui se deschide o previzualizare a ferestrei.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Ferestrele unui program partajeaz�
 A click on the button of the active window minimizes it.	Un clic pe butonul ferestrei active o minimizează.
 Show the windows of every workspace on the panel.	Arată pe panou ferestrele din toate spațiile de lucru.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Comenzile rapide cu cifrele 1…9 apasă primele nouă butoane ale panoului.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Dă clic dreapta pe un loc liber al panoului și alege „Editare panou”. Tot ce urmează se face acolo, iar rezultatul se vede imediat.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Mută panoul la orice margine a ecranului, întinde-l pe toată marginea sau potrivește-l conținutului, stabilește distanța față de margine.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Trage părțile de-a lungul barei (logo, desktopuri, programe, zona de notificare, ceas) și dă clic pe o parte ca să o ascunzi sau să o arăți.
+Floating islands: the bar falls apart into separate floating plates.	Insule plutitoare: bara se desparte în plăci plutitoare separate.
+Drag a part anywhere along the bar: it stays where you let go of it.	Trageți o parte oriunde pe bară: rămâne unde o lăsați.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Orice pictogramă poate deveni o insulă separată: player, microfon, încărcarea dispozitivelor, raftul de fișiere, butonul pictogramelor ascunse.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Insula agenților AI: ce fac agenții tăi; se pornește în editor.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Raft de fișiere: o pictogramă pe panou, cu contor. Aruncați fișiere pe ea, apoi trageți-le în orice program. Dezactivat implicit: porniți-l în editor (Widgeturi, Instrumente).
+Your own font and colours for the panel are in Settings → Panel.	Fontul și culorile proprii ale panoului sunt în Setări → Panou.
 One search box for programs, files and sums.	O singură casetă de căutare pentru programe, fișiere și calcule.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Apăsați tasta de căutare, tastați câteva litere și apăsați Enter. Găsește programe și fișiere și face și calcule. Gata cu căutatul prin meniuri.
 Open search	Deschide căutarea
 Run a command from search	Rulează o comandă din căutare
-Open the clipboard history	Deschide istoricul clipboardului
 Find files on your disks by name.	Găsește fișiere de pe discuri după nume.
 Type a sum and search gives the answer.	Tastați un calcul și căutarea dă răspunsul.
 Find apps from the Microsoft Store too.	Găsește și aplicații din Microsoft Store.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Reține ce porniți și oferă mai �
 How many results the list shows.	Câte rezultate afișează lista.
 Quick settings	Setări rapide
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, sunet, lumină de noapte și notificări la îndemână.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Un card mic cu comutatoarele folosite des: Wi-Fi, Bluetooth, lumină de noapte, nu deranja și tastatura de pe ecran. Centrul de notificări păstrează ultimele notificări. Dala „Concentrare” deschide o roată pentru a seta temporizatorul în minute; cât timp rulează, bara arată sub ceas minutele rămase.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Apasă dala „Concentrare”, rotește roțile la timpul dorit și apasă Pornește.
 Open quick settings	Deschide setările rapide
 Open the notification center	Deschide centrul de notificări
 Notifications of programs appear as a card near the panel.	Notificările programelor apar ca un card lângă panou.
 The standard Windows banner is not shown.	Bannerul standard Windows nu este afișat.
 A player card with the track that is playing.	Un card de player cu piesa care se redă.
-Screenshots and recording	Capturi și înregistrare
-A picture, a GIF or a video of any part of the screen.	O imagine, un GIF sau un video din orice parte a ecranului.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Instrumentul de capturi NotNow face mai mult decât cel din Windows: marcați captura cu o săgeată, un cadru, un creion sau estompare direct pe ecran, copiați-o, salvați-o sau fixați-o deasupra ferestrelor. Butoanele GIF și Video înregistrează zona aleasă: un GIF pentru chat dintr-un clic, un video cu sunetul calculatorului și, dacă doriți, microfonul. A doua tastă, PrintScreen, funcționează și în jocuri. Implicit tastele aparțin instrumentului Windows; activați-l pe cel NotNow mai jos.
 Select an area with the mouse, then pick a tool on the bar under it.	Selectați o zonă cu mouse-ul, apoi alegeți un instrument din bara de sub ea.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Apăsați GIF sau Video: înregistrarea începe în 3 secunde. Faceți clic pe cronometru pentru a opri; fișierul ajunge în Videoclipuri, folderul Recordings.
-Screenshot (once switched on below)	Captură de ecran (după activare mai jos)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S și PrintScreen deschid instrumentul NotNow în locul celui din Windows.
-What plays on the computer is recorded with the video.	Ce se redă pe calculator este înregistrat împreună cu videoul.
-Your voice is recorded with the video too.	Vocea dvs. este înregistrată și ea cu videoul.
 On-screen keyboard	Tastatură pe ecran
 Type with the mouse or a touch screen.	Tastați cu mouse-ul sau cu ecranul tactil.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	O tastatură mică cu aranjamente engleză și rusă rămâne pe ecran și nu ia niciodată focalizarea programului în care tastați. Deschideți-o din setările rapide, trageți-o oriunde și redimensionați-o de margini.
 Paste something you copied a while ago.	Lipiți ceva ce ați copiat mai demult.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Tot ce copiați este reținut, deci puteți deschide lista, alege un text sau o imagine mai veche și o puteți lipi. Parolele copiate dintr-un manager de parole nu sunt păstrate niciodată. Implicit istoricul stă doar în memorie și dispare la ieșire; îl puteți lăsa pe disc sau îl puteți dezactiva. Filele împart lista în text, linkuri, imagini, fișiere și fixate. Istoricul salvat este criptat pentru contul tău Windows.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Apasă Tab sau Ctrl+1…6 pentru a schimba filele: Toate, Text, Linkuri, Imagini, Fișiere, Fixate.
+Open the clipboard history	Deschide istoricul clipboardului
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow păstrează istoricul și îl deschide cu comanda sa rapidă (pagina Taste).
 Keep the history on the disk after you quit.	Păstrează istoricul pe disc după ieșire.
+The saved history is readable only from your Windows account.	Istoricul salvat poate fi citit doar din contul tău Windows.
 How many entries are kept.	Câte intrări sunt păstrate.
 Entries older than this many days are deleted.	Intrările mai vechi de acest număr de zile sunt șterse.
+Start tiling	Pornește mozaicul
+Turn on clipboard history	Pornește istoricul clipboardului
 Welcome	Bun venit
+What's new	Noutăți
+Welcome to NotNow Shell	Bun venit la NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Un shell care se adaptează la dvs.: ferestrele se așază singure, iar tot ce vă trebuie e la o tastă distanță.
+Start typing and find anything: programs and files.	Începeți să tastați și găsiți orice: programe și fișiere.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panoul tău, regulile tale: mută-l la orice margine, întinde-l, ascunde pictograme, grupează-le în insule, alege fontul și culorile tale.
+Right-click → Edit panel	Clic dreapta → Editează panoul
+Themes	Teme
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolorați totul dintr-un clic: teme gata făcute sau culorile fundalului.
+Settings → Appearance	Setări → Aspect
+Settings → Laboratory	Setări → Laborator
+Find and start anything	Găsiți și porniți orice
+WHAT NOTNOW CAN DO	CE POATE FACE NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nimic din ghid nu atinge fișierele sau ferestrele dvs. Deschideți-l din nou din meniul panoului sau din Setări, Despre.
+Nothing new yet.	Încă nimic nou.
+VERSION 	VERSIUNEA
+Off for now: turn it on with the button below or in Settings → Laboratory.	Momentan oprit: pornește-l cu butonul de mai jos sau din Setări → Laborator.
+YOUR PANEL, YOUR WAY	PANOUL TĂU, CUM VREI TU
+GESTURES	GESTURI
+KEYS	TASTE
+SETTINGS	SETĂRI
+Start	Start
+Next: 	Următorul:
+Done	Gata
+Close	Închide
+en	en
+Find a feature	Găsiți o funcție
 Dark	Întunecat
 Light	Luminos
 From wallpaper	Din fundal
 NotNow replaced the taskbar	NotNow a înlocuit bara de activități
 Windows itself is untouched. Three things work differently now:	Windows în sine a rămas neschimbat. Trei lucruri funcționează acum diferit:
+The Windows taskbar is hidden; the NotNow panel replaces it	Bara de activități Windows este ascunsă; panoul NotNow o înlocuiește
 The Win key opens the search for programs and files	Tasta Win deschide căutarea pentru programe și fișiere
 Windows take their places side by side by themselves	Ferestrele se așază singure una lângă alta
 Take everything back	Restaurează totul
@@ -330,6 +394,7 @@ I move and resize windows myself	Mut și redimensionez ferestrele manual
 Switch it later with	Comutați mai târziu cu
 The main key	Tasta principală
 Every NotNow shortcut starts with it.	Fiecare comandă rapidă NotNow începe cu ea.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recomandat. Scurtături scurte: Win + Spațiu deschide căutarea, nu schimbarea aranjamentului.
 Nothing is taken from Windows; the shortcuts are longer.	Nimic nu este luat din Windows; comenzile rapide sunt mai lungi.
 It worked. Esc closes the search.	A funcționat. Esc închide căutarea.
 Try it now: press	Încercați acum: apăsați
@@ -338,17 +403,17 @@ All set	Totul este gata
 Three things to start with:	Trei lucruri de la care să începeți:
 find and start anything	găsiți și porniți orice
 go to another desktop	comutați la alt desktop
-see every window at once	vedeți toate ferestrele deodată
 Start NotNow together with Windows	Porniți NotNow împreună cu Windows
 Open the guide to everything  ›	Deschideți ghidul complet  ›
 Settings and this guide: right-click the panel.	Setări și acest ghid: clic dreapta pe panou.
 Skip	Omitere
-Back	Înapoi
 Next	Următorul
-Empty	Gol
 New workspace	Desktop nou
+Workspace 	Desktop 
+Empty	Gol
 No open windows	Nicio fereastră deschisă
-NotNow Shell — overview	NotNow Shell — privire de ansamblu
+Focus 	Focalizare 
+ min	 min
 Tray icons	Pictograme din bară
 hidden	ascuns
 Off	Dezactivat
@@ -357,18 +422,29 @@ More	Mai multe
 Cancel	Anulare
 TILE	MOZAIC
 FREE	LIBER
+Lang	Limbă
 Net	Reț
+Speed	Viteză
+Battery	Baterie
+Quick	Rapid
 CPU	CPU
+Agents	Agenți
+Player	Player
+Mic	Mic.
+Devs	Disp.
+Shelf	Raft
+Hidden	Ascuns
 Could not save	Nu s-a putut salva
 Pictures	Imagini
 Picture for the logo	Imagine pentru siglă
+Panel wallpaper	Fundal panou
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Calendar și notificări
 Tiling is on. Click to pause	Aranjarea este activă. Faceți clic pentru pauză
 Windows are free. Click to tile them	Ferestrele sunt libere. Faceți clic pentru a le aranja
 Keyboard layout	Aspect tastatură
 Network	Rețea
 Network speed	Viteză rețea
-Battery	Baterie
 System load	Încărcare sistem
 Exit safe mode (restart)	Ieșire din modul de siguranță (repornire)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Modul de siguranță rulează fără capturi de tastatură, modificări de bară de activități, preluare a tăvii și aranjare
@@ -379,12 +455,15 @@ Clock	Ceas
 Window title	Titlu fereastră
 File Explorer	Explorer de fișiere
 Show desktop	Afișare desktop
+Device charge	Încărcarea dispozitivelor
+File shelf	Raft de fișiere
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	Repornire NotNow
+Settings and help	Setări și ajutor
 Edit panel	Editare panou
 Restart in safe mode	Repornire în mod de siguranță
 Recovery	Recuperare
 Select block	Selectare bloc
-Workspace 	Desktop 
 Toggle tiling	Comutare aranjare
 Remove divider	Eliminare separator
 Unpin from panel	Anulați fixarea din panou
@@ -396,13 +475,65 @@ Why is it here?	De ce este aici?
 New window	Fereastră nouă
 Pin to panel	Fixare pe panou
 folder	folder
-Folder	Folder
-Text	Text
-files	fișiere
-Power saver	Economizor de energie
-Balanced	Echilibrat
-Better performance	Performanță mai bună
-Best performance	Performanță maximă
+File received: 	Fișier primit: 
+Sent to the phone: 	Trimis pe telefon: 
+NotNow Shell — quick settings	NotNow Shell — setări rapide
+NotNow Shell — now playing	NotNow Shell — în redare
+NotNow Shell — notifications	NotNow Shell — notificări
+Show	Afișare
+Volume	Volum
+Brightness	Luminozitate
+PC screen only	Doar ecranul PC-ului
+Duplicate	Duplicare
+Extend	Extindere
+Second screen only	Doar al doilea ecran
+  (recommended)	  (recomandat)
+ Hz	 Hz
+Mute	Sunet oprit
+Customize	Personalizează
+Add device	Adăugare dispozitiv
+Hours	Ore
+Minutes	Minute
+Pause	Pauză
+Play	Redare
+Previous	Anterior
+Clear all	Ștergeți tot
+Do not disturb	Nu deranjați
+Nothing is playing	Nimic în redare
+History is off in Privacy	Istoricul este dezactivat în „Confidențialitate”
+No notifications	Nicio notificare
+h	h
+min	min
+Notifications pause until it ends.	Notificările sunt întrerupte până la sfârșit.
+Choose how long.	Alegeți durata.
+battery 	baterie 
+, charging	, se încarcă
+Receive files from a phone	Primește fișiere de pe un telefon
+Send files to a phone	Trimite fișiere pe un telefon
+Scan with the phone's camera	Scanați cu camera telefonului
+ min left	 min rămase
+Stop sharing	Oprește partajarea
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Clipboard partajat, fișiere și linkuri, notificările telefonului și controlul PC-ului de pe telefonul Android. Windows poate cere permisiunea pentru NotNow în rețea: permiteți-o în rețelele private.
+Turn on phone link	Pornește legătura cu telefonul
+ wants to connect	 dorește să se conecteze
+Is this the same number as on the phone?	Este același număr ca pe telefon?
+Now confirm on the phone…	Acum confirmați pe telefon…
+Same	La fel
+Different	Diferit
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Pe telefon: deschideți NotNow, atingeți „Găsește computerul” și alegeți acest PC. Ambele ecrane vor afișa un număr.
+Forget	Uită
+Connect a phone	Conectează un telefon
+Connect another phone	Conectează alt telefon
+Sharing	Partajare
+Without the app	Fără aplicație
+Shared clipboard	Clipboard partajat
+Phone notifications	Notificările telefonului
+Receive files from the phone	Primește fișiere de pe telefon
+Tick the programs the phone can start. The phone shows only these.	Bifați programele pe care telefonul le poate porni. Telefonul le arată doar pe acestea.
+Programs on the phone	Programe pe telefon
+Choose	Alege
+Received files	Fișiere primite
+Phone app (APK)	Aplicația pentru telefon (APK)
 Landscape	Vedere
 Portrait	Portret
 Landscape (flipped)	Vedere (răsturnat)
@@ -410,8 +541,6 @@ Portrait (flipped)	Portret (răsturnat)
 Monitors	Monitoare
 Night light	Lumină de noapte
 Colour filter	Filtru de culoare
-Built-in display	Ecran integrat
-Display	Ecran
 Grey	Gri
 Invert	Inversare
 None	Niciunul
@@ -419,25 +548,24 @@ Night, filter	Noapte, filtru
 Night light on	Lumină de noapte activată
 Filter: 	Filtru: 
 Monitors, colour	Monitoare, culoare
+ h	 h
+ h 	 h 
 No adapter	Fără adaptor
 On	Activat
 Airplane mode	Mod avion
 Unavailable	Indisponibil
-Do not disturb	Nu deranjați
 Power mode	Mod de alimentare
 Project	Proiectare
  display	 ecran
 Focus	Focalizare
- min left	 min rămase
 Theme	Temă
- h	 h
+Display	Ecran
  d	 z
 Primary	Principal
 Resolution	Rezoluție
 Refresh rate	Rată de reîmprospătare
 Scale	Scalare
 Orientation	Orientare
- Hz	 Hz
 In Windows settings	În setările Windows
 SDR brightness	Luminozitate SDR
 all screens	toate ecranele
@@ -447,22 +575,14 @@ Keep these display settings?	Păstrați aceste setări de afișare?
 Keep	Păstrează
 Revert	Revenire
 Brightness unavailable	Luminozitate indisponibilă
-Add device	Adăugare dispozitiv
 Windows display settings	Setări de afișare Windows
-Nothing is playing	Nimic în redare
-Clear all	Ștergeți tot
-No notifications	Nicio notificare
-Show	Afișare
-Volume	Volum
-Brightness	Luminozitate
-PC screen only	Doar ecranul PC-ului
-Duplicate	Duplicare
-Extend	Extindere
-Second screen only	Doar al doilea ecran
-  (recommended)	  (recomandat)
-NotNow Shell — quick settings	NotNow Shell — setări rapide
-NotNow Shell — now playing	NotNow Shell — în redare
-NotNow Shell — notifications	NotNow Shell — notificări
+Power saver	Economizor de energie
+Balanced	Echilibrat
+Better performance	Performanță mai bună
+Best performance	Performanță maximă
+Built-in display	Ecran integrat
+Search settings	Caută setări
+NotNow Shell settings	Setări NotNow Shell
 Uninstall 	Dezinstalare 
 The installer is damaged	Programul de instalare este deteriorat
 Download it again.	Descărcați-l din nou.
@@ -480,37 +600,29 @@ Finish	Finalizare
 Launch NotNow Shell	Lansare NotNow Shell
 Remove 	Eliminare 
 The program and its settings will be removed.	Programul și setările sale vor fi eliminate.
-Remove	Eliminare
 Close it and try again.	Închideți-l și încercați din nou.
  is removed	 a fost eliminat
 Could not remove everything	Nu s-a putut elimina totul
-Shelf	Raft
 Drop files here	Plasați fișierele aici
 Drag all	Trageți tot
-The files stay where they are	Fișierele rămân unde sunt
-Drag a row into any program	Trageți un rând în orice program
+Drop files here, then drag them out	Aruncați fișierele aici, apoi
+into any program	trageți-le în orice program
+To the phone	Pe telefon
 NotNow Shell — shelf	NotNow Shell — raft
- file	 fișier
- files	 fișiere
+Change	Schimbă
 NotNow Shell — pinned picture	NotNow Shell — imagine fixată
-Frame	Cadru
-Arrow	Săgeată
-Blur	Estompare
-Pen	Stilou
 Pin	Fixare
-Save	Salvare
-Copy	Copiere
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Trageți pentru a selecta o zonă  ·  F ecran complet  ·  Esc anulare
-Recording starts in 	Înregistrarea începe în 
+Window	Fereastră
+Click a window  ·  W back to an area  ·  Esc cancel	Faceți clic pe o fereastră  ·  W înapoi la o zonă  ·  Esc anulare
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Trageți o zonă  ·  F tot ecranul  ·  W fereastră  ·  Esc anulare
 Stop	Oprire
+Resume	Reluare
+Paused	În pauză
 Saving…	Se salvează…
-No video encoder — try GIF	Fără codificator video — încercați GIF
-Could not record	Nu s-a putut înregistra
-NotNow Shell — recording	NotNow Shell — înregistrare
-Select a larger area to record	Selectați o zonă mai mare pentru înregistrare
+The disk is full: free some space and try again	Discul este plin: eliberați spațiu și încercați din nou
+Could not write the file: check the folder and access	Fișierul nu a putut fi scris: verificați dosarul și accesul
 Saved: 	Salvat: 
 Couldn't save the picture	Nu s-a putut salva imaginea
-NotNow Shell — screenshot	NotNow Shell — captură de ecran
 Apps	Aplicații
 AI	AI
 System	Sistem
@@ -543,7 +655,6 @@ Columns	Coloane
 Monocle	Monoclu
 File manager	Manager de fișiere
 Power settings	Setări de alimentare
-NotNow Shell settings	Setări NotNow Shell
 Restore Windows Explorer & Exit	Restaurează Windows Explorer și ieși
 Exit NotNow	Ieșire din NotNow
 Activate	Activare
@@ -653,7 +764,6 @@ Calculator and unit converter	Calculator și convertor de unități
 Read the NTFS file table for a fast file index (asks for administrator rights)	Citire tabelă de fișiere NTFS pentru indexare rapidă (solicită drepturi de administrator)
 Folders for content search (semicolon-separated; empty = your user folder)	Foldere pentru căutare după conținut (separate prin punct și virgulă; gol = folderul dvs. de utilizator)
 Notifications and calendar	Notificări și calendar
-Window overview	Privire de ansamblu ferestre
 Follow Windows	Ca în Windows
 English	Engleză
 Russian	Rusă
@@ -713,7 +823,6 @@ Motion	Animații
 Follow system	Ca în sistem
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Această anulare afectează și alt desktop. Anulați mai întâi modificările mai recente ale acestuia. Dacă istoricul a expirat, acest transfer nu mai poate fi anulat.
 Got it	Am înțeles
-Change	Schimbă
 Smart layout templates (experimental)	Șabloane de aspect inteligent (experimental)
 Save this workspace layout	Salvați aspectul acestui desktop
 Restore this workspace layout	Restaurați aspectul acestui desktop
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Comenzile 
 Show where a dragged window will land	Afișare unde va ateriza o fereastră glisată
 Tile here	Așază aici
 Show the charge of keyboard, mouse and gamepad	Afișare nivelul bateriei pentru tastatură, mouse și gamepad
- of 	 din 
-memory	memorie
-GPU	GPU
-working	lucrează
 waiting for you	vă așteaptă
 AI agents: click to connect	Agenți AI: faceți clic pentru conectare
 AI agents: no sessions	Agenți AI: nicio sesiune
+No hidden icons	Nu există pictograme ascunse
 Order, names, and which icons stay on the panel	Ordinea, numele și ce pictograme rămân pe panou
 Order and names of the icons	Ordinea și numele pictogramelor
 No application icons yet	Nicio pictogramă de aplicație încă
@@ -776,17 +882,22 @@ Network: Wi-Fi	Rețea: Wi-Fi
 Network: Ethernet	Rețea: Ethernet
 No network connection	Fără conexiune la rețea
 Network speed: 	Viteză rețea: 
+Wireless devices: nothing to charge	Dispozitive wireless: nimic de încărcat
 , charge it	, încărcați
+. Middle click turns it off	. Clic mijlociu îl oprește
 Microphone off: 	Microfon oprit: 
 . Middle click turns it on	. Clicul din mijloc îl pornește
-Shelf: 	Raft: 
-. Click to open	. Faceți clic pentru deschidere
+ · right click: arrange	 · clic dreapta: aranjați
+Player: nothing is playing	Player: nu se redă nimic
 Battery 	Baterie 
 , on mains power	, alimentare de la rețea
 Microphone off	Microfon oprit
 Microphone on	Microfon pornit
+Focus is over	Focalizarea s-a încheiat
+Notifications are back on.	Notificările sunt din nou active.
+Missed: 	Ratate: 
+Nothing missed.	Nimic ratat.
 Unmute	Sunet activat
-Mute	Sunet oprit
 Volume mixer	Mixer de volum
 Turn the microphone on	Porniți microfonul
 Networks and Wi-Fi	Rețele și Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Setări pentru limbă și tastatură
 Task Manager	Manager de activități
 Open the shelf	Deschideți raftul
 Turn the shelf off	Dezactivați raftul
-Pause	Pauză
-Play	Redare
 Next track	Piesa următoare
 Previous track	Piesa anterioară
 Hide the player	Ascundeți playerul
 Context menu	Meniu contextual
- · right click: arrange	 · clic dreapta: aranjați
+Your free trial has ended	Perioada de probă gratuită s-a încheiat
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, obțineți versiunea completă pe Telegram. Setările dvs. rămân neschimbate.
+Buy NotNow Shell	Cumpărați NotNow Shell
+Exit	Ieșire
 Style	Stil
 Elements	Elemente
 Behavior	Comportament
@@ -841,19 +953,20 @@ Corner radius	Rază colțuri
 Opacity	Opacitate
 Distance from edge	Distanță de la margine
 Width	Lățime
+Wallpaper dim	Întunecare fundal
 How many desktops	Câte desktopuri
 Fit content width	Potrivire lățime la conținut
 Show the panel on this screen	Afișare panou pe acest ecran
 Tray icons on this screen	Pictograme din bară pe acest ecran
 Floating islands	Insule plutitoare
-The mouse wheel over the panel switches desktops	Rotița mouse-ului peste panou comută desktopurile
+Wheel over the panel switches desktops	Rotița peste panou schimbă desktopul
 Windows of one program share a button	Ferestrele aceluiași program împart un buton
 Windows of every desktop	Ferestre din toate desktopurile
 Window thumbnail on hover	Miniatură fereastră la trecerea cursorului
 The middle mouse button closes a window	Butonul din mijloc al mouse-ului închide fereastra
 Show desktop button in the corner	Buton Afișare desktop în colț
 AI agents: what your assistants are doing	Agenți AI: ce fac asistenții dvs.
-File shelf at the screen edge	Raft de fișiere la marginea ecranului
+File shelf: an icon on the panel	Raft de fișiere: o pictogramă pe panou
 Tray icons in a drawer	Pictograme din bară într-un sertar
 12-hour time (AM / PM)	Format de 12 ore (AM / PM)
 Keyboard layout (EN / RU)	Aspect tastatură (EN / RU)
@@ -868,6 +981,8 @@ Accent	Accent
 Muted	Estompat
 ‹ Previous	‹ Anterior
 Next ›	Următor ›
+Desktop	Desktop
+File…	Fișier…
 Middle	Mijloc
 End	Sfârșit
 When window maximized	Când fereastra este maximizată
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Culoare text panou (gol = a temei)
 Panel edge, px (0 = a thin line)	Margine panou, px (0 = linie subțire)
 Panel edge colour (empty = accent)	Culoare margine panou (gol = accent)
 Panel shadow, %	Umbră panou, %
+Panel wallpaper dim, %	Întunecare fundal panou, %
 Desktops on the panel	Desktopuri pe panou
 Desktop labels, comma separated (up to 2 characters each)	Etichete desktopuri separate prin virgulă (până la 2 caractere fiecare)
 Frame colour (empty = accent)	Culoare cadru (gol = accent)
@@ -902,8 +1018,10 @@ Window corners	Colțuri ferestre
 Opacity of windows not in front, % (100 = solid)	Opacitatea ferestrelor din fundal, % (100 = solid)
 Comfortable window width	Lățime confortabilă a ferestrei
 Comfortable window height	Înălțime confortabilă a ferestrei
+The mouse wheel over the panel switches desktops	Rotița mouse-ului peste panou comută desktopurile
 Window management (tiling)	Gestionare ferestre (aranjare)
 Tray icons in the panel	Pictograme din bară pe panou
+Web search engine	Motor de căutare web
 More games for the Games tab	Mai multe jocuri pentru fila Jocuri
 Drives to search for files (empty = all)	Unități pentru căutare fișiere (gol = toate)
 Folders left out of the file search	Foldere excluse din căutarea de fișiere
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Lungime panou, % din margine 
 Show Windows notifications in NotNow Shell's card	Afișare notificări Windows în cardul NotNow Shell
 Hide the Windows banner of those notifications	Ascundere bannerul Windows pentru aceste notificări
 Now playing player	Player În redare acum
-Second screenshot key (works in games too)	A doua tastă de captură (funcționează și în jocuri)
+Clipboard history (turn it on in Laboratory)	Istoric clipboard (se pornește în Laborator)
 Run a command (opens search)	Executare comandă (deschide căutarea)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Pictograme ascunse din tavă (săgeți, Enter, Esc)
 Microphone off / on	Microfon oprit / pornit
 Show an icon while the microphone is off	Afișare pictogramă cât timp microfonul este oprit
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programe al căror ecran complet nu este un joc (comenzile NotNow continuă să funcționeze)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Capturi de ecran NotNow în locul instrumentului Windows (Win+Shift+S și PrintScreen)
-Screenshot	Captură de ecran
-Computer sound in screen videos	Sunetul computerului în înregistrările video
-Microphone in screen videos	Microfonul în înregistrările video
+Folder for screen videos (empty: Videos\\Recordings)	Dosar pentru videoclipurile de ecran (gol: Videos\\Recordings)
 System load (processor, memory, graphics card)	Încărcare sistem (procesor, memorie, placă video)
 Network speed (download and upload)	Viteză rețea (descărcare și încărcare)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Păstrați meniul Start Windows (tasta Win) cu bara de activități ascunsă
@@ -933,6 +1049,7 @@ Keep a clipboard history	Păstrați un istoric al clipboard-ului
 Clipboard entries kept	Intrări din clipboard păstrate
 Clipboard history age, days (0 = no limit)	Vechime istoric clipboard, zile (0 = fără limită)
 Keep the clipboard history after a restart	Păstrați istoricul clipboard-ului după repornire
+Encrypt the saved clipboard history for this Windows account	Criptează istoricul salvat al clipboardului pentru acest cont Windows
 Application icon shape	Forma pictogramelor de aplicații
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Raza colțurilor pentru pictograme personalizate, % din dimensiune (0 pătrat, 50 cerc)
 Seconds on the panel clock	Secunde pe ceasul panoului
@@ -943,6 +1060,11 @@ Pin window on top	Fixare fereastră deasupra
 Floating console (show or hide)	Consolă plutitoare (afișare sau ascundere)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Cum alunecă ferestrele la locul lor
+A new window appears	Apariția unei ferestre noi
+Switching workspaces	Schimbarea spațiului de lucru
+Layout by number of windows (for example 4:grid;7:columns)	Aranjare după numărul de ferestre (ex. 4:grid;7:columns)
+Pointer follows focus shortcuts	Cursorul urmează comenzile rapide de focus
 How many windows glide at once (0 = none)	Câte ferestre glisează simultan (0 = niciuna)
 Live wallpaper behind windows	Fundal animat în spatele ferestrelor
 Monospace font for code (empty = automatic)	Font monospațiat pentru cod (gol = automat)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Verificare reguli: țineți apăsa
 Version	Versiune
 Settings file	Fișier de setări
 Emergency exit, at any moment	Ieșire de urgență, în orice moment
+Licence	Licență
+Free trial	Perioadă de probă gratuită
+Privacy policy (opens the web page)	Politica de confidențialitate (deschide pagina web)
+Help	Ajutor
+Your settings	Setările tale
 Third-party licenses (opens the folder)	Licențe terțe (deschide folderul)
+Save settings to a file…	Salvează setările într-un fișier…
+Load settings from a file…	Încarcă setările dintr-un fișier…
 Open the data folder (settings and logs)	Deschideți folderul de date (setări și jurnale)
 Collect report (a zip on the desktop)	Colectare raport (un zip pe desktop)
 Theme name	Nume temă
@@ -1001,14 +1130,14 @@ More settings (	Mai multe setări (
 Edit the panel…	Editare panou…
 Give the Win key back to Windows	Readuceți tasta Win la Windows
 Give Windows its dark/light mode back	Readuceți la Windows modul întunecat/luminos
-Do not start NotNow with Windows	Nu porniți NotNow cu Windows
+Windows taskbar	Bara de activități Windows
+Windows Snap (window snapping)	Windows Snap (ancorarea ferestrelor)
 Give everything back and exit (taskbar, Snap, Explorer)	Restaurează totul și ieși (bară de activități, Snap, Explorer)
 Leave as is	Lasă neschimbat
 Tiled	În mozaic
 Floating	Plutitoare
 Custom	Personalizat
 Win (recommended)	Win (recomandat)
-Hidden	Ascuns
 Icon with a player window	Pictogramă cu fereastră de player
 Just what is on it	Doar ce conține
 A share of the edge	O parte din margine
@@ -1027,12 +1156,51 @@ Numbers	Numere
 While a window is maximized	Cât timp o fereastră este maximizată
 Always (shows at the edge or while Win is held)	Întotdeauna (apare la margine sau ținând apăsat Win)
 Never	Niciodată
+Normal (smaller files)	Normală (fișiere mai mici)
+High (sharp text)	Înaltă (text clar)
+60 (smooth, bigger files)	60 (fluid, fișiere mai mari)
+Springy (a little overshoot)	Elastic (ușoară revenire)
+Quick and sharp	Rapid și tăios
+Smooth	Fluid
+Just there	Direct la locul ei
+Grows out of its tile	Crește la locul ei
+Slides away and fades	Alunecă într-o parte și dispare
+Fades	Dispare treptat
 Slightly round	Ușor rotunjit
 As Windows draws them	Cum le desenează Windows
 As they are	Așa cum sunt
 Roomy	Încăpător
 Never pause it	Nu pune niciodată pe pauză
 Pause while windows cover the desktop	Pauză când ferestrele acoperă desktopul
+Programs and files	Programe și fișiere
+ on the panel	 pe panou
+Cannot be applied: 	Nu se poate aplica: 
+✓ applied	✓ aplicat
+yours	al dvs.
+licence: 	licență: 
+New rule	Regulă nouă
+New theme	Temă nouă
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Încă nu există reguli. O regulă spune NotNow ce să facă cu ferestrele unui program: plutitoare, deasupra, ce desktop, ce dimensiune.
+The Windows dark/light mode is back as it was	Modul întunecat/luminos Windows a revenit la cum a fost
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Aceasta va închide NotNow Shell și va readuce Windows cum a fost:\n\n• bara de activități și zona de desktop Windows revin;\n• fixarea ferestrelor (Snap) este reactivată;\n• setarea shell-ului de conectare revine la Explorer, dacă NotNow a fost setat acolo;\n• Explorer pornește.\n\nSetările dvs. sunt păstrate. Continuați?
+• NotNow no longer starts with Windows;\n	• NotNow nu mai pornește cu Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• modul întunecat/luminos Windows revine la cum a fost;\n
+Release the button over the window	Eliberați butonul deasupra ferestrei
+Release the button over another program's window	Eliberați butonul deasupra ferestrei altui program
+Program and class filled in	Program și clasă completate
+No rule matches this window	Nicio regulă nu se potrivește acestei ferestre
+covered by an earlier rule	acoperit de o regulă anterioară
+Hold the mouse button on this row and release it over a window	Țineți apăsat butonul mouse-ului pe acest rând și eliberați-l deasupra unei ferestre
+The new emergency shortcut works after NotNow restarts.	Noua scurtătură de urgență funcționează după repornirea NotNow.
+Choose a colour or enter six hex digits.	Alegeți o culoare sau introduceți șase cifre hex.
+Automatic	Automat
+Desktop wallpaper	Fundal desktop
+Choose picture…	Alege imagine…
+Commercial software, all rights reserved	Software comercial, toate drepturile rezervate
+Days left: %d	Zile rămase: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bara de activități Windows a fost comutată. Pictogramele din zona de notificare se mută după repornirea NotNow.
+Switched off in Windows: Settings > Apps > Startup	Dezactivat în Windows: Setări > Aplicații > Pornire
+Could not change the start with Windows.	Nu s-a putut schimba pornirea cu Windows.
 Looking at this computer…	Se verifică acest computer…
 Collecting the report…	Se colectează raportul…
 The report is on the desktop	Raportul este pe desktop
@@ -1049,6 +1217,11 @@ Default look applied	Aspectul implicit a fost aplicat
 This theme cannot be applied: 	Această temă nu poate fi aplicată: 
 Theme applied: 	Temă aplicată: 
 This build has no licenses folder	Această versiune nu are folder de licențe
+Could not write the settings file	Fișierul de setări nu a putut fi scris
+Settings saved to the file	Setările au fost salvate în fișier
+This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
+The file has a value NotNow does not accept: 	Fișierul conține o valoare pe care NotNow nu o acceptă: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Setări încărcate. Cele vechi sunt în notnow.ini.before-load.bak; scurtătura de urgență se schimbă după repornire.
 ignored	ignorat
 floating	plutitor
 tiled	în mozaic
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	Un model conține caractere neutilizabile
 Name a program, a class or a title: a rule for everything is not allowed	Numiți un program, o clasă sau un titlu: o regulă pentru tot nu este permisă
 A number is out of range	Un număr este în afara intervalului
 Fix the highlighted fields first	Corectați mai întâi câmpurile evidențiate
-Release the button over another program's window	Eliberați butonul deasupra ferestrei altui program
-Program and class filled in	Program și clasă completate
-No rule matches this window	Nicio regulă nu se potrivește acestei ferestre
-✓ applied	✓ aplicat
-covered by an earlier rule	acoperit de o regulă anterioară
-Hold the mouse button on this row and release it over a window	Țineți apăsat butonul mouse-ului pe acest rând și eliberați-l deasupra unei ferestre
-Choose a colour or enter six hex digits.	Alegeți o culoare sau introduceți șase cifre hex.
-Automatic	Automat
-The Windows dark/light mode is back as it was	Modul întunecat/luminos Windows a revenit la cum a fost
-Could not change the start with Windows.	Nu s-a putut schimba pornirea cu Windows.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Aceasta va închide NotNow Shell și va readuce Windows cum a fost:\n\n• bara de activități și zona de desktop Windows revin;\n• fixarea ferestrelor (Snap) este reactivată;\n• setarea shell-ului de conectare revine la Explorer, dacă NotNow a fost setat acolo;\n• Explorer pornește.\n\nSetările dvs. sunt păstrate. Continuați?
-• the Windows dark/light mode returns to what it was;\n	• modul întunecat/luminos Windows revine la cum a fost;\n
-Release the button over the window	Eliberați butonul deasupra ferestrei
-Programs and files	Programe și fișiere
- on the panel	 pe panou
-Cannot be applied: 	Nu se poate aplica: 
-yours	al dvs.
-licence: 	licență: 
-New rule	Regulă nouă
-New theme	Temă nouă
 NotNow is running alongside 	NotNow rulează alături de 
 . Windows may jump around. Turn off tiling in one of the programs.	. Ferestrele pot sări. Dezactivați aranjarea într-unul dintre programe.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Această fereastră aparține unui program care rulează ca administrator, iar Windows nu permite ca NotNow să o modifice. Pentru a o păstra deasupra, porniți NotNow tot ca administrator.
@@ -1190,260 +1343,63 @@ Game bar	Bară jocuri
 Multitasking	Multitasking
 Remote Desktop	Desktop la distanță
 USB	USB
-Show all	Afișează tot
+Finished 	Terminat
+ ago	 în urmă
+Waiting for your answer	Așteaptă răspunsul dvs.
+Thinking	Se gândește
+Ready for a task	Gata pentru o sarcină
+Asks: 	Întreabă:
+ready	gata
+waiting: 	în așteptare: 
+ session	 sesiune
+ sessions	 sesiuni
+Connect an agent below	Conectați un agent mai jos
+Start a task in a connected agent: it shows here.	Porniți o sarcină într-un agent conectat: apare aici.
+Then you see here what it does and when it needs you.	Apoi vedeți aici ce face și când are nevoie de dvs.
+  connected	  conectat
+Disconnect	Deconectează
+Could not change its settings file	Fișierul de setări nu a putut fi modificat
+Codex asks once to trust the hooks: confirm in /hooks	Codex cere o singură dată încredere în hook-uri: confirmați în /hooks
+now	acum
+— Slide 	— Diapozitiv 
+Retry	Reîncercare
+No Bluetooth adapter found	Nu s-a găsit niciun adaptor Bluetooth
+No paired devices	Niciun dispozitiv asociat
+Folder	Folder
+files	fișiere
+The files stay where they are	Fișierele rămân unde sunt
+Drag a row into any program	Trageți un rând în orice program
+ file	 fișier
+ files	 fișiere
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Trageți pentru a selecta o zonă  ·  F ecran complet  ·  Esc anulare
+ of 	 din 
+memory	memorie
+GPU	GPU
+Shelf: 	Raft: 
+. Click to open	. Faceți clic pentru deschidere
+File shelf at the screen edge	Raft de fișiere la marginea ecranului
+Do not start NotNow with Windows	Nu porniți NotNow cu Windows
   active	  activ
   custom	  propriu
-+ Add agent	+ Adaugă agent
 + Custom	+ Propriu
 Add preset or custom agent:	Alegeți unul presetat sau adăugați-l pe al dumneavoastră:
 Copied: 	Copiat: 
 Restore removed	Restaurează cele eliminate
-Search settings	Caută setări
-Search 	Caută cu 
-Web search engine	Motor de căutare web
-Privacy policy (opens the web page)	Politica de confidențialitate (deschide pagina web)
-Licence	Licență
-Commercial software, all rights reserved	Software comercial, toate drepturile rezervate
-Agent name	Numele agentului
-How the card and the panel call it	Astfel apare în card și pe panou
-Add	Adaugă
-Save settings to a file…	Salvează setările într-un fișier…
-Load settings from a file…	Încarcă setările dintr-un fișier…
-Settings saved to the file	Setările au fost salvate în fișier
 Settings loaded from the file	Setările au fost încărcate din fișier
-This is not a NotNow settings file	Acesta nu este un fișier de setări NotNow
-Could not write the settings file	Fișierul de setări nu a putut fi scris
-Help	Ajutor
-Your settings	Setările tale
-Scissors: screenshots, GIFs and screen recording.	Noțiuni de decupare: capturi, GIF-uri și înregistrare de ecran.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panoul tău, regulile tale: mută-l la orice margine, întinde-l, ascunde pictograme, grupează-le în insule, alege fontul și culorile tale.
-YOUR PANEL, YOUR WAY	PANOUL TĂU, CUM VREI TU
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Dă clic dreapta pe un loc liber al panoului și alege „Editare panou”. Tot ce urmează se face acolo, iar rezultatul se vede imediat.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Mută panoul la orice margine a ecranului, întinde-l pe toată marginea sau potrivește-l conținutului, stabilește distanța față de margine.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Trage părțile de-a lungul barei (logo, desktopuri, programe, zona de notificare, ceas) și dă clic pe o parte ca să o ascunzi sau să o arăți.
-Floating islands: the bar falls apart into separate floating plates.	Insule plutitoare: bara se desparte în plăci plutitoare separate.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Insula agenților AI: ce fac agenții tăi; se pornește în editor.
-Your own font and colours for the panel are in Settings → Panel.	Fontul și culorile proprii ale panoului sunt în Setări → Panou.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Momentan oprit: pornește-l cu butonul de mai jos sau din Setări → Laborator.
-Use NotNow screenshots	Folosește capturile NotNow
-Turn on clipboard history	Pornește istoricul clipboardului
-Windows taskbar	Bara de activități Windows
-Windows Snap (window snapping)	Windows Snap (ancorarea ferestrelor)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bara de activități Windows a fost comutată. Pictogramele din zona de notificare se mută după repornirea NotNow.
-Switched off in Windows: Settings > Apps > Startup	Dezactivat în Windows: Setări > Aplicații > Pornire
-• NotNow no longer starts with Windows;\n	• NotNow nu mai pornește cu Windows;\n
-The new emergency shortcut works after NotNow restarts.	Noua scurtătură de urgență funcționează după repornirea NotNow.
-The file has a value NotNow does not accept: 	Fișierul conține o valoare pe care NotNow nu o acceptă: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Setări încărcate. Cele vechi sunt în notnow.ini.before-load.bak; scurtătura de urgență se schimbă după repornire.
-Wheel over the panel switches desktops	Rotița peste panou schimbă desktopul
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Încă nu există reguli. O regulă spune NotNow ce să facă cu ferestrele unui program: plutitoare, deasupra, ce desktop, ce dimensiune.
-The Windows taskbar is hidden; the NotNow panel replaces it	Bara de activități Windows este ascunsă; panoul NotNow o înlocuiește
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recomandat. Scurtături scurte: Win + Spațiu deschide căutarea, nu schimbarea aranjamentului.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Apăsați tasta de prezentare și fiecare desktop apare ca un panou cu pictogramele ferestrelor sale, chiar și ale celor ascunse pe alte desktopuri. Faceți clic pe o fereastră ca să mergeți direct la ea sau trageți-o pe alt panou ca s-o mutați. Esc închide prezentarea.
-Settings → Laboratory	Setări → Laborator
-Clipboard history (turn it on in Laboratory)	Istoric clipboard (se pornește în Laborator)
 No news for a while	Nicio veste de ceva vreme
-Clipboard history is off	Istoricul clipboardului este dezactivat
-Turn it on in Settings → Laboratory	Activați-l în Setări → Laborator
-Admin window: press Ctrl+V	Fereastră de administrator: apăsați Ctrl+V
-Admin window: keys are blocked	Fereastră de administrator: tastele sunt blocate
 Could not write the file: check free space and access	Fișierul nu a putut fi scris: verificați spațiul liber și accesul
 The shelf clears when NotNow closes	Raftul se golește când se închide NotNow
-History is off in Privacy	Istoricul este dezactivat în „Confidențialitate”
-Focus is over	Focalizarea s-a încheiat
-Notifications are back on.	Notificările sunt din nou active.
-Missed: 	Ratate: 
-Nothing missed.	Nimic ratat.
- more — Windows mixer	 în plus — mixer Windows
-Previous	Anterior
-Customize	Personalizează
-Lang	Limbă
-Speed	Viteză
-Quick	Rapid
-Agents	Agenți
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Elimină finalizate
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Trageți o insulă în treimea stângă, centrală sau dreaptă a barei: insulele se întind pe toată marginea.
-Your free trial has ended	Perioada de probă gratuită s-a încheiat
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, obțineți versiunea completă pe Telegram. Setările dvs. rămân neschimbate.
-Buy NotNow Shell	Cumpărați NotNow Shell
-Exit	Ieșire
-Free trial	Perioadă de probă gratuită
-Days left: %d	Zile rămase: %d
-File shelf	Raft de fișiere
-File shelf: an icon on the panel	Raft de fișiere: o pictogramă pe panou
-Drop files here, then drag them out	Aruncați fișierele aici, apoi
-into any program	trageți-le în orice program
-Settings and help	Setări și ajutor
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Raft de fișiere: o pictogramă pe panou, cu contor. Aruncați fișiere pe ea, apoi trageți-le în orice program. Dezactivat implicit: porniți-l în editor (Widgeturi, Instrumente).
- waiting for you	 vă așteaptă
- working	 lucrează
-waiting for your answer	așteaptă răspunsul dvs.
-needs permission: 	cere permisiunea: 
-thinking	se gândește
-no news for a while	fără vești de mult
-waiting for a task	așteaptă o sarcină
-Go to	Mergi la
-%d more	Încă %d
-Nobody is working right now	Nimeni nu lucrează acum
- or 	 sau 
-Connect an agent on the Connections page.	Conectați un agent pe pagina Conexiuni.
-Start a task in %s: it shows up here.	Porniți o sarcină în %s: apare aici.
-Connections ›	Conexiuni ›
-Connected. Open a new session: it shows up here	Conectat. Deschideți o sesiune nouă: apare aici
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Conectat. Codex va întreba de hooks: tastați /hooks și alegeți Trust
-Working · last signal %s	Activ · ultimul semnal %s
-Could not change the settings file: it is busy or damaged	Fișierul de setări nu a putut fi modificat: este ocupat sau deteriorat
-NotNow added %d commands to the file	NotNow a adăugat %d comenzi în fișier
-NotNow adds %d commands to the file	NotNow adaugă %d comenzi în fișier
-A copy from before the change: %s	Copie de dinainte de modificare: %s
-Other settings stay as they are. A copy of the file is kept: %s	Celelalte setări rămân neschimbate. Se păstrează o copie a fișierului: %s
-Test connection	Testează conexiunea
-What changed	Ce s-a schimbat
-Checking…	Se verifică…
-NotNow receives signals. Now start a session in the agent	NotNow primește semnale. Acum porniți o sesiune în agent
-NotNow's helper did not answer. Turn the switch off and on	Programul NotNow nu răspunde. Opriți și porniți comutatorul
-Open folder	Deschide folderul
-Own icon on the panel	Pictogramă proprie pe panou
-Connections	Conexiuni
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow află ce face un agent prin hook-urile sale: comenzi scurte pe care agentul le rulează singur. Textul cererilor și comenzilor nu este niciodată salvat sau afișat.
-Found on this PC	Găsiți pe acest PC
-Not found on this PC: %s	Negăsiți pe acest PC: %s
-Your own script or program	Script sau program propriu
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pentru scripturi proprii: adăugați un nume, apoi scriptul își raportează starea cu comanda de mai jos. Se înregistrează doar starea.
-Copied	Copiat
-Disconnect all	Deconectează tot
-Do this before you uninstall NotNow	Faceți asta înainte de a dezinstala NotNow
 just now	chiar acum
 %d min ago	acum %d min
 %d h ago	acum %d h
 %d d ago	acum %d z
-Player	Player
-Mic	Mic.
-Devs	Disp.
-Device charge	Încărcarea dispozitivelor
-Wireless devices: nothing to charge	Dispozitive wireless: nimic de încărcat
-. Middle click turns it off	. Clic mijlociu îl oprește
-Player: nothing is playing	Player: nu se redă nimic
-Drag a part anywhere along the bar: it stays where you let go of it.	Trageți o parte oriunde pe bară: rămâne unde o lăsați.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Orice pictogramă poate deveni o insulă separată: player, microfon, încărcarea dispozitivelor, raftul de fișiere, butonul pictogramelor ascunse.
-No hidden icons	Nu există pictograme ascunse
-Hidden tray icons (arrows, Enter, Esc)	Pictograme ascunse din tavă (săgeți, Enter, Esc)
-Launching 	Se pornește 
-Drive not available: 	Unitatea nu este disponibilă: 
-Did not start in time: 	Nu a pornit la timp: 
-Phone	Telefon
-File received: 	Fișier primit: 
-battery 	baterie 
-, charging	, se încarcă
 Phone link is off	Legătura cu telefonul este oprită
 No phone is paired yet	Niciun telefon asociat încă
  paired	 asociat(e)
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Clipboard partajat, fișiere și linkuri, notificările telefonului și controlul PC-ului de pe telefonul Android. Windows poate cere permisiunea pentru NotNow în rețea: permiteți-o în rețelele private.
-Turn on phone link	Pornește legătura cu telefonul
- wants to connect	 dorește să se conecteze
-Is this the same number as on the phone?	Este același număr ca pe telefon?
-Same	La fel
-Different	Diferit
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Pe telefon: deschideți NotNow, atingeți „Găsește computerul” și alegeți acest PC. Ambele ecrane vor afișa un număr.
-Forget	Uită
-Connect a phone	Conectează un telefon
-Connect another phone	Conectează alt telefon
-Shared clipboard	Clipboard partajat
-Phone notifications	Notificările telefonului
-Receive files from the phone	Primește fișiere de pe telefon
-Received files	Fișiere primite
-Phone app (APK)	Aplicația pentru telefon (APK)
 The phone app file was not found next to NotNow Shell.	Fișierul aplicației pentru telefon nu a fost găsit lângă NotNow Shell.
 NotNow Shell — phone	NotNow Shell – telefon
-Now confirm on the phone…	Acum confirmați pe telefon…
-Sharing	Partajare
-Without the app	Fără aplicație
-Send files to a phone	Trimite fișiere pe un telefon
-Receive files from a phone	Primește fișiere de pe un telefon
-Scan with the phone's camera	Scanați cu camera telefonului
-Stop sharing	Oprește partajarea
-To the phone	Pe telefon
-Programs on the phone	Programe pe telefon
-Choose	Alege
-Tick the programs the phone can start. The phone shows only these.	Bifați programele pe care telefonul le poate porni. Telefonul le arată doar pe acestea.
-Sent to the phone: 	Trimis pe telefon: 
-Links	Linkuri
-Images	Imagini
-Nothing here yet	Încă nu este nimic aici
-Copied text appears here.	Textul copiat apare aici.
-Copied links appear here.	Linkurile copiate apar aici.
-Copied pictures appear here.	Imaginile copiate apar aici.
-Copied files appear here.	Fișierele copiate apar aici.
-Pin an entry and it stays here.	Fixați o intrare și va rămâne aici.
-Hours	Ore
-Minutes	Minute
-Choose how long.	Alegeți durata.
-Notifications pause until it ends.	Notificările sunt întrerupte până la sfârșit.
-h	h
-min	min
-Focus 	Focalizare 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Un card mic cu comutatoarele folosite des: Wi-Fi, Bluetooth, lumină de noapte, nu deranja și tastatura de pe ecran. Centrul de notificări păstrează ultimele notificări. Dala „Concentrare” deschide o roată pentru a seta temporizatorul în minute; cât timp rulează, bara arată sub ceas minutele rămase.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Tot ce copiați este reținut, deci puteți deschide lista, alege un text sau o imagine mai veche și o puteți lipi. Parolele copiate dintr-un manager de parole nu sunt păstrate niciodată. Implicit istoricul stă doar în memorie și dispare la ieșire; îl puteți lăsa pe disc sau îl puteți dezactiva. Filele împart lista în text, linkuri, imagini, fișiere și fixate. Istoricul salvat este criptat pentru contul tău Windows.
-Encrypt the saved clipboard history for this Windows account	Criptează istoricul salvat al clipboardului pentru acest cont Windows
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Apasă Tab sau Ctrl+1…6 pentru a schimba filele: Toate, Text, Linkuri, Imagini, Fișiere, Fixate.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Apasă dala „Concentrare”, rotește roțile la timpul dorit și apasă Pornește.
-The saved history is readable only from your Windows account.	Istoricul salvat poate fi citit doar din contul tău Windows.
-How windows glide into place	Cum alunecă ferestrele la locul lor
-A new window appears	Apariția unei ferestre noi
-Switching workspaces	Schimbarea spațiului de lucru
-Springy (a little overshoot)	Elastic (ușoară revenire)
-Quick and sharp	Rapid și tăios
-Smooth	Fluid
-Just there	Direct la locul ei
-Grows out of its tile	Crește la locul ei
-Slides away and fades	Alunecă într-o parte și dispare
-Fades	Dispare treptat
-Layout by number of windows (for example 4:grid;7:columns)	Aranjare după numărul de ferestre (ex. 4:grid;7:columns)
-Pointer follows focus shortcuts	Cursorul urmează comenzile rapide de focus
-Record the screen	Înregistrează ecranul
-Window	Fereastră
-Click a window  ·  W back to an area  ·  Esc cancel	Faceți clic pe o fereastră  ·  W înapoi la o zonă  ·  Esc anulare
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Ce să înregistrez  ·  trageți o zonă  ·  F tot ecranul  ·  W fereastră  ·  Esc anulare
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Trageți o zonă  ·  F tot ecranul  ·  W fereastră  ·  Esc anulare
-Resume	Reluare
-Paused	În pauză
-The disk is full: free some space and try again	Discul este plin: eliberați spațiu și încercați din nou
-Could not write the file: check the folder and access	Fișierul nu a putut fi scris: verificați dosarul și accesul
-Screen recording (needs the screenshot switch above)	Înregistrarea ecranului (necesită comutatorul de capturi de mai sus)
-Quality of screen videos	Calitatea videoclipurilor de ecran
-Frames per second of screen videos	Cadre pe secundă în videoclipurile de ecran
-Highlight the pointer and clicks in screen videos	Evidențiază cursorul și clicurile în videoclipurile de ecran
-Folder for screen videos (empty: Videos\\Recordings)	Dosar pentru videoclipurile de ecran (gol: Videos\\Recordings)
-Normal (smaller files)	Normală (fișiere mai mici)
-High (sharp text)	Înaltă (text clar)
-60 (smooth, bigger files)	60 (fluid, fișiere mai mari)
-Panel wallpaper	Fundal panou
-Panel wallpaper dim, %	Întunecare fundal panou, %
-Wallpaper dim	Întunecare fundal
-Desktop	Desktop
-File…	Fișier…
-Desktop wallpaper	Fundal desktop
-Choose picture…	Alege imagine…
 Active frame mode	Mod chenar activ
 Windows 11 border (0 ms)	Margine Windows 11 (0 ms)
 Overlay frame (thickness / gradient)	Chenar suprapus (grosime / gradient)

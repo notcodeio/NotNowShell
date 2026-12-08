@@ -1,32 +1,60 @@
-Finished 	Dokončeno
- ago	 zpět
-Waiting for your answer	Čeká na vaši odpověď
-Thinking	Přemýšlí
-Ready for a task	Připraven na úkol
-Asks: 	Ptá se:
-Open	Otevřít
+ waiting for you	 čeká na vás
+ working	 pracuje
+waiting for your answer	čeká na vaši odpověď
+needs permission: 	žádá o povolení: 
+thinking	přemýšlí
+working	pracuje
 done	hotovo
-ready	připraven
+no news for a while	dlouho bez zpráv
+waiting for a task	čeká na úkol
+Go to	Přejít
+Show all	Zobrazit vše
+Clear finished	Odebrat dokončené
 AI agents	AI agenti
-waiting: 	čekají: 
- session	 relace
- sessions	 relací
+%d more	Dalších %d
 No sessions right now	Žádné relace
-Connect an agent below	Připojte agenta níže
-Start a task in a connected agent: it shows here.	Spusťte úkol v připojeném agentovi – zobrazí se zde.
-Then you see here what it does and when it needs you.	Pak tu uvidíte, co dělá a kdy vás potřebuje.
-No supported agent found on this PC	V tomto počítači nebyl nalezen žádný podporovaný agent
-  connected	  připojeno
-Disconnect	Odpojit
+Nobody is working right now	Teď nikdo nepracuje
+ or 	 nebo 
+Connect an agent on the Connections page.	Připojte agenta na stránce Připojení.
+Start a task in %s: it shows up here.	Začněte úkol v %s – zobrazí se tady.
+Connections ›	Připojení ›
+Not connected	Nepřipojeno
+Connected. Open a new session: it shows up here	Připojeno. Otevřete novou relaci – zobrazí se tady
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Připojeno. Codex se zeptá na hooky – zadejte /hooks a zvolte Trust
+Working · last signal %s	Pracuje · poslední signál %s
+Could not change the settings file: it is busy or damaged	Soubor nastavení nelze změnit: je používán nebo poškozený
+NotNow added %d commands to the file	NotNow přidal do souboru %d příkazů
+NotNow adds %d commands to the file	NotNow přidá do souboru %d příkazů
+A copy from before the change: %s	Kopie před změnou: %s
+Other settings stay as they are. A copy of the file is kept: %s	Ostatní nastavení se nemění. Kopie souboru se uloží: %s
 Connect	Připojit
-Could not change its settings file	Soubor nastavení se nepodařilo změnit
-Codex asks once to trust the hooks: confirm in /hooks	Codex se jednou zeptá, zda důvěřovat hákům: potvrďte v /hooks
+Test connection	Otestovat spojení
+What changed	Co se změnilo
+Checking…	Kontroluji…
+NotNow receives signals. Now start a session in the agent	NotNow přijímá signály. Teď začněte relaci v agentovi
+NotNow's helper did not answer. Turn the switch off and on	Program NotNow neodpovídá. Vypněte a zapněte přepínač
+Open folder	Otevřít složku
+Own icon on the panel	Vlastní ikona na panelu
+Connections	Připojení
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow zjišťuje, co agent dělá, pomocí jeho hooků – krátkých příkazů, které agent spouští sám. Texty požadavků a příkazů se nikdy neukládají ani nezobrazují.
+Found on this PC	Nalezeno v tomto počítači
+No supported agent found on this PC	V tomto počítači nebyl nalezen žádný podporovaný agent
+Not found on this PC: %s	V tomto počítači nenalezeno: %s
+Your own script or program	Vlastní skript nebo program
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pro vlastní skripty: přidejte název a skript bude hlásit svůj stav příkazem níže. Zaznamenává se jen stav.
+Copied	Zkopírováno
+Remove	Odebrat
++ Add agent	+ Přidat agenta
+Disconnect all	Odpojit vše
+Do this before you uninstall NotNow	Udělejte to před odinstalováním NotNow
+Custom agent 	Custom agent 
+Agent name	Název agenta
+How the card and the panel call it	Takto se zobrazí v kartě a na panelu
+Add	Přidat
+Back	Zpět
+Remove from the list	Odebrat ze seznamu
 NotNow Shell — AI agents	NotNow Shell — AI agenti
-now	nyní
- min	 min
- h 	 h 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows nemohl spustit aplikaci z Microsoft Store.\nChybový kód: 0x%08lX
-— Slide 	— Snímek 
 Microphone	Mikrofon
 Output device	Výstupní zařízení
 Connecting…	Připojování…
@@ -37,24 +65,37 @@ Could not disconnect	Odpojení se nezdařilo
 Windows could not connect it	Windows se nepodařilo připojit
 Connected	Připojeno
 Paired	Spárováno
-Not connected	Nepřipojeno
-Retry	Opakovat
-No Bluetooth adapter found	Nebyl nalezen adaptér Bluetooth
-No paired devices	Žádná spárovaná zařízení
 Pinned	Připnuto
 Recent	Nedávné
  item	 položka
  items	 položek
 Image 	Obrázek
  and 	 a ještě 
+All	Vše
+Text	Text
+Links	Odkazy
+Images	Obrázky
+Files	Soubory
+Copied text appears here.	Zkopírovaný text se zobrazí tady.
+Copied links appear here.	Zkopírované odkazy se zobrazí tady.
+Copied pictures appear here.	Zkopírované obrázky se zobrazí tady.
+Copied files appear here.	Zkopírované soubory se zobrazí tady.
+Pin an entry and it stays here.	Připněte položku a zůstane tady.
+Clipboard history is off	Historie schránky je vypnutá
 Nothing copied yet	Zatím nic nezkopírováno
+Nothing here yet	Zatím tu nic není
 Nothing found	Nic nenalezeno
+Turn it on in Settings → Laboratory	Zapněte ji v Nastavení → Laboratoř
 Text, files and images you copy appear here.	Zkopírované texty, soubory a obrázky se zobrazí zde.
 Clipboard	Schránka
 Search	Hledat
+Admin window: press Ctrl+V	Okno správce: stiskněte Ctrl+V
 Clear	Vymazat
 NotNow Shell — clipboard	NotNow Shell — schránka
  more	
+Launching 	Spouštím 
+Drive not available: 	Disk není dostupný: 
+Did not start in time: 	Nespustilo se včas: 
 Could not launch: 	Nelze spustit:
 Disconnect from %s?	Odpojit od sítě %s?
 Could not disconnect.	Odpojení se nezdařilo.
@@ -67,6 +108,7 @@ No networks found nearby	V okolí nejsou žádné sítě
 Looking for networks…	Hledání sítí…
 Saved	Uložená
 Secured	Zabezpečená
+Open	Otevřít
 , build 	, sestavení
 NotNow Shell version	Verze NotNow Shell
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	Složka plochy nebyla nalezena
 Cannot make a temporary folder	Nelze vytvořit dočasnou složku
 Windows could not pack the files (tar.exe)	Windows nemohl soubory zabalit (tar.exe)
 Cannot start the work	Práci nelze zahájit
+Admin window: keys are blocked	Okno správce: klávesy jsou blokovány
 Keyboard	Klávesnice
 NotNow Shell — keyboard	NotNow Shell — klávesnice
 uninstall	odinstalovat
-All	Vše
 Programs	Programy
 Games	Hry
-Files	Soubory
 Type a file or folder name	Zadejte název souboru nebo složky
 Empty tab: right-click a program and add it here	Prázdná karta: klikněte pravým na program a přidejte ho sem
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Zadejte název · Enter uložit · Esc zrušit
 No room for more tabs	Pro další karty není místo
 New tab · Ctrl+T	Nová karta · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter uloží poznámku · Esc zavřít
 Enter opens the notes file · Esc close	Enter otevře soubor poznámek · Esc zavřít
 ? web search · c text in files · Tab category · Esc close	? web · c text v souborech · Tab kategorie · Esc zavřít
 NotNow setting	Nastavení NotNow
-Screenshot or screen recording	Snímek nebo záznam obrazovky
-Search apps and files	Hledat aplikace a soubory
-Search apps	Hledat aplikace
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Nahrát obrazovku
+Phone	Telefon
 Pinned · 	Připnuto ·
 Hidden · 	Skryto ·
 Search the web for 	Hledat na webu:
+Search 	Hledat v 
 Web search · Enter opens the browser	Hledání na webu · Enter otevře prohlížeč
  · Enter copies the result	 · Enter zkopíruje výsledek
 Calculator	Kalkulačka
 Percentage	Procenta
 Date	Datum
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Uložit poznámku:
 Notes · Enter adds it to the notes file in Documents	Poznámky · Enter přidá do souboru poznámek v Dokumentech
 Open the notes file	Otevřít soubor poznámek
 Notes · Enter opens it	Poznámky · Enter otevře soubor
 Searching file contents…	Prohledávání obsahu souborů…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	V obsahu souborů nic nenalezeno
 Text files in your folders · c text	Textové soubory ve vašich složkách · c text
 Type text to look for inside files	Zadejte text k hledání uvnitř souborů
 c text · text files in your folders	c text · textové soubory ve vašich složkách
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Hledat aplikace a soubory
+Search apps	Hledat aplikace
 Open terminal	Otevřít terminál
 Run as administrator	Spustit jako správce
 NotNow Shell settings (panel, windows, keys)	Nastavení NotNow Shell (panel, okna, klávesy)
@@ -165,10 +222,12 @@ Open file location	Otevřít umístění souboru
 Remove from tab «	Odebrat z karty «
 Add to tab «	Přidat na kartu «
 Add to a new tab	Přidat na novou kartu
-Remove from the list	Odebrat ze seznamu
 Add application…	Přidat aplikaci…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell se několikrát za sebou neočekávaně ukončil. Spustit v nouzovém režimu (bez zachytávání klávesnice a myši, hlavní panel Průzkumníka zůstane beze změny, bez dlaždicového uspořádání)? Nouzový režim se spustí sám za 10 sekund.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Průzkumník stále běží. Použijte režim náhledu nebo spusťte --shell po přihlášení s NotNow Shell jako vaším shellem.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 dalších — mixážní pult Windows
 No microphone found	Mikrofon nenalezen
 Sound	Zvuk
 Input	Vstup
@@ -179,40 +238,15 @@ Microphone: 	Mikrofon:
 , muted	, ztlumeno
 Arrow keys change the volume, M mutes	Šipky mění hlasitost, M ztlumí
 Mute or unmute	Ztlumit nebo zrušit ztlumení
-Welcome to NotNow Shell	Vítejte v NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell, který se přizpůsobí vám: okna se uspořádají samy a vše potřebné je na jedno stisknutí klávesy.
-Start typing and find anything: programs and files.	Začněte psát a najdete cokoli: programy a soubory.
-Panel	Panel
-Right-click → Edit panel	Pravé tlačítko → Upravit panel
-Themes	Motivy
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Přebarvěte vše jedním kliknutím: hotové motivy nebo barvy vaší tapety.
-Settings → Appearance	Nastavení → Vzhled
-Always at hand	Vždy po ruce
-Find and start anything	Najděte a spusťte cokoli
-WHAT NOTNOW CAN DO	CO NOTNOW UMÍ
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nic v průvodci se nedotkne vašich souborů ani oken. Znovu ho otevřete z nabídky panelu nebo v Nastavení, O aplikaci.
-What's new	Co je nového
-Nothing new yet.	Zatím nic nového.
-VERSION 	VERZE
-GESTURES	GESTA
-KEYS	KLÁVESY
-SETTINGS	NASTAVENÍ
-Start	Začít
-Next: 	Další:
-Done	Hotovo
-Close	Zavřít
-Start tiling	Zapnout dlaždice
+NotNow Shell · getting started	NotNow Shell · první kroky
+Open the settings	Otevřít nastavení
+All settings	Všechna nastavení
 on	zapnuto
 off	vypnuto
 Material (wallpaper)	Material (podle tapety)
 Could not save the setting. Check access to the settings folder.	Nastavení se nepodařilo uložit. Zkontrolujte přístup ke složce nastavení.
 Changes apply at once.	Změny se použijí okamžitě.
-Find a feature	Najít funkci
-NotNow Shell · getting started	NotNow Shell · první kroky
-All settings	Všechna nastavení
-en	cs
 en-	cs-
-Video	Video
 NEW	NOVÉ
 WINDOWS	OKNA
 PANEL AND LAUNCH	PANEL A SPOUŠTĚNÍ
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Přetáhněte dlaždicové okno na jiné: vymění si místa.
 Drag a floating window to a screen edge: it joins the layout.	Přetáhněte plovoucí okno k okraji obrazovky: zařadí se do rozložení.
 Highlight the place a dragged window would take.	Zvýraznit místo, které by přetahované okno zaujalo.
-Overview	Přehled
-Every workspace and window on one screen.	Všechny plochy a okna na jedné obrazovce.
-Click a window to go to it; middle click closes it.	Kliknutím na okno na něj přejdete; prostřední tlačítko ho zavře.
-Drag a window onto another panel to move it there.	Přetažením okna na jiný panel ho tam přesunete.
-Show all windows at once	Zobrazit všechna okna najednou
 Appearance	Vzhled
 Theme, window style and panel look in one click.	Motiv, styl oken a vzhled panelu jedním kliknutím.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Vyberte barevný motiv nebo změňte vzhled oken a panelu. V Nastavení najdete celou galerii a můžete vytvářet vlastní motivy.
 Press "All settings of the section" for theme gallery.	Galerii motivů otevřete tlačítkem „Všechna nastavení této sekce“.
-Open the settings	Otevřít nastavení
 Colour theme of the shell.	Barevný motiv shellu.
 Font for interface and menus.	Písmo rozhraní a nabídek.
 Round, slightly round or square corners of windows.	Kulaté, mírně zaoblené nebo hranaté rohy oken.
 Windows not in front let the wallpaper through (100 = solid).	Okna, která nejsou vpředu, propouštějí tapetu (100 = plná).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Programy, plochy, oznamovací oblast a hodiny v jednom pruhu.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel zobrazuje spuštěné a připnuté programy, plochy a oznamovací oblast. Najetím na tlačítko programu zobrazíte živý náhled jeho okna; více oken jednoho programu může sdílet jedno tlačítko. Tenký proužek pod tlačítkem znamená, že je program zaneprázdněn. Panel si můžete upravit: velikost, rohy, průhlednost, okraj obrazovky i každou jeho část.
 Point at a button: a preview of the window opens above it.	Najeďte na tlačítko: nad ním se otevře náhled okna.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Okna jednoho programu sdílejí je
 A click on the button of the active window minimizes it.	Kliknutí na tlačítko aktivního okna ho minimalizuje.
 Show the windows of every workspace on the panel.	Zobrazit na panelu okna všech ploch.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Zkratky s číslicemi 1…9 stisknou prvních devět tlačítek panelu.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klikněte pravým tlačítkem na prázdné místo panelu a zvolte „Upravit panel“. Vše níže se dělá tam a výsledek je vidět hned.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Přesuňte panel na libovolný okraj obrazovky, roztáhněte ho přes celý okraj nebo přizpůsobte obsahu, nastavte vzdálenost od okraje.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Přetahujte části podél lišty (logo, plochy, programy, oznamovací oblast, hodiny) a kliknutím na část ji skryjete nebo zobrazíte.
+Floating islands: the bar falls apart into separate floating plates.	Plovoucí ostrůvky: lišta se rozpadne na samostatné plovoucí desky.
+Drag a part anywhere along the bar: it stays where you let go of it.	Přetáhněte část kamkoli na panel: zůstane tam, kde ji pustíte.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Libovolnou ikonu můžete vyjmout jako samostatný ostrůvek: přehrávač, mikrofon, nabití zařízení, polici na soubory, tlačítko skrytých ikon.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Ostrůvek AI agentů: co dělají vaši agenti; zapíná se v editoru.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Police na soubory: ikona na panelu s počítadlem. Pusťte na ni soubory a pak je přetáhněte do libovolného programu. Ve výchozím stavu vypnuto: zapněte v editoru (Widgety, Nástroje).
+Your own font and colours for the panel are in Settings → Panel.	Vlastní písmo a barvy panelu jsou v Nastavení → Panel.
 One search box for programs, files and sums.	Jedno pole pro programy, soubory i výpočty.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Stiskněte klávesu hledání, napište pár písmen a stiskněte Enter. Najde programy a soubory a umí také počítat. Už žádné hledání v nabídkách.
 Open search	Otevřít hledání
 Run a command from search	Spustit příkaz z hledání
-Open the clipboard history	Otevřít historii schránky
 Find files on your disks by name.	Hledat soubory na discích podle názvu.
 Type a sum and search gives the answer.	Napište příklad a hledání vám dá výsledek.
 Find apps from the Microsoft Store too.	Hledat i aplikace z Microsoft Store.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Pamatovat si, co spouštíte, a nab�
 How many results the list shows.	Kolik výsledků seznam zobrazí.
 Quick settings	Rychlé nastavení
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, zvuk, noční osvětlení a oznámení po ruce.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Malá karta s často používanými přepínači: Wi-Fi, Bluetooth, noční světlo, nerušit a klávesnice na obrazovce. Centrum oznámení uchovává poslední oznámení. Dlaždice „Soustředění“ otevře kolečko pro nastavení časovače v minutách; dokud běží, panel pod hodinami ukazuje zbývající minuty.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Stiskněte dlaždici „Soustředění“, otočte kolečka na potřebný čas a stiskněte Spustit.
 Open quick settings	Otevřít rychlé nastavení
 Open the notification center	Otevřít centrum oznámení
 Notifications of programs appear as a card near the panel.	Oznámení programů se zobrazují jako karta u panelu.
 The standard Windows banner is not shown.	Standardní banner Windows se nezobrazuje.
 A player card with the track that is playing.	Karta přehrávače s aktuálně hrající skladbou.
-Screenshots and recording	Snímky a záznam obrazovky
-A picture, a GIF or a video of any part of the screen.	Obrázek, GIF nebo video libovolné části obrazovky.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Nástroj NotNow pro snímky umí víc než ten ve Windows: snímek můžete rovnou na obrazovce označit šipkou, rámečkem, perem nebo rozmazáním, zkopírovat, uložit nebo připnout nad okna. Tlačítka GIF a Video nahrávají vybranou oblast: GIF do chatu jedním kliknutím, video se zvukem počítače a podle přání i s mikrofonem. Druhá klávesa, PrintScreen, funguje i ve hrách. Ve výchozím stavu klávesy patří nástroji Windows; nástroj NotNow zapnete níže.
 Select an area with the mouse, then pick a tool on the bar under it.	Vyberte myší oblast a poté zvolte nástroj na liště pod ní.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Stiskněte GIF nebo Video: nahrávání začne za 3 sekundy. Kliknutím na časovač ho zastavíte; soubor se uloží do Videí, do složky Recordings.
-Screenshot (once switched on below)	Snímek obrazovky (po zapnutí níže)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S a PrintScreen otevřou nástroj NotNow místo nástroje Windows.
-What plays on the computer is recorded with the video.	Zvuk z počítače se nahrává spolu s videem.
-Your voice is recorded with the video too.	Váš hlas se nahrává spolu s videem také.
 On-screen keyboard	Klávesnice na obrazovce
 Type with the mouse or a touch screen.	Pište myší nebo na dotykové obrazovce.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Malá klávesnice s anglickým a ruským rozložením zůstává na obrazovce a nikdy nebere fokus programu, do kterého píšete. Otevřete ji v rychlém nastavení, přetáhněte kamkoli a velikost měňte za okraje.
 Paste something you copied a while ago.	Vložte něco, co jste zkopírovali před časem.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Vše, co zkopírujete, se zapamatuje, takže můžete otevřít seznam, vybrat starší text nebo obrázek a vložit ho. Hesla zkopírovaná ze správce hesel se nikdy neukládají. Ve výchozím stavu je historie jen v paměti a po ukončení zmizí; můžete ji ponechat na disku nebo vypnout. Karty třídí seznam na text, odkazy, obrázky, soubory a připnuté. Uložená historie je šifrována pro váš účet Windows.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Stiskněte Tab nebo Ctrl+1…6 a přepínejte karty: Vše, Text, Odkazy, Obrázky, Soubory, Připnuté.
+Open the clipboard history	Otevřít historii schránky
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow uchovává historii a otevírá ji svou zkratkou (stránka Klávesy).
 Keep the history on the disk after you quit.	Ponechat historii na disku po ukončení.
+The saved history is readable only from your Windows account.	Uloženou historii lze číst jen z vašeho účtu Windows.
 How many entries are kept.	Kolik položek se uchovává.
 Entries older than this many days are deleted.	Položky starší než tento počet dní se smažou.
+Start tiling	Zapnout dlaždice
+Turn on clipboard history	Zapnout historii schránky
 Welcome	Vítejte
+What's new	Co je nového
+Welcome to NotNow Shell	Vítejte v NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell, který se přizpůsobí vám: okna se uspořádají samy a vše potřebné je na jedno stisknutí klávesy.
+Start typing and find anything: programs and files.	Začněte psát a najdete cokoli: programy a soubory.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Váš panel, vaše pravidla: přesuňte ho na libovolný okraj, roztáhněte, skryjte ikony, seskupte je do ostrůvků, zvolte vlastní písmo a barvy.
+Right-click → Edit panel	Pravé tlačítko → Upravit panel
+Themes	Motivy
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Přebarvěte vše jedním kliknutím: hotové motivy nebo barvy vaší tapety.
+Settings → Appearance	Nastavení → Vzhled
+Settings → Laboratory	Nastavení → Laboratoř
+Find and start anything	Najděte a spusťte cokoli
+WHAT NOTNOW CAN DO	CO NOTNOW UMÍ
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nic v průvodci se nedotkne vašich souborů ani oken. Znovu ho otevřete z nabídky panelu nebo v Nastavení, O aplikaci.
+Nothing new yet.	Zatím nic nového.
+VERSION 	VERZE
+Off for now: turn it on with the button below or in Settings → Laboratory.	Zatím vypnuto: zapněte tlačítkem níže nebo v Nastavení → Laboratoř.
+YOUR PANEL, YOUR WAY	VÁŠ PANEL PO VAŠEM
+GESTURES	GESTA
+KEYS	KLÁVESY
+SETTINGS	NASTAVENÍ
+Start	Začít
+Next: 	Další:
+Done	Hotovo
+Close	Zavřít
+en	cs
+Find a feature	Najít funkci
 Dark	Tmavý
 Light	Světlý
 From wallpaper	Podle tapety
 NotNow replaced the taskbar	NotNow nahradil hlavní panel
 Windows itself is untouched. Three things work differently now:	Samotný systém Windows zůstal beze změny. Tři věci nyní fungují jinak:
+The Windows taskbar is hidden; the NotNow panel replaces it	Hlavní panel Windows je skrytý, nahrazuje ho panel NotNow
 The Win key opens the search for programs and files	Klávesa Win otevírá hledání programů a souborů
 Windows take their places side by side by themselves	Okna se automaticky řadí vedle sebe a nepřekrývají se
 Take everything back	Vrátit vše do původního stavu
@@ -330,6 +394,7 @@ I move and resize windows myself	Posouvám a měním velikost oken ručně
 Switch it later with	Přepnout později pomocí:
 The main key	Hlavní klávesa
 Every NotNow shortcut starts with it.	Začínají jí všechny zkratky NotNow.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Doporučeno. Krátké zkratky: Win + Mezerník otevře hledání, ne přepnutí rozložení.
 Nothing is taken from Windows; the shortcuts are longer.	Ze systému Windows se nic nebere; zkratky jsou delší.
 It worked. Esc closes the search.	Povedlo se. Klávesa Esc zavře hledání.
 Try it now: press	Vyzkoušejte hned: stiskněte
@@ -338,17 +403,17 @@ All set	Vše je připraveno
 Three things to start with:	Tři věci pro začátek:
 find and start anything	najít a spustit cokoli
 go to another desktop	přejít na jinou plochu
-see every window at once	vidět všechna okna najednou
 Start NotNow together with Windows	Spouštět NotNow se systémem Windows
 Open the guide to everything  ›	Otevřít průvodce vším  ›
 Settings and this guide: right-click the panel.	Nastavení a průvodce: klikněte pravým tlačítkem na panel.
 Skip	Přeskočit
-Back	Zpět
 Next	Další
-Empty	Prázdné
 New workspace	Nová plocha
+Workspace 	Plocha 
+Empty	Prázdné
 No open windows	Žádná otevřená okna
-NotNow Shell — overview	NotNow Shell — přehled oken
+Focus 	Soustředění 
+ min	 min
 Tray icons	Ikony v oznamovací oblasti
 hidden	skryto
 Off	Vypnuto
@@ -357,18 +422,29 @@ More	Více
 Cancel	Storno
 TILE	DLAŽ
 FREE	VOLN
+Lang	Jazyk
 Net	Síť
+Speed	Rychlost
+Battery	Baterie
+Quick	Rychlé
 CPU	CPU
+Agents	Agenti
+Player	Přehrávač
+Mic	Mikr.
+Devs	Zař.
+Shelf	Polička
+Hidden	Skrytý
 Could not save	Nepodařilo se uložit
 Pictures	Obrázky
 Picture for the logo	Obrázek pro logo
+Panel wallpaper	Tapeta panelu
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Kalendář a oznámení
 Tiling is on. Click to pause	Dlaždicování je zapnuto. Klikněte pro pozastavení
 Windows are free. Click to tile them	Okna jsou volná. Klikněte pro dlaždicové uspořádání
 Keyboard layout	Rozložení klávesnice
 Network	Síť
 Network speed	Rychlost sítě
-Battery	Baterie
 System load	Využití systému
 Exit safe mode (restart)	Ukončit nouzový režim (restart)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Nouzový režim běží bez zachytávání klávesnice, změn hlavního panelu, ikon a dlaždicování
@@ -379,12 +455,15 @@ Clock	Hodiny
 Window title	Název okna
 File Explorer	Průzkumník souborů
 Show desktop	Zobrazit plochu
+Device charge	Nabití zařízení
+File shelf	Police na soubory
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	Restartovat NotNow
+Settings and help	Nastavení a nápověda
 Edit panel	Upravit panel
 Restart in safe mode	Restartovat v nouzovém režimu
 Recovery	Obnovení
 Select block	Vybrat blok
-Workspace 	Plocha 
 Toggle tiling	Přepnout dlaždicování
 Remove divider	Odebrat oddělovač
 Unpin from panel	Odepnout z panelu
@@ -396,13 +475,65 @@ Why is it here?	Proč je to tady?
 New window	Nové okno
 Pin to panel	Připnout na panel
 folder	složka
-Folder	Složka
-Text	Text
-files	souborů
-Power saver	Úspora baterie
-Balanced	Rovnováha
-Better performance	Vyšší výkon
-Best performance	Nejvyšší výkon
+File received: 	Soubor přijat: 
+Sent to the phone: 	Odesláno do telefonu: 
+NotNow Shell — quick settings	NotNow Shell — rychlé nastavení
+NotNow Shell — now playing	NotNow Shell — právě hraje
+NotNow Shell — notifications	NotNow Shell — oznámení
+Show	Zobrazit
+Volume	Hlasitost
+Brightness	Jas
+PC screen only	Jenom obrazovka počítače
+Duplicate	Duplikovat
+Extend	Rozšířit
+Second screen only	Jenom druhá obrazovka
+  (recommended)	  (doporučeno)
+ Hz	 Hz
+Mute	Ztlumit
+Customize	Přizpůsobit
+Add device	Přidat zařízení
+Hours	Hodiny
+Minutes	Minuty
+Pause	Pozastavit
+Play	Přehrát
+Previous	Předchozí
+Clear all	Vymazat vše
+Do not disturb	Nerušit
+Nothing is playing	Nic se nepřehrává
+History is off in Privacy	Historie je vypnutá v části „Soukromí“
+No notifications	Žádná oznámení
+h	h
+min	min
+Notifications pause until it ends.	Oznámení jsou pozastavena do konce.
+Choose how long.	Vyberte délku.
+battery 	baterie 
+, charging	, nabíjí se
+Receive files from a phone	Přijmout soubory z telefonu
+Send files to a phone	Poslat soubory do telefonu
+Scan with the phone's camera	Naskenujte fotoaparátem telefonu
+ min left	 min zbývá
+Stop sharing	Ukončit sdílení
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Sdílená schránka, soubory a odkazy, oznámení z telefonu a ovládání počítače z telefonu s Androidem. Windows může požádat o povolení NotNow v síti: povolte je pro soukromé sítě.
+Turn on phone link	Zapnout propojení s telefonem
+ wants to connect	 se chce připojit
+Is this the same number as on the phone?	Je to stejné číslo jako v telefonu?
+Now confirm on the phone…	Nyní potvrďte v telefonu…
+Same	Shoduje se
+Different	Neshoduje se
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	V telefonu: otevřete NotNow, klepněte na „Najít počítač“ a vyberte tento počítač. Na obou obrazovkách se zobrazí číslo.
+Forget	Zapomenout
+Connect a phone	Připojit telefon
+Connect another phone	Připojit další telefon
+Sharing	Sdílení
+Without the app	Bez aplikace
+Shared clipboard	Sdílená schránka
+Phone notifications	Oznámení z telefonu
+Receive files from the phone	Přijímat soubory z telefonu
+Tick the programs the phone can start. The phone shows only these.	Zaškrtněte programy, které může telefon spouštět. Telefon zobrazí jen je.
+Programs on the phone	Programy v telefonu
+Choose	Vybrat
+Received files	Přijaté soubory
+Phone app (APK)	Aplikace pro telefon (APK)
 Landscape	Na šířku
 Portrait	Na výšku
 Landscape (flipped)	Na šířku (převrácené)
@@ -410,8 +541,6 @@ Portrait (flipped)	Na výšku (převrácené)
 Monitors	Monitory
 Night light	Noční osvětlení
 Colour filter	Barevný filtr
-Built-in display	Vestavěný displej
-Display	Displej
 Grey	Šedá
 Invert	Inverze
 None	Žádný
@@ -419,25 +548,24 @@ Night, filter	Noční, filtr
 Night light on	Noční osvětlení zapnuto
 Filter: 	Filtr: 
 Monitors, colour	Monitory a barvy
+ h	 h
+ h 	 h 
 No adapter	Žádný adaptér
 On	Zapnuto
 Airplane mode	Režim v letadle
 Unavailable	Nedostupné
-Do not disturb	Nerušit
 Power mode	Režim napájení
 Project	Promítat
  display	 displej
 Focus	Soustředění
- min left	 min zbývá
 Theme	Motiv
- h	 h
+Display	Displej
  d	 dní
 Primary	Hlavní
 Resolution	Rozlišení
 Refresh rate	Obnovovací frekvence
 Scale	Měřítko
 Orientation	Orientace
- Hz	 Hz
 In Windows settings	V nastavení Windows
 SDR brightness	Jas SDR
 all screens	na všech obrazovkách
@@ -447,22 +575,14 @@ Keep these display settings?	Ponechat toto nastavení zobrazení?
 Keep	Ponechat
 Revert	Vrátit
 Brightness unavailable	Jas není k dispozici
-Add device	Přidat zařízení
 Windows display settings	Nastavení zobrazení Windows
-Nothing is playing	Nic se nepřehrává
-Clear all	Vymazat vše
-No notifications	Žádná oznámení
-Show	Zobrazit
-Volume	Hlasitost
-Brightness	Jas
-PC screen only	Jenom obrazovka počítače
-Duplicate	Duplikovat
-Extend	Rozšířit
-Second screen only	Jenom druhá obrazovka
-  (recommended)	  (doporučeno)
-NotNow Shell — quick settings	NotNow Shell — rychlé nastavení
-NotNow Shell — now playing	NotNow Shell — právě hraje
-NotNow Shell — notifications	NotNow Shell — oznámení
+Power saver	Úspora baterie
+Balanced	Rovnováha
+Better performance	Vyšší výkon
+Best performance	Nejvyšší výkon
+Built-in display	Vestavěný displej
+Search settings	Hledat v nastavení
+NotNow Shell settings	Nastavení NotNow Shell
 Uninstall 	Odinstalovat 
 The installer is damaged	Instalační program je poškozený
 Download it again.	Stáhněte jej znovu.
@@ -480,37 +600,29 @@ Finish	Dokončit
 Launch NotNow Shell	Spustit NotNow Shell
 Remove 	Odebrat 
 The program and its settings will be removed.	Program a jeho nastavení budou odstraněny.
-Remove	Odebrat
 Close it and try again.	Zavřete jej a zkuste to znovu.
  is removed	 je odebrán
 Could not remove everything	Nepodařilo se odebrat vše
-Shelf	Polička
 Drop files here	Přetáhněte soubory sem
 Drag all	Přetáhnout vše
-The files stay where they are	Soubory zůstanou na svých původních místech
-Drag a row into any program	Přetáhněte řádek do libovolného programu
+Drop files here, then drag them out	Pusťte sem soubory a pak je
+into any program	přetáhněte do libovolného programu
+To the phone	Do telefonu
 NotNow Shell — shelf	NotNow Shell — polička
- file	 soubor
- files	 souborů
+Change	Změnit
 NotNow Shell — pinned picture	NotNow Shell — připnutý snímek
-Frame	Rámeček
-Arrow	Šipka
-Blur	Rozostření
-Pen	Pero
 Pin	Připnout
-Save	Uložit
-Copy	Kopírovat
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Vyberte oblast tažením  ·  F celá obrazovka  ·  Esc zrušit
-Recording starts in 	Nahrávání začne za 
+Window	Okno
+Click a window  ·  W back to an area  ·  Esc cancel	Klikněte na okno  ·  W zpět k oblasti  ·  Esc zrušit
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Vyberte oblast  ·  F celá obrazovka  ·  W okno  ·  Esc zrušit
 Stop	Zastavit
+Resume	Pokračovat
+Paused	Pozastaveno
 Saving…	Ukládání…
-No video encoder — try GIF	Žádný kodér videa — zkuste GIF
-Could not record	Nahrávání se nezdařilo
-NotNow Shell — recording	NotNow Shell — záznam obrazovky
-Select a larger area to record	Vyberte větší oblast pro záznam
+The disk is full: free some space and try again	Disk je plný: uvolněte místo a zkuste to znovu
+Could not write the file: check the folder and access	Soubor se nepodařilo zapsat: zkontrolujte složku a přístup
 Saved: 	Uloženo: 
 Couldn't save the picture	Obrázek se nepodařilo uložit
-NotNow Shell — screenshot	NotNow Shell — snímek obrazovky
 Apps	Aplikace
 AI	AI
 System	Systém
@@ -543,7 +655,6 @@ Columns	Sloupce
 Monocle	Jedno okno
 File manager	Správce souborů
 Power settings	Napájení
-NotNow Shell settings	Nastavení NotNow Shell
 Restore Windows Explorer & Exit	Obnovit výchozí Explorer a ukončit
 Exit NotNow	Ukončit NotNow
 Activate	Otevřít
@@ -653,7 +764,6 @@ Calculator and unit converter	Kalkulačka a převodník jednotek
 Read the NTFS file table for a fast file index (asks for administrator rights)	Rychlý index souborů přes tabulku NTFS (vyžaduje práva správce)
 Folders for content search (semicolon-separated; empty = your user folder)	Složky pro vyhledávání obsahu (oddělené středníky; prázdné = vaše složka uživatele)
 Notifications and calendar	Oznámení a kalendář
-Window overview	Přehled oken
 Follow Windows	Podle Windows
 English	Angličtina
 Russian	Ruština
@@ -713,7 +823,6 @@ Motion	Animace
 Follow system	Podle systému
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Toto vrácení ovlivňuje jinou plochu. Nejprve vraťte novější změny na ní. Pokud její historie vypršela, tento přesun již nelze vrátit.
 Got it	Rozumím
-Change	Změnit
 Smart layout templates (experimental)	Šablony chytrého rozvržení (experiment)
 Save this workspace layout	Uložit rozvržení plochy
 Restore this workspace layout	Obnovit rozvržení plochy
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Zkratky s 
 Show where a dragged window will land	Zobrazovat cílové umístění přetahovaného okna
 Tile here	Uspořádat do dlaždic
 Show the charge of keyboard, mouse and gamepad	Zobrazovat stav baterie klávesnice, myši a ovladače
- of 	 z 
-memory	paměť
-GPU	grafická karta
-working	pracuje
 waiting for you	čeká na odpověď
 AI agents: click to connect	Agenti AI: klikněte pro připojení
 AI agents: no sessions	Agenti AI: žádné relace
+No hidden icons	Žádné skryté ikony
 Order, names, and which icons stay on the panel	Pořadí, názvy a ikony zobrazené na panelu
 Order and names of the icons	Pořadí a názvy ikon
 No application icons yet	Zatím žádné ikony aplikací
@@ -776,17 +882,22 @@ Network: Wi-Fi	Síť: Wi-Fi
 Network: Ethernet	Síť: Ethernet
 No network connection	Není připojení k síti
 Network speed: 	Rychlost sítě: 
+Wireless devices: nothing to charge	Bezdrátová zařízení: není co nabíjet
 , charge it	, je třeba nabít
+. Middle click turns it off	. Prostřední tlačítko myši ho vypne
 Microphone off: 	Mikrofon vypnut: 
 . Middle click turns it on	. Prostřední tlačítko myši jej zapne
-Shelf: 	Polička: 
-. Click to open	. Kliknutím otevřete
+ · right click: arrange	 · pravé tlačítko: přizpůsobit
+Player: nothing is playing	Přehrávač: nic nehraje
 Battery 	Baterie 
 , on mains power	, napájení ze sítě
 Microphone off	Mikrofon vypnut
 Microphone on	Mikrofon zapnut
+Focus is over	Soustředění skončilo
+Notifications are back on.	Oznámení jsou opět zapnutá.
+Missed: 	Zmeškáno: 
+Nothing missed.	Nic nezmeškáno.
 Unmute	Zapnout zvuk
-Mute	Ztlumit
 Volume mixer	Směšovač hlasitosti
 Turn the microphone on	Zapnout mikrofon
 Networks and Wi-Fi	Sítě a Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Nastavení jazyka a klávesnice
 Task Manager	Správce úloh
 Open the shelf	Otevřít poličku
 Turn the shelf off	Vypnout poličku
-Pause	Pozastavit
-Play	Přehrát
 Next track	Další skladba
 Previous track	Předchozí skladba
 Hide the player	Skrýt přehrávač
 Context menu	Místní nabídka
- · right click: arrange	 · pravé tlačítko: přizpůsobit
+Your free trial has ended	Bezplatná zkušební verze skončila
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Děkujeme, že jste vyzkoušeli NotNow Shell. Chcete-li ho dál používat, pořiďte si plnou verzi na Telegramu. Vaše nastavení zůstane zachováno.
+Buy NotNow Shell	Koupit NotNow Shell
+Exit	Ukončit
 Style	Styl
 Elements	Prvky
 Behavior	Chování
@@ -841,19 +953,20 @@ Corner radius	Poloměr zaoblení
 Opacity	Průhlednost
 Distance from edge	Vzdálenost od okraje
 Width	Šířka
+Wallpaper dim	Ztmavení tapety
 How many desktops	Počet ploch
 Fit content width	Podle šířky obsahu
 Show the panel on this screen	Zobrazit panel na této obrazovce
 Tray icons on this screen	Ikony oznamovací oblasti na této obrazovce
 Floating islands	Samostatné ostrůvky
-The mouse wheel over the panel switches desktops	Kolečko myši nad panelem přepíná plochy
+Wheel over the panel switches desktops	Kolečko nad panelem přepíná plochy
 Windows of one program share a button	Okna jednoho programu sdílejí jedno tlačítko
 Windows of every desktop	Okna ze všech ploch
 Window thumbnail on hover	Miniatura okna při najetí myší
 The middle mouse button closes a window	Prostřední tlačítko myši zavírá okno
 Show desktop button in the corner	Tlačítko Zobrazit plochu v rohu
 AI agents: what your assistants are doing	Agenti AI: co dělají vaši pomocníci
-File shelf at the screen edge	Polička na soubory u okraje obrazovky
+File shelf: an icon on the panel	Police na soubory: ikona na panelu
 Tray icons in a drawer	Schovat ikony do zásuvky
 12-hour time (AM / PM)	12hodinový čas (AM / PM)
 Keyboard layout (EN / RU)	Rozložení klávesnice (EN / RU)
@@ -868,6 +981,8 @@ Accent	Zvýraznění
 Muted	Tlumený
 ‹ Previous	‹ Předchozí
 Next ›	Další ›
+Desktop	Plocha
+File…	Soubor…
 Middle	Střed
 End	Konec
 When window maximized	Při maximalizovaném okně
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Barva textu panelu (prázdné = z motivu
 Panel edge, px (0 = a thin line)	Ohraničení panelu, px (0 = tenká čára)
 Panel edge colour (empty = accent)	Barva ohraničení panelu (prázdné = zvýraznění)
 Panel shadow, %	Stín panelu, %
+Panel wallpaper dim, %	Ztmavení tapety panelu, %
 Desktops on the panel	Plochy na panelu
 Desktop labels, comma separated (up to 2 characters each)	Popisky ploch oddělené čárkami (až 2 znaky)
 Frame colour (empty = accent)	Barva rámečku (prázdné = zvýraznění)
@@ -902,8 +1018,10 @@ Window corners	Rohy oken
 Opacity of windows not in front, % (100 = solid)	Neprůhlednost neaktivních oken, % (100 = plná)
 Comfortable window width	Pohodlná šířka okna
 Comfortable window height	Pohodlná výška okna
+The mouse wheel over the panel switches desktops	Kolečko myši nad panelem přepíná plochy
 Window management (tiling)	Správa oken (dlaždicování)
 Tray icons in the panel	Ikony oznamovací oblasti v panelu
+Web search engine	Webový vyhledávač
 More games for the Games tab	Další hry pro kartu Hry
 Drives to search for files (empty = all)	Jednotky pro hledání souborů (prázdné = vše)
 Folders left out of the file search	Složky vynechané z hledání souborů
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Délka panelu, % hrany (pro p
 Show Windows notifications in NotNow Shell's card	Zobrazovat oznámení Windows v kartě NotNow Shell
 Hide the Windows banner of those notifications	Skrýt při tom systémový banner Windows
 Now playing player	Přehrávač „Právě hraje“
-Second screenshot key (works in games too)	Druhá klávesa snímku (funguje i ve hrách)
+Clipboard history (turn it on in Laboratory)	Historie schránky (zapíná se v Laboratoři)
 Run a command (opens search)	Spustit příkaz (otevře hledání)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Skryté ikony oznamovací oblasti (šipky, Enter, Esc)
 Microphone off / on	Vypnout / zapnout mikrofon
 Show an icon while the microphone is off	Zobrazovat ikonu, když je mikrofon vypnutý
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programy na celou obrazovku, které nejsou hrami (zkratky NotNow fungují dál)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Snímky NotNow místo nástroje Windows (Win+Shift+S a PrintScreen)
-Screenshot	Snímek obrazovky
-Computer sound in screen videos	Zvuk počítače ve videozáznamech
-Microphone in screen videos	Zvuk mikrofonu ve videozáznamech
+Folder for screen videos (empty: Videos\\Recordings)	Složka pro videa z obrazovky (prázdné: Videos\\Recordings)
 System load (processor, memory, graphics card)	Využití systému (procesor, paměť, grafická karta)
 Network speed (download and upload)	Rychlost sítě (stahování a odesílání)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Ponechat nabídku Start Windows (klávesa Win) při skrytém hlavním panelu
@@ -933,6 +1049,7 @@ Keep a clipboard history	Uchovávat historii schránky
 Clipboard entries kept	Uchovávaných položek ve schránce
 Clipboard history age, days (0 = no limit)	Doba uchovávání historie schránky, dny (0 = bez omezení)
 Keep the clipboard history after a restart	Uchovávat historii schránky po restartu
+Encrypt the saved clipboard history for this Windows account	Šifrovat uloženou historii schránky pro tento účet Windows
 Application icon shape	Tvar ikon aplikací
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Zaoblení vlastních ikon, % velikosti (0 = čtverec, 50 = kruh)
 Seconds on the panel clock	Sekundy na hodinách panelu
@@ -943,6 +1060,11 @@ Pin window on top	Připnout okno navrch
 Floating console (show or hide)	Plovoucí konzole (zobrazit nebo skrýt)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Jak okna klouzou na místo
+A new window appears	Zobrazení nového okna
+Switching workspaces	Přepnutí plochy
+Layout by number of windows (for example 4:grid;7:columns)	Rozložení podle počtu oken (např. 4:grid;7:columns)
+Pointer follows focus shortcuts	Ukazatel sleduje zkratky fokusu
 How many windows glide at once (0 = none)	Kolik oken se posouvá najednou (0 = žádné)
 Live wallpaper behind windows	Animovaná tapeta pod okny
 Monospace font for code (empty = automatic)	Neproporcionální písmo pro kód (prázdné = automaticky)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Kontrola pravidel: podržte zde a 
 Version	Verze
 Settings file	Soubor nastavení
 Emergency exit, at any moment	Nouzové ukončení — kdykoli
+Licence	Licence
+Free trial	Bezplatná zkušební verze
+Privacy policy (opens the web page)	Zásady ochrany osobních údajů (otevře webovou stránku)
+Help	Nápověda
+Your settings	Vaše nastavení
 Third-party licenses (opens the folder)	Licence třetích stran (otevře složku)
+Save settings to a file…	Uložit nastavení do souboru…
+Load settings from a file…	Načíst nastavení ze souboru…
 Open the data folder (settings and logs)	Otevřít složku dat (nastavení a protokoly)
 Collect report (a zip on the desktop)	Vytvořit zprávu (soubor zip na ploše)
 Theme name	Název motivu
@@ -1001,14 +1130,14 @@ More settings (	Více nastavení (
 Edit the panel…	Upravit panel…
 Give the Win key back to Windows	Vrátit klávesu Win systému Windows
 Give Windows its dark/light mode back	Vrátit systému Windows jeho režim (tmavý/světlý)
-Do not start NotNow with Windows	Nespouštět NotNow se systémem Windows
+Windows taskbar	Hlavní panel Windows
+Windows Snap (window snapping)	Windows Snap (přichytávání oken)
 Give everything back and exit (taskbar, Snap, Explorer)	Vrátit vše a ukončit (hlavní panel, Snap, Průzkumník)
 Leave as is	Ponechat beze změny
 Tiled	V rozvržení
 Floating	Plovoucí
 Custom	Vlastní
 Win (recommended)	Win (doporučeno)
-Hidden	Skrytý
 Icon with a player window	Ikona s oknem přehrávače
 Just what is on it	Podle obsahu
 A share of the edge	Část hrany obrazovky
@@ -1027,12 +1156,51 @@ Numbers	Čísla
 While a window is maximized	Při maximalizovaném okně
 Always (shows at the edge or while Win is held)	Vždy (zobrazí se u okraje nebo při stisknutém Win)
 Never	Nikdy
+Normal (smaller files)	Běžná (menší soubory)
+High (sharp text)	Vysoká (ostrý text)
+60 (smooth, bigger files)	60 (plynule, větší soubory)
+Springy (a little overshoot)	Pružně (lehký odskok)
+Quick and sharp	Rychle a ostře
+Smooth	Plynule
+Just there	Rovnou na místě
+Grows out of its tile	Vyroste na svém místě
+Slides away and fades	Odjede stranou a zmizí
+Fades	Zmizí
 Slightly round	Mírně zaoblené
 As Windows draws them	Jak je vykresluje Windows
 As they are	Původní
 Roomy	Prostorné
 Never pause it	Nikdy nepozastavovat
 Pause while windows cover the desktop	Pozastavit, když okna zakrývají plochu
+Programs and files	Programy a soubory
+ on the panel	 na panelu
+Cannot be applied: 	Nelze použít: 
+✓ applied	✓ použito
+yours	vaše
+licence: 	licence: 
+New rule	Nové pravidlo
+New theme	Nový motiv
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Zatím žádná pravidla. Pravidlo říká NotNow, co dělat s okny jednoho programu: plavat, držet nahoře, na jaké ploše být, jak velké.
+The Windows dark/light mode is back as it was	Byl obnoven předchozí režim Windows (tmavý/světlý)
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Tímto se ukončí NotNow Shell a systém Windows se vrátí do původního stavu:\n\n• obnoví se hlavní panel Windows a pracovní plocha;\n• znovu se zapne přichytávání oken (Snap);\n• výchozí prostředí při přihlášení se vrátí na Explorer, pokud tam byl NotNow;\n• spustí se Explorer.\n\nVaše nastavení zůstane zachováno. Pokračovat?
+• NotNow no longer starts with Windows;\n	• NotNow se už nespouští se systémem Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• vrátí se předchozí režim Windows (tmavý/světlý);\n
+Release the button over the window	Uvolněte tlačítko nad požadovaným oknem
+Release the button over another program's window	Uvolněte tlačítko nad oknem jiného programu
+Program and class filled in	Program a třída byly vyplněny
+No rule matches this window	Tomuto oknu neodpovídá žádné pravidlo
+covered by an earlier rule	překryto dřívějším pravidlem
+Hold the mouse button on this row and release it over a window	Podržte tlačítko myši na tomto řádku a uvolněte jej nad oknem
+The new emergency shortcut works after NotNow restarts.	Nová nouzová zkratka začne fungovat po restartu NotNow.
+Choose a colour or enter six hex digits.	Vyberte barvu nebo zadejte šest hexadecimálních číslic.
+Automatic	Automaticky
+Desktop wallpaper	Tapeta plochy
+Choose picture…	Vybrat obrázek…
+Commercial software, all rights reserved	Komerční software, všechna práva vyhrazena
+Days left: %d	Zbývající dny: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Hlavní panel Windows je přepnut. Ikony oznamovací oblasti se přesunou po restartu NotNow.
+Switched off in Windows: Settings > Apps > Startup	Vypnuto ve Windows: Nastavení > Aplikace > Po spuštění
+Could not change the start with Windows.	Nepodařilo se změnit spouštění se systémem Windows.
 Looking at this computer…	Zjišťování informací o počítači…
 Collecting the report…	Vytváření zprávy…
 The report is on the desktop	Zpráva je uložena na ploše
@@ -1049,6 +1217,11 @@ Default look applied	Výchozí vzhled byl aplikován
 This theme cannot be applied: 	Tento motiv nelze použít: 
 Theme applied: 	Motiv byl použit: 
 This build has no licenses folder	Toto sestavení neobsahuje složku licenses
+Could not write the settings file	Soubor nastavení se nepodařilo zapsat
+Settings saved to the file	Nastavení uloženo do souboru
+This is not a NotNow settings file	Toto není soubor nastavení NotNow
+The file has a value NotNow does not accept: 	Soubor obsahuje hodnotu, kterou NotNow nepřijímá: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Nastavení načteno. Původní zůstává v notnow.ini.before-load.bak; nouzová zkratka se změní po restartu.
 ignored	ignorováno
 floating	plovoucí
 tiled	v rozvržení
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	Vzor obsahuje nepovolené znaky
 Name a program, a class or a title: a rule for everything is not allowed	Uveďte program, třídu nebo název: pravidlo pro všechno není povoleno
 A number is out of range	Číslo je mimo povolený rozsah
 Fix the highlighted fields first	Nejprve opravte zvýrazněná pole
-Release the button over another program's window	Uvolněte tlačítko nad oknem jiného programu
-Program and class filled in	Program a třída byly vyplněny
-No rule matches this window	Tomuto oknu neodpovídá žádné pravidlo
-✓ applied	✓ použito
-covered by an earlier rule	překryto dřívějším pravidlem
-Hold the mouse button on this row and release it over a window	Podržte tlačítko myši na tomto řádku a uvolněte jej nad oknem
-Choose a colour or enter six hex digits.	Vyberte barvu nebo zadejte šest hexadecimálních číslic.
-Automatic	Automaticky
-The Windows dark/light mode is back as it was	Byl obnoven předchozí režim Windows (tmavý/světlý)
-Could not change the start with Windows.	Nepodařilo se změnit spouštění se systémem Windows.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Tímto se ukončí NotNow Shell a systém Windows se vrátí do původního stavu:\n\n• obnoví se hlavní panel Windows a pracovní plocha;\n• znovu se zapne přichytávání oken (Snap);\n• výchozí prostředí při přihlášení se vrátí na Explorer, pokud tam byl NotNow;\n• spustí se Explorer.\n\nVaše nastavení zůstane zachováno. Pokračovat?
-• the Windows dark/light mode returns to what it was;\n	• vrátí se předchozí režim Windows (tmavý/světlý);\n
-Release the button over the window	Uvolněte tlačítko nad požadovaným oknem
-Programs and files	Programy a soubory
- on the panel	 na panelu
-Cannot be applied: 	Nelze použít: 
-yours	vaše
-licence: 	licence: 
-New rule	Nové pravidlo
-New theme	Nový motiv
 NotNow is running alongside 	Souběžně s NotNow běží 
 . Windows may jump around. Turn off tiling in one of the programs.	. Okna mohou poskakovat. Vypněte rozvržení v jednom z programů.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Toto okno patří programu spuštěnému jako správce a systém Windows nedovoluje NotNow jej měnit. Chcete-li je udržet navrchu, spusťte NotNow také jako správce.
@@ -1190,260 +1343,63 @@ Game bar	Herní panel
 Multitasking	Multitasking
 Remote Desktop	Vzdálená plocha
 USB	USB
-Show all	Zobrazit vše
+Finished 	Dokončeno
+ ago	 zpět
+Waiting for your answer	Čeká na vaši odpověď
+Thinking	Přemýšlí
+Ready for a task	Připraven na úkol
+Asks: 	Ptá se:
+ready	připraven
+waiting: 	čekají: 
+ session	 relace
+ sessions	 relací
+Connect an agent below	Připojte agenta níže
+Start a task in a connected agent: it shows here.	Spusťte úkol v připojeném agentovi – zobrazí se zde.
+Then you see here what it does and when it needs you.	Pak tu uvidíte, co dělá a kdy vás potřebuje.
+  connected	  připojeno
+Disconnect	Odpojit
+Could not change its settings file	Soubor nastavení se nepodařilo změnit
+Codex asks once to trust the hooks: confirm in /hooks	Codex se jednou zeptá, zda důvěřovat hákům: potvrďte v /hooks
+now	nyní
+— Slide 	— Snímek 
+Retry	Opakovat
+No Bluetooth adapter found	Nebyl nalezen adaptér Bluetooth
+No paired devices	Žádná spárovaná zařízení
+Folder	Složka
+files	souborů
+The files stay where they are	Soubory zůstanou na svých původních místech
+Drag a row into any program	Přetáhněte řádek do libovolného programu
+ file	 soubor
+ files	 souborů
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Vyberte oblast tažením  ·  F celá obrazovka  ·  Esc zrušit
+ of 	 z 
+memory	paměť
+GPU	grafická karta
+Shelf: 	Polička: 
+. Click to open	. Kliknutím otevřete
+File shelf at the screen edge	Polička na soubory u okraje obrazovky
+Do not start NotNow with Windows	Nespouštět NotNow se systémem Windows
   active	  aktivní
   custom	  vlastní
-+ Add agent	+ Přidat agenta
 + Custom	+ Vlastní
 Add preset or custom agent:	Vyberte předvolbu nebo přidejte vlastního:
 Copied: 	Zkopírováno: 
 Restore removed	Obnovit odstraněné
-Search settings	Hledat v nastavení
-Search 	Hledat v 
-Web search engine	Webový vyhledávač
-Privacy policy (opens the web page)	Zásady ochrany osobních údajů (otevře webovou stránku)
-Licence	Licence
-Commercial software, all rights reserved	Komerční software, všechna práva vyhrazena
-Agent name	Název agenta
-How the card and the panel call it	Takto se zobrazí v kartě a na panelu
-Add	Přidat
-Save settings to a file…	Uložit nastavení do souboru…
-Load settings from a file…	Načíst nastavení ze souboru…
-Settings saved to the file	Nastavení uloženo do souboru
 Settings loaded from the file	Nastavení načteno ze souboru
-This is not a NotNow settings file	Toto není soubor nastavení NotNow
-Could not write the settings file	Soubor nastavení se nepodařilo zapsat
-Help	Nápověda
-Your settings	Vaše nastavení
-Scissors: screenshots, GIFs and screen recording.	Nůžky: snímky, GIFy a záznam obrazovky.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Váš panel, vaše pravidla: přesuňte ho na libovolný okraj, roztáhněte, skryjte ikony, seskupte je do ostrůvků, zvolte vlastní písmo a barvy.
-YOUR PANEL, YOUR WAY	VÁŠ PANEL PO VAŠEM
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klikněte pravým tlačítkem na prázdné místo panelu a zvolte „Upravit panel“. Vše níže se dělá tam a výsledek je vidět hned.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Přesuňte panel na libovolný okraj obrazovky, roztáhněte ho přes celý okraj nebo přizpůsobte obsahu, nastavte vzdálenost od okraje.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Přetahujte části podél lišty (logo, plochy, programy, oznamovací oblast, hodiny) a kliknutím na část ji skryjete nebo zobrazíte.
-Floating islands: the bar falls apart into separate floating plates.	Plovoucí ostrůvky: lišta se rozpadne na samostatné plovoucí desky.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Ostrůvek AI agentů: co dělají vaši agenti; zapíná se v editoru.
-Your own font and colours for the panel are in Settings → Panel.	Vlastní písmo a barvy panelu jsou v Nastavení → Panel.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Zatím vypnuto: zapněte tlačítkem níže nebo v Nastavení → Laboratoř.
-Use NotNow screenshots	Používat snímky NotNow
-Turn on clipboard history	Zapnout historii schránky
-Windows taskbar	Hlavní panel Windows
-Windows Snap (window snapping)	Windows Snap (přichytávání oken)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	Hlavní panel Windows je přepnut. Ikony oznamovací oblasti se přesunou po restartu NotNow.
-Switched off in Windows: Settings > Apps > Startup	Vypnuto ve Windows: Nastavení > Aplikace > Po spuštění
-• NotNow no longer starts with Windows;\n	• NotNow se už nespouští se systémem Windows;\n
-The new emergency shortcut works after NotNow restarts.	Nová nouzová zkratka začne fungovat po restartu NotNow.
-The file has a value NotNow does not accept: 	Soubor obsahuje hodnotu, kterou NotNow nepřijímá: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Nastavení načteno. Původní zůstává v notnow.ini.before-load.bak; nouzová zkratka se změní po restartu.
-Wheel over the panel switches desktops	Kolečko nad panelem přepíná plochy
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Zatím žádná pravidla. Pravidlo říká NotNow, co dělat s okny jednoho programu: plavat, držet nahoře, na jaké ploše být, jak velké.
-The Windows taskbar is hidden; the NotNow panel replaces it	Hlavní panel Windows je skrytý, nahrazuje ho panel NotNow
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Doporučeno. Krátké zkratky: Win + Mezerník otevře hledání, ne přepnutí rozložení.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Stiskněte klávesu přehledu a každá plocha se objeví jako panel s ikonami svých oken, i těch skrytých na jiných plochách. Kliknutím na okno na něj přejdete, přetažením na jiný panel okno přesunete. Esc přehled zavře.
-Settings → Laboratory	Nastavení → Laboratoř
-Clipboard history (turn it on in Laboratory)	Historie schránky (zapíná se v Laboratoři)
 No news for a while	Dlouho bez zprávy
-Clipboard history is off	Historie schránky je vypnutá
-Turn it on in Settings → Laboratory	Zapněte ji v Nastavení → Laboratoř
-Admin window: press Ctrl+V	Okno správce: stiskněte Ctrl+V
-Admin window: keys are blocked	Okno správce: klávesy jsou blokovány
 Could not write the file: check free space and access	Soubor se nepodařilo zapsat: zkontrolujte volné místo a přístup
 The shelf clears when NotNow closes	Police se vyprázdní při zavření NotNow
-History is off in Privacy	Historie je vypnutá v části „Soukromí“
-Focus is over	Soustředění skončilo
-Notifications are back on.	Oznámení jsou opět zapnutá.
-Missed: 	Zmeškáno: 
-Nothing missed.	Nic nezmeškáno.
- more — Windows mixer	 dalších — mixážní pult Windows
-Previous	Předchozí
-Customize	Přizpůsobit
-Lang	Jazyk
-Speed	Rychlost
-Quick	Rychlé
-Agents	Agenti
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Odebrat dokončené
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Přetáhněte ostrůvek do levé, střední nebo pravé třetiny panelu: ostrůvky se rozloží po celém okraji.
-Your free trial has ended	Bezplatná zkušební verze skončila
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Děkujeme, že jste vyzkoušeli NotNow Shell. Chcete-li ho dál používat, pořiďte si plnou verzi na Telegramu. Vaše nastavení zůstane zachováno.
-Buy NotNow Shell	Koupit NotNow Shell
-Exit	Ukončit
-Free trial	Bezplatná zkušební verze
-Days left: %d	Zbývající dny: %d
-File shelf	Police na soubory
-File shelf: an icon on the panel	Police na soubory: ikona na panelu
-Drop files here, then drag them out	Pusťte sem soubory a pak je
-into any program	přetáhněte do libovolného programu
-Settings and help	Nastavení a nápověda
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Police na soubory: ikona na panelu s počítadlem. Pusťte na ni soubory a pak je přetáhněte do libovolného programu. Ve výchozím stavu vypnuto: zapněte v editoru (Widgety, Nástroje).
- waiting for you	 čeká na vás
- working	 pracuje
-waiting for your answer	čeká na vaši odpověď
-needs permission: 	žádá o povolení: 
-thinking	přemýšlí
-no news for a while	dlouho bez zpráv
-waiting for a task	čeká na úkol
-Go to	Přejít
-%d more	Dalších %d
-Nobody is working right now	Teď nikdo nepracuje
- or 	 nebo 
-Connect an agent on the Connections page.	Připojte agenta na stránce Připojení.
-Start a task in %s: it shows up here.	Začněte úkol v %s – zobrazí se tady.
-Connections ›	Připojení ›
-Connected. Open a new session: it shows up here	Připojeno. Otevřete novou relaci – zobrazí se tady
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Připojeno. Codex se zeptá na hooky – zadejte /hooks a zvolte Trust
-Working · last signal %s	Pracuje · poslední signál %s
-Could not change the settings file: it is busy or damaged	Soubor nastavení nelze změnit: je používán nebo poškozený
-NotNow added %d commands to the file	NotNow přidal do souboru %d příkazů
-NotNow adds %d commands to the file	NotNow přidá do souboru %d příkazů
-A copy from before the change: %s	Kopie před změnou: %s
-Other settings stay as they are. A copy of the file is kept: %s	Ostatní nastavení se nemění. Kopie souboru se uloží: %s
-Test connection	Otestovat spojení
-What changed	Co se změnilo
-Checking…	Kontroluji…
-NotNow receives signals. Now start a session in the agent	NotNow přijímá signály. Teď začněte relaci v agentovi
-NotNow's helper did not answer. Turn the switch off and on	Program NotNow neodpovídá. Vypněte a zapněte přepínač
-Open folder	Otevřít složku
-Own icon on the panel	Vlastní ikona na panelu
-Connections	Připojení
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow zjišťuje, co agent dělá, pomocí jeho hooků – krátkých příkazů, které agent spouští sám. Texty požadavků a příkazů se nikdy neukládají ani nezobrazují.
-Found on this PC	Nalezeno v tomto počítači
-Not found on this PC: %s	V tomto počítači nenalezeno: %s
-Your own script or program	Vlastní skript nebo program
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Pro vlastní skripty: přidejte název a skript bude hlásit svůj stav příkazem níže. Zaznamenává se jen stav.
-Copied	Zkopírováno
-Disconnect all	Odpojit vše
-Do this before you uninstall NotNow	Udělejte to před odinstalováním NotNow
 just now	právě teď
 %d min ago	před %d min
 %d h ago	před %d h
 %d d ago	před %d d
-Player	Přehrávač
-Mic	Mikr.
-Devs	Zař.
-Device charge	Nabití zařízení
-Wireless devices: nothing to charge	Bezdrátová zařízení: není co nabíjet
-. Middle click turns it off	. Prostřední tlačítko myši ho vypne
-Player: nothing is playing	Přehrávač: nic nehraje
-Drag a part anywhere along the bar: it stays where you let go of it.	Přetáhněte část kamkoli na panel: zůstane tam, kde ji pustíte.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Libovolnou ikonu můžete vyjmout jako samostatný ostrůvek: přehrávač, mikrofon, nabití zařízení, polici na soubory, tlačítko skrytých ikon.
-No hidden icons	Žádné skryté ikony
-Hidden tray icons (arrows, Enter, Esc)	Skryté ikony oznamovací oblasti (šipky, Enter, Esc)
-Launching 	Spouštím 
-Drive not available: 	Disk není dostupný: 
-Did not start in time: 	Nespustilo se včas: 
-Phone	Telefon
-File received: 	Soubor přijat: 
-battery 	baterie 
-, charging	, nabíjí se
 Phone link is off	Propojení s telefonem je vypnuté
 No phone is paired yet	Zatím není spárován žádný telefon
  paired	 spárováno
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Sdílená schránka, soubory a odkazy, oznámení z telefonu a ovládání počítače z telefonu s Androidem. Windows může požádat o povolení NotNow v síti: povolte je pro soukromé sítě.
-Turn on phone link	Zapnout propojení s telefonem
- wants to connect	 se chce připojit
-Is this the same number as on the phone?	Je to stejné číslo jako v telefonu?
-Same	Shoduje se
-Different	Neshoduje se
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	V telefonu: otevřete NotNow, klepněte na „Najít počítač“ a vyberte tento počítač. Na obou obrazovkách se zobrazí číslo.
-Forget	Zapomenout
-Connect a phone	Připojit telefon
-Connect another phone	Připojit další telefon
-Shared clipboard	Sdílená schránka
-Phone notifications	Oznámení z telefonu
-Receive files from the phone	Přijímat soubory z telefonu
-Received files	Přijaté soubory
-Phone app (APK)	Aplikace pro telefon (APK)
 The phone app file was not found next to NotNow Shell.	Soubor aplikace pro telefon nebyl vedle NotNow Shell nalezen.
 NotNow Shell — phone	NotNow Shell – telefon
-Now confirm on the phone…	Nyní potvrďte v telefonu…
-Sharing	Sdílení
-Without the app	Bez aplikace
-Send files to a phone	Poslat soubory do telefonu
-Receive files from a phone	Přijmout soubory z telefonu
-Scan with the phone's camera	Naskenujte fotoaparátem telefonu
-Stop sharing	Ukončit sdílení
-To the phone	Do telefonu
-Programs on the phone	Programy v telefonu
-Choose	Vybrat
-Tick the programs the phone can start. The phone shows only these.	Zaškrtněte programy, které může telefon spouštět. Telefon zobrazí jen je.
-Sent to the phone: 	Odesláno do telefonu: 
-Links	Odkazy
-Images	Obrázky
-Nothing here yet	Zatím tu nic není
-Copied text appears here.	Zkopírovaný text se zobrazí tady.
-Copied links appear here.	Zkopírované odkazy se zobrazí tady.
-Copied pictures appear here.	Zkopírované obrázky se zobrazí tady.
-Copied files appear here.	Zkopírované soubory se zobrazí tady.
-Pin an entry and it stays here.	Připněte položku a zůstane tady.
-Hours	Hodiny
-Minutes	Minuty
-Choose how long.	Vyberte délku.
-Notifications pause until it ends.	Oznámení jsou pozastavena do konce.
-h	h
-min	min
-Focus 	Soustředění 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Malá karta s často používanými přepínači: Wi-Fi, Bluetooth, noční světlo, nerušit a klávesnice na obrazovce. Centrum oznámení uchovává poslední oznámení. Dlaždice „Soustředění“ otevře kolečko pro nastavení časovače v minutách; dokud běží, panel pod hodinami ukazuje zbývající minuty.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Vše, co zkopírujete, se zapamatuje, takže můžete otevřít seznam, vybrat starší text nebo obrázek a vložit ho. Hesla zkopírovaná ze správce hesel se nikdy neukládají. Ve výchozím stavu je historie jen v paměti a po ukončení zmizí; můžete ji ponechat na disku nebo vypnout. Karty třídí seznam na text, odkazy, obrázky, soubory a připnuté. Uložená historie je šifrována pro váš účet Windows.
-Encrypt the saved clipboard history for this Windows account	Šifrovat uloženou historii schránky pro tento účet Windows
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Stiskněte Tab nebo Ctrl+1…6 a přepínejte karty: Vše, Text, Odkazy, Obrázky, Soubory, Připnuté.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Stiskněte dlaždici „Soustředění“, otočte kolečka na potřebný čas a stiskněte Spustit.
-The saved history is readable only from your Windows account.	Uloženou historii lze číst jen z vašeho účtu Windows.
-How windows glide into place	Jak okna klouzou na místo
-A new window appears	Zobrazení nového okna
-Switching workspaces	Přepnutí plochy
-Springy (a little overshoot)	Pružně (lehký odskok)
-Quick and sharp	Rychle a ostře
-Smooth	Plynule
-Just there	Rovnou na místě
-Grows out of its tile	Vyroste na svém místě
-Slides away and fades	Odjede stranou a zmizí
-Fades	Zmizí
-Layout by number of windows (for example 4:grid;7:columns)	Rozložení podle počtu oken (např. 4:grid;7:columns)
-Pointer follows focus shortcuts	Ukazatel sleduje zkratky fokusu
-Record the screen	Nahrát obrazovku
-Window	Okno
-Click a window  ·  W back to an area  ·  Esc cancel	Klikněte na okno  ·  W zpět k oblasti  ·  Esc zrušit
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Co nahrát  ·  vyberte oblast  ·  F celá obrazovka  ·  W okno  ·  Esc zrušit
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Vyberte oblast  ·  F celá obrazovka  ·  W okno  ·  Esc zrušit
-Resume	Pokračovat
-Paused	Pozastaveno
-The disk is full: free some space and try again	Disk je plný: uvolněte místo a zkuste to znovu
-Could not write the file: check the folder and access	Soubor se nepodařilo zapsat: zkontrolujte složku a přístup
-Screen recording (needs the screenshot switch above)	Nahrávání obrazovky (vyžaduje přepínač snímků výše)
-Quality of screen videos	Kvalita videí z obrazovky
-Frames per second of screen videos	Snímků za sekundu u videí z obrazovky
-Highlight the pointer and clicks in screen videos	Zvýraznit ukazatel a kliknutí ve videích z obrazovky
-Folder for screen videos (empty: Videos\\Recordings)	Složka pro videa z obrazovky (prázdné: Videos\\Recordings)
-Normal (smaller files)	Běžná (menší soubory)
-High (sharp text)	Vysoká (ostrý text)
-60 (smooth, bigger files)	60 (plynule, větší soubory)
-Panel wallpaper	Tapeta panelu
-Panel wallpaper dim, %	Ztmavení tapety panelu, %
-Wallpaper dim	Ztmavení tapety
-Desktop	Plocha
-File…	Soubor…
-Desktop wallpaper	Tapeta plochy
-Choose picture…	Vybrat obrázek…
 Active frame mode	Režim aktivního rámečku
 Windows 11 border (0 ms)	Okraj Windows 11 (0 ms)
 Overlay frame (thickness / gradient)	Překryvný rámeček (tloušťka / přechod)

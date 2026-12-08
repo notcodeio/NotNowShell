@@ -40,7 +40,6 @@
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
-#include "snip_tests.hpp"
 #include "winsettings_tests.hpp"
 #include "keyboard_tests.hpp"
 #include "archive_tests.hpp"
@@ -57,7 +56,6 @@
 #include "panel_screens_tests.hpp"
 #include "device_battery_tests.hpp"
 #include "bluetooth_tests.hpp"
-#include "record_tests.hpp"
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "auto_minimize_games_tests.hpp"
@@ -1906,7 +1904,6 @@ int main() {
     runLivePauseTests(check);
     runTextFieldTests(check);
     runSysmonTests(check);
-    runSnipTests(check);
     runWinSettingsTests(check);
     runKeyboardTests(check);
     runArchiveTests(check);
@@ -1921,7 +1918,6 @@ int main() {
     runPanelScreensTests(check);
     runDeviceBatteryTests(check);
     runBluetoothTests(check);
-    runRecordTests(check);
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     runAutoMinimizeGamesTests(check);

@@ -1,32 +1,60 @@
-Finished 	Selesai
- ago	 lalu
-Waiting for your answer	Menunggu jawaban Anda
-Thinking	Berpikir
-Ready for a task	Siap menerima tugas
-Asks: 	Bertanya:
-Open	Buka
+ waiting for you	 menunggu Anda
+ working	 bekerja
+waiting for your answer	menunggu jawaban Anda
+needs permission: 	minta izin: 
+thinking	berpikir
+working	bekerja
 done	selesai
-ready	siap
+no news for a while	lama tidak ada kabar
+waiting for a task	menunggu tugas
+Go to	Buka
+Show all	Tampilkan semua
+Clear finished	Hapus yang selesai
 AI agents	Agen AI
-waiting: 	menunggu: 
- session	 sesi
- sessions	 sesi
+%d more	%d lagi
 No sessions right now	Belum ada sesi saat ini
-Connect an agent below	Hubungkan agen di bawah
-Start a task in a connected agent: it shows here.	Mulai tugas di agen yang terhubung: tugas itu muncul di sini.
-Then you see here what it does and when it needs you.	Di sini Anda melihat apa yang dikerjakannya dan kapan ia membutuhkan Anda.
-No supported agent found on this PC	Tidak ada agen yang didukung di PC ini
-  connected	  terhubung
-Disconnect	Putuskan
+Nobody is working right now	Tidak ada yang bekerja sekarang
+ or 	 atau 
+Connect an agent on the Connections page.	Hubungkan agen di halaman Koneksi.
+Start a task in %s: it shows up here.	Mulai tugas di %s: tugas akan muncul di sini.
+Connections ›	Koneksi ›
+Not connected	Tidak terhubung
+Connected. Open a new session: it shows up here	Terhubung. Buka sesi baru: sesi akan muncul di sini
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Terhubung. Codex akan bertanya soal hook: ketik /hooks lalu pilih Trust
+Working · last signal %s	Aktif · sinyal terakhir %s
+Could not change the settings file: it is busy or damaged	Tidak dapat mengubah file pengaturan: sedang dipakai atau rusak
+NotNow added %d commands to the file	NotNow menambahkan %d perintah ke file
+NotNow adds %d commands to the file	NotNow akan menambahkan %d perintah ke file
+A copy from before the change: %s	Salinan sebelum perubahan: %s
+Other settings stay as they are. A copy of the file is kept: %s	Pengaturan lain tidak berubah. Salinan file disimpan: %s
 Connect	Hubungkan
-Could not change its settings file	Tidak dapat mengubah file pengaturannya
-Codex asks once to trust the hooks: confirm in /hooks	Codex meminta sekali untuk memercayai hook: konfirmasikan di /hooks
+Test connection	Uji koneksi
+What changed	Apa yang berubah
+Checking…	Memeriksa…
+NotNow receives signals. Now start a session in the agent	NotNow menerima sinyal. Sekarang mulai sesi di agen
+NotNow's helper did not answer. Turn the switch off and on	Program bantu NotNow tidak menjawab. Matikan lalu nyalakan sakelar
+Open folder	Buka folder
+Own icon on the panel	Ikon sendiri di panel
+Connections	Koneksi
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow mengetahui apa yang dikerjakan agen melalui hook-nya: perintah singkat yang dijalankan agen sendiri. Teks permintaan dan perintah tidak pernah disimpan atau ditampilkan.
+Found on this PC	Ditemukan di PC ini
+No supported agent found on this PC	Tidak ada agen yang didukung di PC ini
+Not found on this PC: %s	Tidak ditemukan di PC ini: %s
+Your own script or program	Skrip atau program sendiri
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Untuk skrip sendiri: tambahkan nama, lalu skrip melaporkan statusnya dengan perintah di bawah. Hanya status yang dicatat.
+Copied	Disalin
+Remove	Hapus
++ Add agent	+ Tambah agen
+Disconnect all	Putuskan semua
+Do this before you uninstall NotNow	Lakukan ini sebelum menghapus NotNow
+Custom agent 	Custom agent 
+Agent name	Nama agen
+How the card and the panel call it	Nama ini tampil di kartu dan di panel
+Add	Tambah
+Back	Kembali
+Remove from the list	Hapus dari daftar
 NotNow Shell — AI agents	NotNow Shell — Agen AI
-now	sekarang
- min	 mnt
- h 	 j 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows tidak dapat memulai aplikasi Store.\nKode kesalahan: 0x%08lX
-— Slide 	— Slide 
 Microphone	Mikrofon
 Output device	Perangkat keluaran
 Connecting…	Menghubungkan…
@@ -37,24 +65,37 @@ Could not disconnect	Tidak dapat memutuskan
 Windows could not connect it	Windows tidak dapat menghubungkannya
 Connected	Terhubung
 Paired	Dipasangkan
-Not connected	Tidak terhubung
-Retry	Coba lagi
-No Bluetooth adapter found	Adaptor Bluetooth tidak ditemukan
-No paired devices	Tidak ada perangkat yang dipasangkan
 Pinned	Disematkan
 Recent	Terbaru
  item	 item
  items	 item
 Image 	Gambar
  and 	 dan 
+All	Semua
+Text	Teks
+Links	Tautan
+Images	Gambar
+Files	File
+Copied text appears here.	Teks yang disalin muncul di sini.
+Copied links appear here.	Tautan yang disalin muncul di sini.
+Copied pictures appear here.	Gambar yang disalin muncul di sini.
+Copied files appear here.	File yang disalin muncul di sini.
+Pin an entry and it stays here.	Sematkan entri dan entri itu akan tetap di sini.
+Clipboard history is off	Riwayat papan klip nonaktif
 Nothing copied yet	Belum ada yang disalin
+Nothing here yet	Belum ada apa pun di sini
 Nothing found	Tidak ditemukan
+Turn it on in Settings → Laboratory	Aktifkan di Pengaturan → Laboratorium
 Text, files and images you copy appear here.	Teks, file, dan gambar yang Anda salin muncul di sini.
 Clipboard	Papan klip
 Search	Cari
+Admin window: press Ctrl+V	Jendela admin: tekan Ctrl+V
 Clear	Hapus
 NotNow Shell — clipboard	NotNow Shell — papan klip
  more	 lagi
+Launching 	Menjalankan 
+Drive not available: 	Drive tidak tersedia: 
+Did not start in time: 	Tidak berjalan tepat waktu: 
 Could not launch: 	Tidak dapat menjalankan:
 Disconnect from %s?	Putuskan dari %s?
 Could not disconnect.	Tidak dapat memutuskan.
@@ -67,6 +108,7 @@ No networks found nearby	Tidak ada jaringan di sekitar
 Looking for networks…	Mencari jaringan…
 Saved	Tersimpan
 Secured	Aman
+Open	Buka
 , build 	, build
 NotNow Shell version	Versi NotNow Shell
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	Folder desktop tidak ditemukan
 Cannot make a temporary folder	Tidak dapat membuat folder sementara
 Windows could not pack the files (tar.exe)	Windows tidak dapat mengemas file (tar.exe)
 Cannot start the work	Tidak dapat memulai pekerjaan
+Admin window: keys are blocked	Jendela admin: tombol diblokir
 Keyboard	Keyboard
 NotNow Shell — keyboard	NotNow Shell — keyboard
 uninstall	copot
-All	Semua
 Programs	Program
 Games	Game
-Files	File
 Type a file or folder name	Ketik nama file atau folder
 Empty tab: right-click a program and add it here	Tab kosong: klik kanan program lalu tambahkan di sini
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Ketik nama · Enter simpan · Esc batal
 No room for more tabs	Tidak ada ruang untuk tab lagi
 New tab · Ctrl+T	Tab baru · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter menyimpan catatan · Esc tutup
 Enter opens the notes file · Esc close	Enter membuka file catatan · Esc tutup
 ? web search · c text in files · Tab category · Esc close	? cari di web · c teks dalam file · Tab kategori · Esc tutup
 NotNow setting	Pengaturan NotNow
-Screenshot or screen recording	Tangkapan atau rekaman layar
-Search apps and files	Cari aplikasi dan file
-Search apps	Cari aplikasi
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Rekam layar
+Phone	Ponsel
 Pinned · 	Disematkan ·
 Hidden · 	Disembunyikan ·
 Search the web for 	Cari di web:
+Search 	Cari di 
 Web search · Enter opens the browser	Pencarian web · Enter membuka browser
  · Enter copies the result	 · Enter menyalin hasil
 Calculator	Kalkulator
 Percentage	Persentase
 Date	Tanggal
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Simpan catatan:
 Notes · Enter adds it to the notes file in Documents	Catatan · Enter menambahkannya ke file catatan di Dokumen
 Open the notes file	Buka file catatan
 Notes · Enter opens it	Catatan · Enter membukanya
 Searching file contents…	Mencari isi file…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Tidak ditemukan di isi file
 Text files in your folders · c text	File teks di folder Anda · c teks
 Type text to look for inside files	Ketik teks untuk dicari di dalam file
 c text · text files in your folders	c teks · file teks di folder Anda
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Cari aplikasi dan file
+Search apps	Cari aplikasi
 Open terminal	Buka terminal
 Run as administrator	Jalankan sebagai administrator
 NotNow Shell settings (panel, windows, keys)	Pengaturan NotNow Shell (panel, jendela, tombol)
@@ -165,10 +222,12 @@ Open file location	Buka lokasi file
 Remove from tab «	Hapus dari tab «
 Add to tab «	Tambahkan ke tab «
 Add to a new tab	Tambahkan ke tab baru
-Remove from the list	Hapus dari daftar
 Add application…	Tambah aplikasi…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell berhenti secara tak terduga beberapa kali berturut-turut. Mulai dalam mode aman (tanpa hook keyboard atau mouse, bilah tugas Explorer tidak diubah, tanpa tiling)? Mode aman dimulai otomatis dalam 10 detik.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer masih berjalan. Gunakan mode pratinjau, atau jalankan --shell setelah masuk dengan NotNow Shell sebagai shell Anda.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 lagi — mixer Windows
 No microphone found	Mikrofon tidak ditemukan
 Sound	Suara
 Input	Masukan
@@ -179,40 +238,15 @@ Microphone: 	Mikrofon:
 , muted	, senyap
 Arrow keys change the volume, M mutes	Tombol panah mengubah volume, M membisukan
 Mute or unmute	Bisukan atau aktifkan suara
-Welcome to NotNow Shell	Selamat datang di NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell yang menyesuaikan diri dengan Anda: jendela menempati posisinya sendiri, dan semua yang Anda butuhkan hanya sejauh satu tombol.
-Start typing and find anything: programs and files.	Mulai mengetik dan temukan apa saja: program dan file.
-Panel	Panel
-Right-click → Edit panel	Klik kanan → Edit panel
-Themes	Tema
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Warnai ulang semuanya dengan satu klik: tema siap pakai atau warna wallpaper Anda.
-Settings → Appearance	Pengaturan → Tampilan
-Always at hand	Selalu dalam jangkauan
-Find and start anything	Temukan dan jalankan apa saja
-WHAT NOTNOW CAN DO	YANG BISA DILAKUKAN NOTNOW
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Panduan ini tidak mengubah file atau jendela Anda. Buka lagi dari menu panel atau dari Pengaturan, Tentang.
-What's new	Yang baru
-Nothing new yet.	Belum ada yang baru.
-VERSION 	VERSI
-GESTURES	GESTUR
-KEYS	TOMBOL
-SETTINGS	PENGATURAN
-Start	Mulai
-Next: 	Berikutnya:
-Done	Selesai
-Close	Tutup
-Start tiling	Mulai tiling
+NotNow Shell · getting started	NotNow Shell · memulai
+Open the settings	Buka pengaturan
+All settings	Semua pengaturan
 on	aktif
 off	nonaktif
 Material (wallpaper)	Material (wallpaper)
 Could not save the setting. Check access to the settings folder.	Tidak dapat menyimpan pengaturan. Periksa akses ke folder pengaturan.
 Changes apply at once.	Perubahan langsung diterapkan.
-Find a feature	Cari fitur
-NotNow Shell · getting started	NotNow Shell · memulai
-All settings	Semua pengaturan
-en	id
 en-	id-
-Video	Video
 NEW	BARU
 WINDOWS	JENDELA
 PANEL AND LAUNCH	PANEL DAN PELUNCURAN
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Seret jendela tiling ke jendela lain: keduanya bertukar tempat.
 Drag a floating window to a screen edge: it joins the layout.	Seret jendela mengambang ke tepi layar: jendela bergabung ke tata letak.
 Highlight the place a dragged window would take.	Sorot tempat yang akan ditempati jendela yang diseret.
-Overview	Ikhtisar
-Every workspace and window on one screen.	Semua ruang kerja dan jendela dalam satu layar.
-Click a window to go to it; middle click closes it.	Klik jendela untuk menuju ke sana; klik tengah menutupnya.
-Drag a window onto another panel to move it there.	Seret jendela ke panel lain untuk memindahkannya.
-Show all windows at once	Tampilkan semua jendela sekaligus
 Appearance	Tampilan
 Theme, window style and panel look in one click.	Tema, gaya jendela, dan tampilan panel dalam satu klik.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Pilih tema warna atau ubah tampilan jendela dan panel. Di Pengaturan Anda dapat menjelajahi galeri lengkap dan membuat tema kustom.
 Press "All settings of the section" for theme gallery.	Tekan "Semua pengaturan bagian ini" untuk galeri tema.
-Open the settings	Buka pengaturan
 Colour theme of the shell.	Tema warna shell.
 Font for interface and menus.	Font untuk antarmuka dan menu.
 Round, slightly round or square corners of windows.	Sudut jendela membulat, sedikit membulat, atau persegi.
 Windows not in front let the wallpaper through (100 = solid).	Jendela yang tidak di depan menembuskan wallpaper (100 = solid).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Program, ruang kerja, tray, dan jam dalam satu bilah.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel menampilkan program yang berjalan dan disematkan, ruang kerja, dan tray. Arahkan kursor ke tombol program untuk melihat pratinjau langsung jendelanya; beberapa jendela dari satu program dapat berbagi satu tombol. Garis tipis di bawah tombol berarti program sedang sibuk. Panel dapat Anda atur sendiri: ukuran, sudut, transparansi, sisi layar, dan setiap bagiannya dapat diubah.
 Point at a button: a preview of the window opens above it.	Arahkan ke tombol: pratinjau jendela terbuka di atasnya.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Jendela dari satu program berbagi 
 A click on the button of the active window minimizes it.	Klik pada tombol jendela aktif akan meminimalkannya.
 Show the windows of every workspace on the panel.	Tampilkan jendela dari semua ruang kerja di panel.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Pintasan dengan angka 1…9 menekan sembilan tombol pertama di panel.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik kanan di area kosong panel lalu pilih “Edit panel”. Semua di bawah dilakukan di sana dan hasilnya langsung terlihat.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Pindahkan panel ke tepi layar mana pun, regangkan sepanjang tepi atau sesuaikan dengan isinya, atur jarak dari tepi.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Seret bagian di sepanjang bilah (logo, desktop, program, baki, jam) dan klik satu bagian untuk menyembunyikan atau menampilkannya.
+Floating islands: the bar falls apart into separate floating plates.	Pulau melayang: bilah terpecah menjadi pelat melayang yang terpisah.
+Drag a part anywhere along the bar: it stays where you let go of it.	Seret sebuah bagian ke mana saja di bilah: bagian itu tetap di tempat Anda melepaskannya.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Ikon apa pun bisa dikeluarkan sebagai pulau tersendiri: pemutar, mikrofon, daya perangkat, rak berkas, tombol ikon tersembunyi.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Pulau agen AI: apa yang dikerjakan agenmu; aktifkan di editor.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Rak berkas: ikon di panel dengan penghitung. Letakkan berkas di atasnya, lalu seret ke program mana pun. Nonaktif secara bawaan: aktifkan di editor (Widget, Alat).
+Your own font and colours for the panel are in Settings → Panel.	Font dan warna panel sendiri ada di Pengaturan → Panel.
 One search box for programs, files and sums.	Satu kotak pencarian untuk program, file, dan hitungan.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Tekan tombol pencarian, ketik beberapa huruf, lalu tekan Enter. Pencarian menemukan program dan file, dan bisa berhitung juga. Tak perlu lagi mencari di antara menu.
 Open search	Buka pencarian
 Run a command from search	Jalankan perintah dari pencarian
-Open the clipboard history	Buka riwayat papan klip
 Find files on your disks by name.	Cari file di disk berdasarkan nama.
 Type a sum and search gives the answer.	Ketik soal hitungan dan pencarian memberi jawabannya.
 Find apps from the Microsoft Store too.	Cari juga aplikasi dari Microsoft Store.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Ingat apa yang Anda jalankan dan tam
 How many results the list shows.	Jumlah hasil yang ditampilkan daftar.
 Quick settings	Pengaturan cepat
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, suara, cahaya malam, dan notifikasi dalam jangkauan.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kartu kecil berisi sakelar yang sering dipakai: Wi-Fi, Bluetooth, cahaya malam, jangan ganggu, dan papan ketik layar. Pusat notifikasi menyimpan notifikasi terbaru Anda. Ubin «Fokus» membuka roda untuk mengatur timer dalam menit; selama berjalan, panel menampilkan sisa menit di bawah jam.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Tekan ubin «Fokus», putar roda ke waktu yang Anda perlukan, lalu tekan Mulai.
 Open quick settings	Buka pengaturan cepat
 Open the notification center	Buka pusat notifikasi
 Notifications of programs appear as a card near the panel.	Notifikasi program muncul sebagai kartu di dekat panel.
 The standard Windows banner is not shown.	Banner standar Windows tidak ditampilkan.
 A player card with the track that is playing.	Kartu pemutar dengan lagu yang sedang diputar.
-Screenshots and recording	Tangkapan dan rekaman layar
-A picture, a GIF or a video of any part of the screen.	Gambar, GIF, atau video dari bagian layar mana pun.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Alat tangkapan layar NotNow lebih lengkap daripada milik Windows: tandai hasil dengan panah, bingkai, pena, atau buram langsung di layar, salin, simpan, atau sematkan di atas jendela. Tombol GIF dan Video merekam area yang dipilih: GIF untuk obrolan dengan satu klik, video dengan suara komputer dan, jika mau, mikrofon. Tombol kedua, PrintScreen, juga berfungsi di game. Secara default tombol ini dipakai alat Windows; aktifkan milik NotNow di bawah.
 Select an area with the mouse, then pick a tool on the bar under it.	Pilih area dengan mouse, lalu pilih alat di bilah di bawahnya.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Tekan GIF atau Video: perekaman dimulai dalam 3 detik. Klik penghitung waktu untuk berhenti; file disimpan di Video, folder Recordings.
-Screenshot (once switched on below)	Tangkapan layar (setelah diaktifkan di bawah)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S dan PrintScreen membuka alat NotNow, bukan alat Windows.
-What plays on the computer is recorded with the video.	Suara yang diputar di komputer direkam bersama video.
-Your voice is recorded with the video too.	Suara Anda juga direkam bersama video.
 On-screen keyboard	Keyboard di layar
 Type with the mouse or a touch screen.	Mengetik dengan mouse atau layar sentuh.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Keyboard kecil dengan tata letak Inggris dan Rusia tetap di layar dan tidak pernah mengambil fokus dari program tempat Anda mengetik. Buka dari pengaturan cepat, seret ke mana saja, dan ubah ukurannya lewat tepinya.
 Paste something you copied a while ago.	Tempel sesuatu yang Anda salin tadi.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Semua yang Anda salin diingat, jadi Anda dapat membuka daftar, memilih teks atau gambar lama, lalu menempelkannya. Kata sandi yang disalin dari pengelola kata sandi tidak pernah disimpan. Secara default riwayat hanya ada di memori dan hilang saat Anda keluar; Anda dapat membiarkannya tersimpan di disk atau menonaktifkannya. Tab memilah daftar menjadi teks, tautan, gambar, berkas, dan yang disematkan. Riwayat yang disimpan dienkripsi untuk akun Windows Anda.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tekan Tab atau Ctrl+1…6 untuk beralih tab: Semua, Teks, Tautan, Gambar, Berkas, Disematkan.
+Open the clipboard history	Buka riwayat papan klip
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow menyimpan riwayat dan membukanya dengan pintasannya (halaman Tombol).
 Keep the history on the disk after you quit.	Simpan riwayat di disk setelah keluar.
+The saved history is readable only from your Windows account.	Riwayat yang disimpan hanya bisa dibaca dari akun Windows Anda.
 How many entries are kept.	Jumlah entri yang disimpan.
 Entries older than this many days are deleted.	Entri yang lebih lama dari jumlah hari ini akan dihapus.
+Start tiling	Mulai tiling
+Turn on clipboard history	Aktifkan riwayat papan klip
 Welcome	Selamat datang
+What's new	Yang baru
+Welcome to NotNow Shell	Selamat datang di NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Shell yang menyesuaikan diri dengan Anda: jendela menempati posisinya sendiri, dan semua yang Anda butuhkan hanya sejauh satu tombol.
+Start typing and find anything: programs and files.	Mulai mengetik dan temukan apa saja: program dan file.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panelmu, aturanmu: pindahkan ke tepi mana pun, regangkan, sembunyikan ikon, kelompokkan menjadi pulau, pilih font dan warna sendiri.
+Right-click → Edit panel	Klik kanan → Edit panel
+Themes	Tema
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Warnai ulang semuanya dengan satu klik: tema siap pakai atau warna wallpaper Anda.
+Settings → Appearance	Pengaturan → Tampilan
+Settings → Laboratory	Pengaturan → Laboratorium
+Find and start anything	Temukan dan jalankan apa saja
+WHAT NOTNOW CAN DO	YANG BISA DILAKUKAN NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Panduan ini tidak mengubah file atau jendela Anda. Buka lagi dari menu panel atau dari Pengaturan, Tentang.
+Nothing new yet.	Belum ada yang baru.
+VERSION 	VERSI
+Off for now: turn it on with the button below or in Settings → Laboratory.	Saat ini mati: aktifkan dengan tombol di bawah atau di Pengaturan → Laboratorium.
+YOUR PANEL, YOUR WAY	PANELMU, CARAMU
+GESTURES	GESTUR
+KEYS	TOMBOL
+SETTINGS	PENGATURAN
+Start	Mulai
+Next: 	Berikutnya:
+Done	Selesai
+Close	Tutup
+en	id
+Find a feature	Cari fitur
 Dark	Gelap
 Light	Terang
 From wallpaper	Dari wallpaper
 NotNow replaced the taskbar	NotNow menggantikan bilah tugas
 Windows itself is untouched. Three things work differently now:	Windows sendiri tidak diubah. Kini ada tiga hal yang bekerja berbeda:
+The Windows taskbar is hidden; the NotNow panel replaces it	Bilah tugas Windows disembunyikan; panel NotNow menggantikannya
 The Win key opens the search for programs and files	Tombol Win membuka pencarian program dan file
 Windows take their places side by side by themselves	Jendela menempati posisinya berdampingan secara otomatis
 Take everything back	Kembalikan semuanya
@@ -330,6 +394,7 @@ I move and resize windows myself	Saya geser dan ubah ukuran jendela sendiri
 Switch it later with	Ganti nanti dengan
 The main key	Tombol utama
 Every NotNow shortcut starts with it.	Semua pintasan NotNow diawali dengan tombol ini.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Disarankan. Pintasan singkat: Win + Spasi membuka pencarian, bukan pergantian tata letak.
 Nothing is taken from Windows; the shortcuts are longer.	Tidak ada yang diambil dari Windows; pintasannya lebih panjang.
 It worked. Esc closes the search.	Berhasil. Esc menutup pencarian.
 Try it now: press	Coba sekarang: tekan
@@ -338,17 +403,17 @@ All set	Semua siap
 Three things to start with:	Tiga hal untuk memulai:
 find and start anything	temukan dan jalankan apa saja
 go to another desktop	pindah ke desktop lain
-see every window at once	lihat semua jendela sekaligus
 Start NotNow together with Windows	Jalankan NotNow bersama Windows
 Open the guide to everything  ›	Buka panduan lengkap  ›
 Settings and this guide: right-click the panel.	Pengaturan dan panduan ini: klik kanan panel.
 Skip	Lewati
-Back	Kembali
 Next	Berikutnya
-Empty	Kosong
 New workspace	Ruang kerja baru
+Workspace 	Ruang kerja
+Empty	Kosong
 No open windows	Tidak ada jendela terbuka
-NotNow Shell — overview	NotNow Shell — ikhtisar
+Focus 	Fokus 
+ min	 mnt
 Tray icons	Ikon tray
 hidden	tersembunyi
 Off	Mati
@@ -357,18 +422,29 @@ More	Lainnya
 Cancel	Batal
 TILE	TILE
 FREE	BEBAS
+Lang	Bahasa
 Net	Jrg
+Speed	Kecepatan
+Battery	Baterai
+Quick	Cepat
 CPU	CPU
+Agents	Agen
+Player	Pemutar
+Mic	Mik.
+Devs	Perang.
+Shelf	Rak
+Hidden	Tersembunyi
 Could not save	Tidak dapat menyimpan
 Pictures	Gambar
 Picture for the logo	Gambar untuk logo
+Panel wallpaper	Wallpaper panel
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Kalender dan notifikasi
 Tiling is on. Click to pause	Tiling aktif. Klik untuk menjeda
 Windows are free. Click to tile them	Jendela bebas. Klik untuk menatanya
 Keyboard layout	Tata letak keyboard
 Network	Jaringan Wi-Fi
 Network speed	Kecepatan jaringan
-Battery	Baterai
 System load	Beban sistem
 Exit safe mode (restart)	Keluar dari mode aman (mulai ulang)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Mode aman berjalan tanpa hook keyboard, perubahan bilah tugas, pengambilalihan tray, dan tiling
@@ -379,12 +455,15 @@ Clock	Jam
 Window title	Judul jendela
 File Explorer	File Explorer
 Show desktop	Tampilkan desktop
+Device charge	Daya perangkat
+File shelf	Rak berkas
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	Mulai ulang NotNow
+Settings and help	Pengaturan dan bantuan
 Edit panel	Edit panel
 Restart in safe mode	Mulai ulang dalam mode aman
 Recovery	Pemulihan
 Select block	Pilih blok
-Workspace 	Ruang kerja
 Toggle tiling	Alihkan tiling
 Remove divider	Hapus pemisah
 Unpin from panel	Lepas dari panel
@@ -396,13 +475,65 @@ Why is it here?	Mengapa ada di sini?
 New window	Jendela baru
 Pin to panel	Sematkan ke panel
 folder	folder
-Folder	Folder
-Text	Teks
-files	file
-Power saver	Penghemat daya
-Balanced	Seimbang
-Better performance	Performa lebih baik
-Best performance	Performa terbaik
+File received: 	File diterima: 
+Sent to the phone: 	Terkirim ke ponsel: 
+NotNow Shell — quick settings	NotNow Shell — pengaturan cepat
+NotNow Shell — now playing	NotNow Shell — sedang diputar
+NotNow Shell — notifications	NotNow Shell — notifikasi
+Show	Tampilkan
+Volume	Volume
+Brightness	Kecerahan
+PC screen only	Hanya layar PC
+Duplicate	Duplikat
+Extend	Perluas
+Second screen only	Hanya layar kedua
+  (recommended)	  (disarankan)
+ Hz	 Hz
+Mute	Bisukan
+Customize	Sesuaikan
+Add device	Tambah perangkat
+Hours	Jam
+Minutes	Menit
+Pause	Jeda
+Play	Putar
+Previous	Sebelumnya
+Clear all	Hapus semua
+Do not disturb	Jangan ganggu
+Nothing is playing	Tidak ada yang diputar
+History is off in Privacy	Riwayat dimatikan di “Privasi”
+No notifications	Tidak ada notifikasi
+h	j
+min	mnt
+Notifications pause until it ends.	Notifikasi dijeda sampai selesai.
+Choose how long.	Pilih durasi.
+battery 	baterai 
+, charging	, mengisi daya
+Receive files from a phone	Terima file dari ponsel
+Send files to a phone	Kirim file ke ponsel
+Scan with the phone's camera	Pindai dengan kamera ponsel
+ min left	 mnt tersisa
+Stop sharing	Hentikan berbagi
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Papan klip bersama, file dan tautan, notifikasi ponsel, serta kendali PC dari ponsel Android Anda. Windows mungkin meminta izin jaringan untuk NotNow: izinkan di jaringan pribadi.
+Turn on phone link	Aktifkan tautan ponsel
+ wants to connect	 ingin terhubung
+Is this the same number as on the phone?	Apakah angkanya sama dengan di ponsel?
+Now confirm on the phone…	Sekarang konfirmasi di ponsel…
+Same	Sama
+Different	Berbeda
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Di ponsel: buka NotNow, ketuk “Cari komputer”, lalu pilih PC ini. Kedua layar akan menampilkan sebuah angka.
+Forget	Lupakan
+Connect a phone	Hubungkan ponsel
+Connect another phone	Hubungkan ponsel lain
+Sharing	Berbagi
+Without the app	Tanpa aplikasi
+Shared clipboard	Papan klip bersama
+Phone notifications	Notifikasi ponsel
+Receive files from the phone	Terima file dari ponsel
+Tick the programs the phone can start. The phone shows only these.	Centang program yang boleh dijalankan ponsel. Ponsel hanya menampilkan program ini.
+Programs on the phone	Program di ponsel
+Choose	Pilih
+Received files	File yang diterima
+Phone app (APK)	Aplikasi ponsel (APK)
 Landscape	Lanskap
 Portrait	Potret
 Landscape (flipped)	Lanskap (dibalik)
@@ -410,8 +541,6 @@ Portrait (flipped)	Potret (dibalik)
 Monitors	Monitor
 Night light	Cahaya malam
 Colour filter	Filter warna
-Built-in display	Layar bawaan
-Display	Layar
 Grey	Abu-abu
 Invert	Balik warna
 None	Tidak ada
@@ -419,25 +548,24 @@ Night, filter	Malam, filter
 Night light on	Cahaya malam aktif
 Filter: 	Filter:
 Monitors, colour	Monitor, warna
+ h	 j
+ h 	 j 
 No adapter	Tidak ada adaptor
 On	Aktif
 Airplane mode	Mode pesawat
 Unavailable	Tidak tersedia
-Do not disturb	Jangan ganggu
 Power mode	Mode daya
 Project	Proyeksi
  display	 layar
 Focus	Fokus
- min left	 mnt tersisa
 Theme	Tema
- h	 j
+Display	Layar
  d	 hr
 Primary	Utama
 Resolution	Resolusi
 Refresh rate	Kecepatan refresh
 Scale	Skala
 Orientation	Orientasi
- Hz	 Hz
 In Windows settings	Di pengaturan Windows
 SDR brightness	Kecerahan SDR
 all screens	semua layar
@@ -447,22 +575,14 @@ Keep these display settings?	Pertahankan pengaturan layar ini?
 Keep	Pertahankan
 Revert	Kembalikan
 Brightness unavailable	Kecerahan tidak tersedia
-Add device	Tambah perangkat
 Windows display settings	Pengaturan layar Windows
-Nothing is playing	Tidak ada yang diputar
-Clear all	Hapus semua
-No notifications	Tidak ada notifikasi
-Show	Tampilkan
-Volume	Volume
-Brightness	Kecerahan
-PC screen only	Hanya layar PC
-Duplicate	Duplikat
-Extend	Perluas
-Second screen only	Hanya layar kedua
-  (recommended)	  (disarankan)
-NotNow Shell — quick settings	NotNow Shell — pengaturan cepat
-NotNow Shell — now playing	NotNow Shell — sedang diputar
-NotNow Shell — notifications	NotNow Shell — notifikasi
+Power saver	Penghemat daya
+Balanced	Seimbang
+Better performance	Performa lebih baik
+Best performance	Performa terbaik
+Built-in display	Layar bawaan
+Search settings	Cari pengaturan
+NotNow Shell settings	Pengaturan NotNow Shell
 Uninstall 	Copot
 The installer is damaged	Penginstal rusak
 Download it again.	Unduh lagi.
@@ -480,37 +600,29 @@ Finish	Selesai
 Launch NotNow Shell	Jalankan NotNow Shell
 Remove 	Hapus
 The program and its settings will be removed.	Program dan pengaturannya akan dihapus.
-Remove	Hapus
 Close it and try again.	Tutup lalu coba lagi.
  is removed	 telah dihapus
 Could not remove everything	Tidak semuanya dapat dihapus
-Shelf	Rak
 Drop files here	Letakkan file di sini
 Drag all	Seret semua
-The files stay where they are	File tetap di tempatnya
-Drag a row into any program	Seret baris ke program mana pun
+Drop files here, then drag them out	Letakkan berkas di sini, lalu
+into any program	seret ke program mana pun
+To the phone	Ke ponsel
 NotNow Shell — shelf	NotNow Shell — rak
- file	 file
- files	 file
+Change	Ubah
 NotNow Shell — pinned picture	NotNow Shell — gambar tersemat
-Frame	Bingkai
-Arrow	Panah
-Blur	Buramkan
-Pen	Pena
 Pin	Sematkan
-Save	Simpan
-Copy	Salin
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Seret untuk memilih area  ·  F layar penuh  ·  Esc batal
-Recording starts in 	Perekaman dimulai dalam
+Window	Jendela
+Click a window  ·  W back to an area  ·  Esc cancel	Klik sebuah jendela  ·  W kembali ke area  ·  Esc batal
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Seret area  ·  F seluruh layar  ·  W jendela  ·  Esc batal
 Stop	Berhenti
+Resume	Lanjutkan
+Paused	Dijeda
 Saving…	Menyimpan…
-No video encoder — try GIF	Tidak ada encoder video — coba GIF
-Could not record	Tidak dapat merekam
-NotNow Shell — recording	NotNow Shell — perekaman
-Select a larger area to record	Pilih area yang lebih besar untuk direkam
+The disk is full: free some space and try again	Disk penuh: kosongkan ruang lalu coba lagi
+Could not write the file: check the folder and access	Berkas tidak dapat ditulis: periksa folder dan akses
 Saved: 	Tersimpan:
 Couldn't save the picture	Tidak dapat menyimpan gambar
-NotNow Shell — screenshot	NotNow Shell — tangkapan layar
 Apps	Aplikasi
 AI	AI
 System	Sistem
@@ -543,7 +655,6 @@ Columns	Kolom
 Monocle	Monocle
 File manager	Pengelola file
 Power settings	Pengaturan daya
-NotNow Shell settings	Pengaturan NotNow Shell
 Restore Windows Explorer & Exit	Pulihkan Windows Explorer & Keluar
 Exit NotNow	Keluar dari NotNow
 Activate	Aktifkan
@@ -653,7 +764,6 @@ Calculator and unit converter	Kalkulator dan pengonversi unit
 Read the NTFS file table for a fast file index (asks for administrator rights)	Baca tabel file NTFS untuk pengindeksan cepat (memerlukan hak administrator)
 Folders for content search (semicolon-separated; empty = your user folder)	Folder untuk pencarian konten (pisahkan dengan titik koma; kosong = folder pengguna Anda)
 Notifications and calendar	Notifikasi dan kalender
-Window overview	Ikhtisar jendela
 Follow Windows	Ikuti Windows
 English	Inggris
 Russian	Rusia
@@ -713,7 +823,6 @@ Motion	Gerakan
 Follow system	Ikuti sistem
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Pembatalan ini juga memengaruhi ruang kerja lain. Batalkan perubahan yang lebih baru terlebih dahulu. Jika riwayatnya telah kedaluwarsa, transfer ini tidak dapat dibatalkan lagi.
 Got it	Mengerti
-Change	Ubah
 Smart layout templates (experimental)	Templat tata letak cerdas (eksperimental)
 Save this workspace layout	Simpan tata letak ruang kerja ini
 Restore this workspace layout	Pulihkan tata letak ruang kerja ini
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Pintasan d
 Show where a dragged window will land	Tunjukkan posisi jendela yang diseret akan ditempatkan
 Tile here	Tile di sini
 Show the charge of keyboard, mouse and gamepad	Tampilkan daya baterai keyboard, mouse, dan gamepad
- of 	 dari 
-memory	memori
-GPU	GPU
-working	bekerja
 waiting for you	menunggu Anda
 AI agents: click to connect	Agen AI: klik untuk menghubungkan
 AI agents: no sessions	Agen AI: tidak ada sesi
+No hidden icons	Tidak ada ikon tersembunyi
 Order, names, and which icons stay on the panel	Urutan, nama, dan ikon yang tetap di panel
 Order and names of the icons	Urutan dan nama ikon
 No application icons yet	Belum ada ikon aplikasi
@@ -776,17 +882,22 @@ Network: Wi-Fi	Jaringan: Wi-Fi
 Network: Ethernet	Jaringan: Ethernet
 No network connection	Tidak ada koneksi jaringan
 Network speed: 	Kecepatan jaringan: 
+Wireless devices: nothing to charge	Perangkat nirkabel: tidak ada yang perlu diisi
 , charge it	, isi daya
+. Middle click turns it off	. Klik tengah mematikannya
 Microphone off: 	Mikrofon mati: 
 . Middle click turns it on	. Klik tengah untuk mengaktifkan
-Shelf: 	Rak: 
-. Click to open	. Klik untuk membuka
+ · right click: arrange	 · klik kanan: atur
+Player: nothing is playing	Pemutar: tidak ada yang diputar
 Battery 	Baterai 
 , on mains power	, terhubung ke daya listrik
 Microphone off	Mikrofon mati
 Microphone on	Mikrofon aktif
+Focus is over	Fokus selesai
+Notifications are back on.	Notifikasi aktif kembali.
+Missed: 	Terlewat: 
+Nothing missed.	Tidak ada yang terlewat.
 Unmute	Bunyikan
-Mute	Bisukan
 Volume mixer	Mixer volume
 Turn the microphone on	Aktifkan mikrofon
 Networks and Wi-Fi	Jaringan dan Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Pengaturan bahasa dan keyboard
 Task Manager	Pengelola Tugas
 Open the shelf	Buka rak
 Turn the shelf off	Matikan rak
-Pause	Jeda
-Play	Putar
 Next track	Trek berikutnya
 Previous track	Trek sebelumnya
 Hide the player	Sembunyikan pemutar
 Context menu	Menu konteks
- · right click: arrange	 · klik kanan: atur
+Your free trial has ended	Uji coba gratis Anda telah berakhir
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Terima kasih telah mencoba NotNow Shell. Untuk terus menggunakannya, dapatkan versi lengkapnya di Telegram. Pengaturan Anda tetap seperti semula.
+Buy NotNow Shell	Beli NotNow Shell
+Exit	Keluar
 Style	Gaya
 Elements	Elemen
 Behavior	Perilaku
@@ -841,19 +953,20 @@ Corner radius	Radius sudut
 Opacity	Opasitas
 Distance from edge	Jarak dari tepi
 Width	Lebar
+Wallpaper dim	Peredupan wallpaper
 How many desktops	Jumlah desktop
 Fit content width	Sesuaikan lebar konten
 Show the panel on this screen	Tampilkan panel di layar ini
 Tray icons on this screen	Ikon tray di layar ini
 Floating islands	Pulau mengambang
-The mouse wheel over the panel switches desktops	Roda mouse di atas panel mengganti desktop
+Wheel over the panel switches desktops	Roda mouse di panel mengganti desktop
 Windows of one program share a button	Jendela dari satu program berbagi satu tombol
 Windows of every desktop	Jendela dari setiap desktop
 Window thumbnail on hover	Gambar mini jendela saat mouse diarahkan
 The middle mouse button closes a window	Tombol tengah mouse menutup jendela
 Show desktop button in the corner	Tombol tampilkan desktop di sudut
 AI agents: what your assistants are doing	Agen AI: apa yang dikerjakan asisten Anda
-File shelf at the screen edge	Rak file di tepi layar
+File shelf: an icon on the panel	Rak berkas: ikon di panel
 Tray icons in a drawer	Ikon tray dalam laci
 12-hour time (AM / PM)	Format 12 jam (AM / PM)
 Keyboard layout (EN / RU)	Tata letak keyboard (EN / RU)
@@ -868,6 +981,8 @@ Accent	Aksen
 Muted	Redup
 ‹ Previous	‹ Sebelumnya
 Next ›	Berikutnya ›
+Desktop	Desktop
+File…	File…
 Middle	Tengah
 End	Akhir
 When window maximized	Saat jendela dimaksimalkan
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Warna teks panel (kosong = mengikuti tem
 Panel edge, px (0 = a thin line)	Tepi panel, px (0 = garis tipis)
 Panel edge colour (empty = accent)	Warna tepi panel (kosong = aksen)
 Panel shadow, %	Bayangan panel, %
+Panel wallpaper dim, %	Peredupan wallpaper panel, %
 Desktops on the panel	Desktop di panel
 Desktop labels, comma separated (up to 2 characters each)	Label desktop, pisahkan dengan koma (maks. 2 karakter)
 Frame colour (empty = accent)	Warna bingkai (kosong = aksen)
@@ -902,8 +1018,10 @@ Window corners	Sudut jendela
 Opacity of windows not in front, % (100 = solid)	Opasitas jendela yang tidak di depan, % (100 = solid)
 Comfortable window width	Lebar jendela nyaman
 Comfortable window height	Tinggi jendela nyaman
+The mouse wheel over the panel switches desktops	Roda mouse di atas panel mengganti desktop
 Window management (tiling)	Manajemen jendela (tiling)
 Tray icons in the panel	Ikon tray di panel
+Web search engine	Mesin pencari web
 More games for the Games tab	Game tambahan untuk tab Game
 Drives to search for files (empty = all)	Drive untuk mencari file (kosong = semua)
 Folders left out of the file search	Folder yang tidak disertakan dalam pencarian file
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Panjang panel, % dari tepi (u
 Show Windows notifications in NotNow Shell's card	Tampilkan notifikasi Windows di kartu NotNow Shell
 Hide the Windows banner of those notifications	Sembunyikan banner Windows untuk notifikasi tersebut
 Now playing player	Pemutar sedang diputar
-Second screenshot key (works in games too)	Tombol tangkapan layar kedua (berfungsi di game juga)
+Clipboard history (turn it on in Laboratory)	Riwayat papan klip (aktifkan di Laboratorium)
 Run a command (opens search)	Jalankan perintah (membuka pencarian)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Ikon baki tersembunyi (panah, Enter, Esc)
 Microphone off / on	Mikrofon mati / aktif
 Show an icon while the microphone is off	Tampilkan ikon saat mikrofon mati
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Program yang layar penuhnya bukan game (pintasan NotNow tetap berfungsi)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Tangkapan layar NotNow alih-alih alat Windows (Win+Shift+S dan PrintScreen)
-Screenshot	Tangkapan layar
-Computer sound in screen videos	Suara komputer dalam video layar
-Microphone in screen videos	Mikrofon dalam video layar
+Folder for screen videos (empty: Videos\\Recordings)	Folder untuk video layar (kosong: Videos\\Recordings)
 System load (processor, memory, graphics card)	Beban sistem (prosesor, memori, kartu grafis)
 Network speed (download and upload)	Kecepatan jaringan (unduh dan unggah)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Pertahankan menu Mulai Windows (tombol Win) saat bilah tugas disembunyikan
@@ -933,6 +1049,7 @@ Keep a clipboard history	Simpan riwayat papan klip
 Clipboard entries kept	Jumlah entri papan klip yang disimpan
 Clipboard history age, days (0 = no limit)	Usia riwayat papan klip, hari (0 = tanpa batas)
 Keep the clipboard history after a restart	Pertahankan riwayat papan klip setelah mulai ulang
+Encrypt the saved clipboard history for this Windows account	Enkripsi riwayat papan klip yang disimpan untuk akun Windows ini
 Application icon shape	Bentuk ikon aplikasi
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Radius sudut untuk ikon kustom, % ukuran (0 persegi, 50 lingkaran)
 Seconds on the panel clock	Detik pada jam panel
@@ -943,6 +1060,11 @@ Pin window on top	Sematkan jendela di atas
 Floating console (show or hide)	Konsol mengambang (tampilkan atau sembunyikan)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Cara jendela meluncur ke tempatnya
+A new window appears	Munculnya jendela baru
+Switching workspaces	Berpindah desktop
+Layout by number of windows (for example 4:grid;7:columns)	Tata letak menurut jumlah jendela (mis. 4:grid;7:columns)
+Pointer follows focus shortcuts	Penunjuk mengikuti pintasan fokus
 How many windows glide at once (0 = none)	Berapa banyak jendela meluncur sekaligus (0 = tidak ada)
 Live wallpaper behind windows	Wallpaper animasi di belakang jendela
 Monospace font for code (empty = automatic)	Font monospace untuk kode (kosong = otomatis)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Periksa aturan: tahan di sini dan 
 Version	Versi
 Settings file	File pengaturan
 Emergency exit, at any moment	Keluar darurat, kapan saja
+Licence	Lisensi
+Free trial	Uji coba gratis
+Privacy policy (opens the web page)	Kebijakan privasi (membuka halaman web)
+Help	Bantuan
+Your settings	Pengaturan Anda
 Third-party licenses (opens the folder)	Lisensi pihak ketiga (membuka folder)
+Save settings to a file…	Simpan pengaturan ke file…
+Load settings from a file…	Muat pengaturan dari file…
 Open the data folder (settings and logs)	Buka folder data (pengaturan dan log)
 Collect report (a zip on the desktop)	Kumpulkan laporan (zip di desktop)
 Theme name	Nama tema
@@ -1001,14 +1130,14 @@ More settings (	Pengaturan lainnya (
 Edit the panel…	Edit panel…
 Give the Win key back to Windows	Kembalikan tombol Win ke Windows
 Give Windows its dark/light mode back	Kembalikan mode gelap/terang ke Windows
-Do not start NotNow with Windows	Jangan jalankan NotNow bersama Windows
+Windows taskbar	Bilah tugas Windows
+Windows Snap (window snapping)	Windows Snap (penempelan jendela)
 Give everything back and exit (taskbar, Snap, Explorer)	Kembalikan semuanya dan keluar (bilah tugas, Snap, Explorer)
 Leave as is	Biarkan apa adanya
 Tiled	Di-tile
 Floating	Mengambang
 Custom	Kustom
 Win (recommended)	Win (disarankan)
-Hidden	Tersembunyi
 Icon with a player window	Ikon dengan jendela pemutar
 Just what is on it	Hanya sesuai isinya
 A share of the edge	Sebagian dari tepi
@@ -1027,12 +1156,51 @@ Numbers	Angka
 While a window is maximized	Saat jendela dimaksimalkan
 Always (shows at the edge or while Win is held)	Selalu (muncul di tepi atau saat tombol Win ditahan)
 Never	Jangan pernah
+Normal (smaller files)	Normal (berkas lebih kecil)
+High (sharp text)	Tinggi (teks tajam)
+60 (smooth, bigger files)	60 (mulus, berkas lebih besar)
+Springy (a little overshoot)	Lentur (sedikit memantul)
+Quick and sharp	Cepat dan tegas
+Smooth	Halus
+Just there	Langsung di tempat
+Grows out of its tile	Tumbuh di tempatnya
+Slides away and fades	Bergeser ke samping dan memudar
+Fades	Memudar
 Slightly round	Agak bulat
 As Windows draws them	Seperti yang digambar Windows
 As they are	Apa adanya
 Roomy	Lapang
 Never pause it	Jangan pernah jeda
 Pause while windows cover the desktop	Jeda saat jendela menutupi desktop
+Programs and files	Program dan file
+ on the panel	 di panel
+Cannot be applied: 	Tidak dapat diterapkan: 
+✓ applied	✓ diterapkan
+yours	milik Anda
+licence: 	lisensi: 
+New rule	Aturan baru
+New theme	Tema baru
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Belum ada aturan. Aturan memberi tahu NotNow apa yang dilakukan pada jendela satu program: mengambang, disematkan di atas, desktop, ukuran.
+The Windows dark/light mode is back as it was	Mode gelap/terang Windows telah kembali seperti semula
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Ini akan menutup NotNow Shell dan mengembalikan Windows seperti semula:\n\n• bilah tugas Windows dan area desktop kembali;\n• snapping jendela (Snap) diaktifkan kembali;\n• pengaturan shell masuk kembali ke Explorer, jika NotNow diatur di sana;\n• Explorer dimulai.\n\nPengaturan Anda tetap disimpan. Lanjutkan?
+• NotNow no longer starts with Windows;\n	• NotNow tidak lagi dimulai bersama Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• mode gelap/terang Windows kembali seperti semula;\n
+Release the button over the window	Lepaskan tombol di atas jendela
+Release the button over another program's window	Lepaskan tombol di atas jendela program lain
+Program and class filled in	Program dan kelas terisi
+No rule matches this window	Tidak ada aturan yang cocok dengan jendela ini
+covered by an earlier rule	tercakup oleh aturan sebelumnya
+Hold the mouse button on this row and release it over a window	Tahan tombol mouse di baris ini dan lepaskan di atas jendela
+The new emergency shortcut works after NotNow restarts.	Pintasan darurat baru berfungsi setelah NotNow dimulai ulang.
+Choose a colour or enter six hex digits.	Pilih warna atau masukkan enam digit hex.
+Automatic	Otomatis
+Desktop wallpaper	Wallpaper desktop
+Choose picture…	Pilih gambar…
+Commercial software, all rights reserved	Perangkat lunak komersial, hak cipta dilindungi
+Days left: %d	Sisa hari: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bilah tugas Windows diubah. Ikon baki berpindah setelah NotNow dimulai ulang.
+Switched off in Windows: Settings > Apps > Startup	Dimatikan di Windows: Pengaturan > Aplikasi > Startup
+Could not change the start with Windows.	Tidak dapat mengubah mulai bersama Windows.
 Looking at this computer…	Memeriksa komputer ini…
 Collecting the report…	Mengumpulkan laporan…
 The report is on the desktop	Laporan ada di desktop
@@ -1049,6 +1217,11 @@ Default look applied	Tampilan default diterapkan
 This theme cannot be applied: 	Tema ini tidak dapat diterapkan: 
 Theme applied: 	Tema diterapkan: 
 This build has no licenses folder	Build ini tidak memiliki folder lisensi
+Could not write the settings file	Tidak dapat menulis file pengaturan
+Settings saved to the file	Pengaturan disimpan ke file
+This is not a NotNow settings file	Ini bukan file pengaturan NotNow
+The file has a value NotNow does not accept: 	Berkas berisi nilai yang tidak diterima NotNow: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Pengaturan dimuat. Yang lama disimpan di notnow.ini.before-load.bak; pintasan darurat berubah setelah dimulai ulang.
 ignored	diabaikan
 floating	mengambang
 tiled	di-tile
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	Pola memiliki karakter yang tidak dapat diguna
 Name a program, a class or a title: a rule for everything is not allowed	Tentukan program, kelas, atau judul: aturan untuk semua tidak diizinkan
 A number is out of range	Angka di luar rentang
 Fix the highlighted fields first	Perbaiki bidang yang disorot terlebih dahulu
-Release the button over another program's window	Lepaskan tombol di atas jendela program lain
-Program and class filled in	Program dan kelas terisi
-No rule matches this window	Tidak ada aturan yang cocok dengan jendela ini
-✓ applied	✓ diterapkan
-covered by an earlier rule	tercakup oleh aturan sebelumnya
-Hold the mouse button on this row and release it over a window	Tahan tombol mouse di baris ini dan lepaskan di atas jendela
-Choose a colour or enter six hex digits.	Pilih warna atau masukkan enam digit hex.
-Automatic	Otomatis
-The Windows dark/light mode is back as it was	Mode gelap/terang Windows telah kembali seperti semula
-Could not change the start with Windows.	Tidak dapat mengubah mulai bersama Windows.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Ini akan menutup NotNow Shell dan mengembalikan Windows seperti semula:\n\n• bilah tugas Windows dan area desktop kembali;\n• snapping jendela (Snap) diaktifkan kembali;\n• pengaturan shell masuk kembali ke Explorer, jika NotNow diatur di sana;\n• Explorer dimulai.\n\nPengaturan Anda tetap disimpan. Lanjutkan?
-• the Windows dark/light mode returns to what it was;\n	• mode gelap/terang Windows kembali seperti semula;\n
-Release the button over the window	Lepaskan tombol di atas jendela
-Programs and files	Program dan file
- on the panel	 di panel
-Cannot be applied: 	Tidak dapat diterapkan: 
-yours	milik Anda
-licence: 	lisensi: 
-New rule	Aturan baru
-New theme	Tema baru
 NotNow is running alongside 	NotNow berjalan bersamaan dengan 
 . Windows may jump around. Turn off tiling in one of the programs.	. Jendela mungkin melompat-lompat. Matikan tiling di salah satu program.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Jendela ini milik program yang berjalan sebagai administrator, dan Windows tidak mengizinkan NotNow mengubahnya. Untuk tetap di atas, jalankan NotNow sebagai administrator juga.
@@ -1190,260 +1343,63 @@ Game bar	Xbox Game Bar
 Multitasking	Multitugas
 Remote Desktop	Desktop Jarak Jauh
 USB	USB
-Show all	Tampilkan semua
+Finished 	Selesai
+ ago	 lalu
+Waiting for your answer	Menunggu jawaban Anda
+Thinking	Berpikir
+Ready for a task	Siap menerima tugas
+Asks: 	Bertanya:
+ready	siap
+waiting: 	menunggu: 
+ session	 sesi
+ sessions	 sesi
+Connect an agent below	Hubungkan agen di bawah
+Start a task in a connected agent: it shows here.	Mulai tugas di agen yang terhubung: tugas itu muncul di sini.
+Then you see here what it does and when it needs you.	Di sini Anda melihat apa yang dikerjakannya dan kapan ia membutuhkan Anda.
+  connected	  terhubung
+Disconnect	Putuskan
+Could not change its settings file	Tidak dapat mengubah file pengaturannya
+Codex asks once to trust the hooks: confirm in /hooks	Codex meminta sekali untuk memercayai hook: konfirmasikan di /hooks
+now	sekarang
+— Slide 	— Slide 
+Retry	Coba lagi
+No Bluetooth adapter found	Adaptor Bluetooth tidak ditemukan
+No paired devices	Tidak ada perangkat yang dipasangkan
+Folder	Folder
+files	file
+The files stay where they are	File tetap di tempatnya
+Drag a row into any program	Seret baris ke program mana pun
+ file	 file
+ files	 file
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Seret untuk memilih area  ·  F layar penuh  ·  Esc batal
+ of 	 dari 
+memory	memori
+GPU	GPU
+Shelf: 	Rak: 
+. Click to open	. Klik untuk membuka
+File shelf at the screen edge	Rak file di tepi layar
+Do not start NotNow with Windows	Jangan jalankan NotNow bersama Windows
   active	  aktif
   custom	  kustom
-+ Add agent	+ Tambah agen
 + Custom	+ Kustom
 Add preset or custom agent:	Pilih bawaan atau tambahkan sendiri:
 Copied: 	Disalin: 
 Restore removed	Pulihkan yang dihapus
-Search settings	Cari pengaturan
-Search 	Cari di 
-Web search engine	Mesin pencari web
-Privacy policy (opens the web page)	Kebijakan privasi (membuka halaman web)
-Licence	Lisensi
-Commercial software, all rights reserved	Perangkat lunak komersial, hak cipta dilindungi
-Agent name	Nama agen
-How the card and the panel call it	Nama ini tampil di kartu dan di panel
-Add	Tambah
-Save settings to a file…	Simpan pengaturan ke file…
-Load settings from a file…	Muat pengaturan dari file…
-Settings saved to the file	Pengaturan disimpan ke file
 Settings loaded from the file	Pengaturan dimuat dari file
-This is not a NotNow settings file	Ini bukan file pengaturan NotNow
-Could not write the settings file	Tidak dapat menulis file pengaturan
-Help	Bantuan
-Your settings	Pengaturan Anda
-Scissors: screenshots, GIFs and screen recording.	Gunting: tangkapan layar, GIF, dan rekaman layar.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panelmu, aturanmu: pindahkan ke tepi mana pun, regangkan, sembunyikan ikon, kelompokkan menjadi pulau, pilih font dan warna sendiri.
-YOUR PANEL, YOUR WAY	PANELMU, CARAMU
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik kanan di area kosong panel lalu pilih “Edit panel”. Semua di bawah dilakukan di sana dan hasilnya langsung terlihat.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Pindahkan panel ke tepi layar mana pun, regangkan sepanjang tepi atau sesuaikan dengan isinya, atur jarak dari tepi.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Seret bagian di sepanjang bilah (logo, desktop, program, baki, jam) dan klik satu bagian untuk menyembunyikan atau menampilkannya.
-Floating islands: the bar falls apart into separate floating plates.	Pulau melayang: bilah terpecah menjadi pelat melayang yang terpisah.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Pulau agen AI: apa yang dikerjakan agenmu; aktifkan di editor.
-Your own font and colours for the panel are in Settings → Panel.	Font dan warna panel sendiri ada di Pengaturan → Panel.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Saat ini mati: aktifkan dengan tombol di bawah atau di Pengaturan → Laboratorium.
-Use NotNow screenshots	Pakai tangkapan layar NotNow
-Turn on clipboard history	Aktifkan riwayat papan klip
-Windows taskbar	Bilah tugas Windows
-Windows Snap (window snapping)	Windows Snap (penempelan jendela)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bilah tugas Windows diubah. Ikon baki berpindah setelah NotNow dimulai ulang.
-Switched off in Windows: Settings > Apps > Startup	Dimatikan di Windows: Pengaturan > Aplikasi > Startup
-• NotNow no longer starts with Windows;\n	• NotNow tidak lagi dimulai bersama Windows;\n
-The new emergency shortcut works after NotNow restarts.	Pintasan darurat baru berfungsi setelah NotNow dimulai ulang.
-The file has a value NotNow does not accept: 	Berkas berisi nilai yang tidak diterima NotNow: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Pengaturan dimuat. Yang lama disimpan di notnow.ini.before-load.bak; pintasan darurat berubah setelah dimulai ulang.
-Wheel over the panel switches desktops	Roda mouse di panel mengganti desktop
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Belum ada aturan. Aturan memberi tahu NotNow apa yang dilakukan pada jendela satu program: mengambang, disematkan di atas, desktop, ukuran.
-The Windows taskbar is hidden; the NotNow panel replaces it	Bilah tugas Windows disembunyikan; panel NotNow menggantikannya
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Disarankan. Pintasan singkat: Win + Spasi membuka pencarian, bukan pergantian tata letak.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Tekan tombol ikhtisar dan setiap desktop muncul sebagai panel dengan ikon jendelanya, termasuk yang tersembunyi di desktop lain. Klik jendela untuk langsung ke sana, atau seret ke panel lain untuk memindahkannya. Esc menutup ikhtisar.
-Settings → Laboratory	Pengaturan → Laboratorium
-Clipboard history (turn it on in Laboratory)	Riwayat papan klip (aktifkan di Laboratorium)
 No news for a while	Lama tidak ada kabar
-Clipboard history is off	Riwayat papan klip nonaktif
-Turn it on in Settings → Laboratory	Aktifkan di Pengaturan → Laboratorium
-Admin window: press Ctrl+V	Jendela admin: tekan Ctrl+V
-Admin window: keys are blocked	Jendela admin: tombol diblokir
 Could not write the file: check free space and access	Tidak dapat menulis berkas: periksa ruang kosong dan akses
 The shelf clears when NotNow closes	Rak dikosongkan saat NotNow ditutup
-History is off in Privacy	Riwayat dimatikan di “Privasi”
-Focus is over	Fokus selesai
-Notifications are back on.	Notifikasi aktif kembali.
-Missed: 	Terlewat: 
-Nothing missed.	Tidak ada yang terlewat.
- more — Windows mixer	 lagi — mixer Windows
-Previous	Sebelumnya
-Customize	Sesuaikan
-Lang	Bahasa
-Speed	Kecepatan
-Quick	Cepat
-Agents	Agen
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Hapus yang selesai
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Seret pulau ke sepertiga kiri, tengah, atau kanan bilah: pulau-pulau menyebar di seluruh tepi.
-Your free trial has ended	Uji coba gratis Anda telah berakhir
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Terima kasih telah mencoba NotNow Shell. Untuk terus menggunakannya, dapatkan versi lengkapnya di Telegram. Pengaturan Anda tetap seperti semula.
-Buy NotNow Shell	Beli NotNow Shell
-Exit	Keluar
-Free trial	Uji coba gratis
-Days left: %d	Sisa hari: %d
-File shelf	Rak berkas
-File shelf: an icon on the panel	Rak berkas: ikon di panel
-Drop files here, then drag them out	Letakkan berkas di sini, lalu
-into any program	seret ke program mana pun
-Settings and help	Pengaturan dan bantuan
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Rak berkas: ikon di panel dengan penghitung. Letakkan berkas di atasnya, lalu seret ke program mana pun. Nonaktif secara bawaan: aktifkan di editor (Widget, Alat).
- waiting for you	 menunggu Anda
- working	 bekerja
-waiting for your answer	menunggu jawaban Anda
-needs permission: 	minta izin: 
-thinking	berpikir
-no news for a while	lama tidak ada kabar
-waiting for a task	menunggu tugas
-Go to	Buka
-%d more	%d lagi
-Nobody is working right now	Tidak ada yang bekerja sekarang
- or 	 atau 
-Connect an agent on the Connections page.	Hubungkan agen di halaman Koneksi.
-Start a task in %s: it shows up here.	Mulai tugas di %s: tugas akan muncul di sini.
-Connections ›	Koneksi ›
-Connected. Open a new session: it shows up here	Terhubung. Buka sesi baru: sesi akan muncul di sini
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Terhubung. Codex akan bertanya soal hook: ketik /hooks lalu pilih Trust
-Working · last signal %s	Aktif · sinyal terakhir %s
-Could not change the settings file: it is busy or damaged	Tidak dapat mengubah file pengaturan: sedang dipakai atau rusak
-NotNow added %d commands to the file	NotNow menambahkan %d perintah ke file
-NotNow adds %d commands to the file	NotNow akan menambahkan %d perintah ke file
-A copy from before the change: %s	Salinan sebelum perubahan: %s
-Other settings stay as they are. A copy of the file is kept: %s	Pengaturan lain tidak berubah. Salinan file disimpan: %s
-Test connection	Uji koneksi
-What changed	Apa yang berubah
-Checking…	Memeriksa…
-NotNow receives signals. Now start a session in the agent	NotNow menerima sinyal. Sekarang mulai sesi di agen
-NotNow's helper did not answer. Turn the switch off and on	Program bantu NotNow tidak menjawab. Matikan lalu nyalakan sakelar
-Open folder	Buka folder
-Own icon on the panel	Ikon sendiri di panel
-Connections	Koneksi
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow mengetahui apa yang dikerjakan agen melalui hook-nya: perintah singkat yang dijalankan agen sendiri. Teks permintaan dan perintah tidak pernah disimpan atau ditampilkan.
-Found on this PC	Ditemukan di PC ini
-Not found on this PC: %s	Tidak ditemukan di PC ini: %s
-Your own script or program	Skrip atau program sendiri
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Untuk skrip sendiri: tambahkan nama, lalu skrip melaporkan statusnya dengan perintah di bawah. Hanya status yang dicatat.
-Copied	Disalin
-Disconnect all	Putuskan semua
-Do this before you uninstall NotNow	Lakukan ini sebelum menghapus NotNow
 just now	baru saja
 %d min ago	%d mnt lalu
 %d h ago	%d jam lalu
 %d d ago	%d hr lalu
-Player	Pemutar
-Mic	Mik.
-Devs	Perang.
-Device charge	Daya perangkat
-Wireless devices: nothing to charge	Perangkat nirkabel: tidak ada yang perlu diisi
-. Middle click turns it off	. Klik tengah mematikannya
-Player: nothing is playing	Pemutar: tidak ada yang diputar
-Drag a part anywhere along the bar: it stays where you let go of it.	Seret sebuah bagian ke mana saja di bilah: bagian itu tetap di tempat Anda melepaskannya.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Ikon apa pun bisa dikeluarkan sebagai pulau tersendiri: pemutar, mikrofon, daya perangkat, rak berkas, tombol ikon tersembunyi.
-No hidden icons	Tidak ada ikon tersembunyi
-Hidden tray icons (arrows, Enter, Esc)	Ikon baki tersembunyi (panah, Enter, Esc)
-Launching 	Menjalankan 
-Drive not available: 	Drive tidak tersedia: 
-Did not start in time: 	Tidak berjalan tepat waktu: 
-Phone	Ponsel
-File received: 	File diterima: 
-battery 	baterai 
-, charging	, mengisi daya
 Phone link is off	Tautan ponsel nonaktif
 No phone is paired yet	Belum ada ponsel yang dipasangkan
  paired	 dipasangkan
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Papan klip bersama, file dan tautan, notifikasi ponsel, serta kendali PC dari ponsel Android Anda. Windows mungkin meminta izin jaringan untuk NotNow: izinkan di jaringan pribadi.
-Turn on phone link	Aktifkan tautan ponsel
- wants to connect	 ingin terhubung
-Is this the same number as on the phone?	Apakah angkanya sama dengan di ponsel?
-Same	Sama
-Different	Berbeda
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Di ponsel: buka NotNow, ketuk “Cari komputer”, lalu pilih PC ini. Kedua layar akan menampilkan sebuah angka.
-Forget	Lupakan
-Connect a phone	Hubungkan ponsel
-Connect another phone	Hubungkan ponsel lain
-Shared clipboard	Papan klip bersama
-Phone notifications	Notifikasi ponsel
-Receive files from the phone	Terima file dari ponsel
-Received files	File yang diterima
-Phone app (APK)	Aplikasi ponsel (APK)
 The phone app file was not found next to NotNow Shell.	File aplikasi ponsel tidak ditemukan di samping NotNow Shell.
 NotNow Shell — phone	NotNow Shell – ponsel
-Now confirm on the phone…	Sekarang konfirmasi di ponsel…
-Sharing	Berbagi
-Without the app	Tanpa aplikasi
-Send files to a phone	Kirim file ke ponsel
-Receive files from a phone	Terima file dari ponsel
-Scan with the phone's camera	Pindai dengan kamera ponsel
-Stop sharing	Hentikan berbagi
-To the phone	Ke ponsel
-Programs on the phone	Program di ponsel
-Choose	Pilih
-Tick the programs the phone can start. The phone shows only these.	Centang program yang boleh dijalankan ponsel. Ponsel hanya menampilkan program ini.
-Sent to the phone: 	Terkirim ke ponsel: 
-Links	Tautan
-Images	Gambar
-Nothing here yet	Belum ada apa pun di sini
-Copied text appears here.	Teks yang disalin muncul di sini.
-Copied links appear here.	Tautan yang disalin muncul di sini.
-Copied pictures appear here.	Gambar yang disalin muncul di sini.
-Copied files appear here.	File yang disalin muncul di sini.
-Pin an entry and it stays here.	Sematkan entri dan entri itu akan tetap di sini.
-Hours	Jam
-Minutes	Menit
-Choose how long.	Pilih durasi.
-Notifications pause until it ends.	Notifikasi dijeda sampai selesai.
-h	j
-min	mnt
-Focus 	Fokus 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kartu kecil berisi sakelar yang sering dipakai: Wi-Fi, Bluetooth, cahaya malam, jangan ganggu, dan papan ketik layar. Pusat notifikasi menyimpan notifikasi terbaru Anda. Ubin «Fokus» membuka roda untuk mengatur timer dalam menit; selama berjalan, panel menampilkan sisa menit di bawah jam.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Semua yang Anda salin diingat, jadi Anda dapat membuka daftar, memilih teks atau gambar lama, lalu menempelkannya. Kata sandi yang disalin dari pengelola kata sandi tidak pernah disimpan. Secara default riwayat hanya ada di memori dan hilang saat Anda keluar; Anda dapat membiarkannya tersimpan di disk atau menonaktifkannya. Tab memilah daftar menjadi teks, tautan, gambar, berkas, dan yang disematkan. Riwayat yang disimpan dienkripsi untuk akun Windows Anda.
-Encrypt the saved clipboard history for this Windows account	Enkripsi riwayat papan klip yang disimpan untuk akun Windows ini
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tekan Tab atau Ctrl+1…6 untuk beralih tab: Semua, Teks, Tautan, Gambar, Berkas, Disematkan.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Tekan ubin «Fokus», putar roda ke waktu yang Anda perlukan, lalu tekan Mulai.
-The saved history is readable only from your Windows account.	Riwayat yang disimpan hanya bisa dibaca dari akun Windows Anda.
-How windows glide into place	Cara jendela meluncur ke tempatnya
-A new window appears	Munculnya jendela baru
-Switching workspaces	Berpindah desktop
-Springy (a little overshoot)	Lentur (sedikit memantul)
-Quick and sharp	Cepat dan tegas
-Smooth	Halus
-Just there	Langsung di tempat
-Grows out of its tile	Tumbuh di tempatnya
-Slides away and fades	Bergeser ke samping dan memudar
-Fades	Memudar
-Layout by number of windows (for example 4:grid;7:columns)	Tata letak menurut jumlah jendela (mis. 4:grid;7:columns)
-Pointer follows focus shortcuts	Penunjuk mengikuti pintasan fokus
-Record the screen	Rekam layar
-Window	Jendela
-Click a window  ·  W back to an area  ·  Esc cancel	Klik sebuah jendela  ·  W kembali ke area  ·  Esc batal
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Apa yang direkam  ·  seret area  ·  F seluruh layar  ·  W jendela  ·  Esc batal
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Seret area  ·  F seluruh layar  ·  W jendela  ·  Esc batal
-Resume	Lanjutkan
-Paused	Dijeda
-The disk is full: free some space and try again	Disk penuh: kosongkan ruang lalu coba lagi
-Could not write the file: check the folder and access	Berkas tidak dapat ditulis: periksa folder dan akses
-Screen recording (needs the screenshot switch above)	Perekaman layar (memerlukan sakelar tangkapan layar di atas)
-Quality of screen videos	Kualitas video layar
-Frames per second of screen videos	Frame per detik pada video layar
-Highlight the pointer and clicks in screen videos	Sorot penunjuk dan klik pada video layar
-Folder for screen videos (empty: Videos\\Recordings)	Folder untuk video layar (kosong: Videos\\Recordings)
-Normal (smaller files)	Normal (berkas lebih kecil)
-High (sharp text)	Tinggi (teks tajam)
-60 (smooth, bigger files)	60 (mulus, berkas lebih besar)
-Panel wallpaper	Wallpaper panel
-Panel wallpaper dim, %	Peredupan wallpaper panel, %
-Wallpaper dim	Peredupan wallpaper
-Desktop	Desktop
-File…	File…
-Desktop wallpaper	Wallpaper desktop
-Choose picture…	Pilih gambar…
 Active frame mode	Mode bingkai aktif
 Windows 11 border (0 ms)	Bingkai Windows 11 (0 ms)
 Overlay frame (thickness / gradient)	Bingkai overlay (tebal / gradien)

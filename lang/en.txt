@@ -1,32 +1,60 @@
-Finished 	Finished 
- ago	 ago
-Waiting for your answer	Waiting for your answer
-Thinking	Thinking
-Ready for a task	Ready for a task
-Asks: 	Asks: 
-Open	Open
+ waiting for you	 waiting for you
+ working	 working
+waiting for your answer	waiting for your answer
+needs permission: 	needs permission: 
+thinking	thinking
+working	working
 done	done
-ready	ready
+no news for a while	no news for a while
+waiting for a task	waiting for a task
+Go to	Go to
+Show all	Show all
+Clear finished	Clear finished
 AI agents	AI agents
-waiting: 	waiting: 
- session	 session
- sessions	 sessions
+%d more	%d more
 No sessions right now	No sessions right now
-Connect an agent below	Connect an agent below
-Start a task in a connected agent: it shows here.	Start a task in a connected agent: it shows here.
-Then you see here what it does and when it needs you.	Then you see here what it does and when it needs you.
-No supported agent found on this PC	No supported agent found on this PC
-  connected	  connected
-Disconnect	Disconnect
+Nobody is working right now	Nobody is working right now
+ or 	 or 
+Connect an agent on the Connections page.	Connect an agent on the Connections page.
+Start a task in %s: it shows up here.	Start a task in %s: it shows up here.
+Connections ›	Connections ›
+Not connected	Not connected
+Connected. Open a new session: it shows up here	Connected. Open a new session: it shows up here
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Connected. Codex asks about the hooks: type /hooks and choose Trust
+Working · last signal %s	Working · last signal %s
+Could not change the settings file: it is busy or damaged	Could not change the settings file: it is busy or damaged
+NotNow added %d commands to the file	NotNow added %d commands to the file
+NotNow adds %d commands to the file	NotNow adds %d commands to the file
+A copy from before the change: %s	A copy from before the change: %s
+Other settings stay as they are. A copy of the file is kept: %s	Other settings stay as they are. A copy of the file is kept: %s
 Connect	Connect
-Could not change its settings file	Could not change its settings file
-Codex asks once to trust the hooks: confirm in /hooks	Codex asks once to trust the hooks: confirm in /hooks
+Test connection	Test connection
+What changed	What changed
+Checking…	Checking…
+NotNow receives signals. Now start a session in the agent	NotNow receives signals. Now start a session in the agent
+NotNow's helper did not answer. Turn the switch off and on	NotNow's helper did not answer. Turn the switch off and on
+Open folder	Open folder
+Own icon on the panel	Own icon on the panel
+Connections	Connections
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.
+Found on this PC	Found on this PC
+No supported agent found on this PC	No supported agent found on this PC
+Not found on this PC: %s	Not found on this PC: %s
+Your own script or program	Your own script or program
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.
+Copied	Copied
+Remove	Remove
++ Add agent	+ Add agent
+Disconnect all	Disconnect all
+Do this before you uninstall NotNow	Do this before you uninstall NotNow
+Custom agent 	Custom agent 
+Agent name	Agent name
+How the card and the panel call it	How the card and the panel call it
+Add	Add
+Back	Back
+Remove from the list	Remove from the list
 NotNow Shell — AI agents	NotNow Shell — AI agents
-now	now
- min	 min
- h 	 h 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows could not start the Store app.\nError code: 0x%08lX
-— Slide 	— Slide 
 Microphone	Microphone
 Output device	Output device
 Connecting…	Connecting…
@@ -37,24 +65,37 @@ Could not disconnect	Could not disconnect
 Windows could not connect it	Windows could not connect it
 Connected	Connected
 Paired	Paired
-Not connected	Not connected
-Retry	Retry
-No Bluetooth adapter found	No Bluetooth adapter found
-No paired devices	No paired devices
 Pinned	Pinned
 Recent	Recent
  item	 item
  items	 items
 Image 	Image 
  and 	 and 
+All	All
+Text	Text
+Links	Links
+Images	Images
+Files	Files
+Copied text appears here.	Copied text appears here.
+Copied links appear here.	Copied links appear here.
+Copied pictures appear here.	Copied pictures appear here.
+Copied files appear here.	Copied files appear here.
+Pin an entry and it stays here.	Pin an entry and it stays here.
+Clipboard history is off	Clipboard history is off
 Nothing copied yet	Nothing copied yet
+Nothing here yet	Nothing here yet
 Nothing found	Nothing found
+Turn it on in Settings → Laboratory	Turn it on in Settings → Laboratory
 Text, files and images you copy appear here.	Text, files and images you copy appear here.
 Clipboard	Clipboard
 Search	Search
+Admin window: press Ctrl+V	Admin window: press Ctrl+V
 Clear	Clear
 NotNow Shell — clipboard	NotNow Shell — clipboard
  more	 more
+Launching 	Launching 
+Drive not available: 	Drive not available: 
+Did not start in time: 	Did not start in time: 
 Could not launch: 	Could not launch: 
 Disconnect from %s?	Disconnect from %s?
 Could not disconnect.	Could not disconnect.
@@ -67,6 +108,7 @@ No networks found nearby	No networks found nearby
 Looking for networks…	Looking for networks…
 Saved	Saved
 Secured	Secured
+Open	Open
 , build 	, build 
 NotNow Shell version	NotNow Shell version
 Monitor 	Monitor 
@@ -82,16 +124,16 @@ The desktop folder was not found	The desktop folder was not found
 Cannot make a temporary folder	Cannot make a temporary folder
 Windows could not pack the files (tar.exe)	Windows could not pack the files (tar.exe)
 Cannot start the work	Cannot start the work
+Admin window: keys are blocked	Admin window: keys are blocked
 Keyboard	Keyboard
 NotNow Shell — keyboard	NotNow Shell — keyboard
 uninstall	uninstall
-All	All
 Programs	Programs
 Games	Games
-Files	Files
 Type a file or folder name	Type a file or folder name
 Empty tab: right-click a program and add it here	Empty tab: right-click a program and add it here
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Type a name · Enter save · Esc cancel
 No room for more tabs	No room for more tabs
 New tab · Ctrl+T	New tab · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter saves the note · Esc close
 Enter opens the notes file · Esc close	Enter opens the notes file · Esc close
 ? web search · c text in files · Tab category · Esc close	? web search · c text in files · Tab category · Esc close
 NotNow setting	NotNow setting
-Screenshot or screen recording	Screenshot or screen recording
-Search apps and files	Search apps and files
-Search apps	Search apps
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Record the screen
+Phone	Phone
 Pinned · 	Pinned · 
 Hidden · 	Hidden · 
 Search the web for 	Search the web for 
+Search 	Search 
 Web search · Enter opens the browser	Web search · Enter opens the browser
  · Enter copies the result	 · Enter copies the result
 Calculator	Calculator
 Percentage	Percentage
 Date	Date
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Save note: 
 Notes · Enter adds it to the notes file in Documents	Notes · Enter adds it to the notes file in Documents
 Open the notes file	Open the notes file
 Notes · Enter opens it	Notes · Enter opens it
 Searching file contents…	Searching file contents…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Nothing found in file contents
 Text files in your folders · c text	Text files in your folders · c text
 Type text to look for inside files	Type text to look for inside files
 c text · text files in your folders	c text · text files in your folders
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Search apps and files
+Search apps	Search apps
 Open terminal	Open terminal
 Run as administrator	Run as administrator
 NotNow Shell settings (panel, windows, keys)	NotNow Shell settings (panel, windows, keys)
@@ -165,10 +222,12 @@ Open file location	Open file location
 Remove from tab «	Remove from tab «
 Add to tab «	Add to tab «
 Add to a new tab	Add to a new tab
-Remove from the list	Remove from the list
 Add application…	Add application…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 more — Windows mixer
 No microphone found	No microphone found
 Sound	Sound
 Input	Input
@@ -179,40 +238,15 @@ Microphone: 	Microphone:
 , muted	, muted
 Arrow keys change the volume, M mutes	Arrow keys change the volume, M mutes
 Mute or unmute	Mute or unmute
-Welcome to NotNow Shell	Welcome to NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.
-Start typing and find anything: programs and files.	Start typing and find anything: programs and files.
-Panel	Panel
-Right-click → Edit panel	Right-click → Edit panel
-Themes	Themes
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolour everything in one click: ready-made themes or the colours of your wallpaper.
-Settings → Appearance	Settings → Appearance
-Always at hand	Always at hand
-Find and start anything	Find and start anything
-WHAT NOTNOW CAN DO	WHAT NOTNOW CAN DO
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.
-What's new	What's new
-Nothing new yet.	Nothing new yet.
-VERSION 	VERSION 
-GESTURES	GESTURES
-KEYS	KEYS
-SETTINGS	SETTINGS
-Start	Start
-Next: 	Next: 
-Done	Done
-Close	Close
-Start tiling	Start tiling
+NotNow Shell · getting started	NotNow Shell · getting started
+Open the settings	Open the settings
+All settings	All settings
 on	on
 off	off
 Material (wallpaper)	Material (wallpaper)
 Could not save the setting. Check access to the settings folder.	Could not save the setting. Check access to the settings folder.
 Changes apply at once.	Changes apply at once.
-Find a feature	Find a feature
-NotNow Shell · getting started	NotNow Shell · getting started
-All settings	All settings
-en	en
 en-	en-
-Video	Video
 NEW	NEW
 WINDOWS	WINDOWS
 PANEL AND LAUNCH	PANEL AND LAUNCH
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Drag a tiled window onto another one: they swap places.
 Drag a floating window to a screen edge: it joins the layout.	Drag a floating window to a screen edge: it joins the layout.
 Highlight the place a dragged window would take.	Highlight the place a dragged window would take.
-Overview	Overview
-Every workspace and window on one screen.	Every workspace and window on one screen.
-Click a window to go to it; middle click closes it.	Click a window to go to it; middle click closes it.
-Drag a window onto another panel to move it there.	Drag a window onto another panel to move it there.
-Show all windows at once	Show all windows at once
 Appearance	Appearance
 Theme, window style and panel look in one click.	Theme, window style and panel look in one click.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.
 Press "All settings of the section" for theme gallery.	Press "All settings of the section" for theme gallery.
-Open the settings	Open the settings
 Colour theme of the shell.	Colour theme of the shell.
 Font for interface and menus.	Font for interface and menus.
 Round, slightly round or square corners of windows.	Round, slightly round or square corners of windows.
 Windows not in front let the wallpaper through (100 = solid).	Windows not in front let the wallpaper through (100 = solid).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Programs, workspaces, tray and clock in one bar.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.
 Point at a button: a preview of the window opens above it.	Point at a button: a preview of the window opens above it.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Windows of one program share a sin
 A click on the button of the active window minimizes it.	A click on the button of the active window minimizes it.
 Show the windows of every workspace on the panel.	Show the windows of every workspace on the panel.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Shortcuts with digits 1…9 press the first nine buttons of the panel.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.
+Floating islands: the bar falls apart into separate floating plates.	Floating islands: the bar falls apart into separate floating plates.
+Drag a part anywhere along the bar: it stays where you let go of it.	Drag a part anywhere along the bar: it stays where you let go of it.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI agents island: what your coding agents are doing; switch it on in the editor.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).
+Your own font and colours for the panel are in Settings → Panel.	Your own font and colours for the panel are in Settings → Panel.
 One search box for programs, files and sums.	One search box for programs, files and sums.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.
 Open search	Open search
 Run a command from search	Run a command from search
-Open the clipboard history	Open the clipboard history
 Find files on your disks by name.	Find files on your disks by name.
 Type a sum and search gives the answer.	Type a sum and search gives the answer.
 Find apps from the Microsoft Store too.	Find apps from the Microsoft Store too.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Remember what you start and offer it
 How many results the list shows.	How many results the list shows.
 Quick settings	Quick settings
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, sound, night light and notifications at hand.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Press the Focus tile, turn the wheels to the time you need and press Start.
 Open quick settings	Open quick settings
 Open the notification center	Open the notification center
 Notifications of programs appear as a card near the panel.	Notifications of programs appear as a card near the panel.
 The standard Windows banner is not shown.	The standard Windows banner is not shown.
 A player card with the track that is playing.	A player card with the track that is playing.
-Screenshots and recording	Screenshots and recording
-A picture, a GIF or a video of any part of the screen.	A picture, a GIF or a video of any part of the screen.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.
 Select an area with the mouse, then pick a tool on the bar under it.	Select an area with the mouse, then pick a tool on the bar under it.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.
-Screenshot (once switched on below)	Screenshot (once switched on below)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.
-What plays on the computer is recorded with the video.	What plays on the computer is recorded with the video.
-Your voice is recorded with the video too.	Your voice is recorded with the video too.
 On-screen keyboard	On-screen keyboard
 Type with the mouse or a touch screen.	Type with the mouse or a touch screen.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.
 Paste something you copied a while ago.	Paste something you copied a while ago.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.
+Open the clipboard history	Open the clipboard history
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow keeps the history and opens it with its shortcut (Keys page).
 Keep the history on the disk after you quit.	Keep the history on the disk after you quit.
+The saved history is readable only from your Windows account.	The saved history is readable only from your Windows account.
 How many entries are kept.	How many entries are kept.
 Entries older than this many days are deleted.	Entries older than this many days are deleted.
+Start tiling	Start tiling
+Turn on clipboard history	Turn on clipboard history
 Welcome	Welcome
+What's new	What's new
+Welcome to NotNow Shell	Welcome to NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.
+Start typing and find anything: programs and files.	Start typing and find anything: programs and files.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.
+Right-click → Edit panel	Right-click → Edit panel
+Themes	Themes
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Recolour everything in one click: ready-made themes or the colours of your wallpaper.
+Settings → Appearance	Settings → Appearance
+Settings → Laboratory	Settings → Laboratory
+Find and start anything	Find and start anything
+WHAT NOTNOW CAN DO	WHAT NOTNOW CAN DO
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.
+Nothing new yet.	Nothing new yet.
+VERSION 	VERSION 
+Off for now: turn it on with the button below or in Settings → Laboratory.	Off for now: turn it on with the button below or in Settings → Laboratory.
+YOUR PANEL, YOUR WAY	YOUR PANEL, YOUR WAY
+GESTURES	GESTURES
+KEYS	KEYS
+SETTINGS	SETTINGS
+Start	Start
+Next: 	Next: 
+Done	Done
+Close	Close
+en	en
+Find a feature	Find a feature
 Dark	Dark
 Light	Light
 From wallpaper	From wallpaper
 NotNow replaced the taskbar	NotNow replaced the taskbar
 Windows itself is untouched. Three things work differently now:	Windows itself is untouched. Three things work differently now:
+The Windows taskbar is hidden; the NotNow panel replaces it	The Windows taskbar is hidden; the NotNow panel replaces it
 The Win key opens the search for programs and files	The Win key opens the search for programs and files
 Windows take their places side by side by themselves	Windows take their places side by side by themselves
 Take everything back	Take everything back
@@ -330,6 +394,7 @@ I move and resize windows myself	I move and resize windows myself
 Switch it later with	Switch it later with
 The main key	The main key
 Every NotNow shortcut starts with it.	Every NotNow shortcut starts with it.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.
 Nothing is taken from Windows; the shortcuts are longer.	Nothing is taken from Windows; the shortcuts are longer.
 It worked. Esc closes the search.	It worked. Esc closes the search.
 Try it now: press	Try it now: press
@@ -338,17 +403,17 @@ All set	All set
 Three things to start with:	Three things to start with:
 find and start anything	find and start anything
 go to another desktop	go to another desktop
-see every window at once	see every window at once
 Start NotNow together with Windows	Start NotNow together with Windows
 Open the guide to everything  ›	Open the guide to everything  ›
 Settings and this guide: right-click the panel.	Settings and this guide: right-click the panel.
 Skip	Skip
-Back	Back
 Next	Next
-Empty	Empty
 New workspace	New workspace
+Workspace 	Workspace 
+Empty	Empty
 No open windows	No open windows
-NotNow Shell — overview	NotNow Shell — overview
+Focus 	Focus 
+ min	 min
 Tray icons	Tray icons
 hidden	hidden
 Off	Off
@@ -357,18 +422,29 @@ More	More
 Cancel	Cancel
 TILE	TILE
 FREE	FREE
+Lang	Lang
 Net	Net
+Speed	Speed
+Battery	Battery
+Quick	Quick
 CPU	CPU
+Agents	Agents
+Player	Player
+Mic	Mic
+Devs	Devs
+Shelf	Shelf
+Hidden	Hidden
 Could not save	Could not save
 Pictures	Pictures
 Picture for the logo	Picture for the logo
+Panel wallpaper	Panel wallpaper
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Calendar and notifications
 Tiling is on. Click to pause	Tiling is on. Click to pause
 Windows are free. Click to tile them	Windows are free. Click to tile them
 Keyboard layout	Keyboard layout
 Network	Network
 Network speed	Network speed
-Battery	Battery
 System load	System load
 Exit safe mode (restart)	Exit safe mode (restart)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling
@@ -379,12 +455,15 @@ Clock	Clock
 Window title	Window title
 File Explorer	File Explorer
 Show desktop	Show desktop
+Device charge	Device charge
+File shelf	File shelf
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	Restart NotNow
+Settings and help	Settings and help
 Edit panel	Edit panel
 Restart in safe mode	Restart in safe mode
 Recovery	Recovery
 Select block	Select block
-Workspace 	Workspace 
 Toggle tiling	Toggle tiling
 Remove divider	Remove divider
 Unpin from panel	Unpin from panel
@@ -396,13 +475,65 @@ Why is it here?	Why is it here?
 New window	New window
 Pin to panel	Pin to panel
 folder	folder
-Folder	Folder
-Text	Text
-files	files
-Power saver	Power saver
-Balanced	Balanced
-Better performance	Better performance
-Best performance	Best performance
+File received: 	File received: 
+Sent to the phone: 	Sent to the phone: 
+NotNow Shell — quick settings	NotNow Shell — quick settings
+NotNow Shell — now playing	NotNow Shell — now playing
+NotNow Shell — notifications	NotNow Shell — notifications
+Show	Show
+Volume	Volume
+Brightness	Brightness
+PC screen only	PC screen only
+Duplicate	Duplicate
+Extend	Extend
+Second screen only	Second screen only
+  (recommended)	  (recommended)
+ Hz	 Hz
+Mute	Mute
+Customize	Customize
+Add device	Add device
+Hours	Hours
+Minutes	Minutes
+Pause	Pause
+Play	Play
+Previous	Previous
+Clear all	Clear all
+Do not disturb	Do not disturb
+Nothing is playing	Nothing is playing
+History is off in Privacy	History is off in Privacy
+No notifications	No notifications
+h	h
+min	min
+Notifications pause until it ends.	Notifications pause until it ends.
+Choose how long.	Choose how long.
+battery 	battery 
+, charging	, charging
+Receive files from a phone	Receive files from a phone
+Send files to a phone	Send files to a phone
+Scan with the phone's camera	Scan with the phone's camera
+ min left	 min left
+Stop sharing	Stop sharing
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.
+Turn on phone link	Turn on phone link
+ wants to connect	 wants to connect
+Is this the same number as on the phone?	Is this the same number as on the phone?
+Now confirm on the phone…	Now confirm on the phone…
+Same	Same
+Different	Different
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.
+Forget	Forget
+Connect a phone	Connect a phone
+Connect another phone	Connect another phone
+Sharing	Sharing
+Without the app	Without the app
+Shared clipboard	Shared clipboard
+Phone notifications	Phone notifications
+Receive files from the phone	Receive files from the phone
+Tick the programs the phone can start. The phone shows only these.	Tick the programs the phone can start. The phone shows only these.
+Programs on the phone	Programs on the phone
+Choose	Choose
+Received files	Received files
+Phone app (APK)	Phone app (APK)
 Landscape	Landscape
 Portrait	Portrait
 Landscape (flipped)	Landscape (flipped)
@@ -410,8 +541,6 @@ Portrait (flipped)	Portrait (flipped)
 Monitors	Monitors
 Night light	Night light
 Colour filter	Colour filter
-Built-in display	Built-in display
-Display	Display
 Grey	Grey
 Invert	Invert
 None	None
@@ -419,25 +548,24 @@ Night, filter	Night, filter
 Night light on	Night light on
 Filter: 	Filter: 
 Monitors, colour	Monitors, colour
+ h	 h
+ h 	 h 
 No adapter	No adapter
 On	On
 Airplane mode	Airplane mode
 Unavailable	Unavailable
-Do not disturb	Do not disturb
 Power mode	Power mode
 Project	Project
  display	 display
 Focus	Focus
- min left	 min left
 Theme	Theme
- h	 h
+Display	Display
  d	 d
 Primary	Primary
 Resolution	Resolution
 Refresh rate	Refresh rate
 Scale	Scale
 Orientation	Orientation
- Hz	 Hz
 In Windows settings	In Windows settings
 SDR brightness	SDR brightness
 all screens	all screens
@@ -447,22 +575,14 @@ Keep these display settings?	Keep these display settings?
 Keep	Keep
 Revert	Revert
 Brightness unavailable	Brightness unavailable
-Add device	Add device
 Windows display settings	Windows display settings
-Nothing is playing	Nothing is playing
-Clear all	Clear all
-No notifications	No notifications
-Show	Show
-Volume	Volume
-Brightness	Brightness
-PC screen only	PC screen only
-Duplicate	Duplicate
-Extend	Extend
-Second screen only	Second screen only
-  (recommended)	  (recommended)
-NotNow Shell — quick settings	NotNow Shell — quick settings
-NotNow Shell — now playing	NotNow Shell — now playing
-NotNow Shell — notifications	NotNow Shell — notifications
+Power saver	Power saver
+Balanced	Balanced
+Better performance	Better performance
+Best performance	Best performance
+Built-in display	Built-in display
+Search settings	Search settings
+NotNow Shell settings	NotNow Shell settings
 Uninstall 	Uninstall 
 The installer is damaged	The installer is damaged
 Download it again.	Download it again.
@@ -480,37 +600,29 @@ Finish	Finish
 Launch NotNow Shell	Launch NotNow Shell
 Remove 	Remove 
 The program and its settings will be removed.	The program and its settings will be removed.
-Remove	Remove
 Close it and try again.	Close it and try again.
  is removed	 is removed
 Could not remove everything	Could not remove everything
-Shelf	Shelf
 Drop files here	Drop files here
 Drag all	Drag all
-The files stay where they are	The files stay where they are
-Drag a row into any program	Drag a row into any program
+Drop files here, then drag them out	Drop files here, then drag them out
+into any program	into any program
+To the phone	To the phone
 NotNow Shell — shelf	NotNow Shell — shelf
- file	 file
- files	 files
+Change	Change
 NotNow Shell — pinned picture	NotNow Shell — pinned picture
-Frame	Frame
-Arrow	Arrow
-Blur	Blur
-Pen	Pen
 Pin	Pin
-Save	Save
-Copy	Copy
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Drag to select an area  ·  F whole screen  ·  Esc cancel
-Recording starts in 	Recording starts in 
+Window	Window
+Click a window  ·  W back to an area  ·  Esc cancel	Click a window  ·  W back to an area  ·  Esc cancel
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel
 Stop	Stop
+Resume	Resume
+Paused	Paused
 Saving…	Saving…
-No video encoder — try GIF	No video encoder — try GIF
-Could not record	Could not record
-NotNow Shell — recording	NotNow Shell — recording
-Select a larger area to record	Select a larger area to record
+The disk is full: free some space and try again	The disk is full: free some space and try again
+Could not write the file: check the folder and access	Could not write the file: check the folder and access
 Saved: 	Saved: 
 Couldn't save the picture	Couldn't save the picture
-NotNow Shell — screenshot	NotNow Shell — screenshot
 Apps	Apps
 AI	AI
 System	System
@@ -543,7 +655,6 @@ Columns	Columns
 Monocle	Monocle
 File manager	File manager
 Power settings	Power settings
-NotNow Shell settings	NotNow Shell settings
 Restore Windows Explorer & Exit	Restore Windows Explorer & Exit
 Exit NotNow	Exit NotNow
 Activate	Activate
@@ -653,7 +764,6 @@ Calculator and unit converter	Calculator and unit converter
 Read the NTFS file table for a fast file index (asks for administrator rights)	Read the NTFS file table for a fast file index (asks for administrator rights)
 Folders for content search (semicolon-separated; empty = your user folder)	Folders for content search (semicolon-separated; empty = your user folder)
 Notifications and calendar	Notifications and calendar
-Window overview	Window overview
 Follow Windows	Follow Windows
 English	English
 Russian	Russian
@@ -713,7 +823,6 @@ Motion	Motion
 Follow system	Follow system
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.
 Got it	Got it
-Change	Change
 Smart layout templates (experimental)	Smart layout templates (experimental)
 Save this workspace layout	Save this workspace layout
 Restore this workspace layout	Restore this workspace layout
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Shortcuts 
 Show where a dragged window will land	Show where a dragged window will land
 Tile here	Tile here
 Show the charge of keyboard, mouse and gamepad	Show the charge of keyboard, mouse and gamepad
- of 	 of 
-memory	memory
-GPU	GPU
-working	working
 waiting for you	waiting for you
 AI agents: click to connect	AI agents: click to connect
 AI agents: no sessions	AI agents: no sessions
+No hidden icons	No hidden icons
 Order, names, and which icons stay on the panel	Order, names, and which icons stay on the panel
 Order and names of the icons	Order and names of the icons
 No application icons yet	No application icons yet
@@ -776,17 +882,22 @@ Network: Wi-Fi	Network: Wi-Fi
 Network: Ethernet	Network: Ethernet
 No network connection	No network connection
 Network speed: 	Network speed: 
+Wireless devices: nothing to charge	Wireless devices: nothing to charge
 , charge it	, charge it
+. Middle click turns it off	. Middle click turns it off
 Microphone off: 	Microphone off: 
 . Middle click turns it on	. Middle click turns it on
-Shelf: 	Shelf: 
-. Click to open	. Click to open
+ · right click: arrange	 · right click: arrange
+Player: nothing is playing	Player: nothing is playing
 Battery 	Battery 
 , on mains power	, on mains power
 Microphone off	Microphone off
 Microphone on	Microphone on
+Focus is over	Focus is over
+Notifications are back on.	Notifications are back on.
+Missed: 	Missed: 
+Nothing missed.	Nothing missed.
 Unmute	Unmute
-Mute	Mute
 Volume mixer	Volume mixer
 Turn the microphone on	Turn the microphone on
 Networks and Wi-Fi	Networks and Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Language and keyboard settings
 Task Manager	Task Manager
 Open the shelf	Open the shelf
 Turn the shelf off	Turn the shelf off
-Pause	Pause
-Play	Play
 Next track	Next track
 Previous track	Previous track
 Hide the player	Hide the player
 Context menu	Context menu
- · right click: arrange	 · right click: arrange
+Your free trial has ended	Your free trial has ended
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.
+Buy NotNow Shell	Buy NotNow Shell
+Exit	Exit
 Style	Style
 Elements	Elements
 Behavior	Behavior
@@ -841,19 +953,20 @@ Corner radius	Corner radius
 Opacity	Opacity
 Distance from edge	Distance from edge
 Width	Width
+Wallpaper dim	Wallpaper dim
 How many desktops	How many desktops
 Fit content width	Fit content width
 Show the panel on this screen	Show the panel on this screen
 Tray icons on this screen	Tray icons on this screen
 Floating islands	Floating islands
-The mouse wheel over the panel switches desktops	The mouse wheel over the panel switches desktops
+Wheel over the panel switches desktops	Wheel over the panel switches desktops
 Windows of one program share a button	Windows of one program share a button
 Windows of every desktop	Windows of every desktop
 Window thumbnail on hover	Window thumbnail on hover
 The middle mouse button closes a window	The middle mouse button closes a window
 Show desktop button in the corner	Show desktop button in the corner
 AI agents: what your assistants are doing	AI agents: what your assistants are doing
-File shelf at the screen edge	File shelf at the screen edge
+File shelf: an icon on the panel	File shelf: an icon on the panel
 Tray icons in a drawer	Tray icons in a drawer
 12-hour time (AM / PM)	12-hour time (AM / PM)
 Keyboard layout (EN / RU)	Keyboard layout (EN / RU)
@@ -868,6 +981,8 @@ Accent	Accent
 Muted	Muted
 ‹ Previous	‹ Previous
 Next ›	Next ›
+Desktop	Desktop
+File…	File…
 Middle	Middle
 End	End
 When window maximized	When window maximized
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Panel text colour (empty = the theme's)
 Panel edge, px (0 = a thin line)	Panel edge, px (0 = a thin line)
 Panel edge colour (empty = accent)	Panel edge colour (empty = accent)
 Panel shadow, %	Panel shadow, %
+Panel wallpaper dim, %	Panel wallpaper dim, %
 Desktops on the panel	Desktops on the panel
 Desktop labels, comma separated (up to 2 characters each)	Desktop labels, comma separated (up to 2 characters each)
 Frame colour (empty = accent)	Frame colour (empty = accent)
@@ -902,8 +1018,10 @@ Window corners	Window corners
 Opacity of windows not in front, % (100 = solid)	Opacity of windows not in front, % (100 = solid)
 Comfortable window width	Comfortable window width
 Comfortable window height	Comfortable window height
+The mouse wheel over the panel switches desktops	The mouse wheel over the panel switches desktops
 Window management (tiling)	Window management (tiling)
 Tray icons in the panel	Tray icons in the panel
+Web search engine	Web search engine
 More games for the Games tab	More games for the Games tab
 Drives to search for files (empty = all)	Drives to search for files (empty = all)
 Folders left out of the file search	Folders left out of the file search
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Panel length, % of the edge (
 Show Windows notifications in NotNow Shell's card	Show Windows notifications in NotNow Shell's card
 Hide the Windows banner of those notifications	Hide the Windows banner of those notifications
 Now playing player	Now playing player
-Second screenshot key (works in games too)	Second screenshot key (works in games too)
+Clipboard history (turn it on in Laboratory)	Clipboard history (turn it on in Laboratory)
 Run a command (opens search)	Run a command (opens search)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Hidden tray icons (arrows, Enter, Esc)
 Microphone off / on	Microphone off / on
 Show an icon while the microphone is off	Show an icon while the microphone is off
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programs whose full screen is no game (NotNow shortcuts keep working there)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)
-Screenshot	Screenshot
-Computer sound in screen videos	Computer sound in screen videos
-Microphone in screen videos	Microphone in screen videos
+Folder for screen videos (empty: Videos\\Recordings)	Folder for screen videos (empty: Videos\\Recordings)
 System load (processor, memory, graphics card)	System load (processor, memory, graphics card)
 Network speed (download and upload)	Network speed (download and upload)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Keep the Windows Start menu (Win key) with the taskbar hidden
@@ -933,6 +1049,7 @@ Keep a clipboard history	Keep a clipboard history
 Clipboard entries kept	Clipboard entries kept
 Clipboard history age, days (0 = no limit)	Clipboard history age, days (0 = no limit)
 Keep the clipboard history after a restart	Keep the clipboard history after a restart
+Encrypt the saved clipboard history for this Windows account	Encrypt the saved clipboard history for this Windows account
 Application icon shape	Application icon shape
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Corner radius for custom icons, % of the size (0 square, 50 circle)
 Seconds on the panel clock	Seconds on the panel clock
@@ -943,6 +1060,11 @@ Pin window on top	Pin window on top
 Floating console (show or hide)	Floating console (show or hide)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	How windows glide into place
+A new window appears	A new window appears
+Switching workspaces	Switching workspaces
+Layout by number of windows (for example 4:grid;7:columns)	Layout by number of windows (for example 4:grid;7:columns)
+Pointer follows focus shortcuts	Pointer follows focus shortcuts
 How many windows glide at once (0 = none)	How many windows glide at once (0 = none)
 Live wallpaper behind windows	Live wallpaper behind windows
 Monospace font for code (empty = automatic)	Monospace font for code (empty = automatic)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Check rules: hold here and drag on
 Version	Version
 Settings file	Settings file
 Emergency exit, at any moment	Emergency exit, at any moment
+Licence	Licence
+Free trial	Free trial
+Privacy policy (opens the web page)	Privacy policy (opens the web page)
+Help	Help
+Your settings	Your settings
 Third-party licenses (opens the folder)	Third-party licenses (opens the folder)
+Save settings to a file…	Save settings to a file…
+Load settings from a file…	Load settings from a file…
 Open the data folder (settings and logs)	Open the data folder (settings and logs)
 Collect report (a zip on the desktop)	Collect report (a zip on the desktop)
 Theme name	Theme name
@@ -1001,14 +1130,14 @@ More settings (	More settings (
 Edit the panel…	Edit the panel…
 Give the Win key back to Windows	Give the Win key back to Windows
 Give Windows its dark/light mode back	Give Windows its dark/light mode back
-Do not start NotNow with Windows	Do not start NotNow with Windows
+Windows taskbar	Windows taskbar
+Windows Snap (window snapping)	Windows Snap (window snapping)
 Give everything back and exit (taskbar, Snap, Explorer)	Give everything back and exit (taskbar, Snap, Explorer)
 Leave as is	Leave as is
 Tiled	Tiled
 Floating	Floating
 Custom	Custom
 Win (recommended)	Win (recommended)
-Hidden	Hidden
 Icon with a player window	Icon with a player window
 Just what is on it	Just what is on it
 A share of the edge	A share of the edge
@@ -1027,12 +1156,51 @@ Numbers	Numbers
 While a window is maximized	While a window is maximized
 Always (shows at the edge or while Win is held)	Always (shows at the edge or while Win is held)
 Never	Never
+Normal (smaller files)	Normal (smaller files)
+High (sharp text)	High (sharp text)
+60 (smooth, bigger files)	60 (smooth, bigger files)
+Springy (a little overshoot)	Springy (a little overshoot)
+Quick and sharp	Quick and sharp
+Smooth	Smooth
+Just there	Just there
+Grows out of its tile	Grows out of its tile
+Slides away and fades	Slides away and fades
+Fades	Fades
 Slightly round	Slightly round
 As Windows draws them	As Windows draws them
 As they are	As they are
 Roomy	Roomy
 Never pause it	Never pause it
 Pause while windows cover the desktop	Pause while windows cover the desktop
+Programs and files	Programs and files
+ on the panel	 on the panel
+Cannot be applied: 	Cannot be applied: 
+✓ applied	✓ applied
+yours	yours
+licence: 	licence: 
+New rule	New rule
+New theme	New theme
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.
+The Windows dark/light mode is back as it was	The Windows dark/light mode is back as it was
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?
+• NotNow no longer starts with Windows;\n	• NotNow no longer starts with Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• the Windows dark/light mode returns to what it was;\n
+Release the button over the window	Release the button over the window
+Release the button over another program's window	Release the button over another program's window
+Program and class filled in	Program and class filled in
+No rule matches this window	No rule matches this window
+covered by an earlier rule	covered by an earlier rule
+Hold the mouse button on this row and release it over a window	Hold the mouse button on this row and release it over a window
+The new emergency shortcut works after NotNow restarts.	The new emergency shortcut works after NotNow restarts.
+Choose a colour or enter six hex digits.	Choose a colour or enter six hex digits.
+Automatic	Automatic
+Desktop wallpaper	Desktop wallpaper
+Choose picture…	Choose picture…
+Commercial software, all rights reserved	Commercial software, all rights reserved
+Days left: %d	Days left: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	The Windows taskbar is switched. Tray icons move after NotNow restarts.
+Switched off in Windows: Settings > Apps > Startup	Switched off in Windows: Settings > Apps > Startup
+Could not change the start with Windows.	Could not change the start with Windows.
 Looking at this computer…	Looking at this computer…
 Collecting the report…	Collecting the report…
 The report is on the desktop	The report is on the desktop
@@ -1049,6 +1217,11 @@ Default look applied	Default look applied
 This theme cannot be applied: 	This theme cannot be applied: 
 Theme applied: 	Theme applied: 
 This build has no licenses folder	This build has no licenses folder
+Could not write the settings file	Could not write the settings file
+Settings saved to the file	Settings saved to the file
+This is not a NotNow settings file	This is not a NotNow settings file
+The file has a value NotNow does not accept: 	The file has a value NotNow does not accept: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart
 ignored	ignored
 floating	floating
 tiled	tiled
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	A pattern has unusable characters
 Name a program, a class or a title: a rule for everything is not allowed	Name a program, a class or a title: a rule for everything is not allowed
 A number is out of range	A number is out of range
 Fix the highlighted fields first	Fix the highlighted fields first
-Release the button over another program's window	Release the button over another program's window
-Program and class filled in	Program and class filled in
-No rule matches this window	No rule matches this window
-✓ applied	✓ applied
-covered by an earlier rule	covered by an earlier rule
-Hold the mouse button on this row and release it over a window	Hold the mouse button on this row and release it over a window
-Choose a colour or enter six hex digits.	Choose a colour or enter six hex digits.
-Automatic	Automatic
-The Windows dark/light mode is back as it was	The Windows dark/light mode is back as it was
-Could not change the start with Windows.	Could not change the start with Windows.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?
-• the Windows dark/light mode returns to what it was;\n	• the Windows dark/light mode returns to what it was;\n
-Release the button over the window	Release the button over the window
-Programs and files	Programs and files
- on the panel	 on the panel
-Cannot be applied: 	Cannot be applied: 
-yours	yours
-licence: 	licence: 
-New rule	New rule
-New theme	New theme
 NotNow is running alongside 	NotNow is running alongside 
 . Windows may jump around. Turn off tiling in one of the programs.	. Windows may jump around. Turn off tiling in one of the programs.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.
@@ -1190,260 +1343,63 @@ Game bar	Game bar
 Multitasking	Multitasking
 Remote Desktop	Remote Desktop
 USB	USB
-Show all	Show all
+Finished 	Finished 
+ ago	 ago
+Waiting for your answer	Waiting for your answer
+Thinking	Thinking
+Ready for a task	Ready for a task
+Asks: 	Asks: 
+ready	ready
+waiting: 	waiting: 
+ session	 session
+ sessions	 sessions
+Connect an agent below	Connect an agent below
+Start a task in a connected agent: it shows here.	Start a task in a connected agent: it shows here.
+Then you see here what it does and when it needs you.	Then you see here what it does and when it needs you.
+  connected	  connected
+Disconnect	Disconnect
+Could not change its settings file	Could not change its settings file
+Codex asks once to trust the hooks: confirm in /hooks	Codex asks once to trust the hooks: confirm in /hooks
+now	now
+— Slide 	— Slide 
+Retry	Retry
+No Bluetooth adapter found	No Bluetooth adapter found
+No paired devices	No paired devices
+Folder	Folder
+files	files
+The files stay where they are	The files stay where they are
+Drag a row into any program	Drag a row into any program
+ file	 file
+ files	 files
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Drag to select an area  ·  F whole screen  ·  Esc cancel
+ of 	 of 
+memory	memory
+GPU	GPU
+Shelf: 	Shelf: 
+. Click to open	. Click to open
+File shelf at the screen edge	File shelf at the screen edge
+Do not start NotNow with Windows	Do not start NotNow with Windows
   active	  active
   custom	  custom
-+ Add agent	+ Add agent
 + Custom	+ Custom
 Add preset or custom agent:	Add preset or custom agent:
 Copied: 	Copied: 
 Restore removed	Restore removed
-Search settings	Search settings
-Search 	Search 
-Web search engine	Web search engine
-Privacy policy (opens the web page)	Privacy policy (opens the web page)
-Licence	Licence
-Commercial software, all rights reserved	Commercial software, all rights reserved
-Agent name	Agent name
-How the card and the panel call it	How the card and the panel call it
-Add	Add
-Save settings to a file…	Save settings to a file…
-Load settings from a file…	Load settings from a file…
-Settings saved to the file	Settings saved to the file
 Settings loaded from the file	Settings loaded from the file
-This is not a NotNow settings file	This is not a NotNow settings file
-Could not write the settings file	Could not write the settings file
-Help	Help
-Your settings	Your settings
-Scissors: screenshots, GIFs and screen recording.	Scissors: screenshots, GIFs and screen recording.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.
-YOUR PANEL, YOUR WAY	YOUR PANEL, YOUR WAY
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.
-Floating islands: the bar falls apart into separate floating plates.	Floating islands: the bar falls apart into separate floating plates.
-AI agents island: what your coding agents are doing; switch it on in the editor.	AI agents island: what your coding agents are doing; switch it on in the editor.
-Your own font and colours for the panel are in Settings → Panel.	Your own font and colours for the panel are in Settings → Panel.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Off for now: turn it on with the button below or in Settings → Laboratory.
-Use NotNow screenshots	Use NotNow screenshots
-Turn on clipboard history	Turn on clipboard history
-Windows taskbar	Windows taskbar
-Windows Snap (window snapping)	Windows Snap (window snapping)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	The Windows taskbar is switched. Tray icons move after NotNow restarts.
-Switched off in Windows: Settings > Apps > Startup	Switched off in Windows: Settings > Apps > Startup
-• NotNow no longer starts with Windows;\n	• NotNow no longer starts with Windows;\n
-The new emergency shortcut works after NotNow restarts.	The new emergency shortcut works after NotNow restarts.
-The file has a value NotNow does not accept: 	The file has a value NotNow does not accept: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart
-Wheel over the panel switches desktops	Wheel over the panel switches desktops
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.
-The Windows taskbar is hidden; the NotNow panel replaces it	The Windows taskbar is hidden; the NotNow panel replaces it
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.
-Settings → Laboratory	Settings → Laboratory
-Clipboard history (turn it on in Laboratory)	Clipboard history (turn it on in Laboratory)
 No news for a while	No news for a while
-Clipboard history is off	Clipboard history is off
-Turn it on in Settings → Laboratory	Turn it on in Settings → Laboratory
-Admin window: press Ctrl+V	Admin window: press Ctrl+V
-Admin window: keys are blocked	Admin window: keys are blocked
 Could not write the file: check free space and access	Could not write the file: check free space and access
 The shelf clears when NotNow closes	The shelf clears when NotNow closes
-History is off in Privacy	History is off in Privacy
-Focus is over	Focus is over
-Notifications are back on.	Notifications are back on.
-Missed: 	Missed: 
-Nothing missed.	Nothing missed.
- more — Windows mixer	 more — Windows mixer
-Previous	Previous
-Customize	Customize
-Lang	Lang
-Speed	Speed
-Quick	Quick
-Agents	Agents
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Clear finished
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.
-Your free trial has ended	Your free trial has ended
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.
-Buy NotNow Shell	Buy NotNow Shell
-Exit	Exit
-Free trial	Free trial
-Days left: %d	Days left: %d
-File shelf	File shelf
-File shelf: an icon on the panel	File shelf: an icon on the panel
-Drop files here, then drag them out	Drop files here, then drag them out
-into any program	into any program
-Settings and help	Settings and help
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).
- waiting for you	 waiting for you
- working	 working
-waiting for your answer	waiting for your answer
-needs permission: 	needs permission: 
-thinking	thinking
-no news for a while	no news for a while
-waiting for a task	waiting for a task
-Go to	Go to
-%d more	%d more
-Nobody is working right now	Nobody is working right now
- or 	 or 
-Connect an agent on the Connections page.	Connect an agent on the Connections page.
-Start a task in %s: it shows up here.	Start a task in %s: it shows up here.
-Connections ›	Connections ›
-Connected. Open a new session: it shows up here	Connected. Open a new session: it shows up here
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Connected. Codex asks about the hooks: type /hooks and choose Trust
-Working · last signal %s	Working · last signal %s
-Could not change the settings file: it is busy or damaged	Could not change the settings file: it is busy or damaged
-NotNow added %d commands to the file	NotNow added %d commands to the file
-NotNow adds %d commands to the file	NotNow adds %d commands to the file
-A copy from before the change: %s	A copy from before the change: %s
-Other settings stay as they are. A copy of the file is kept: %s	Other settings stay as they are. A copy of the file is kept: %s
-Test connection	Test connection
-What changed	What changed
-Checking…	Checking…
-NotNow receives signals. Now start a session in the agent	NotNow receives signals. Now start a session in the agent
-NotNow's helper did not answer. Turn the switch off and on	NotNow's helper did not answer. Turn the switch off and on
-Open folder	Open folder
-Own icon on the panel	Own icon on the panel
-Connections	Connections
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.
-Found on this PC	Found on this PC
-Not found on this PC: %s	Not found on this PC: %s
-Your own script or program	Your own script or program
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.
-Copied	Copied
-Disconnect all	Disconnect all
-Do this before you uninstall NotNow	Do this before you uninstall NotNow
 just now	just now
 %d min ago	%d min ago
 %d h ago	%d h ago
 %d d ago	%d d ago
-Player	Player
-Mic	Mic
-Devs	Devs
-Device charge	Device charge
-Wireless devices: nothing to charge	Wireless devices: nothing to charge
-. Middle click turns it off	. Middle click turns it off
-Player: nothing is playing	Player: nothing is playing
-Drag a part anywhere along the bar: it stays where you let go of it.	Drag a part anywhere along the bar: it stays where you let go of it.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.
-No hidden icons	No hidden icons
-Hidden tray icons (arrows, Enter, Esc)	Hidden tray icons (arrows, Enter, Esc)
-Launching 	Launching 
-Drive not available: 	Drive not available: 
-Did not start in time: 	Did not start in time: 
-Phone	Phone
-File received: 	File received: 
-battery 	battery 
-, charging	, charging
 Phone link is off	Phone link is off
 No phone is paired yet	No phone is paired yet
  paired	 paired
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.
-Turn on phone link	Turn on phone link
- wants to connect	 wants to connect
-Is this the same number as on the phone?	Is this the same number as on the phone?
-Same	Same
-Different	Different
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.
-Forget	Forget
-Connect a phone	Connect a phone
-Connect another phone	Connect another phone
-Shared clipboard	Shared clipboard
-Phone notifications	Phone notifications
-Receive files from the phone	Receive files from the phone
-Received files	Received files
-Phone app (APK)	Phone app (APK)
 The phone app file was not found next to NotNow Shell.	The phone app file was not found next to NotNow Shell.
 NotNow Shell — phone	NotNow Shell — phone
-Now confirm on the phone…	Now confirm on the phone…
-Sharing	Sharing
-Without the app	Without the app
-Send files to a phone	Send files to a phone
-Receive files from a phone	Receive files from a phone
-Scan with the phone's camera	Scan with the phone's camera
-Stop sharing	Stop sharing
-To the phone	To the phone
-Programs on the phone	Programs on the phone
-Choose	Choose
-Tick the programs the phone can start. The phone shows only these.	Tick the programs the phone can start. The phone shows only these.
-Sent to the phone: 	Sent to the phone: 
-Links	Links
-Images	Images
-Nothing here yet	Nothing here yet
-Copied text appears here.	Copied text appears here.
-Copied links appear here.	Copied links appear here.
-Copied pictures appear here.	Copied pictures appear here.
-Copied files appear here.	Copied files appear here.
-Pin an entry and it stays here.	Pin an entry and it stays here.
-Hours	Hours
-Minutes	Minutes
-Choose how long.	Choose how long.
-Notifications pause until it ends.	Notifications pause until it ends.
-h	h
-min	min
-Focus 	Focus 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.
-Encrypt the saved clipboard history for this Windows account	Encrypt the saved clipboard history for this Windows account
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Press the Focus tile, turn the wheels to the time you need and press Start.
-The saved history is readable only from your Windows account.	The saved history is readable only from your Windows account.
-How windows glide into place	How windows glide into place
-A new window appears	A new window appears
-Switching workspaces	Switching workspaces
-Springy (a little overshoot)	Springy (a little overshoot)
-Quick and sharp	Quick and sharp
-Smooth	Smooth
-Just there	Just there
-Grows out of its tile	Grows out of its tile
-Slides away and fades	Slides away and fades
-Fades	Fades
-Layout by number of windows (for example 4:grid;7:columns)	Layout by number of windows (for example 4:grid;7:columns)
-Pointer follows focus shortcuts	Pointer follows focus shortcuts
-Record the screen	Record the screen
-Window	Window
-Click a window  ·  W back to an area  ·  Esc cancel	Click a window  ·  W back to an area  ·  Esc cancel
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel
-Resume	Resume
-Paused	Paused
-The disk is full: free some space and try again	The disk is full: free some space and try again
-Could not write the file: check the folder and access	Could not write the file: check the folder and access
-Screen recording (needs the screenshot switch above)	Screen recording (needs the screenshot switch above)
-Quality of screen videos	Quality of screen videos
-Frames per second of screen videos	Frames per second of screen videos
-Highlight the pointer and clicks in screen videos	Highlight the pointer and clicks in screen videos
-Folder for screen videos (empty: Videos\\Recordings)	Folder for screen videos (empty: Videos\\Recordings)
-Normal (smaller files)	Normal (smaller files)
-High (sharp text)	High (sharp text)
-60 (smooth, bigger files)	60 (smooth, bigger files)
-Panel wallpaper	Panel wallpaper
-Panel wallpaper dim, %	Panel wallpaper dim, %
-Wallpaper dim	Wallpaper dim
-Desktop	Desktop
-File…	File…
-Desktop wallpaper	Desktop wallpaper
-Choose picture…	Choose picture…
 Active frame mode	Active frame mode
 Windows 11 border (0 ms)	Windows 11 border (0 ms)
 Overlay frame (thickness / gradient)	Overlay frame (thickness / gradient)

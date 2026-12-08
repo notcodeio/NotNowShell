@@ -42,6 +42,81 @@ static std::wstring clockDateStacked(const SYSTEMTIME& now) {
     swprintf(text, 16, L"%02d\n%02d", now.wDay, now.wMonth);
     return text;
 }
+// A listed window with no workspace mark is on the desktop now showing. Another desktop's windows are listed only when the
+// panel already keeps them (taskAllSpaces); otherwise the cell knows only the occupied bit and must not invent pictures.
+static int taskSpace(HWND w) {
+    UINT_PTR mark = (UINT_PTR)GetPropW(w, L"NotNow.Workspace");
+    if (mark >= 1 && mark <= 32) return (int)mark - 1;
+    return current;
+}
+template <class Fn>
+static void eachSpaceWindow(Panel* p, int space, Fn fn) {
+    if (!p || space < 0) return;
+    for (auto button : p->tasks) {
+        if (!IsWindow(button) || isPinProxy(button) || dividerButton(p, button)) continue;
+        for (auto w : windowsOf(p, button)) {
+            if (!IsWindow(w) || isPinProxy(w)) continue;
+            if (taskSpace(w) == space) fn(w);
+        }
+    }
+}
+struct SpaceWins {
+    HWND w[panelspaces::MaxIcons]{};
+    int count = 0;
+};
+static SpaceWins collectSpaceWins(Panel* p, int space) {
+    SpaceWins out;
+    eachSpaceWindow(p, space, [&](HWND w) {
+        if (out.count < panelspaces::MaxIcons) out.w[out.count] = w;
+        ++out.count;
+    });
+    return out;
+}
+static std::wstring spaceProgramName(Panel* p, HWND w) {
+    if (explorerButton(p, w)) return tr::pick(L"File Explorer", L"Проводник");
+    return panelspaces::programName(title(w));
+}
+static std::wstring spaceTip(Panel* p, int index) {
+    std::wstring desk = tr::format(tr::get(tr::TaskWorkspace), std::to_wstring(index + 1));
+    std::vector<std::wstring> names;
+    eachSpaceWindow(p, index, [&](HWND w) { panelspaces::rememberProgram(names, spaceProgramName(p, w)); });
+    return panelspaces::tipLine(desk, names);
+}
+static Panel::TaskIcon* spaceIconEntry(Panel* p, HWND w) {
+    auto ready = [&](HWND key) -> Panel::TaskIcon* {
+        auto found = p->icons.find(key);
+        if (found != p->icons.end() && found->second.icon) return &found->second;
+        return nullptr;
+    };
+    if (auto own = ready(w)) return own;
+    for (const auto& item : p->members) {
+        if (std::find(item.second.begin(), item.second.end(), w) == item.second.end()) continue;
+        if (auto button = ready(item.first)) return button;
+    }
+    return nullptr;
+}
+static int spaceIconPx(const panel::Layout& l, Panel* p, HWND w) {
+    HWND button = w;
+    for (const auto& item : p->members)
+        if (std::find(item.second.begin(), item.second.end(), w) != item.second.end()) button = item.first;
+    size_t index = 0;
+    for (size_t i = 0; i < p->tasks.size(); ++i)
+        if (p->tasks[i] == button) index = i;
+    if (l.tasks.empty()) return iconpixels::crispSize(20);
+    const RECT& row = l.tasks[std::min(index, l.tasks.size() - 1)];
+    int side = std::min<int>(row.bottom - row.top, l.spaces.empty() ? row.right - row.left : l.spaces[0].right - l.spaces[0].left);
+    return iconpixels::crispSize(std::max(16, side * 2 / 3));
+}
+static ID2D1Bitmap* spaceIconBitmap(Panel* p, ID2D1DeviceContext* dc, const panel::Layout& l, HWND w) {
+    auto entry = spaceIconEntry(p, w);
+    if (!entry) return nullptr;
+    if (!entry->bitmap && entry->icon) {
+        int px = spaceIconPx(l, p, w);
+        entry->bitmap = render::iconBitmap(dc, entry->icon, px, render::rgbOf(p->theme.bg), render::rgbOf(p->theme.fg));
+        entry->size = entry->bitmap ? px : 0;
+    }
+    return entry->bitmap;
+}
 static void drawSearchMark(ID2D1RenderTarget* dc, IDWriteFactory* write, const D2D1_RECT_F& box, float s, D2D1_COLOR_F ink) {
     float cx = (box.left + box.right) / 2.f, cy = (box.top + box.bottom) / 2.f;
     if (const wchar_t* face = ui::icons::family(write)) {
@@ -197,23 +272,80 @@ static bool drawDirect(Panel* p, const panel::Layout& l) {
         bool active = (int)i == current;
         float hot = p->hoverAmounts[PressSpace + (int)i];
         if (hot > 0) render::fillRound(dc, cell, ui::radius::Button * s, render::color(t.fg, ui::alpha::Hover * hot));
+        auto wins = collectSpaceWins(p, (int)i);
+        bool occupied = (occupiedSpaces & ((WPARAM)1 << i)) || wins.count > 0;
+        float cellW = cell.right - cell.left, cellH = cell.bottom - cell.top;
+        auto fit = panelspaces::fitUnderNumber(cellW, cellH, s, wins.count);
+        bool under = !marks && fit.side > 0.f; // pictures under the digit; a cell too short keeps the digit alone
+        float along = vertical ? cellH : cellW;
+        float markAlong = 6.f * s;
+        if (active && marks) {
+            if (spaceStyle == panelspaces::Style::Pills && !vertical) {
+                float radius = 4 * s, half = std::max(radius, std::min(cellW / 2 - 2 * s, 9 * s));
+                markAlong = half * 2;
+            } else
+                markAlong = 8.f * s;
+        }
+        bool beside = marks && panelspaces::fitsBesideMark(along, markAlong, s, wins.count);
         if (active) {
             // drawn above, before the numbers: it glides
         } else if (marks) { // a filled dot for a desktop with windows, a ring for an empty one
             float cx = (cell.left + cell.right) / 2, cy = (cell.top + cell.bottom) / 2, radius = 3 * s;
             auto dot = D2D1::RectF(cx - radius, cy - radius, cx + radius, cy + radius);
-            if (occupiedSpaces & ((WPARAM)1 << i)) render::fillRound(dc, dot, radius, render::color(t.fg, .7f));
+            if (occupied) render::fillRound(dc, dot, radius, render::color(t.fg, .7f));
             else render::strokeRound(dc, D2D1::RectF(dot.left + .6f * s, dot.top + .6f * s, dot.right - .6f * s, dot.bottom - .6f * s), radius, render::color(t.fg, .45f), 1.2f * s);
-        } else if (occupiedSpaces & ((WPARAM)1 << i)) {
+        } else if (occupied && !under) {
             float cx = (cell.left + cell.right) / 2;
             render::fillRound(dc, D2D1::RectF(cx - 2 * s, cell.bottom - 6 * s, cx + 2 * s, cell.bottom - 2 * s), 2 * s,
                               render::color(t.fg, .55f));
         }
         if (held > .001f) render::fillRound(dc, cell, ui::radius::Button * s, render::color(RGB(0, 0, 0), motion::pressDark(held)));
-        if (!marks)
-            render::text(dc, write, panelspaces::text(spaceStyle, spaceNames, i), l.spaces[i], face, ui::font::Paragraph * s,
+        if (under || beside) {
+            int shown = under ? fit.shown : std::min(wins.count, panelspaces::MaxIcons);
+            float side = under ? fit.side : 10.f * s, gap = 1.f * s;
+            int more = wins.count - shown;
+            float row = shown * side + (shown - 1) * gap + (beside && more > 0 ? gap + 12.f * s : 0.f);
+            float x = (cell.left + cell.right - (vertical && beside ? side : row)) / 2;
+            float y = under ? cell.bottom - 5.f * s - side : (cell.top + cell.bottom - (vertical && beside ? row : side)) / 2;
+            if (beside) {
+                float cx = (cell.left + cell.right) / 2, cy = (cell.top + cell.bottom) / 2;
+                if (vertical) {
+                    x = cx - side / 2;
+                    y = cy + markAlong / 2 + 2.f * s;
+                } else {
+                    x = cx + markAlong / 2 + 2.f * s;
+                    y = cy - side / 2;
+                }
+            }
+            for (int n = 0; n < shown; ++n) {
+                if (auto bitmap = spaceIconBitmap(p, dc, l, wins.w[n]))
+                    dc->DrawBitmap(bitmap, render::iconRect(x + side / 2, y + side / 2, side / 2), 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                if (vertical && beside) y += side + gap;
+                else x += side + gap;
+            }
+            if (beside && more > 0) {
+                RECT plus{(LONG)x, (LONG)y, (LONG)(x + 12.f * s), (LONG)(y + side)};
+                render::text(dc, write, L"+" + std::to_wstring(more), plus, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .7f),
+                             DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+        }
+        if (!marks) {
+            RECT number = l.spaces[i];
+            if (under) {
+                number.bottom = number.top + (LONG)(15.f * s);
+                if (fit.more > 0) number.right -= (LONG)(12.f * s);
+            }
+            render::text(dc, write, panelspaces::text(spaceStyle, spaceNames, i), number, face, ui::font::Paragraph * s,
                          active ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
                          active ? render::color(t.accent) : render::color(t.fg, .7f), DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (under && fit.more > 0) {
+                RECT plus = l.spaces[i];
+                plus.left = plus.right - (LONG)(14.f * s);
+                plus.bottom = plus.top + (LONG)(15.f * s);
+                render::text(dc, write, L"+" + std::to_wstring(fit.more), plus, face, 9.f * s, DWRITE_FONT_WEIGHT_SEMI_BOLD, render::color(t.fg, .7f),
+                             DWRITE_TEXT_ALIGNMENT_CENTER);
+            }
+        }
     }
     dc->SetTransform(shiftOf(panel::Block::Tasks));
     // The carried icon is drawn last, over the neighbours it passes, where the pointer is right now (read at the paint itself:
@@ -579,10 +711,34 @@ static void drawGdi(Panel* p, HDC target, const RECT& r, const panel::Layout& l)
     if (l.logo.right > l.logo.left)
         label(dc, l.logo, safemode::active() ? L"SAFE MODE" : (vertical ? logoText : L"      " + logoText), safemode::active() ? p->theme.warning : p->theme.accent,
               vertical ? DT_CENTER | DT_SINGLELINE | DT_VCENTER : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    for (size_t i = 0; i < l.spaces.size(); ++i)
-        label(dc, l.spaces[i], spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills ? std::wstring(L"•") : panelspaces::text(spaceStyle, spaceNames, i),
+    bool gdiMarks = spaceStyle == panelspaces::Style::Dots || spaceStyle == panelspaces::Style::Pills;
+    float gdiS = p->dpi / 96.f;
+    for (size_t i = 0; i < l.spaces.size(); ++i) {
+        auto wins = collectSpaceWins(p, (int)i);
+        auto fit = panelspaces::fitUnderNumber((float)(l.spaces[i].right - l.spaces[i].left), (float)(l.spaces[i].bottom - l.spaces[i].top), gdiS, wins.count);
+        bool under = !gdiMarks && fit.side > 0.f;
+        RECT number = l.spaces[i];
+        if (under) number.bottom = number.top + (LONG)(15.f * gdiS);
+        label(dc, number, gdiMarks ? std::wstring(L"•") : panelspaces::text(spaceStyle, spaceNames, i),
               (int)i == current ? p->theme.accent : p->theme.muted,
               DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+        if (!under) continue;
+        int shown = fit.shown;
+        float gap = gdiS, row = shown * fit.side + (shown - 1) * gap;
+        float x = ((l.spaces[i].left + l.spaces[i].right) - row) / 2.f;
+        float y = l.spaces[i].bottom - 5.f * gdiS - fit.side;
+        for (int n = 0; n < shown; ++n) {
+            if (auto entry = spaceIconEntry(p, wins.w[n]); entry && entry->icon)
+                DrawIconEx(dc, (int)x, (int)y, entry->icon, (int)fit.side, (int)fit.side, 0, nullptr, DI_NORMAL);
+            x += fit.side + gap;
+        }
+        if (fit.more > 0) {
+            RECT plus = l.spaces[i];
+            plus.left = plus.right - (LONG)(14.f * gdiS);
+            plus.bottom = plus.top + (LONG)(15.f * gdiS);
+            label(dc, plus, L"+" + std::to_wstring(fit.more), p->theme.muted, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+        }
+    }
     auto foreground = GetForegroundWindow();
     for (size_t i = 0; i < l.tasks.size() && i < p->tasks.size(); ++i) {
         {

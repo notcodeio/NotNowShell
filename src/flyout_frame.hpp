@@ -3,8 +3,9 @@
 // Opened from a panel button it hangs under (or above) that button, centred on it and kept on the screen; beside a
 // left/right panel it opens next to the bar, level with the button, and stays inside the work area for its height.
 // Without an anchor it stands in the corner of the work area under the cursor. It fades in while sliding from the panel
-// edge (motion::popupOffset) and leaves the same way. place() and frame() are pure (unit-tested); placeNow() and
-// Shown::apply() talk to Windows.
+// edge (motion::popupOffset) and leaves the same way. The calendar is the exception: grow() takes it from the clock
+// rectangle to the resting frame (and back) instead of that 8 px slide. place(), frame() and grow() are pure
+// (unit-tested); placeNow() and Shown::apply() talk to Windows.
 #include "common.hpp"
 #include "motion.hpp"
 namespace flyouts {
@@ -53,6 +54,15 @@ inline RECT frame(const Placement& p, float visible, int width, int height, int 
     }
     return {x, y, x + width, y + height};
 }
+// Rectangle at `visible` 0..1 between `from` (the clock) and `to` (the card at rest). 0 is the clock, 1 is `to` exactly.
+inline RECT grow(const RECT& from, const RECT& to, float visible) {
+    float t = std::clamp(visible, 0.f, 1.f);
+    auto edge = [t](LONG a, LONG b) { return (LONG)lroundf((float)a + (float)(b - a) * t); };
+    RECT r{edge(from.left, to.left), edge(from.top, to.top), edge(from.right, to.right), edge(from.bottom, to.bottom)};
+    if (r.right <= r.left) r.right = r.left + 1;
+    if (r.bottom <= r.top) r.bottom = r.top + 1;
+    return r;
+}
 inline Placement placeNow(const wchar_t* config, bool anchored, POINT anchor, int width, int dpi) {
     POINT cursor{};
     GetCursorPos(&cursor);
@@ -64,14 +74,15 @@ inline Placement placeNow(const wchar_t* config, bool anchored, POINT anchor, in
 }
 // What was last given to Windows, so an unchanged frame costs nothing.
 struct Shown {
-    int x = INT_MIN, y = INT_MIN, h = -1, alpha = -1;
+    int x = INT_MIN, y = INT_MIN, w = -1, h = -1, alpha = -1;
     // `layered`: the window fades with SetLayeredWindowAttributes.
     void apply(HWND window, const RECT& r, float visible, bool layered) {
-        int height = r.bottom - r.top;
-        if (r.left != x || r.top != y || height != h) {
-            SetWindowPos(window, nullptr, r.left, r.top, r.right - r.left, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        int width = r.right - r.left, height = r.bottom - r.top;
+        if (r.left != x || r.top != y || width != w || height != h) {
+            SetWindowPos(window, nullptr, r.left, r.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
             x = r.left;
             y = r.top;
+            w = width;
             h = height;
         }
         int a = (int)lroundf(std::clamp(visible, 0.f, 1.f) * 255.f);
