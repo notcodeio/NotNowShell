@@ -1,4 +1,4 @@
- waiting for you	 sizi bekliyor
+﻿ waiting for you	 sizi bekliyor
  working	 çalışıyor
 waiting for your answer	yanıtınızı bekliyor
 needs permission: 	izin istiyor: 
@@ -912,8 +912,6 @@ Next track	Sonraki parça
 Previous track	Önceki parça
 Hide the player	Oynatıcıyı gizle
 Context menu	Bağlam menüsü
-Your free trial has ended	Ücretsiz deneme süreniz sona erdi
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Telegram üzerinden tam sürümü edinin. Ayarlarınız olduğu gibi kalır.
 Support NotNow Shell	NotNow Shell’i destekle
 Exit	Çıkış
 Style	Stil
@@ -1104,7 +1102,6 @@ Version	Sürüm
 Settings file	Ayarlar dosyası
 Emergency exit, at any moment	Acil çıkış — herhangi bir anda
 Licence	Lisans
-Free trial	Ücretsiz deneme
 Privacy policy (opens the web page)	Gizlilik ilkesi (web sayfasını açar)
 Help	Yardım
 Your settings	Ayarlarınız
@@ -1197,7 +1194,6 @@ Automatic	Otomatik
 Desktop wallpaper	Masaüstü duvar kâğıdı
 Choose picture…	Resim seç…
 Commercial software, all rights reserved	Ticari yazılım, tüm hakları saklıdır
-Days left: %d	Kalan gün: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows görev çubuğu değiştirildi. Tepsi simgeleri NotNow yeniden başlatıldıktan sonra taşınır.
 Switched off in Windows: Settings > Apps > Startup	Windows’ta kapatıldı: Ayarlar > Uygulamalar > Başlangıç
 Could not change the start with Windows.	Windows ile başlatma değiştirilemedi.

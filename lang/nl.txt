@@ -1,4 +1,4 @@
- waiting for you	 wacht op u
+﻿ waiting for you	 wacht op u
  working	 bezig
 waiting for your answer	wacht op uw antwoord
 needs permission: 	vraagt toestemming: 
@@ -912,8 +912,6 @@ Next track	Volgend nummer
 Previous track	Vorig nummer
 Hide the player	Speler verbergen
 Context menu	Contextmenu
-Your free trial has ended	Je gratis proefperiode is afgelopen
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Bedankt dat je NotNow Shell hebt geprobeerd. Haal de volledige versie via Telegram om het te blijven gebruiken. Je instellingen blijven zoals ze zijn.
 Support NotNow Shell	NotNow Shell steunen
 Exit	Afsluiten
 Style	Stijl
@@ -1104,7 +1102,6 @@ Version	Versie
 Settings file	Instellingenbestand
 Emergency exit, at any moment	Noodafsluiting, op elk moment
 Licence	Licentie
-Free trial	Gratis proefperiode
 Privacy policy (opens the web page)	Privacybeleid (opent de webpagina)
 Help	Help
 Your settings	Uw instellingen
@@ -1197,7 +1194,6 @@ Automatic	Automatisch
 Desktop wallpaper	Bureaubladachtergrond
 Choose picture…	Afbeelding kiezen…
 Commercial software, all rights reserved	Commerciële software, alle rechten voorbehouden
-Days left: %d	Resterende dagen: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	De Windows-taakbalk is omgeschakeld. Systeemvakpictogrammen verhuizen na een herstart van NotNow.
 Switched off in Windows: Settings > Apps > Startup	Uitgeschakeld in Windows: Instellingen > Apps > Opstarten
 Could not change the start with Windows.	Kan automatisch starten met Windows niet wijzigen.

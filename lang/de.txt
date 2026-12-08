@@ -1,4 +1,4 @@
- waiting for you	 wartet auf Sie
+﻿ waiting for you	 wartet auf Sie
  working	 arbeitet
 waiting for your answer	wartet auf Ihre Antwort
 needs permission: 	braucht Erlaubnis: 
@@ -912,8 +912,6 @@ Next track	Nächster Titel
 Previous track	Vorheriger Titel
 Hide the player	Player ausblenden
 Context menu	Kontextmenü
-Your free trial has ended	Ihre kostenlose Testphase ist abgelaufen
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Danke, dass Sie NotNow Shell ausprobiert haben. Um es weiter zu nutzen, holen Sie sich bitte die Vollversion über Telegram. Ihre Einstellungen bleiben erhalten.
 Support NotNow Shell	NotNow Shell unterstützen
 Exit	Beenden
 Style	Stil
@@ -1104,7 +1102,6 @@ Version	Version
 Settings file	Einstellungsdatei
 Emergency exit, at any moment	Notfall-Beenden, jederzeit möglich
 Licence	Lizenz
-Free trial	Kostenlose Testphase
 Privacy policy (opens the web page)	Datenschutzerklärung (öffnet die Webseite)
 Help	Hilfe
 Your settings	Ihre Einstellungen
@@ -1197,7 +1194,6 @@ Automatic	Automatisch
 Desktop wallpaper	Desktop-Hintergrund
 Choose picture…	Bild wählen…
 Commercial software, all rights reserved	Kommerzielle Software, alle Rechte vorbehalten
-Days left: %d	Verbleibende Tage: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Die Windows-Taskleiste ist umgeschaltet. Die Infobereichssymbole wechseln nach einem Neustart von NotNow.
 Switched off in Windows: Settings > Apps > Startup	In Windows ausgeschaltet: Einstellungen > Apps > Autostart
 Could not change the start with Windows.	Autostart mit Windows konnte nicht geändert werden.

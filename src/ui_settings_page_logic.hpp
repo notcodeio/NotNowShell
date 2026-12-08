@@ -463,8 +463,7 @@ public:
             return rows;
         }
         if (group == AboutGroup) {
-            rows = {&aboutVersion, &aboutLicence};
-            if (trialDays() > 0) { rows.push_back(&aboutTrial); rows.push_back(&aboutBuy); }
+            rows = {&aboutVersion, &aboutLicence, &aboutBuy};
             if (auto language = fieldOf(L"ui", L"language")) rows.push_back(language); // moved here from Appearance (block K)
             rows.push_back(&aboutConfig);
             rows.push_back(&aboutHelp);

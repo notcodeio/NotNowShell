@@ -1,4 +1,4 @@
- waiting for you	 önre vár
+﻿ waiting for you	 önre vár
  working	 dolgozik
 waiting for your answer	a válaszára vár
 needs permission: 	engedélyt kér: 
@@ -912,8 +912,6 @@ Next track	Következő szám
 Previous track	Előző szám
 Hide the player	Lejátszó elrejtése
 Context menu	Helyi menü
-Your free trial has ended	Az ingyenes próbaidőszak véget ért
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz szerezze be a teljes verziót a Telegramon. A beállításai megmaradnak.
 Support NotNow Shell	NotNow Shell támogatása
 Exit	Kilépés
 Style	Stílus
@@ -1104,7 +1102,6 @@ Version	Verzió
 Settings file	Beállításfájl
 Emergency exit, at any moment	Vészhelyzeti kilépés — bármikor
 Licence	Licenc
-Free trial	Ingyenes próbaidőszak
 Privacy policy (opens the web page)	Adatvédelmi irányelvek (megnyitja a weboldalt)
 Help	Súgó
 Your settings	Az Ön beállításai
@@ -1197,7 +1194,6 @@ Automatic	Automatikus
 Desktop wallpaper	Asztali háttérkép
 Choose picture…	Kép kiválasztása…
 Commercial software, all rights reserved	Kereskedelmi szoftver, minden jog fenntartva
-Days left: %d	Hátralévő napok: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	A Windows-tálca átváltva. Az értesítési területi ikonok a NotNow újraindítása után költöznek át.
 Switched off in Windows: Settings > Apps > Startup	A Windows kikapcsolta: Beállítások > Alkalmazások > Indítás
 Could not change the start with Windows.	Nem sikerült módosítani a Windowsszal való indulást.

@@ -1,4 +1,4 @@
- waiting for you	 čeká na vás
+﻿ waiting for you	 čeká na vás
  working	 pracuje
 waiting for your answer	čeká na vaši odpověď
 needs permission: 	žádá o povolení: 
@@ -912,8 +912,6 @@ Next track	Další skladba
 Previous track	Předchozí skladba
 Hide the player	Skrýt přehrávač
 Context menu	Místní nabídka
-Your free trial has ended	Bezplatná zkušební verze skončila
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Děkujeme, že jste vyzkoušeli NotNow Shell. Chcete-li ho dál používat, pořiďte si plnou verzi na Telegramu. Vaše nastavení zůstane zachováno.
 Support NotNow Shell	Podpořit NotNow Shell
 Exit	Ukončit
 Style	Styl
@@ -1104,7 +1102,6 @@ Version	Verze
 Settings file	Soubor nastavení
 Emergency exit, at any moment	Nouzové ukončení — kdykoli
 Licence	Licence
-Free trial	Bezplatná zkušební verze
 Privacy policy (opens the web page)	Zásady ochrany osobních údajů (otevře webovou stránku)
 Help	Nápověda
 Your settings	Vaše nastavení
@@ -1197,7 +1194,6 @@ Automatic	Automaticky
 Desktop wallpaper	Tapeta plochy
 Choose picture…	Vybrat obrázek…
 Commercial software, all rights reserved	Komerční software, všechna práva vyhrazena
-Days left: %d	Zbývající dny: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Hlavní panel Windows je přepnut. Ikony oznamovací oblasti se přesunou po restartu NotNow.
 Switched off in Windows: Settings > Apps > Startup	Vypnuto ve Windows: Nastavení > Aplikace > Po spuštění
 Could not change the start with Windows.	Nepodařilo se změnit spouštění se systémem Windows.

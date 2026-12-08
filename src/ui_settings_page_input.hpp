@@ -358,7 +358,7 @@
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button
         }
-        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : field.key == L"h-help" ? 6109 : field.key == L"h-mine" ? 6110 : field.key == L"trial" ? 6111 : field.key == L"buy" ? 6112 : 6103;
+        if (field.section == L"@about") return field.key == L"version" ? 6100 : field.key == L"config" ? 6101 : field.key == L"licenses" ? 6102 : field.key == L"emergency" ? 6104 : field.key == L"licence" ? 6105 : field.key == L"privacy" ? 6106 : field.key == L"save" ? 6107 : field.key == L"load" ? 6108 : field.key == L"h-help" ? 6109 : field.key == L"h-mine" ? 6110 : field.key == L"buy" ? 6111 : 6103;
         if (field.group == RulesGroup) {
             for (size_t index = 0; index < ruleRows.size(); ++index)
                 if (ruleRows[index].section == field.section && ruleRows[index].key == field.key) return 5000 + (LONG)index;

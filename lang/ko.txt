@@ -1,4 +1,4 @@
- waiting for you	개가 기다리는 중
+﻿ waiting for you	개가 기다리는 중
  working	개 작업 중
 waiting for your answer	답변을 기다리는 중
 needs permission: 	권한 요청: 
@@ -912,8 +912,6 @@ Next track	다음 트랙
 Previous track	이전 트랙
 Hide the player	플레이어 숨기기
 Context menu	상황에 맞는 메뉴
-Your free trial has ended	무료 체험 기간이 끝났습니다
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell을 사용해 주셔서 감사합니다. 계속 사용하려면 Telegram에서 정식 버전을 받으세요. 설정은 그대로 유지됩니다.
 Support NotNow Shell	NotNow Shell 후원
 Exit	종료
 Style	스타일
@@ -1104,7 +1102,6 @@ Version	버전
 Settings file	설정 파일
 Emergency exit, at any moment	긴급 종료 (언제든지 가능)
 Licence	라이선스
-Free trial	무료 체험
 Privacy policy (opens the web page)	개인정보 처리방침(웹 페이지 열기)
 Help	도움말
 Your settings	내 설정
@@ -1197,7 +1194,6 @@ Automatic	자동
 Desktop wallpaper	바탕 화면 배경
 Choose picture…	사진 선택…
 Commercial software, all rights reserved	상용 소프트웨어, 모든 권리 보유
-Days left: %d	남은 일수: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows 작업 표시줄을 전환했습니다. 트레이 아이콘은 NotNow를 다시 시작하면 옮겨집니다.
 Switched off in Windows: Settings > Apps > Startup	Windows에서 꺼져 있음: 설정 > 앱 > 시작 프로그램
 Could not change the start with Windows.	Windows 시작 설정을 변경할 수 없습니다.

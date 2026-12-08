@@ -16,7 +16,6 @@
 #include "render_share.hpp"
 #include "steam_env.hpp"
 #include "windows_version.hpp"
-#include "store_license.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -83,7 +82,6 @@ static bool refreshMissed = false;   // an EV_REFRESH was held back while the ga
 static bool taskbarOwed = false; // an earlier run left the taskbar changed (journal leftover) and this one does not hide it
 // Safe mode (safe_mode.hpp): next to Explorer with no hooks, no taskbar changes, no tray takeover, no work-area cut, no tiling.
 static bool safeActive = false;
-static bool licenseHold = false; // an expired Store trial: the Windows taskbar is back while its card is open (store_license.hpp)
 static std::vector<std::wstring> launchArguments;
 // The windows module (tiling, rules, scratchpad, the mouse-wheel hook) is the one that touches other programs' windows.
 static bool moduleWanted(const wchar_t* name) {
@@ -200,7 +198,7 @@ static void applyGameSettings() {
 static void trace(const std::wstring& text);
 static void applyTaskbar() {
     applyGameSettings();
-    bool wanted = !safeActive && !shellMode && !licenseHold && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
+    bool wanted = !safeActive && !shellMode && GetPrivateProfileIntW(L"explorer", L"hideTaskbar", 0, configPath.c_str()) != 0;
     // The lone-Win hook (Start menu -> launcher) is a keyboard hook too: only when the user let NotNow take Win (modifier=win).
     startmenu::sync(wanted && GetPrivateProfileIntW(L"explorer", L"startMenu", 0, configPath.c_str()) == 0 &&
                     modifierFor(configPath.c_str(), FALSE) == MOD_WIN);
@@ -269,90 +267,6 @@ static void leaveModule() {
 }
 static void trace(const std::wstring& text) {
     logLine(configPath + L".log", std::to_wstring(GetCurrentProcessId()) + L" " + text);
-}
-static HANDLE stopWorkersEvent = nullptr;
-static std::vector<HANDLE> workerThreads;
-static void trackWorker(HANDLE thread) {
-    for (auto it = workerThreads.begin(); it != workerThreads.end();) {
-        if (WaitForSingleObject(*it, 0) == WAIT_OBJECT_0) {
-            CloseHandle(*it);
-            it = workerThreads.erase(it);
-        } else
-            ++it;
-    }
-    workerThreads.push_back(thread);
-}
-static void stopWorkers() {
-    if (stopWorkersEvent) SetEvent(stopWorkersEvent);
-    if (!workerThreads.empty()) {
-        WaitForMultipleObjects((DWORD)std::min<size_t>(workerThreads.size(), MAXIMUM_WAIT_OBJECTS), workerThreads.data(), TRUE, 5000);
-        for (HANDLE t : workerThreads) CloseHandle(t);
-        workerThreads.clear();
-    }
-    if (stopWorkersEvent) {
-        CloseHandle(stopWorkersEvent);
-        stopWorkersEvent = nullptr;
-    }
-}
-// The Store licence (store_license.hpp). Asked on a worker thread a few seconds after start, never before the panel is up;
-// the answer arrives as EV_LICENSE (wParam = license::encode). EV_LICENSE_DONE: the trial-ended card closed (wParam 1 = Exit).
-constexpr UINT EV_LICENSE = WM_APP + 40, EV_LICENSE_DONE = WM_APP + 41;
-static void checkLicense(DWORD delayMs) {
-    struct Job { HWND window; DWORD delay; std::wstring config; HANDLE stop; };
-    auto job = new Job{controller, delayMs, configPath, stopWorkersEvent};
-    auto work = [](void* parameter) -> DWORD {
-        std::unique_ptr<Job> job((Job*)parameter);
-        if (job->stop && job->delay && WaitForSingleObject(job->stop, job->delay) == WAIT_OBJECT_0) return 0;
-        if (!job->stop && job->delay) Sleep(job->delay);
-        if (job->stop && WaitForSingleObject(job->stop, 0) == WAIT_OBJECT_0) return 0;
-        license::Info real, fake;
-        if (license::storeIdentity()) real = license::query(job->window);
-        bool faked = license::fake(fake);
-        auto info = faked ? license::stricter(real, fake) : real;
-        auto line = std::wstring(L"Licence: ") + license::name(info.state) +
-                    (info.state == license::State::Trial ? L", " + std::to_wstring(info.days) + L" days left" : L"") +
-                    (faked ? L" (NOTNOW_FAKE_LICENSE)" : L"") +
-                    (info.state == license::State::Unknown ? L"; runs normally: " + (real.note.empty() ? std::wstring(L"no answer") : real.note) : L"");
-        logLine(job->config + L".log", std::to_wstring(GetCurrentProcessId()) + L" " + line);
-        if (!job->stop || WaitForSingleObject(job->stop, 0) != WAIT_OBJECT_0)
-            PostMessageW(job->window, EV_LICENSE, (WPARAM)license::encode(info), 0);
-        return 0;
-    };
-    if (auto thread = CreateThread(nullptr, 0, work, job, 0, nullptr)) trackWorker(thread);
-    else delete job;
-}
-// An expired trial: the card runs in NotNowOnboarding.exe (the core draws no Direct2D); this thread waits for its answer.
-static void showTrialEnded() {
-    struct Job { HWND window; std::wstring exe; std::wstring arguments; std::wstring config; HANDLE stop; };
-    auto job = new Job{controller, root + L"\\NotNowOnboarding.exe", L"--trial-ended --config \"" + configPath + L"\"", configPath, stopWorkersEvent};
-    auto work = [](void* parameter) -> DWORD {
-        std::unique_ptr<Job> job((Job*)parameter);
-        SHELLEXECUTEINFOW run{sizeof(run)};
-        run.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
-        run.lpFile = job->exe.c_str();
-        run.lpParameters = job->arguments.c_str();
-        run.nShow = SW_SHOWNORMAL;
-        DWORD code = 0;
-        bool quitting = false;
-        if (!ShellExecuteExW(&run) || !run.hProcess)
-            logLine(job->config + L".log", std::to_wstring(GetCurrentProcessId()) + L" Licence: the trial-ended window could not start; runs normally");
-        else {
-            if (job->stop) {
-                HANDLE handles[2] = {run.hProcess, job->stop};
-                quitting = WaitForMultipleObjects(2, handles, FALSE, INFINITE) == WAIT_OBJECT_0 + 1;
-            } else
-                WaitForSingleObject(run.hProcess, INFINITE);
-            if (!quitting) GetExitCodeProcess(run.hProcess, &code);
-            CloseHandle(run.hProcess);
-        }
-        if (!quitting) PostMessageW(job->window, EV_LICENSE_DONE, code == (DWORD)license::QuitCode ? 1 : 0, 0);
-        return 0;
-    };
-    if (auto thread = CreateThread(nullptr, 0, work, job, 0, nullptr)) trackWorker(thread);
-    else {
-        delete job;
-        PostMessageW(controller, EV_LICENSE_DONE, 0, 0);
-    }
 }
 static bool loadModule(const wchar_t* name) {
     trace(L"Loading " + std::wstring(name));
@@ -608,11 +522,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                     PostMessageW(w, EV_COMMAND, ShowOnboarding, 0);
                 return 0;
             }
-            if (a == 11) { // the next look at a running trial
-                KillTimer(w, 11);
-                checkLicense(0);
-                return 0;
-            }
             if (a == 9) {
                 KillTimer(w, 9);
                 if (!safeActive) backupGood(configPath);
@@ -828,30 +737,6 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             else if (m == EV_TILING_NOTICE) trace(L"Tiling notification not shown: UI modules are disabled.");
             return 0;
         }
-        case EV_LICENSE: {
-            auto info = license::decode((LONG_PTR)a);
-            SetPropW(w, license::Prop, (HANDLE)license::encode(info)); // the About page reads it
-            auto action = license::decide(info);
-            if (action == license::Action::TrialLine) SetTimer(w, 11, 6 * 3600 * 1000, nullptr); // a trial can end while the shell runs
-            else KillTimer(w, 11);
-            if (action == license::Action::Ended && !licenseHold) {
-                licenseHold = true; // never without a taskbar: the Windows one is back while the card is open
-                applyTaskbar();
-                showTrialEnded();
-            }
-            return 0;
-        }
-        case EV_LICENSE_DONE:
-            licenseHold = false;
-            if (a) {
-                trace(L"Licence: trial ended, quitting");
-                PostMessageW(w, EV_COMMAND, Quit, 0); // the normal exit: taskbar, work area and Snap come back
-                return 0;
-            }
-            SetPropW(w, license::Prop, nullptr);
-            applyTaskbar();
-            SetTimer(w, 11, 6 * 3600 * 1000, nullptr); // look again later: the Store's offline cache may lag behind a purchase
-            return 0;
         case WM_QUERYENDSESSION: return TRUE;
         case WM_ENDSESSION:
             if (a) {
@@ -1336,7 +1221,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             SetTimer(controller, 2, 1000, nullptr);
         }
     }
-    stopWorkersEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     recovery::ready();
     if (shellMode && !hotSwapMode) signalShellReady();
     for (auto request : startupCommands) PostMessageW(controller, EV_COMMAND, request.first, request.second);
@@ -1344,7 +1228,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (auto notice : startupNotices) PostMessageW(controller, EV_TILING_NOTICE, notice.first, notice.second);
     startupNotices.clear();
     PostMessageW(controller, EV_REFRESH, 0, 0);
-    if (license::wanted()) checkLicense(3000); // the Store copy (or a test fake) only; the shell is up and running meanwhile
     if (!flag(L"--config") && !flag(L"--no-onboarding") && !shellMode && !safeActive && guideDue())
         SetTimer(controller, 7, 1800, nullptr);
     // Windows 10: one notice per user (owner, 6.11.2026: warn, but run). Not for test configurations.
@@ -1371,7 +1254,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         snapOff = false;
     }
     startmenu::sync(false); // the Start menu belongs to Explorer again
-    stopWorkers();
     stopEvents();
     DeregisterShellHookWindow(controller);
     // Stop and unload modules first (so tray's Shell_TrayWnd goes away before SHAppBarMessage talks to Explorer's taskbar).

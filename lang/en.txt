@@ -1,4 +1,4 @@
- waiting for you	 waiting for you
+﻿ waiting for you	 waiting for you
  working	 working
 waiting for your answer	waiting for your answer
 needs permission: 	needs permission: 
@@ -912,8 +912,6 @@ Next track	Next track
 Previous track	Previous track
 Hide the player	Hide the player
 Context menu	Context menu
-Your free trial has ended	Your free trial has ended
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.
 Support NotNow Shell	Support NotNow Shell
 Exit	Exit
 Style	Style
@@ -1104,7 +1102,6 @@ Version	Version
 Settings file	Settings file
 Emergency exit, at any moment	Emergency exit, at any moment
 Licence	Licence
-Free trial	Free trial
 Privacy policy (opens the web page)	Privacy policy (opens the web page)
 Help	Help
 Your settings	Your settings
@@ -1197,7 +1194,6 @@ Automatic	Automatic
 Desktop wallpaper	Desktop wallpaper
 Choose picture…	Choose picture…
 Commercial software, all rights reserved	Commercial software, all rights reserved
-Days left: %d	Days left: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	The Windows taskbar is switched. Tray icons move after NotNow restarts.
 Switched off in Windows: Settings > Apps > Startup	Switched off in Windows: Settings > Apps > Startup
 Could not change the start with Windows.	Could not change the start with Windows.

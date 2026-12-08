@@ -1,4 +1,4 @@
- waiting for you	 đang chờ bạn
+﻿ waiting for you	 đang chờ bạn
  working	 đang làm
 waiting for your answer	đang chờ bạn trả lời
 needs permission: 	cần cho phép: 
@@ -912,8 +912,6 @@ Next track	Bài tiếp theo
 Previous track	Bài trước
 Hide the player	Ẩn trình phát
 Context menu	Menu ngữ cảnh
-Your free trial has ended	Thời gian dùng thử miễn phí đã kết thúc
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Cảm ơn bạn đã dùng thử NotNow Shell. Để tiếp tục sử dụng, hãy nhận bản đầy đủ qua Telegram. Cài đặt của bạn được giữ nguyên.
 Support NotNow Shell	Ủng hộ NotNow Shell
 Exit	Thoát
 Style	Kiểu
@@ -1104,7 +1102,6 @@ Version	Phiên bản
 Settings file	Tệp cài đặt
 Emergency exit, at any moment	Thoát khẩn cấp, bất kỳ lúc nào
 Licence	Giấy phép
-Free trial	Dùng thử miễn phí
 Privacy policy (opens the web page)	Chính sách quyền riêng tư (mở trang web)
 Help	Trợ giúp
 Your settings	Cài đặt của bạn
@@ -1197,7 +1194,6 @@ Automatic	Tự động
 Desktop wallpaper	Hình nền máy tính
 Choose picture…	Chọn ảnh…
 Commercial software, all rights reserved	Phần mềm thương mại, bảo lưu mọi quyền
-Days left: %d	Số ngày còn lại: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Đã chuyển thanh tác vụ Windows. Biểu tượng khay sẽ chuyển sau khi khởi động lại NotNow.
 Switched off in Windows: Settings > Apps > Startup	Đã tắt trong Windows: Cài đặt > Ứng dụng > Khởi động
 Could not change the start with Windows.	Không thể thay đổi cài đặt khởi động cùng Windows.

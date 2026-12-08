@@ -35,19 +35,12 @@
     Field aboutSave{AboutGroup, L"@about", L"save", L"", Kind::Action}, aboutLoad{AboutGroup, L"@about", L"load", L"", Kind::Action}; // a copy of the ini to and from a file (the Store build removes its settings with the app)
     Field aboutHelp{AboutGroup, L"@about", L"h-help", L"", Kind::Text}, aboutMine{AboutGroup, L"@about", L"h-mine", L"", Kind::Text}; // headings of the two groups of buttons
     Field aboutLicence{AboutGroup, L"@about", L"licence", L"", Kind::Text}, aboutPrivacy{AboutGroup, L"@about", L"privacy", L"", Kind::Action};
-    Field aboutTrial{AboutGroup, L"@about", L"trial", L"", Kind::Text}, aboutBuy{AboutGroup, L"@about", L"buy", L"", Kind::Action}; // only while a Store trial runs
-    // The Store licence as the core read it (store_license.hpp; a property of NotNow.Controller). Days left of a running trial, else 0.
-    int trialDays() const { auto info = license::decode((LONG_PTR)GetPropW(host.window, license::Prop)); return info.state == license::State::Trial ? info.days : 0; }
+    Field aboutBuy{AboutGroup, L"@about", L"buy", L"", Kind::Action}; // optional donation link (support_link.hpp / buyUrl)
     static std::wstring parentFolder(const std::wstring& file) { return file.substr(0, file.find_last_of(L"\\/")); }
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
         if (key == L"licence") return tr::pick(L"Open source (MIT License)", L"Открытый исходный код (лицензия MIT)");
-        if (key == L"trial") {
-            wchar_t text[96];
-            swprintf(text, 96, tr::pick(L"Days left: %d", L"Осталось дней: %d"), trialDays());
-            return text;
-        }
         return key == L"config" ? storepkg::realFolder(host.config) : L""; // the real place, as Explorer shows it
     }
     std::wstring sysValue(const std::wstring& key) const {
@@ -487,7 +480,7 @@
     void openAbout(const std::wstring& key) {
         std::wstring target;
         if (key == L"privacy") target = L"https://marksheindes.github.io/notnow-privacy/";
-        else if (key == L"buy") target = license::buyUrl(host.config); // link to buy full version (Telegram)
+        else if (key == L"buy") target = supportUrl(host.config);
         else if (key == L"data") target = storepkg::realFolder(parentFolder(host.config)); // a Store copy keeps it in the package's private AppData
         else if (key == L"save") return saveSettingsFile();
         else if (key == L"load") return loadSettingsFile();

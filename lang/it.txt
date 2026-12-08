@@ -1,4 +1,4 @@
- waiting for you	 ti aspetta
+﻿ waiting for you	 ti aspetta
  working	 al lavoro
 waiting for your answer	aspetta la tua risposta
 needs permission: 	chiede il permesso: 
@@ -912,8 +912,6 @@ Next track	Traccia successiva
 Previous track	Traccia precedente
 Hide the player	Nascondi il lettore
 Context menu	Menu contestuale
-Your free trial has ended	La prova gratuita è terminata
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Grazie per aver provato NotNow Shell. Per continuare a usarlo, ottieni la versione completa su Telegram. Le tue impostazioni restano invariate.
 Support NotNow Shell	Sostieni NotNow Shell
 Exit	Esci
 Style	Stile
@@ -1104,7 +1102,6 @@ Version	Versione
 Settings file	File delle impostazioni
 Emergency exit, at any moment	Uscita di emergenza, in qualsiasi momento
 Licence	Licenza
-Free trial	Prova gratuita
 Privacy policy (opens the web page)	Informativa sulla privacy (apre la pagina web)
 Help	Guida
 Your settings	Le tue impostazioni
@@ -1197,7 +1194,6 @@ Automatic	Automatico
 Desktop wallpaper	Sfondo del desktop
 Choose picture…	Scegli immagine…
 Commercial software, all rights reserved	Software commerciale, tutti i diritti riservati
-Days left: %d	Giorni rimanenti: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	La barra delle applicazioni di Windows è cambiata. Le icone dell’area di notifica si spostano dopo il riavvio di NotNow.
 Switched off in Windows: Settings > Apps > Startup	Disattivato in Windows: Impostazioni > App > Avvio
 Could not change the start with Windows.	Impossibile modificare l'avvio con Windows.

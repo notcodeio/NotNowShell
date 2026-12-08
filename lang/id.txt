@@ -1,4 +1,4 @@
- waiting for you	 menunggu Anda
+﻿ waiting for you	 menunggu Anda
  working	 bekerja
 waiting for your answer	menunggu jawaban Anda
 needs permission: 	minta izin: 
@@ -912,8 +912,6 @@ Next track	Trek berikutnya
 Previous track	Trek sebelumnya
 Hide the player	Sembunyikan pemutar
 Context menu	Menu konteks
-Your free trial has ended	Uji coba gratis Anda telah berakhir
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Terima kasih telah mencoba NotNow Shell. Untuk terus menggunakannya, dapatkan versi lengkapnya di Telegram. Pengaturan Anda tetap seperti semula.
 Support NotNow Shell	Dukung NotNow Shell
 Exit	Keluar
 Style	Gaya
@@ -1104,7 +1102,6 @@ Version	Versi
 Settings file	File pengaturan
 Emergency exit, at any moment	Keluar darurat, kapan saja
 Licence	Lisensi
-Free trial	Uji coba gratis
 Privacy policy (opens the web page)	Kebijakan privasi (membuka halaman web)
 Help	Bantuan
 Your settings	Pengaturan Anda
@@ -1197,7 +1194,6 @@ Automatic	Otomatis
 Desktop wallpaper	Wallpaper desktop
 Choose picture…	Pilih gambar…
 Commercial software, all rights reserved	Perangkat lunak komersial, hak cipta dilindungi
-Days left: %d	Sisa hari: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bilah tugas Windows diubah. Ikon baki berpindah setelah NotNow dimulai ulang.
 Switched off in Windows: Settings > Apps > Startup	Dimatikan di Windows: Pengaturan > Aplikasi > Startup
 Could not change the start with Windows.	Tidak dapat mengubah mulai bersama Windows.

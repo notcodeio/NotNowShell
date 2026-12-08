@@ -1,4 +1,4 @@
- waiting for you	 ждёт вас
+﻿ waiting for you	 ждёт вас
  working	 работает
 waiting for your answer	ждёт вашего ответа
 needs permission: 	ждёт разрешения: 
@@ -912,8 +912,6 @@ Next track	Следующий трек
 Previous track	Предыдущий трек
 Hide the player	Скрыть плеер
 Context menu	Меню значка
-Your free trial has ended	Бесплатный пробный период закончился
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Спасибо, что попробовали NotNow Shell. Чтобы пользоваться им дальше, оформите полную версию через Telegram. Ваши настройки сохранятся.
 Support NotNow Shell	Поддержать NotNow Shell
 Exit	Выйти
 Style	Стиль
@@ -1104,7 +1102,6 @@ Version	Версия
 Settings file	Файл настроек
 Emergency exit, at any moment	Аварийный выход — в любой момент
 Licence	Лицензия
-Free trial	Пробный период
 Privacy policy (opens the web page)	Политика конфиденциальности (откроется страница)
 Help	Справка
 Your settings	Ваши настройки
@@ -1197,7 +1194,6 @@ Automatic	Автоматически
 Desktop wallpaper	Обои рабочего стола
 Choose picture…	Выбрать картинку…
 Commercial software, all rights reserved	Коммерческая программа, все права защищены
-Days left: %d	Осталось дней: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Панель задач Windows переключена. Значки трея переедут после перезапуска NotNow.
 Switched off in Windows: Settings > Apps > Startup	Выключено в Windows: Параметры > Приложения > Автозагрузка
 Could not change the start with Windows.	Не удалось изменить автозапуск.

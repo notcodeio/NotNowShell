@@ -1,4 +1,4 @@
- waiting for you	 vă așteaptă
+﻿ waiting for you	 vă așteaptă
  working	 lucrează
 waiting for your answer	așteaptă răspunsul dvs.
 needs permission: 	cere permisiunea: 
@@ -912,8 +912,6 @@ Next track	Piesa următoare
 Previous track	Piesa anterioară
 Hide the player	Ascundeți playerul
 Context menu	Meniu contextual
-Your free trial has ended	Perioada de probă gratuită s-a încheiat
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Vă mulțumim că ați încercat NotNow Shell. Pentru a-l folosi în continuare, obțineți versiunea completă pe Telegram. Setările dvs. rămân neschimbate.
 Support NotNow Shell	Susțineți NotNow Shell
 Exit	Ieșire
 Style	Stil
@@ -1104,7 +1102,6 @@ Version	Versiune
 Settings file	Fișier de setări
 Emergency exit, at any moment	Ieșire de urgență, în orice moment
 Licence	Licență
-Free trial	Perioadă de probă gratuită
 Privacy policy (opens the web page)	Politica de confidențialitate (deschide pagina web)
 Help	Ajutor
 Your settings	Setările tale
@@ -1197,7 +1194,6 @@ Automatic	Automat
 Desktop wallpaper	Fundal desktop
 Choose picture…	Alege imagine…
 Commercial software, all rights reserved	Software comercial, toate drepturile rezervate
-Days left: %d	Zile rămase: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Bara de activități Windows a fost comutată. Pictogramele din zona de notificare se mută după repornirea NotNow.
 Switched off in Windows: Settings > Apps > Startup	Dezactivat în Windows: Setări > Aplicații > Pornire
 Could not change the start with Windows.	Nu s-a putut schimba pornirea cu Windows.

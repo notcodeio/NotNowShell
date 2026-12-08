@@ -234,11 +234,8 @@ The file-actions tool (`NotNowActions.exe`: image convert/compress/resize/rename
 - Live look without a second core: throwaway host `%TEMP%\aui-rev-host.cpp` + `aui-rev-drive.ps1` (posts clicks to the settings window).
 - Review notes of the same day: `docs/REVIEW-2026-10-23.md [удалён, см. историю git]`.
 
-## Store licence and the 7-day trial (14.11.2026)
-- `src/store_license.hpp`: only the copy with the Store identity (family `NotNow.NotNowShell_n8qzvpev0sh7j`) asks `StoreContext.GetDefault()` (IInitializeWithWindow with the controller) -> `GetAppLicenseAsync`, raw WinRT like `radios.hpp`. The core asks on a worker thread 3 s after start (never before the panel is up), again every 6 h while a trial runs; the answer goes to the `NotNow.Licence` property of `NotNow.Controller`, the About page shows "Free trial · Days left: N" and "Buy NotNow Shell" (the Store product page) from it.
-- Expired (`IsActive` false with a SKU): the core gives the Windows taskbar back (`licenseHold` in `applyTaskbar`) and starts `NotNowOnboarding.exe --trial-ended` (`src/trial_window.hpp`: the app's card, Buy = `RequestPurchaseAsync` for 9NJM75WF4LQM, Exit). Exit code 17 = Exit -> the normal quit (taskbar, work area, Snap back); bought or anything else -> the shell goes on and hides the taskbar again.
-- Fail open: an error, no Store, no network, inactive without a SKU -> runs normally, one `Licence:` line in `<ini>.log`. Windows itself also refuses to launch an app whose trial expired before the start (Microsoft docs, "Implement a trial version of your app").
-- `NOTNOW_FAKE_LICENSE=expired|trial:<days>|full`: tests and screenshots; the stricter of fake and real wins, so it never grants anything. Unit checks: `tests/license_tests.hpp`.
+## Donations link on the About page (8.12.2026)
+- `src/support_link.hpp`: reads `[general] buyUrl` from the settings INI (default Telegram). Settings > About > **Support NotNow Shell** opens it in the browser. No Store licence check, offline trial, or paywall in the open-source build (removed 8.12.2026).
 
 ## Theme packs and the Themes page (23.10.2026)
 - Format and rules: `docs/THEMES.md`. `src/theme_pack.hpp` scans `<exe dir>\themes` (shipped) and `<ini dir>\themes` (user; same folder name replaces), reads theme.ini through its own tolerant parser (UTF-8/UTF-16/ANSI, 64 KB cap, 200 packs), keeps only the keys of `allowedKeys()` (appearance look + `[wallpapers] default/fit`), checks each with `preferences::valid`, and resolves the wallpaper to a full path that must be a picture file inside the pack folder (no `..`, no drive). A pack with a bad value keeps its good keys in `changes` but shows `problem` and cannot be applied.

@@ -203,7 +203,6 @@ void store() { onboarding::store(config, progress); }
 #include "onboarding_actions.hpp"
 #include "onboarding_windows.hpp"
 #include "onboarding_wizard.hpp" // the first-run wizard: uses the state above
-#include "trial_window.hpp"       // --trial-ended: the card of an expired Store trial
 } // namespace
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -218,7 +217,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring language, startPage;
     DWORD parentId = 0;
-    bool configExplicit = false, wizardFirst = false, trialEnded = false;
+    bool configExplicit = false, wizardFirst = false;
     for (int i = 1; argv && i < argc; ++i) {
         if (!wcscmp(argv[i], L"--config") && i + 1 < argc) {
             config = argv[++i];
@@ -238,8 +237,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             shell = TRUE;
         else if (!wcscmp(argv[i], L"--wizard")) // the first-run wizard before the guide (the core passes it on the very first start)
             wizardFirst = true;
-        else if (!wcscmp(argv[i], L"--trial-ended")) // the core: the Store trial is over (trial_window.hpp)
-            trialEnded = true;
     }
     if (argv) LocalFree(argv);
     // A Store copy keeps its template in the read-only package folder: a manual start without --config works on the per-user copy (the
@@ -249,11 +246,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         if (!user.empty() && std::filesystem::exists(user)) config = user;
     }
     tr::setLanguage(language.empty() ? ini(config.c_str(), L"ui", L"language", L"auto") : language);
-    if (trialEnded) {
-        int code = trialwindow::run(config);
-        CoUninitialize();
-        return code;
-    }
     if (parentId) {
         parent = OpenProcess(SYNCHRONIZE, FALSE, parentId);
         if (!parent) {

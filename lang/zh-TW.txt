@@ -1,4 +1,4 @@
- waiting for you	 等待你
+﻿ waiting for you	 等待你
  working	 工作中
 waiting for your answer	等待你回答
 needs permission: 	要求權限：
@@ -912,8 +912,6 @@ Next track	下一首
 Previous track	上一首
 Hide the player	隱藏播放器
 Context menu	快顯功能表
-Your free trial has ended	免費試用已結束
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	感謝試用 NotNow Shell。若要繼續使用，請在 Telegram 取得完整版。您的設定會保持不變。
 Support NotNow Shell	支持 NotNow Shell
 Exit	結束
 Style	樣式
@@ -1104,7 +1102,6 @@ Version	版本
 Settings file	設定檔案
 Emergency exit, at any moment	緊急結束，隨時可用
 Licence	授權
-Free trial	免費試用
 Privacy policy (opens the web page)	隱私權政策（開啟網頁）
 Help	說明
 Your settings	你的設定
@@ -1197,7 +1194,6 @@ Automatic	自動
 Desktop wallpaper	桌面桌布
 Choose picture…	選擇圖片…
 Commercial software, all rights reserved	商業軟體，保留所有權利
-Days left: %d	剩餘天數：%d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	已切換 Windows 工作列。系統匣圖示會在 NotNow 重新啟動後移動。
 Switched off in Windows: Settings > Apps > Startup	已在 Windows 中關閉：設定 > 應用程式 > 啟動
 Could not change the start with Windows.	無法變更隨 Windows 啟動設定。

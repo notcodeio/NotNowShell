@@ -16,7 +16,7 @@
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"
 #include "elevated_autostart.hpp"
-#include "store_license.hpp"
+#include "support_link.hpp"
 #include "diagnostics.hpp"
 #include "windows_mode.hpp"
 #include "web_search.hpp"

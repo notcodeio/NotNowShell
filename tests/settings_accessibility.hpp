@@ -241,11 +241,11 @@ static void settingsAccessibilityChecks(const Host& host, HWND window, render::D
                   root->accDoDefaultAction(accessibleChild(6021 + preferences::AboutGroup)) == S_OK && page.group == preferences::AboutGroup,
               "the About page is reachable through More");
         auto rows = page.entries();
-        check(rows.size() == 12 && rows[0]->key == L"version" && rows[1]->key == L"licence" && rows[2]->key == L"language" && rows[3]->key == L"config" &&
-                  rows[4]->key == L"h-help" && rows[5]->section == L"@learning" && rows[6]->key == L"privacy" && rows[7]->key == L"licenses" &&
-                  rows[8]->key == L"h-mine" && rows[9]->key == L"data" && rows[10]->key == L"save" && rows[11]->key == L"load",
-              "About lists version, licence, language, settings file, then two groups of buttons: Help (guide, privacy policy, licenses) and Your settings (data folder, save, load)");
-        rows.erase(rows.begin() + 1, rows.begin() + 3); // the checks below read the version and the path
+        check(rows.size() == 13 && rows[0]->key == L"version" && rows[1]->key == L"licence" && rows[2]->key == L"buy" && rows[3]->key == L"language" && rows[4]->key == L"config" &&
+                  rows[5]->key == L"h-help" && rows[6]->section == L"@learning" && rows[7]->key == L"privacy" && rows[8]->key == L"licenses" &&
+                  rows[9]->key == L"h-mine" && rows[10]->key == L"data" && rows[11]->key == L"save" && rows[12]->key == L"load",
+              "About lists version, licence, support link, language, settings file, then two groups of buttons: Help (guide, privacy policy, licenses) and Your settings (data folder, save, load)");
+        rows.erase(rows.begin() + 1, rows.begin() + 4); // the checks below read the version and the path
         check(accessibleText(root, page.fieldIdentity(*rows[0]), true) == std::wstring(product::Version) + L" · " + product::Copyright,
               "About shows the product version and the copyright");
         check(accessibleText(root, page.fieldIdentity(*rows[1]), true) == host.config, "About shows the settings file path");

@@ -1,4 +1,4 @@
- waiting for you	 件が待機中
+﻿ waiting for you	 件が待機中
  working	 件作業中
 waiting for your answer	返答を待っています
 needs permission: 	許可が必要: 
@@ -912,8 +912,6 @@ Next track	次の曲
 Previous track	前の曲
 Hide the player	プレーヤーを非表示
 Context menu	コンテキスト メニュー
-Your free trial has ended	無料試用期間が終了しました
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell をお試しいただきありがとうございます。引き続き使用するには、Telegram でフルバージョンを入手してください。設定はそのまま保持されます。
 Support NotNow Shell	NotNow Shell を支援
 Exit	終了
 Style	スタイル
@@ -1104,7 +1102,6 @@ Version	バージョン
 Settings file	設定ファイル
 Emergency exit, at any moment	緊急終了 (いつでも使用可能)
 Licence	ライセンス
-Free trial	無料試用版
 Privacy policy (opens the web page)	プライバシーポリシー（Webページを開く）
 Help	ヘルプ
 Your settings	あなたの設定
@@ -1197,7 +1194,6 @@ Automatic	自動
 Desktop wallpaper	デスクトップ壁紙
 Choose picture…	画像を選択…
 Commercial software, all rights reserved	商用ソフトウェア。すべての権利を保有します
-Days left: %d	残り日数: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows タスクバーを切り替えました。トレイ アイコンは NotNow の再起動後に移ります。
 Switched off in Windows: Settings > Apps > Startup	Windows で無効です：設定 > アプリ > スタートアップ
 Could not change the start with Windows.	Windows 起動時の設定を変更できませんでした。

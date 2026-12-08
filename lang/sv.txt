@@ -1,4 +1,4 @@
- waiting for you	 väntar på dig
+﻿ waiting for you	 väntar på dig
  working	 arbetar
 waiting for your answer	väntar på ditt svar
 needs permission: 	ber om tillstånd: 
@@ -912,8 +912,6 @@ Next track	Nästa spår
 Previous track	Föregående spår
 Hide the player	Dölj spelaren
 Context menu	Snabbmeny
-Your free trial has ended	Din kostnadsfria provperiod har tagit slut
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Tack för att du provade NotNow Shell. Skaffa den fullständiga versionen via Telegram för att fortsätta använda det. Dina inställningar finns kvar.
 Support NotNow Shell	Stöd NotNow Shell
 Exit	Avsluta
 Style	Stil
@@ -1104,7 +1102,6 @@ Version	Version
 Settings file	Inställningsfil
 Emergency exit, at any moment	Nödavslut, när som helst
 Licence	Licens
-Free trial	Kostnadsfri provperiod
 Privacy policy (opens the web page)	Integritetspolicy (öppnar webbsidan)
 Help	Hjälp
 Your settings	Dina inställningar
@@ -1197,7 +1194,6 @@ Automatic	Automatiskt
 Desktop wallpaper	Skrivbordsbakgrund
 Choose picture…	Välj bild…
 Commercial software, all rights reserved	Kommersiell programvara, alla rättigheter förbehållna
-Days left: %d	Dagar kvar: %d
 The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows-aktivitetsfältet har växlats. Systemfältsikonerna flyttar efter en omstart av NotNow.
 Switched off in Windows: Settings > Apps > Startup	Avstängt i Windows: Inställningar > Appar > Autostart
 Could not change the start with Windows.	Kunde inte ändra autostart med Windows.
