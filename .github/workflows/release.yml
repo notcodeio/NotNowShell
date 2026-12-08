@@ -1,9 +1,8 @@
 name: Выпуск
 
+# OSS ships as v0.0.1 only until a deliberate version bump; run manually from Actions.
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 concurrency:
   group: release

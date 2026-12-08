@@ -7,6 +7,11 @@ import {buildPlugin, headPlugin, versionPlugin} from './semantic-release-build.m
 const baselineTag = 'v0.0.1'
 const baselineCommit = 'aaf6ae815baa160c6a1dae81f5b34308feafd527' // v0.0.1 after contributor mailmap
 const publish = process.env.GITHUB_ACTIONS === 'true' && !process.argv.includes('--dry-run')
+// Public repo: only v0.0.1 on GitHub until this guard is removed and release notes are updated.
+if (publish) {
+    console.log('semantic-release publish skipped (OSS single release v0.0.1).')
+    process.exit(0)
+}
 const types = [
     {type: 'feat', section: 'Новое'},
     {type: 'fix', section: 'Исправления'},
