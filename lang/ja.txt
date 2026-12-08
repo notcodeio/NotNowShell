@@ -914,7 +914,7 @@ Hide the player	プレーヤーを非表示
 Context menu	コンテキスト メニュー
 Your free trial has ended	無料試用期間が終了しました
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell をお試しいただきありがとうございます。引き続き使用するには、Telegram でフルバージョンを入手してください。設定はそのまま保持されます。
-Buy NotNow Shell	NotNow Shell を購入
+Support NotNow Shell	NotNow Shell を支援
 Exit	終了
 Style	スタイル
 Elements	要素

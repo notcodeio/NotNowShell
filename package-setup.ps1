@@ -14,19 +14,23 @@ if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -F
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
 $files = New-Object System.Collections.Generic.List[object] # @{ Name = relative name in the install folder; Path = source }
-foreach ($file in @('NotNow.exe', 'NotNowControl.exe', 'NotNowMixer.exe', 'NotNowApps.exe', 'NotNowIndex.exe', 'NotNowQuick.exe',
-                    'NotNowClip.exe', 'NotNowPhone.exe', 'NotNowPhone.apk','NotNowShelf.exe','NotNowAgent.exe','NotNowAgents.exe', 'NotNowKeys.exe',
-                    'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')) {
+$setupBinaries = @('NotNow.exe', 'NotNowControl.exe', 'NotNowMixer.exe', 'NotNowApps.exe', 'NotNowIndex.exe', 'NotNowQuick.exe',
+    'NotNowClip.exe', 'NotNowPhone.exe', 'NotNowShelf.exe', 'NotNowAgent.exe', 'NotNowAgents.exe', 'NotNowKeys.exe',
+    'NotNowOnboarding.exe', 'windows.dll', 'panel.dll', 'launcher.dll', 'tray.dll')
+foreach ($file in $setupBinaries) {
     $source = Join-Path $build $file
     if (!(Test-Path -LiteralPath $source)) { throw "Build first: missing $file" }
     $files.Add(@{ Name = $file; Path = $source })
 }
+$apk = Join-Path $build 'NotNowPhone.apk'
+if (Test-Path -LiteralPath $apk) { $files.Add(@{ Name = 'NotNowPhone.apk'; Path = $apk }) }
+else { Write-Warning 'NotNowPhone.apk omitted from the installer (build with dev/build-android.ps1 or use a CI release).' }
 # notnow.ini next to the exe only seeds %APPDATA%\NotNow\notnow.ini on the first start (--user-config).
 $files.Add(@{ Name = 'notnow.ini'; Path = (Join-Path $root 'config\notnow.ini') })
 $files.Add(@{ Name = 'notnow.example.ini'; Path = (Join-Path $root 'config\notnow.ini') })
 $files.Add(@{ Name = 'notnow.package'; Path = (Join-Path $root 'config\notnow.package') }) # started without options: %APPDATA% settings
 $files.Add(@{ Name = 'licenses\THIRD-PARTY.md'; Path = (Join-Path $root 'docs\THIRD-PARTY.md') })
-$files.Add(@{ Name = 'licenses\LICENSE.txt'; Path = (Join-Path $root 'LICENSE.txt') }) # NotNow Shell itself: all rights reserved
+$files.Add(@{ Name = 'licenses\LICENSE.txt'; Path = (Join-Path $root 'LICENSE.txt') }) # MIT
 foreach ($notice in Get-ChildItem -LiteralPath (Join-Path $root 'docs\licenses') -Filter '*.txt') { # compiler runtime notices
     $files.Add(@{ Name = (Join-Path 'licenses' $notice.Name); Path = $notice.FullName })
 }

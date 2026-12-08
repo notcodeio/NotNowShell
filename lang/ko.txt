@@ -914,7 +914,7 @@ Hide the player	플레이어 숨기기
 Context menu	상황에 맞는 메뉴
 Your free trial has ended	무료 체험 기간이 끝났습니다
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell을 사용해 주셔서 감사합니다. 계속 사용하려면 Telegram에서 정식 버전을 받으세요. 설정은 그대로 유지됩니다.
-Buy NotNow Shell	NotNow Shell 구입
+Support NotNow Shell	NotNow Shell 후원
 Exit	종료
 Style	스타일
 Elements	요소

@@ -914,7 +914,7 @@ Hide the player	Oynatıcıyı gizle
 Context menu	Bağlam menüsü
 Your free trial has ended	Ücretsiz deneme süreniz sona erdi
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Telegram üzerinden tam sürümü edinin. Ayarlarınız olduğu gibi kalır.
-Buy NotNow Shell	NotNow Shell’i satın al
+Support NotNow Shell	NotNow Shell’i destekle
 Exit	Çıkış
 Style	Stil
 Elements	Öğeler

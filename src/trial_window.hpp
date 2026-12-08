@@ -62,7 +62,7 @@ inline int run(const std::wstring& config) {
     filesdialog::Spec spec{tr::pick(L"Your free trial has ended", L"Бесплатный пробный период закончился"),
                            tr::pick(L"Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.",
                                     L"Спасибо, что попробовали NotNow Shell. Чтобы пользоваться им дальше, оформите полную версию через Telegram. Ваши настройки сохранятся."),
-                           tr::pick(L"Buy NotNow Shell", L"Купить NotNow Shell"), tr::pick(L"Exit", L"Выйти")};
+                           tr::pick(L"Support NotNow Shell", L"Поддержать NotNow Shell"), tr::pick(L"Exit", L"Выйти")};
     spec.primary = true;
     auto ask = [&] {
         if (device.factories()) return filesdialog::ask(device, st, owner, spec);

@@ -914,7 +914,7 @@ Hide the player	Ẩn trình phát
 Context menu	Menu ngữ cảnh
 Your free trial has ended	Thời gian dùng thử miễn phí đã kết thúc
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Cảm ơn bạn đã dùng thử NotNow Shell. Để tiếp tục sử dụng, hãy nhận bản đầy đủ qua Telegram. Cài đặt của bạn được giữ nguyên.
-Buy NotNow Shell	Mua NotNow Shell
+Support NotNow Shell	Ủng hộ NotNow Shell
 Exit	Thoát
 Style	Kiểu
 Elements	Thành phần

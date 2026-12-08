@@ -4,7 +4,9 @@
 
 Нативная оболочка Windows x64 на C++17 / Win32 с интерфейсом Direct2D. Основной режим работает поверх Explorer; hot-swap и замена оболочки при входе остаются экспериментальными. Без Electron, Chromium, .NET и Qt.
 
-**Исходники:** публичный репозиторий [github.com/notcodeio/NotNowShell](https://github.com/notcodeio/NotNowShell). Это не MIT/GPL: условия использования и распространения — [LICENSE.txt](LICENSE.txt), кратко — [docs/SOURCE-AND-LICENSE.md](docs/SOURCE-AND-LICENSE.md).
+**Исходники и релизы:** [github.com/notcodeio/NotNowShell](https://github.com/notcodeio/NotNowShell), лицензия **[MIT](LICENSE.txt)** (open source). Готовые сборки — [Releases](https://github.com/notcodeio/NotNowShell/releases) (тег **`v0.0.1`** и дальше по semver `MAJOR.MINOR.PATCH`). Подробнее — [docs/SOURCE-AND-LICENSE.md](docs/SOURCE-AND-LICENSE.md).
+
+**Поддержать проект (донаты):** необязательно, отдельной платной версии нет. Telegram [t.me/notnowshell](https://t.me/notnowshell), кнопка **Sponsor** на GitHub (см. [.github/FUNDING.yml](.github/FUNDING.yml)); в программе — *Настройки → О программе → «Поддержать NotNow Shell»* (`buyUrl` в INI).
 
 ## Что работает
 

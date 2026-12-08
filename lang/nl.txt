@@ -914,7 +914,7 @@ Hide the player	Speler verbergen
 Context menu	Contextmenu
 Your free trial has ended	Je gratis proefperiode is afgelopen
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Bedankt dat je NotNow Shell hebt geprobeerd. Haal de volledige versie via Telegram om het te blijven gebruiken. Je instellingen blijven zoals ze zijn.
-Buy NotNow Shell	NotNow Shell kopen
+Support NotNow Shell	NotNow Shell steunen
 Exit	Afsluiten
 Style	Stijl
 Elements	Elementen

@@ -914,7 +914,7 @@ Hide the player	Masquer le lecteur
 Context menu	Menu contextuel
 Your free trial has ended	Votre essai gratuit est terminé
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Merci d’avoir essayé NotNow Shell. Pour continuer à l’utiliser, obtenez la version complète sur Telegram. Vos paramètres sont conservés.
-Buy NotNow Shell	Acheter NotNow Shell
+Support NotNow Shell	Soutenir NotNow Shell
 Exit	Quitter
 Style	Style
 Elements	Éléments

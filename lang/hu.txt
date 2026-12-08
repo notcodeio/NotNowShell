@@ -914,7 +914,7 @@ Hide the player	Lejátszó elrejtése
 Context menu	Helyi menü
 Your free trial has ended	Az ingyenes próbaidőszak véget ért
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz szerezze be a teljes verziót a Telegramon. A beállításai megmaradnak.
-Buy NotNow Shell	NotNow Shell megvásárlása
+Support NotNow Shell	NotNow Shell támogatása
 Exit	Kilépés
 Style	Stílus
 Elements	Elemek

@@ -914,7 +914,7 @@ Hide the player	隱藏播放器
 Context menu	快顯功能表
 Your free trial has ended	免費試用已結束
 Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	感謝試用 NotNow Shell。若要繼續使用，請在 Telegram 取得完整版。您的設定會保持不變。
-Buy NotNow Shell	購買 NotNow Shell
+Support NotNow Shell	支持 NotNow Shell
 Exit	結束
 Style	樣式
 Elements	元素

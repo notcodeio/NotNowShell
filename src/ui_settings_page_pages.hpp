@@ -42,7 +42,7 @@
     std::wstring aboutValue(const std::wstring& key) const {
         if (key == L"version") return std::wstring(product::Version) + L" · " + product::Copyright;
         if (key == L"emergency") return ini(host.config, L"keys", L"emergency", L"Ctrl+Alt+Shift+Escape");
-        if (key == L"licence") return tr::pick(L"Commercial software, all rights reserved", L"Коммерческая программа, все права защищены");
+        if (key == L"licence") return tr::pick(L"Open source (MIT License)", L"Открытый исходный код (лицензия MIT)");
         if (key == L"trial") {
             wchar_t text[96];
             swprintf(text, 96, tr::pick(L"Days left: %d", L"Осталось дней: %d"), trialDays());

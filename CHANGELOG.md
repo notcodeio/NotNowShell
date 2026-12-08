@@ -1,5 +1,13 @@
 # Список изменений
 
+## [0.0.1](https://github.com/notcodeio/NotNowShell/releases/tag/v0.0.1) (2026-12-08)
+
+### Новое
+
+* первый открытый релиз на GitHub (лицензия MIT): portable ZIP и установщик Windows
+* снимки экрана, собственный Win+Tab / Alt+Tab и быстрый просмотр файла убраны; Snap и системные переключатели задач как у Windows
+* донаты: кнопка «Поддержать» в настройках и [FUNDING.yml](.github/FUNDING.yml)
+
 ## [1.3.0](https://github.com/notcodemikenovum/NotNowShell/compare/v1.2.0...v1.3.0) (2026-12-02)
 
 ### Новое

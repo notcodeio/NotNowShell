@@ -58,13 +58,16 @@ export const buildPlugin = {
         runPowerShell(cwd, env, ['-File', 'setup-toolchain.ps1'])
         runPowerShell(cwd, env, ['-File', 'build.ps1'])
         runPowerShell(cwd, env, ['-File', 'package-setup.ps1', '-Output', output])
+        runPowerShell(cwd, env, ['-File', 'package.ps1'])
         const exe = path.join(cwd, 'dist', `NotNow-Setup-x64-${version}.exe`)
+        const portable = path.join(cwd, 'dist', 'NotNow-portable-x64.zip')
         if (!fs.existsSync(exe)) throw new Error(`Установщик не собран: ${output}`)
+        if (!fs.existsSync(portable)) throw new Error('Portable ZIP не собран: dist\\NotNow-portable-x64.zip')
         const dist = path.join(cwd, 'dist')
         for (const name of fs.readdirSync(dist)) {
             if (/^NotNow-Setup-x64-.*\.exe$/i.test(name) && name !== path.basename(exe)) fs.unlinkSync(path.join(dist, name))
         }
-        logger.log('Установщик %s', exe)
+        logger.log('Установщик %s, portable %s', exe, portable)
     },
 }
 

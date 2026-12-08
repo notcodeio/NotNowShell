@@ -4,8 +4,8 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {buildPlugin, headPlugin, versionPlugin} from './semantic-release-build.mjs'
 
-const baselineTag = 'v1.0.0'
-const baselineCommit = 'b6dad29364545dbf453f52d06ebe7a5bb4f858e2'
+const baselineTag = 'v0.0.1'
+const baselineCommit = 'f122d8809d62191765e034ae3eb47263f18002f8' // replaced when v0.0.1 is tagged on main
 const publish = process.env.GITHUB_ACTIONS === 'true' && !process.argv.includes('--dry-run')
 const types = [
     {type: 'feat', section: 'Новое'},
@@ -120,7 +120,10 @@ if (publish) {
         }],
         headPlugin,
         [github, {
-            assets: [{path: 'dist/NotNow-Setup-x64-*.exe', label: 'Установщик Windows'}],
+            assets: [
+                {path: 'dist/NotNow-Setup-x64-*.exe', label: 'Установщик Windows'},
+                {path: 'dist/NotNow-portable-x64.zip', label: 'Portable ZIP'},
+            ],
             successCommentCondition: false,
             failCommentCondition: false,
         }],
@@ -132,7 +135,7 @@ const result = await semanticRelease(
         dryRun: !publish,
         ...(publish ? {} : {ci: false}),
         branches: ['main'],
-        repositoryUrl: 'https://github.com/notcodemikenovum/NotNowShell.git',
+        repositoryUrl: 'https://github.com/notcodeio/NotNowShell.git',
         tagFormat: 'v${version}',
         plugins,
     },
