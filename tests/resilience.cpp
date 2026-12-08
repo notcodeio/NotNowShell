@@ -12,6 +12,8 @@
 #include "../src/render.hpp"
 #include "../src/recovery_restore.hpp"
 #include "../src/config_transaction.hpp"
+#include "noredir_tests.hpp"
+#include "ghost_tests.hpp"
 #include <iostream>
 #include <algorithm>
 #include <memory>
@@ -326,6 +328,9 @@ int wmain(int argc, wchar_t** argv) {
     deviceLoss();
     journalLeftovers();
     configWriters();
+    runNoRedirMatrixTests(check);
+    ghost_tests::runGhostReadyTests(check);
+    ghost_tests::runGhostSoakTests(check);
     RemoveDirectoryW(directory.c_str());
     std::cout << count << " resilience checks passed" << std::endl;
     return 0;

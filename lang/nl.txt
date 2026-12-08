@@ -1,32 +1,60 @@
-Finished 	Klaar
- ago	 geleden
-Waiting for your answer	Wacht op uw antwoord
-Thinking	Denkt na
-Ready for a task	Klaar voor een taak
-Asks: 	Vraagt:
-Open	Openen
+ waiting for you	 wacht op u
+ working	 bezig
+waiting for your answer	wacht op uw antwoord
+needs permission: 	vraagt toestemming: 
+thinking	denkt na
+working	bezig
 done	klaar
-ready	gereed
+no news for a while	al lang geen nieuws
+waiting for a task	wacht op een taak
+Go to	Ga naar
+Show all	Alles tonen
+Clear finished	Voltooide wissen
 AI agents	AI-agents
-waiting: 	wachtend: 
- session	 sessie
- sessions	 sessies
+%d more	Nog %d
 No sessions right now	Momenteel geen sessies
-Connect an agent below	Koppel hieronder een agent
-Start a task in a connected agent: it shows here.	Start een taak in een gekoppelde agent: die verschijnt hier.
-Then you see here what it does and when it needs you.	Dan ziet u hier wat de agent doet en wanneer hij u nodig heeft.
-No supported agent found on this PC	Geen ondersteunde agent gevonden op deze pc
-  connected	  gekoppeld
-Disconnect	Ontkoppelen
+Nobody is working right now	Er werkt nu niemand
+ or 	 of 
+Connect an agent on the Connections page.	Verbind een agent op de pagina Verbindingen.
+Start a task in %s: it shows up here.	Start een taak in %s: die verschijnt hier.
+Connections ›	Verbindingen ›
+Not connected	Niet verbonden
+Connected. Open a new session: it shows up here	Verbonden. Open een nieuwe sessie: die verschijnt hier
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Verbonden. Codex vraagt naar de hooks: typ /hooks en kies Trust
+Working · last signal %s	Actief · laatste signaal %s
+Could not change the settings file: it is busy or damaged	Kan het instellingenbestand niet wijzigen: het is in gebruik of beschadigd
+NotNow added %d commands to the file	NotNow heeft %d opdrachten aan het bestand toegevoegd
+NotNow adds %d commands to the file	NotNow voegt %d opdrachten aan het bestand toe
+A copy from before the change: %s	Kopie van vóór de wijziging: %s
+Other settings stay as they are. A copy of the file is kept: %s	Andere instellingen blijven zoals ze zijn. Er wordt een kopie van het bestand bewaard: %s
 Connect	Koppelen
-Could not change its settings file	Kan het instellingenbestand niet wijzigen
-Codex asks once to trust the hooks: confirm in /hooks	Codex vraagt eenmalig om de hooks te vertrouwen: bevestig in /hooks
+Test connection	Verbinding testen
+What changed	Wat is gewijzigd
+Checking…	Controleren…
+NotNow receives signals. Now start a session in the agent	NotNow ontvangt signalen. Start nu een sessie in de agent
+NotNow's helper did not answer. Turn the switch off and on	Het NotNow-hulpprogramma antwoordt niet. Zet de schakelaar uit en weer aan
+Open folder	Map openen
+Own icon on the panel	Eigen pictogram op het paneel
+Connections	Verbindingen
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow weet via de hooks van een agent wat die doet: korte opdrachten die de agent zelf uitvoert. Tekst van verzoeken en opdrachten wordt nooit opgeslagen of getoond.
+Found on this PC	Gevonden op deze pc
+No supported agent found on this PC	Geen ondersteunde agent gevonden op deze pc
+Not found on this PC: %s	Niet gevonden op deze pc: %s
+Your own script or program	Eigen script of programma
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Voor eigen scripts: voeg een naam toe, dan meldt het script zijn status met de opdracht hieronder. Alleen de status wordt vastgelegd.
+Copied	Gekopieerd
+Remove	Verwijderen
++ Add agent	+ Agent toevoegen
+Disconnect all	Alles loskoppelen
+Do this before you uninstall NotNow	Doe dit voordat u NotNow verwijdert
+Custom agent 	Custom agent 
+Agent name	Naam van de agent
+How the card and the panel call it	Zo zie je hem in de kaart en op de balk
+Add	Toevoegen
+Back	Terug
+Remove from the list	Verwijderen uit de lijst
 NotNow Shell — AI agents	NotNow Shell — AI-agents
-now	nu
- min	 min
- h 	 uur 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows kan de Store-app niet starten.\nFoutcode: 0x%08lX
-— Slide 	— Dia 
 Microphone	Microfoon
 Output device	Uitvoerapparaat
 Connecting…	Verbinden…
@@ -37,24 +65,37 @@ Could not disconnect	Kan niet ontkoppelen
 Windows could not connect it	Windows kan geen verbinding maken
 Connected	Verbonden
 Paired	Gekoppeld
-Not connected	Niet verbonden
-Retry	Opnieuw proberen
-No Bluetooth adapter found	Geen Bluetooth-adapter gevonden
-No paired devices	Geen gekoppelde apparaten
 Pinned	Vastgemaakt
 Recent	Recent
  item	 item
  items	 items
 Image 	Afbeelding
  and 	 en 
+All	Alles
+Text	Tekst
+Links	Links
+Images	Afbeeldingen
+Files	Bestanden
+Copied text appears here.	Gekopieerde tekst verschijnt hier.
+Copied links appear here.	Gekopieerde links verschijnen hier.
+Copied pictures appear here.	Gekopieerde afbeeldingen verschijnen hier.
+Copied files appear here.	Gekopieerde bestanden verschijnen hier.
+Pin an entry and it stays here.	Maak een item vast en het blijft hier.
+Clipboard history is off	Klembordgeschiedenis staat uit
 Nothing copied yet	Nog niets gekopieerd
+Nothing here yet	Nog niets hier
 Nothing found	Niets gevonden
+Turn it on in Settings → Laboratory	Zet aan via Instellingen → Lab
 Text, files and images you copy appear here.	Tekst, bestanden en afbeeldingen die u kopieert, verschijnen hier.
 Clipboard	Klembord
 Search	Zoeken
+Admin window: press Ctrl+V	Beheerdervenster: druk op Ctrl+V
 Clear	Wissen
 NotNow Shell — clipboard	NotNow Shell — klembord
  more	 meer
+Launching 	Starten: 
+Drive not available: 	Schijf niet beschikbaar: 
+Did not start in time: 	Niet op tijd gestart: 
 Could not launch: 	Kan niet starten:
 Disconnect from %s?	Verbinding met %s verbreken?
 Could not disconnect.	Kan de verbinding niet verbreken.
@@ -67,6 +108,7 @@ No networks found nearby	Geen netwerken in de buurt gevonden
 Looking for networks…	Netwerken zoeken…
 Saved	Opgeslagen
 Secured	Beveiligd
+Open	Openen
 , build 	, build
 NotNow Shell version	NotNow Shell-versie
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	De bureaubladmap is niet gevonden
 Cannot make a temporary folder	Kan geen tijdelijke map maken
 Windows could not pack the files (tar.exe)	Windows kan de bestanden niet inpakken (tar.exe)
 Cannot start the work	Kan het werk niet starten
+Admin window: keys are blocked	Beheerdervenster: toetsen geblokkeerd
 Keyboard	Toetsenbord
 NotNow Shell — keyboard	NotNow Shell — toetsenbord
 uninstall	verwijderen
-All	Alles
 Programs	Programma's
 Games	Games
-Files	Bestanden
 Type a file or folder name	Typ een bestands- of mapnaam
 Empty tab: right-click a program and add it here	Leeg tabblad: klik met rechts op een programma en voeg het hier toe
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Typ een naam · Enter opslaan · Esc annuleren
 No room for more tabs	Geen ruimte voor meer tabbladen
 New tab · Ctrl+T	Nieuw tabblad · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter slaat de notitie op · Esc sluiten
 Enter opens the notes file · Esc close	Enter opent het notitiebestand · Esc sluiten
 ? web search · c text in files · Tab category · Esc close	? zoeken op internet · c tekst in bestanden · Tab categorie · Esc sluiten
 NotNow setting	NotNow-instelling
-Screenshot or screen recording	Schermafbeelding of schermopname
-Search apps and files	Apps en bestanden zoeken
-Search apps	Apps zoeken
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Scherm opnemen
+Phone	Telefoon
 Pinned · 	Vastgemaakt ·
 Hidden · 	Verborgen ·
 Search the web for 	Zoeken op internet naar
+Search 	Zoeken met 
 Web search · Enter opens the browser	Zoeken op internet · Enter opent de browser
  · Enter copies the result	 · Enter kopieert het resultaat
 Calculator	Rekenmachine
 Percentage	Percentage
 Date	Datum
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Notitie opslaan:
 Notes · Enter adds it to the notes file in Documents	Notities · Enter voegt toe aan het notitiebestand in Documenten
 Open the notes file	Notitiebestand openen
 Notes · Enter opens it	Notities · Enter opent het
 Searching file contents…	Bestandsinhoud doorzoeken…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Niets gevonden in bestandsinhoud
 Text files in your folders · c text	Tekstbestanden in uw mappen · c tekst
 Type text to look for inside files	Typ tekst om in bestanden te zoeken
 c text · text files in your folders	c tekst · tekstbestanden in uw mappen
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Apps en bestanden zoeken
+Search apps	Apps zoeken
 Open terminal	Terminal openen
 Run as administrator	Als administrator uitvoeren
 NotNow Shell settings (panel, windows, keys)	NotNow Shell-instellingen (paneel, vensters, toetsen)
@@ -165,10 +222,12 @@ Open file location	Bestandslocatie openen
 Remove from tab «	Verwijderen uit tabblad «
 Add to tab «	Toevoegen aan tabblad «
 Add to a new tab	Toevoegen aan nieuw tabblad
-Remove from the list	Verwijderen uit de lijst
 Add application…	App toevoegen…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell is meerdere keren achter elkaar onverwacht gestopt. Starten in veilige modus (geen toetsenbord- of muishooks, de taakbalk van Verkenner blijft ongemoeid, geen tegelen)? De veilige modus start vanzelf over 10 seconden.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Verkenner draait nog. Gebruik de voorbeeldmodus of start --shell nadat u zich hebt aangemeld met NotNow Shell als shell.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 meer — Windows-mixer
 No microphone found	Geen microfoon gevonden
 Sound	Geluid
 Input	Invoer
@@ -179,40 +238,15 @@ Microphone: 	Microfoon:
 , muted	, gedempt
 Arrow keys change the volume, M mutes	Pijltjestoetsen wijzigen het volume, M dempt
 Mute or unmute	Dempen of dempen opheffen
-Welcome to NotNow Shell	Welkom bij NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Een shell die zich aan u aanpast: vensters schikken zichzelf en alles wat u nodig heeft, is één toets verwijderd.
-Start typing and find anything: programs and files.	Begin te typen en vind alles: programma's en bestanden.
-Panel	Paneel
-Right-click → Edit panel	Rechtsklik → Paneel bewerken
-Themes	Thema's
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Geef alles met één klik een nieuwe kleur: kant-en-klare thema's of de kleuren van uw achtergrond.
-Settings → Appearance	Instellingen → Weergave
-Always at hand	Altijd bij de hand
-Find and start anything	Alles zoeken en starten
-WHAT NOTNOW CAN DO	WAT NOTNOW KAN
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Niets in de handleiding raakt uw bestanden of vensters aan. Open hem opnieuw via het paneelmenu of via Instellingen, Info.
-What's new	Wat is er nieuw
-Nothing new yet.	Nog niets nieuws.
-VERSION 	VERSIE
-GESTURES	GEBAREN
-KEYS	TOETSEN
-SETTINGS	INSTELLINGEN
-Start	Starten
-Next: 	Volgende:
-Done	Klaar
-Close	Sluiten
-Start tiling	Tegelen starten
+NotNow Shell · getting started	NotNow Shell · aan de slag
+Open the settings	Instellingen openen
+All settings	Alle instellingen
 on	aan
 off	uit
 Material (wallpaper)	Material (achtergrond)
 Could not save the setting. Check access to the settings folder.	Kan de instelling niet opslaan. Controleer de toegang tot de instellingenmap.
 Changes apply at once.	Wijzigingen worden direct toegepast.
-Find a feature	Functie zoeken
-NotNow Shell · getting started	NotNow Shell · aan de slag
-All settings	Alle instellingen
-en	nl
 en-	nl-
-Video	Video
 NEW	NIEUW
 WINDOWS	VENSTERS
 PANEL AND LAUNCH	PANEEL EN STARTEN
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Sleep een getegeld venster op een ander: ze wisselen van plek.
 Drag a floating window to a screen edge: it joins the layout.	Sleep een zwevend venster naar een schermrand: het voegt zich in de indeling.
 Highlight the place a dragged window would take.	De plek markeren die een versleept venster zou innemen.
-Overview	Overzicht
-Every workspace and window on one screen.	Elke werkruimte en elk venster op één scherm.
-Click a window to go to it; middle click closes it.	Klik op een venster om ernaartoe te gaan; middenklik sluit het.
-Drag a window onto another panel to move it there.	Sleep een venster naar een ander paneel om het daarheen te verplaatsen.
-Show all windows at once	Alle vensters tegelijk tonen
 Appearance	Weergave
 Theme, window style and panel look in one click.	Thema, vensterstijl en paneeluiterlijk met één klik.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Kies een kleurenthema of wijzig het uiterlijk van vensters en paneel. In Instellingen vindt u de volledige galerij en kunt u eigen thema's maken.
 Press "All settings of the section" for theme gallery.	Kies "Alle instellingen van dit onderdeel" voor de themagalerij.
-Open the settings	Instellingen openen
 Colour theme of the shell.	Kleurenthema van de shell.
 Font for interface and menus.	Lettertype voor interface en menu's.
 Round, slightly round or square corners of windows.	Ronde, licht afgeronde of vierkante hoeken van vensters.
 Windows not in front let the wallpaper through (100 = solid).	Vensters op de achtergrond laten de achtergrond door (100 = ondoorzichtig).
+Panel	Paneel
 Programs, workspaces, tray and clock in one bar.	Programma's, werkruimtes, systeemvak en klok in één balk.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Het paneel toont uw actieve en vastgemaakte programma's, de werkruimtes en het systeemvak. Wijs een programmaknop aan voor een live voorvertoning van het venster; meerdere vensters van één programma kunnen een knop delen. Een dun streepje onder een knop betekent dat het programma bezig is. U bepaalt zelf de vorm van het paneel: grootte, hoeken, transparantie, schermzijde en elk onderdeel kunt u aanpassen.
 Point at a button: a preview of the window opens above it.	Wijs een knop aan: erboven opent een voorvertoning van het venster.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Vensters van één programma delen
 A click on the button of the active window minimizes it.	Een klik op de knop van het actieve venster minimaliseert het.
 Show the windows of every workspace on the panel.	De vensters van elke werkruimte in het paneel tonen.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Sneltoetsen met cijfers 1…9 drukken op de eerste negen knoppen van het paneel.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik met rechts op een lege plek van het paneel en kies ‘Paneel bewerken’. Alles hieronder doe je daar en je ziet het resultaat meteen.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Verplaats het paneel naar elke rand van het scherm, rek het uit over de hele rand of pas het aan de inhoud aan, stel de afstand tot de rand in.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Sleep de onderdelen langs de balk (logo, bureaubladen, programma’s, systeemvak, klok) en klik op een onderdeel om het te verbergen of te tonen.
+Floating islands: the bar falls apart into separate floating plates.	Zwevende eilanden: de balk valt uiteen in aparte zwevende vlakken.
+Drag a part anywhere along the bar: it stays where you let go of it.	Sleep een onderdeel naar elke plek op de balk: het blijft staan waar u het loslaat.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Elk pictogram kan als eigen eiland worden losgemaakt: speler, microfoon, batterij van apparaten, bestandsplank, knop voor verborgen pictogrammen.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Eiland van AI-agents: wat je agents doen; schakel het in de editor in.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Bestandenplank: een pictogram op het paneel met teller. Zet er bestanden op neer en sleep ze daarna naar elk programma. Standaard uit: schakel het in de editor in (Widgets, Hulpmiddelen).
+Your own font and colours for the panel are in Settings → Panel.	Eigen lettertype en kleuren van het paneel staan in Instellingen → Paneel.
 One search box for programs, files and sums.	Eén zoekvak voor programma's, bestanden en berekeningen.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Druk op de zoektoets, typ een paar letters en druk op Enter. Het vindt programma's en bestanden en kan ook rekenen. Nooit meer zoeken door menu's.
 Open search	Zoeken openen
 Run a command from search	Een opdracht uitvoeren via zoeken
-Open the clipboard history	Klembordgeschiedenis openen
 Find files on your disks by name.	Bestanden op uw schijven zoeken op naam.
 Type a sum and search gives the answer.	Typ een som en zoeken geeft het antwoord.
 Find apps from the Microsoft Store too.	Ook apps uit de Microsoft Store zoeken.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Onthouden wat u start en dat als eer
 How many results the list shows.	Hoeveel resultaten de lijst toont.
 Quick settings	Snelle instellingen
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, geluid, nachtverlichting en meldingen bij de hand.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Een kleine kaart met vaak gebruikte schakelaars: Wi-Fi, Bluetooth, nachtlampje, niet storen en schermtoetsenbord. Het meldingencentrum bewaart je laatste meldingen. De tegel ‘Focus’ opent een wiel om de timer in minuten in te stellen; zolang die loopt, toont de balk onder de klok de resterende minuten.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Druk op de tegel ‘Focus’, draai de wielen naar de gewenste tijd en druk op Starten.
 Open quick settings	Snelle instellingen openen
 Open the notification center	Meldingencentrum openen
 Notifications of programs appear as a card near the panel.	Meldingen van programma's verschijnen als kaart bij het paneel.
 The standard Windows banner is not shown.	De standaard Windows-banner wordt niet getoond.
 A player card with the track that is playing.	Een spelerkaart met het nummer dat wordt afgespeeld.
-Screenshots and recording	Schermafbeeldingen en opname
-A picture, a GIF or a video of any part of the screen.	Een afbeelding, GIF of video van elk deel van het scherm.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	Het schermafbeeldingsprogramma van NotNow kan meer dan dat van Windows: markeer de opname met een pijl, kader, pen of vervaging direct op het scherm, kopieer, bewaar of maak hem vast boven de vensters. De knoppen GIF en Video nemen het gekozen gebied op: een GIF voor een chat met één klik, een video met computergeluid en, als u wilt, de microfoon. De tweede toets, PrintScreen, werkt ook in games. Standaard horen de toetsen bij het Windows-programma; schakel dat van NotNow hieronder in.
 Select an area with the mouse, then pick a tool on the bar under it.	Selecteer een gebied met de muis en kies een hulpmiddel op de balk eronder.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Druk op GIF of Video: de opname start over 3 seconden. Klik op de timer om te stoppen; het bestand komt in Video's, map Recordings.
-Screenshot (once switched on below)	Schermafbeelding (zodra hieronder ingeschakeld)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S en PrintScreen openen het programma van NotNow in plaats van dat van Windows.
-What plays on the computer is recorded with the video.	Wat er op de computer wordt afgespeeld, wordt met de video opgenomen.
-Your voice is recorded with the video too.	Uw stem wordt ook met de video opgenomen.
 On-screen keyboard	Schermtoetsenbord
 Type with the mouse or a touch screen.	Typ met de muis of een aanraakscherm.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Een klein toetsenbord met Engelse en Russische indelingen blijft op het scherm en neemt nooit de focus over van het programma waarin u typt. Open het via snelle instellingen, sleep het overal heen en wijzig het formaat via de randen.
 Paste something you copied a while ago.	Plak iets wat u een tijdje geleden kopieerde.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Alles wat u kopieert wordt onthouden, zodat u de lijst kunt openen, een oudere tekst of afbeelding kunt kiezen en plakken. Wachtwoorden die uit een wachtwoordbeheerder zijn gekopieerd, worden nooit bewaard. Standaard staat de geschiedenis alleen in het geheugen en verdwijnt bij afsluiten; u kunt hem op schijf laten staan of uitschakelen. Tabbladen delen de lijst in naar tekst, links, afbeeldingen, bestanden en vastgezet. De opgeslagen geschiedenis is versleuteld voor uw Windows-account.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Druk op Tab of Ctrl+1…6 om van tabblad te wisselen: Alles, Tekst, Links, Afbeeldingen, Bestanden, Vastgezet.
+Open the clipboard history	Klembordgeschiedenis openen
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow bewaart de geschiedenis en opent die met zijn sneltoets (pagina Toetsen).
 Keep the history on the disk after you quit.	De geschiedenis na afsluiten op schijf bewaren.
+The saved history is readable only from your Windows account.	De opgeslagen geschiedenis is alleen leesbaar vanuit uw Windows-account.
 How many entries are kept.	Aantal items dat wordt bewaard.
 Entries older than this many days are deleted.	Items die ouder zijn dan dit aantal dagen worden verwijderd.
+Start tiling	Tegelen starten
+Turn on clipboard history	Klembordgeschiedenis inschakelen
 Welcome	Welkom
+What's new	Wat is er nieuw
+Welcome to NotNow Shell	Welkom bij NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Een shell die zich aan u aanpast: vensters schikken zichzelf en alles wat u nodig heeft, is één toets verwijderd.
+Start typing and find anything: programs and files.	Begin te typen en vind alles: programma's en bestanden.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Jouw paneel, jouw regels: verplaats het naar elke rand, rek het uit, verberg pictogrammen, groepeer ze in eilanden, kies je eigen lettertype en kleuren.
+Right-click → Edit panel	Rechtsklik → Paneel bewerken
+Themes	Thema's
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Geef alles met één klik een nieuwe kleur: kant-en-klare thema's of de kleuren van uw achtergrond.
+Settings → Appearance	Instellingen → Weergave
+Settings → Laboratory	Instellingen → Lab
+Find and start anything	Alles zoeken en starten
+WHAT NOTNOW CAN DO	WAT NOTNOW KAN
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Niets in de handleiding raakt uw bestanden of vensters aan. Open hem opnieuw via het paneelmenu of via Instellingen, Info.
+Nothing new yet.	Nog niets nieuws.
+VERSION 	VERSIE
+Off for now: turn it on with the button below or in Settings → Laboratory.	Nu uit: schakel het in met de knop hieronder of in Instellingen → Laboratorium.
+YOUR PANEL, YOUR WAY	JOUW PANEEL, JOUW MANIER
+GESTURES	GEBAREN
+KEYS	TOETSEN
+SETTINGS	INSTELLINGEN
+Start	Starten
+Next: 	Volgende:
+Done	Klaar
+Close	Sluiten
+en	nl
+Find a feature	Functie zoeken
 Dark	Donker
 Light	Licht
 From wallpaper	Van achtergrond
 NotNow replaced the taskbar	NotNow heeft de taakbalk vervangen
 Windows itself is untouched. Three things work differently now:	Windows zelf blijft onaangeroerd. Drie dingen werken nu anders:
+The Windows taskbar is hidden; the NotNow panel replaces it	De Windows-taakbalk is verborgen; het NotNow-paneel vervangt hem
 The Win key opens the search for programs and files	De Win-toets opent het zoeken naar programma's en bestanden
 Windows take their places side by side by themselves	Vensters worden automatisch naast elkaar geplaatst
 Take everything back	Alles herstellen
@@ -330,6 +394,7 @@ I move and resize windows myself	Ik verplaats en wijzig de grootte van vensters 
 Switch it later with	Later wisselen met
 The main key	De hoofdtoets
 Every NotNow shortcut starts with it.	Elke NotNow-sneltoets begint ermee.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Aanbevolen. Korte sneltoetsen: Win + Spatie opent het zoeken, niet de indelingswissel.
 Nothing is taken from Windows; the shortcuts are longer.	Er verandert niets in Windows; de sneltoetsen zijn langer.
 It worked. Esc closes the search.	Gelukt. Esc sluit het zoeken.
 Try it now: press	Probeer het nu: druk op
@@ -338,17 +403,17 @@ All set	Alles gereed
 Three things to start with:	Drie dingen om mee te beginnen:
 find and start anything	alles zoeken en starten
 go to another desktop	naar een ander bureaublad gaan
-see every window at once	alle vensters tegelijk bekijken
 Start NotNow together with Windows	NotNow automatisch starten met Windows
 Open the guide to everything  ›	De complete handleiding openen  ›
 Settings and this guide: right-click the panel.	Instellingen en deze handleiding: klik met de rechtermuisknop op het paneel.
 Skip	Overslaan
-Back	Terug
 Next	Volgende
-Empty	Leeg
 New workspace	Nieuwe werkruimte
+Workspace 	Werkruimte 
+Empty	Leeg
 No open windows	Geen geopende vensters
-NotNow Shell — overview	NotNow Shell — overzicht
+Focus 	Focus 
+ min	 min
 Tray icons	Systeemvakpictogrammen
 hidden	verborgen
 Off	Uit
@@ -357,18 +422,29 @@ More	Meer
 Cancel	Annuleren
 TILE	TEGEL
 FREE	VRIJ
+Lang	Taal
 Net	Net
+Speed	Snelheid
+Battery	Batterij
+Quick	Snel
 CPU	CPU
+Agents	Agents
+Player	Speler
+Mic	Mic
+Devs	Apparaat
+Shelf	Plank
+Hidden	Verborgen
 Could not save	Kan niet opslaan
 Pictures	Afbeeldingen
 Picture for the logo	Afbeelding voor het logo
+Panel wallpaper	Paneelachtergrond
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Agenda en meldingen
 Tiling is on. Click to pause	Tegelweergave is ingeschakeld. Klik om te onderbreken
 Windows are free. Click to tile them	Vensters zijn vrij. Klik om ze naast elkaar te plaatsen
 Keyboard layout	Toetsenbordindeling
 Network	Netwerk
 Network speed	Netwerksnelheid
-Battery	Batterij
 System load	Systeembelasting
 Exit safe mode (restart)	Veilige modus afsluiten (opnieuw opstarten)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Veilige modus werkt zonder toetsenbordhooks, taakbalkwijzigingen, systeemvakovername en tegelweergave
@@ -379,12 +455,15 @@ Clock	Klok
 Window title	Venstertitel
 File Explorer	Verkenner
 Show desktop	Bureaublad weergeven
+Device charge	Batterij van apparaten
+File shelf	Bestandenplank
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	NotNow opnieuw opstarten
+Settings and help	Instellingen en help
 Edit panel	Paneel bewerken
 Restart in safe mode	Opnieuw opstarten in veilige modus
 Recovery	Herstel
 Select block	Blok selecteren
-Workspace 	Werkruimte 
 Toggle tiling	Tegelweergave in-/uitschakelen
 Remove divider	Scheidingslijn verwijderen
 Unpin from panel	Van paneel losmaken
@@ -395,36 +474,66 @@ Always on top	Altijd op de voorgrond
 Why is it here?	Waarom staat dit hier?
 New window	Nieuw venster
 Pin to panel	Aan paneel vastmaken
-today at 	vandaag om 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	De bestandslijst in dit 7-Zip-archief heeft een headerindeling die niet kan worden gelezen: niet weergegeven.
 folder	map
-folders	mappen
-The file is empty.	Het bestand is leeg.
-The file is not available.	Het bestand is niet beschikbaar.
-This picture can't be shown.	Deze afbeelding kan niet worden weergegeven.
-+ lines	+ regels
- lines	 regels
-This PDF can't be shown (it may be protected).	Dit PDF-bestand kan niet worden weergegeven (mogelijk beveiligd).
- pages	 pagina's
-No text could be read from this document.	Er kon geen tekst uit dit document worden gelezen.
-The contents of this archive can't be listed.	De inhoud van dit archief kan niet worden weergegeven.
-There is no preview for this file.	Er is geen voorbeeld beschikbaar voor dit bestand.
-Windows can't play this file here. Enter opens it in your player.	Windows kan dit bestand hier niet afspelen. Druk op Enter om het in uw mediaspeler te openen.
-… the first 64 KB are shown	… de eerste 64 KB worden weergegeven
-The folder is empty.	De map is leeg.
-Loading…	Laden…
-NotNow Shell — preview	NotNow Shell — voorbeeld
-Folder	Map
-Text	Tekst
-Log	Logboek
-Icon	Pictogram
-File	Bestand
-file	bestand
-files	bestanden
-Power saver	Energiebesparing
-Balanced	Gebalanceerd
-Better performance	Betere prestaties
-Best performance	Beste prestaties
+File received: 	Bestand ontvangen: 
+Sent to the phone: 	Naar de telefoon verzonden: 
+NotNow Shell — quick settings	NotNow Shell — snelle instellingen
+NotNow Shell — now playing	NotNow Shell — nu wordt afgespeeld
+NotNow Shell — notifications	NotNow Shell — meldingen
+Show	Weergeven
+Volume	Volume
+Brightness	Helderheid
+PC screen only	Alleen pc-scherm
+Duplicate	Dupliceren
+Extend	Uitbreiden
+Second screen only	Alleen tweede scherm
+  (recommended)	  (aanbevolen)
+ Hz	 Hz
+Mute	Dempen
+Customize	Aanpassen
+Add device	Apparaat toevoegen
+Hours	Uren
+Minutes	Minuten
+Pause	Pauzeren
+Play	Afspelen
+Previous	Vorige
+Clear all	Alles wissen
+Do not disturb	Niet storen
+Nothing is playing	Er wordt niets afgespeeld
+History is off in Privacy	Geschiedenis staat uit onder ‘Privacy’
+No notifications	Geen meldingen
+h	uur
+min	min
+Notifications pause until it ends.	Meldingen worden onderbroken tot het einde.
+Choose how long.	Kies de duur.
+battery 	batterij 
+, charging	, wordt opgeladen
+Receive files from a phone	Bestanden van een telefoon ontvangen
+Send files to a phone	Bestanden naar een telefoon sturen
+Scan with the phone's camera	Scan met de camera van de telefoon
+ min left	 min resterend
+Stop sharing	Delen stoppen
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Gedeeld klembord, bestanden en links, telefoonmeldingen en de pc bedienen vanaf uw Android-telefoon. Windows kan vragen om NotNow op het netwerk toe te staan: sta het toe op privénetwerken.
+Turn on phone link	Telefoonkoppeling inschakelen
+ wants to connect	 wil verbinden
+Is this the same number as on the phone?	Is dit hetzelfde getal als op de telefoon?
+Now confirm on the phone…	Bevestig nu op de telefoon…
+Same	Zelfde
+Different	Anders
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Op de telefoon: open NotNow, tik op “Computer zoeken” en kies deze pc. Beide schermen tonen een getal.
+Forget	Vergeten
+Connect a phone	Telefoon koppelen
+Connect another phone	Nog een telefoon koppelen
+Sharing	Delen
+Without the app	Zonder app
+Shared clipboard	Gedeeld klembord
+Phone notifications	Telefoonmeldingen
+Receive files from the phone	Bestanden van de telefoon ontvangen
+Tick the programs the phone can start. The phone shows only these.	Vink de programma's aan die de telefoon mag starten. De telefoon toont alleen deze.
+Programs on the phone	Programma's op de telefoon
+Choose	Kiezen
+Received files	Ontvangen bestanden
+Phone app (APK)	Telefoon-app (APK)
 Landscape	Liggend
 Portrait	Staand
 Landscape (flipped)	Liggend (omgedraaid)
@@ -432,8 +541,6 @@ Portrait (flipped)	Staand (omgedraaid)
 Monitors	Beeldschermen
 Night light	Nachtlamp
 Colour filter	Kleurfilter
-Built-in display	Ingebouwd beeldscherm
-Display	Beeldscherm
 Grey	Grijs
 Invert	Omkeren
 None	Geen
@@ -441,25 +548,24 @@ Night, filter	Nacht, filter
 Night light on	Nachtlamp aan
 Filter: 	Filter: 
 Monitors, colour	Beeldschermen, kleur
+ h	 uur
+ h 	 uur 
 No adapter	Geen adapter
 On	Aan
 Airplane mode	Vliegtuigstand
 Unavailable	Niet beschikbaar
-Do not disturb	Niet storen
 Power mode	Energiemodus
 Project	Projecteren
  display	 beeldscherm
 Focus	Focus
- min left	 min resterend
 Theme	Thema
- h	 uur
+Display	Beeldscherm
  d	 d
 Primary	Primair
 Resolution	Resolutie
 Refresh rate	Vernieuwingsfrequentie
 Scale	Schaal
 Orientation	Schermstand
- Hz	 Hz
 In Windows settings	In Windows-instellingen
 SDR brightness	SDR-helderheid
 all screens	alle schermen
@@ -469,22 +575,14 @@ Keep these display settings?	Wilt u deze beeldscherminstellingen behouden?
 Keep	Behouden
 Revert	Terugdraaien
 Brightness unavailable	Helderheid niet beschikbaar
-Add device	Apparaat toevoegen
 Windows display settings	Windows-beeldscherminstellingen
-Nothing is playing	Er wordt niets afgespeeld
-Clear all	Alles wissen
-No notifications	Geen meldingen
-Show	Weergeven
-Volume	Volume
-Brightness	Helderheid
-PC screen only	Alleen pc-scherm
-Duplicate	Dupliceren
-Extend	Uitbreiden
-Second screen only	Alleen tweede scherm
-  (recommended)	  (aanbevolen)
-NotNow Shell — quick settings	NotNow Shell — snelle instellingen
-NotNow Shell — now playing	NotNow Shell — nu wordt afgespeeld
-NotNow Shell — notifications	NotNow Shell — meldingen
+Power saver	Energiebesparing
+Balanced	Gebalanceerd
+Better performance	Betere prestaties
+Best performance	Beste prestaties
+Built-in display	Ingebouwd beeldscherm
+Search settings	Instellingen zoeken
+NotNow Shell settings	NotNow Shell-instellingen
 Uninstall 	Verwijderen 
 The installer is damaged	Het installatieprogramma is beschadigd
 Download it again.	Download het opnieuw.
@@ -502,37 +600,29 @@ Finish	Voltooien
 Launch NotNow Shell	NotNow Shell starten
 Remove 	Verwijderen 
 The program and its settings will be removed.	Het programma en de bijbehorende instellingen worden verwijderd.
-Remove	Verwijderen
 Close it and try again.	Sluit het programma en probeer het opnieuw.
  is removed	 is verwijderd
 Could not remove everything	Kon niet alles verwijderen
-Shelf	Plank
 Drop files here	Plaats bestanden hier
 Drag all	Alles slepen
-The files stay where they are	De bestanden blijven op hun oorspronkelijke plaats
-Drag a row into any program	Sleep een rij naar een willekeurig programma
+Drop files here, then drag them out	Zet hier bestanden neer en sleep ze
+into any program	daarna naar elk programma
+To the phone	Naar de telefoon
 NotNow Shell — shelf	NotNow Shell — plank
- file	 bestand
- files	 bestanden
+Change	Wijzigen
 NotNow Shell — pinned picture	NotNow Shell — vastgemaakte afbeelding
-Frame	Kader
-Arrow	Pijl
-Blur	Vervagen
-Pen	Pen
 Pin	Vastmaken
-Save	Opslaan
-Copy	Kopiëren
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Slepen om een gebied te selecteren  ·  F volledig scherm  ·  Esc annuleren
-Recording starts in 	Opname start over 
+Window	Venster
+Click a window  ·  W back to an area  ·  Esc cancel	Klik op een venster  ·  W terug naar een gebied  ·  Esc annuleren
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Sleep een gebied  ·  F hele scherm  ·  W venster  ·  Esc annuleren
 Stop	Stoppen
+Resume	Hervatten
+Paused	Gepauzeerd
 Saving…	Opslaan…
-No video encoder — try GIF	Geen video-encoder — probeer GIF
-Could not record	Kan opname niet maken
-NotNow Shell — recording	NotNow Shell — schermopname
-Select a larger area to record	Selecteer een groter opnamegebied
+The disk is full: free some space and try again	De schijf is vol: maak ruimte vrij en probeer opnieuw
+Could not write the file: check the folder and access	Bestand kon niet worden geschreven: controleer de map en toegang
 Saved: 	Opgeslagen: 
 Couldn't save the picture	Kan de afbeelding niet opslaan
-NotNow Shell — screenshot	NotNow Shell — schermafbeelding
 Apps	Apps
 AI	AI
 System	Systeem
@@ -565,7 +655,6 @@ Columns	Kolommen
 Monocle	Monocle
 File manager	Bestandsbeheerder
 Power settings	Energie-instellingen
-NotNow Shell settings	NotNow Shell-instellingen
 Restore Windows Explorer & Exit	Windows Verkenner herstellen en afsluiten
 Exit NotNow	NotNow afsluiten
 Activate	Activeren
@@ -675,7 +764,6 @@ Calculator and unit converter	Rekenmachine en eenhedenconverter
 Read the NTFS file table for a fast file index (asks for administrator rights)	De NTFS-bestandstabel lezen voor een snelle bestandsindex (vraagt om administratorrechten)
 Folders for content search (semicolon-separated; empty = your user folder)	Mappen voor inhoudelijk zoeken (door puntkomma's gescheiden; leeg = uw gebruikersmap)
 Notifications and calendar	Meldingen en agenda
-Window overview	Vensteroverzicht
 Follow Windows	Windows volgen
 English	Engels
 Russian	Russisch
@@ -735,7 +823,6 @@ Motion	Animaties
 Follow system	Systeem volgen
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Deze bewerking ongedaan maken heeft ook gevolgen voor een andere werkruimte. Maak eerst recentere wijzigingen daarin ongedaan. Als de geschiedenis ervan is verlopen, kan deze overdracht niet meer ongedaan worden gemaakt.
 Got it	Begrepen
-Change	Wijzigen
 Smart layout templates (experimental)	Slimme indelingssjablonen (experimenteel)
 Save this workspace layout	Deze werkruimte-indeling opslaan
 Restore this workspace layout	Deze werkruimte-indeling herstellen
@@ -778,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Sneltoetse
 Show where a dragged window will land	Tonen waar een gesleept venster wordt geplaatst
 Tile here	Hier naast elkaar plaatsen
 Show the charge of keyboard, mouse and gamepad	Lading van toetsenbord, muis en gamepad weergeven
- of 	 van 
-memory	geheugen
-GPU	GPU
-working	bezig
 waiting for you	wacht op u
 AI agents: click to connect	AI-agents: klik om te koppelen
 AI agents: no sessions	AI-agents: geen sessies
+No hidden icons	Geen verborgen pictogrammen
 Order, names, and which icons stay on the panel	Volgorde, namen en welke pictogrammen op het paneel blijven
 Order and names of the icons	Volgorde en namen van de pictogrammen
 No application icons yet	Nog geen app-pictogrammen
@@ -798,17 +882,22 @@ Network: Wi-Fi	Netwerk: Wi-Fi
 Network: Ethernet	Netwerk: Ethernet
 No network connection	Geen netwerkverbinding
 Network speed: 	Netwerksnelheid: 
+Wireless devices: nothing to charge	Draadloze apparaten: niets op te laden
 , charge it	, tijd om op te laden
+. Middle click turns it off	. Middelste klik schakelt uit
 Microphone off: 	Microfoon uit: 
 . Middle click turns it on	. Middelste muisknop schakelt in
-Shelf: 	Plank: 
-. Click to open	. Klik om te openen
+ · right click: arrange	 · rechtermuisknop: indelen
+Player: nothing is playing	Speler: er wordt niets afgespeeld
 Battery 	Batterij 
 , on mains power	, op netstroom
 Microphone off	Microfoon uit
 Microphone on	Microfoon aan
+Focus is over	Focus is afgelopen
+Notifications are back on.	Meldingen staan weer aan.
+Missed: 	Gemist: 
+Nothing missed.	Niets gemist.
 Unmute	Dempen opheffen
-Mute	Dempen
 Volume mixer	Volumemixer
 Turn the microphone on	Microfoon inschakelen
 Networks and Wi-Fi	Netwerken en Wi-Fi
@@ -819,13 +908,14 @@ Language and keyboard settings	Taal- en toetsenbordinstellingen
 Task Manager	Taakbeheer
 Open the shelf	De plank openen
 Turn the shelf off	De plank uitschakelen
-Pause	Pauzeren
-Play	Afspelen
 Next track	Volgend nummer
 Previous track	Vorig nummer
 Hide the player	Speler verbergen
 Context menu	Contextmenu
- · right click: arrange	 · rechtermuisknop: indelen
+Your free trial has ended	Je gratis proefperiode is afgelopen
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Bedankt dat je NotNow Shell hebt geprobeerd. Haal de volledige versie via Telegram om het te blijven gebruiken. Je instellingen blijven zoals ze zijn.
+Buy NotNow Shell	NotNow Shell kopen
+Exit	Afsluiten
 Style	Stijl
 Elements	Elementen
 Behavior	Gedrag
@@ -863,19 +953,20 @@ Corner radius	Hoekstraal
 Opacity	Ondoorzichtigheid
 Distance from edge	Afstand tot rand
 Width	Breedte
+Wallpaper dim	Achtergrond dimmen
 How many desktops	Aantal bureaubladen
 Fit content width	Passend op inhoudsbreedte
 Show the panel on this screen	Paneel op dit scherm weergeven
 Tray icons on this screen	Systeemvakpictogrammen op dit scherm
 Floating islands	Zwevende eilanden
-The mouse wheel over the panel switches desktops	Muiswiel over het paneel wisselt van bureaublad
+Wheel over the panel switches desktops	Muiswiel op het paneel wisselt van bureaublad
 Windows of one program share a button	Vensters van één programma delen een knop
 Windows of every desktop	Vensters van alle bureaubladen
 Window thumbnail on hover	Vensterminiatuur bij aanwijzen
 The middle mouse button closes a window	Middelste muisknop sluit een venster
 Show desktop button in the corner	Knop Bureaublad weergeven in de hoek
 AI agents: what your assistants are doing	AI-agents: wat uw assistenten doen
-File shelf at the screen edge	Bestandenplank aan de schermrand
+File shelf: an icon on the panel	Bestandenplank: een pictogram op het paneel
 Tray icons in a drawer	Systeemvakpictogrammen in een lade
 12-hour time (AM / PM)	12-uurs tijdnotatie (AM / PM)
 Keyboard layout (EN / RU)	Toetsenbordindeling (EN / RU)
@@ -890,6 +981,8 @@ Accent	Accent
 Muted	Gedempt
 ‹ Previous	‹ Vorige
 Next ›	Volgende ›
+Desktop	Bureaublad
+File…	Bestand…
 Middle	Midden
 End	Einde
 When window maximized	Wanneer venster gemaximaliseerd is
@@ -915,6 +1008,7 @@ Panel text colour (empty = the theme's)	Paneeltekstkleur (leeg = van het thema)
 Panel edge, px (0 = a thin line)	Paneelrand, px (0 = een dunne lijn)
 Panel edge colour (empty = accent)	Paneelrandkleur (leeg = accent)
 Panel shadow, %	Paneelschaduw, %
+Panel wallpaper dim, %	Dimmen van paneelachtergrond, %
 Desktops on the panel	Bureaubladen op het paneel
 Desktop labels, comma separated (up to 2 characters each)	Bureaubladlabels, door komma's gescheiden (elk maximaal 2 tekens)
 Frame colour (empty = accent)	Kaderkleur (leeg = accent)
@@ -924,8 +1018,10 @@ Window corners	Vensterhoeken
 Opacity of windows not in front, % (100 = solid)	Ondoorzichtigheid van vensters op de achtergrond, % (100 = massief)
 Comfortable window width	Comfortabele vensterbreedte
 Comfortable window height	Comfortabele vensterhoogte
+The mouse wheel over the panel switches desktops	Muiswiel over het paneel wisselt van bureaublad
 Window management (tiling)	Vensterbeheer (tegelweergave)
 Tray icons in the panel	Systeemvakpictogrammen in het paneel
+Web search engine	Zoekmachine voor het web
 More games for the Games tab	Meer games voor het tabblad Games
 Drives to search for files (empty = all)	Stations om naar bestanden te zoeken (leeg = alle)
 Folders left out of the file search	Mappen uitgesloten van bestandszoekopdracht
@@ -937,19 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Paneellengte, % van de rand (
 Show Windows notifications in NotNow Shell's card	Windows-meldingen weergeven in NotNow Shell-kaart
 Hide the Windows banner of those notifications	De Windows-banner van die meldingen verbergen
 Now playing player	Speler «Nu wordt afgespeeld»
-Second screenshot key (works in games too)	Tweede schermafbeeldingtoets (werkt ook in games)
+Clipboard history (turn it on in Laboratory)	Klembordgeschiedenis (aanzetten in Lab)
 Run a command (opens search)	Een opdracht uitvoeren (opent zoeken)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Verborgen systeemvakpictogrammen (pijlen, Enter, Esc)
 Microphone off / on	Microfoon uit / aan
 Show an icon while the microphone is off	Pictogram weergeven terwijl microfoon uit staat
-Quick preview on Space	Snelle weergave met Spatie
-Quick preview key	Toets voor snelle weergave
-Quick preview on Space in Windows Explorer and on the desktop	Snelle weergave met Spatie in Windows Verkenner en op het bureaublad
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programma's waarvan het volledige scherm geen game is (NotNow-sneltoetsen blijven daar werken)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow-schermafbeeldingen in plaats van Windows-hulpprogramma (Win+Shift+S en PrintScreen)
-Screenshot	Schermafbeelding
-Computer sound in screen videos	Computergeluid in schermvideo's
-Microphone in screen videos	Microfoon in schermvideo's
+Folder for screen videos (empty: Videos\\Recordings)	Map voor schermvideo's (leeg: Videos\\Recordings)
 System load (processor, memory, graphics card)	Systeembelasting (processor, geheugen, grafische kaart)
 Network speed (download and upload)	Netwerksnelheid (download en upload)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Het Windows-startmenu (Win-toets) behouden wanneer de taakbalk verborgen is
@@ -958,6 +1049,7 @@ Keep a clipboard history	Klembordgeschiedenis bijhouden
 Clipboard entries kept	Bewaarde klemborditems
 Clipboard history age, days (0 = no limit)	Leeftijd klembordgeschiedenis, dagen (0 = onbeperkt)
 Keep the clipboard history after a restart	Klembordgeschiedenis behouden na opnieuw opstarten
+Encrypt the saved clipboard history for this Windows account	Opgeslagen klembordgeschiedenis versleutelen voor dit Windows-account
 Application icon shape	Vorm van app-pictogrammen
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Hoekstraal voor aangepaste pictogrammen, % van grootte (0 vierkant, 50 cirkel)
 Seconds on the panel clock	Seconden op de paneelklok
@@ -968,6 +1060,11 @@ Pin window on top	Venster altijd op de voorgrond vastmaken
 Floating console (show or hide)	Zwevende console (weergeven of verbergen)
 Scratchpad 2	Kladblok 2
 Scratchpad 3	Kladblok 3
+How windows glide into place	Hoe vensters op hun plek glijden
+A new window appears	Nieuw venster verschijnt
+Switching workspaces	Bureaublad wisselen
+Layout by number of windows (for example 4:grid;7:columns)	Indeling op basis van aantal vensters (bijv. 4:grid;7:columns)
+Pointer follows focus shortcuts	Aanwijzer volgt focussneltoetsen
 How many windows glide at once (0 = none)	Aantal vensters dat tegelijk glijdt (0 = geen)
 Live wallpaper behind windows	Bewegende achtergrond achter vensters
 Monospace font for code (empty = automatic)	Lettertype met vaste breedte voor code (leeg = automatisch)
@@ -1006,7 +1103,14 @@ Check rules: hold here and drag onto a window	Regels controleren: houd hier vast
 Version	Versie
 Settings file	Instellingenbestand
 Emergency exit, at any moment	Noodafsluiting, op elk moment
+Licence	Licentie
+Free trial	Gratis proefperiode
+Privacy policy (opens the web page)	Privacybeleid (opent de webpagina)
+Help	Help
+Your settings	Uw instellingen
 Third-party licenses (opens the folder)	Licenties van derden (opent de map)
+Save settings to a file…	Instellingen opslaan in een bestand…
+Load settings from a file…	Instellingen laden uit een bestand…
 Open the data folder (settings and logs)	Gegevensmap openen (instellingen en logboeken)
 Collect report (a zip on the desktop)	Rapport verzamelen (een zip-bestand op het bureaublad)
 Theme name	Themanaam
@@ -1026,14 +1130,14 @@ More settings (	Meer instellingen (
 Edit the panel…	Het paneel bewerken…
 Give the Win key back to Windows	De Win-toets teruggeven aan Windows
 Give Windows its dark/light mode back	Oorspronkelijke donker/licht-modus van Windows herstellen
-Do not start NotNow with Windows	NotNow niet starten met Windows
+Windows taskbar	Windows-taakbalk
+Windows Snap (window snapping)	Windows Snap (vensters uitlijnen)
 Give everything back and exit (taskbar, Snap, Explorer)	Alles herstellen en afsluiten (taakbalk, Snap, Verkenner)
 Leave as is	Ongewijzigd laten
 Tiled	Naast elkaar
 Floating	Zwevend
 Custom	Aangepast
 Win (recommended)	Win (aanbevolen)
-Hidden	Verborgen
 Icon with a player window	Pictogram met spelersvenster
 Just what is on it	Alleen de inhoud
 A share of the edge	Een deel van de rand
@@ -1052,12 +1156,51 @@ Numbers	Nummers
 While a window is maximized	Terwijl een venster is gemaximaliseerd
 Always (shows at the edge or while Win is held)	Altijd (verschijnt aan de rand of wanneer Win wordt ingedrukt)
 Never	Nooit
+Normal (smaller files)	Normaal (kleinere bestanden)
+High (sharp text)	Hoog (scherpe tekst)
+60 (smooth, bigger files)	60 (vloeiend, grotere bestanden)
+Springy (a little overshoot)	Veerkrachtig (lichte terugslag)
+Quick and sharp	Snel en scherp
+Smooth	Vloeiend
+Just there	Meteen op zijn plek
+Grows out of its tile	Groeit op zijn plek
+Slides away and fades	Schuift weg en vervaagt
+Fades	Vervaagt
 Slightly round	Licht afgerond
 As Windows draws them	Zoals Windows ze tekent
 As they are	Zoals ze zijn
 Roomy	Ruim
 Never pause it	Nooit onderbreken
 Pause while windows cover the desktop	Onderbreken zolang vensters het bureaublad bedekken
+Programs and files	Programma's en bestanden
+ on the panel	 op het paneel
+Cannot be applied: 	Kan niet worden toegepast: 
+✓ applied	✓ toegepast
+yours	van u
+licence: 	licentie: 
+New rule	Nieuwe regel
+New theme	Nieuw thema
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Nog geen regels. Een regel zegt NotNow wat te doen met de vensters van één programma: zwevend, bovenaan, welk bureaublad, welke grootte.
+The Windows dark/light mode is back as it was	De Windows-modus donker/licht is weer zoals voorheen
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Hiermee wordt NotNow Shell gesloten en herstelt u Windows zoals het was:\n\n• de Windows-taakbalk en het bureaublad keren terug;\n• vensters vastmaken (Snap) wordt opnieuw ingeschakeld;\n• de aanmeldingsshell wordt teruggezet naar Explorer, als NotNow daar was ingesteld;\n• Explorer wordt gestart.\n\nUw instellingen blijven behouden. Doorgaan?
+• NotNow no longer starts with Windows;\n	• NotNow start niet meer met Windows;\n
+• the Windows dark/light mode returns to what it was;\n	• de Windows-modus donker/licht keert terug naar zoals het was;\n
+Release the button over the window	Laat de knop los boven het venster
+Release the button over another program's window	Laat de knop los boven het venster van een ander programma
+Program and class filled in	Programma en klasse ingevuld
+No rule matches this window	Geen enkele regel komt overeen met dit venster
+covered by an earlier rule	gedekt door een eerdere regel
+Hold the mouse button on this row and release it over a window	Houd de muisknop ingedrukt op deze rij en laat los boven een venster
+The new emergency shortcut works after NotNow restarts.	De nieuwe noodsneltoets werkt na een herstart van NotNow.
+Choose a colour or enter six hex digits.	Kies een kleur of voer zes hexadecimale tekens in.
+Automatic	Automatisch
+Desktop wallpaper	Bureaubladachtergrond
+Choose picture…	Afbeelding kiezen…
+Commercial software, all rights reserved	Commerciële software, alle rechten voorbehouden
+Days left: %d	Resterende dagen: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	De Windows-taakbalk is omgeschakeld. Systeemvakpictogrammen verhuizen na een herstart van NotNow.
+Switched off in Windows: Settings > Apps > Startup	Uitgeschakeld in Windows: Instellingen > Apps > Opstarten
+Could not change the start with Windows.	Kan automatisch starten met Windows niet wijzigen.
 Looking at this computer…	Computer analyseren…
 Collecting the report…	Rapport verzamelen…
 The report is on the desktop	Het rapport staat op het bureaublad
@@ -1074,6 +1217,11 @@ Default look applied	Standaardweergave toegepast
 This theme cannot be applied: 	Dit thema kan niet worden toegepast: 
 Theme applied: 	Thema toegepast: 
 This build has no licenses folder	Deze build heeft geen licentiemap
+Could not write the settings file	Instellingenbestand kon niet worden geschreven
+Settings saved to the file	Instellingen opgeslagen in het bestand
+This is not a NotNow settings file	Dit is geen NotNow-instellingenbestand
+The file has a value NotNow does not accept: 	Het bestand bevat een waarde die NotNow niet accepteert: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Instellingen geladen. De oude staan in notnow.ini.before-load.bak; de noodsneltoets verandert na een herstart.
 ignored	genegeerd
 floating	zwevend
 tiled	naast elkaar
@@ -1086,26 +1234,6 @@ A pattern has unusable characters	Een patroon bevat ongeldige tekens
 Name a program, a class or a title: a rule for everything is not allowed	Geef een programma, klasse of titel op: een regel voor alles is niet toegestaan
 A number is out of range	Een getal valt buiten het bereik
 Fix the highlighted fields first	Corrigeer eerst de gemarkeerde velden
-Release the button over another program's window	Laat de knop los boven het venster van een ander programma
-Program and class filled in	Programma en klasse ingevuld
-No rule matches this window	Geen enkele regel komt overeen met dit venster
-✓ applied	✓ toegepast
-covered by an earlier rule	gedekt door een eerdere regel
-Hold the mouse button on this row and release it over a window	Houd de muisknop ingedrukt op deze rij en laat los boven een venster
-Choose a colour or enter six hex digits.	Kies een kleur of voer zes hexadecimale tekens in.
-Automatic	Automatisch
-The Windows dark/light mode is back as it was	De Windows-modus donker/licht is weer zoals voorheen
-Could not change the start with Windows.	Kan automatisch starten met Windows niet wijzigen.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Hiermee wordt NotNow Shell gesloten en herstelt u Windows zoals het was:\n\n• de Windows-taakbalk en het bureaublad keren terug;\n• vensters vastmaken (Snap) wordt opnieuw ingeschakeld;\n• de aanmeldingsshell wordt teruggezet naar Explorer, als NotNow daar was ingesteld;\n• Explorer wordt gestart.\n\nUw instellingen blijven behouden. Doorgaan?
-• the Windows dark/light mode returns to what it was;\n	• de Windows-modus donker/licht keert terug naar zoals het was;\n
-Release the button over the window	Laat de knop los boven het venster
-Programs and files	Programma's en bestanden
- on the panel	 op het paneel
-Cannot be applied: 	Kan niet worden toegepast: 
-yours	van u
-licence: 	licentie: 
-New rule	Nieuwe regel
-New theme	Nieuw thema
 NotNow is running alongside 	NotNow wordt tegelijkertijd uitgevoerd met 
 . Windows may jump around. Turn off tiling in one of the programs.	. Vensters kunnen verspringen. Schakel tegelweergave in een van de programma's uit.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Dit venster is van een programma dat als administrator wordt uitgevoerd, en Windows staat niet toe dat NotNow dit wijzigt. Als u het op de voorgrond wilt houden, start u NotNow ook als administrator.
@@ -1215,260 +1343,63 @@ Game bar	Gamebalk
 Multitasking	Multitasking
 Remote Desktop	Extern bureaublad
 USB	USB
-Show all	Alles tonen
+Finished 	Klaar
+ ago	 geleden
+Waiting for your answer	Wacht op uw antwoord
+Thinking	Denkt na
+Ready for a task	Klaar voor een taak
+Asks: 	Vraagt:
+ready	gereed
+waiting: 	wachtend: 
+ session	 sessie
+ sessions	 sessies
+Connect an agent below	Koppel hieronder een agent
+Start a task in a connected agent: it shows here.	Start een taak in een gekoppelde agent: die verschijnt hier.
+Then you see here what it does and when it needs you.	Dan ziet u hier wat de agent doet en wanneer hij u nodig heeft.
+  connected	  gekoppeld
+Disconnect	Ontkoppelen
+Could not change its settings file	Kan het instellingenbestand niet wijzigen
+Codex asks once to trust the hooks: confirm in /hooks	Codex vraagt eenmalig om de hooks te vertrouwen: bevestig in /hooks
+now	nu
+— Slide 	— Dia 
+Retry	Opnieuw proberen
+No Bluetooth adapter found	Geen Bluetooth-adapter gevonden
+No paired devices	Geen gekoppelde apparaten
+Folder	Map
+files	bestanden
+The files stay where they are	De bestanden blijven op hun oorspronkelijke plaats
+Drag a row into any program	Sleep een rij naar een willekeurig programma
+ file	 bestand
+ files	 bestanden
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Slepen om een gebied te selecteren  ·  F volledig scherm  ·  Esc annuleren
+ of 	 van 
+memory	geheugen
+GPU	GPU
+Shelf: 	Plank: 
+. Click to open	. Klik om te openen
+File shelf at the screen edge	Bestandenplank aan de schermrand
+Do not start NotNow with Windows	NotNow niet starten met Windows
   active	  actief
   custom	  eigen
-+ Add agent	+ Agent toevoegen
 + Custom	+ Eigen
 Add preset or custom agent:	Kies een voorinstelling of voeg er zelf een toe:
 Copied: 	Gekopieerd: 
 Restore removed	Verwijderde herstellen
-Search settings	Instellingen zoeken
-Search 	Zoeken met 
-Web search engine	Zoekmachine voor het web
-Privacy policy (opens the web page)	Privacybeleid (opent de webpagina)
-Licence	Licentie
-Commercial software, all rights reserved	Commerciële software, alle rechten voorbehouden
-Agent name	Naam van de agent
-How the card and the panel call it	Zo zie je hem in de kaart en op de balk
-Add	Toevoegen
-Save settings to a file…	Instellingen opslaan in een bestand…
-Load settings from a file…	Instellingen laden uit een bestand…
-Settings saved to the file	Instellingen opgeslagen in het bestand
 Settings loaded from the file	Instellingen geladen uit het bestand
-This is not a NotNow settings file	Dit is geen NotNow-instellingenbestand
-Could not write the settings file	Instellingenbestand kon niet worden geschreven
-Help	Help
-Your settings	Uw instellingen
-Scissors: screenshots, GIFs and screen recording.	Knipprogramma: schermafbeeldingen, GIF's en schermopname.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Jouw paneel, jouw regels: verplaats het naar elke rand, rek het uit, verberg pictogrammen, groepeer ze in eilanden, kies je eigen lettertype en kleuren.
-YOUR PANEL, YOUR WAY	JOUW PANEEL, JOUW MANIER
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Klik met rechts op een lege plek van het paneel en kies ‘Paneel bewerken’. Alles hieronder doe je daar en je ziet het resultaat meteen.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Verplaats het paneel naar elke rand van het scherm, rek het uit over de hele rand of pas het aan de inhoud aan, stel de afstand tot de rand in.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Sleep de onderdelen langs de balk (logo, bureaubladen, programma’s, systeemvak, klok) en klik op een onderdeel om het te verbergen of te tonen.
-Floating islands: the bar falls apart into separate floating plates.	Zwevende eilanden: de balk valt uiteen in aparte zwevende vlakken.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Eiland van AI-agents: wat je agents doen; schakel het in de editor in.
-Your own font and colours for the panel are in Settings → Panel.	Eigen lettertype en kleuren van het paneel staan in Instellingen → Paneel.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Nu uit: schakel het in met de knop hieronder of in Instellingen → Laboratorium.
-Use NotNow screenshots	NotNow-schermafbeeldingen gebruiken
-Turn on clipboard history	Klembordgeschiedenis inschakelen
-Windows taskbar	Windows-taakbalk
-Windows Snap (window snapping)	Windows Snap (vensters uitlijnen)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	De Windows-taakbalk is omgeschakeld. Systeemvakpictogrammen verhuizen na een herstart van NotNow.
-Switched off in Windows: Settings > Apps > Startup	Uitgeschakeld in Windows: Instellingen > Apps > Opstarten
-• NotNow no longer starts with Windows;\n	• NotNow start niet meer met Windows;\n
-The new emergency shortcut works after NotNow restarts.	De nieuwe noodsneltoets werkt na een herstart van NotNow.
-The file has a value NotNow does not accept: 	Het bestand bevat een waarde die NotNow niet accepteert: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Instellingen geladen. De oude staan in notnow.ini.before-load.bak; de noodsneltoets verandert na een herstart.
-Wheel over the panel switches desktops	Muiswiel op het paneel wisselt van bureaublad
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Nog geen regels. Een regel zegt NotNow wat te doen met de vensters van één programma: zwevend, bovenaan, welk bureaublad, welke grootte.
-The Windows taskbar is hidden; the NotNow panel replaces it	De Windows-taakbalk is verborgen; het NotNow-paneel vervangt hem
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Aanbevolen. Korte sneltoetsen: Win + Spatie opent het zoeken, niet de indelingswissel.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Druk op de overzichtstoets en elk bureaublad verschijnt als paneel met pictogrammen van zijn vensters, ook die op andere bureaubladen. Klik op een venster om er direct heen te gaan, of sleep het naar een ander paneel om het te verplaatsen. Esc sluit het overzicht.
-Settings → Laboratory	Instellingen → Lab
-Clipboard history (turn it on in Laboratory)	Klembordgeschiedenis (aanzetten in Lab)
 No news for a while	Al een tijd niets gehoord
-Clipboard history is off	Klembordgeschiedenis staat uit
-Turn it on in Settings → Laboratory	Zet aan via Instellingen → Lab
-Admin window: press Ctrl+V	Beheerdervenster: druk op Ctrl+V
-Admin window: keys are blocked	Beheerdervenster: toetsen geblokkeerd
 Could not write the file: check free space and access	Bestand schrijven mislukt: controleer vrije ruimte en toegang
 The shelf clears when NotNow closes	De plank wordt leeggemaakt als NotNow sluit
-History is off in Privacy	Geschiedenis staat uit onder ‘Privacy’
-Focus is over	Focus is afgelopen
-Notifications are back on.	Meldingen staan weer aan.
-Missed: 	Gemist: 
-Nothing missed.	Niets gemist.
- more — Windows mixer	 meer — Windows-mixer
-Previous	Vorige
-Customize	Aanpassen
-Lang	Taal
-Speed	Snelheid
-Quick	Snel
-Agents	Agents
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Voltooide wissen
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Sleep een eiland naar het linker-, middelste of rechterderde van de balk: de eilanden verdelen zich over de hele rand.
-Your free trial has ended	Je gratis proefperiode is afgelopen
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Bedankt dat je NotNow Shell hebt geprobeerd. Haal de volledige versie via Telegram om het te blijven gebruiken. Je instellingen blijven zoals ze zijn.
-Buy NotNow Shell	NotNow Shell kopen
-Exit	Afsluiten
-Free trial	Gratis proefperiode
-Days left: %d	Resterende dagen: %d
-File shelf	Bestandenplank
-File shelf: an icon on the panel	Bestandenplank: een pictogram op het paneel
-Drop files here, then drag them out	Zet hier bestanden neer en sleep ze
-into any program	daarna naar elk programma
-Settings and help	Instellingen en help
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Bestandenplank: een pictogram op het paneel met teller. Zet er bestanden op neer en sleep ze daarna naar elk programma. Standaard uit: schakel het in de editor in (Widgets, Hulpmiddelen).
- waiting for you	 wacht op u
- working	 bezig
-waiting for your answer	wacht op uw antwoord
-needs permission: 	vraagt toestemming: 
-thinking	denkt na
-no news for a while	al lang geen nieuws
-waiting for a task	wacht op een taak
-Go to	Ga naar
-%d more	Nog %d
-Nobody is working right now	Er werkt nu niemand
- or 	 of 
-Connect an agent on the Connections page.	Verbind een agent op de pagina Verbindingen.
-Start a task in %s: it shows up here.	Start een taak in %s: die verschijnt hier.
-Connections ›	Verbindingen ›
-Connected. Open a new session: it shows up here	Verbonden. Open een nieuwe sessie: die verschijnt hier
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Verbonden. Codex vraagt naar de hooks: typ /hooks en kies Trust
-Working · last signal %s	Actief · laatste signaal %s
-Could not change the settings file: it is busy or damaged	Kan het instellingenbestand niet wijzigen: het is in gebruik of beschadigd
-NotNow added %d commands to the file	NotNow heeft %d opdrachten aan het bestand toegevoegd
-NotNow adds %d commands to the file	NotNow voegt %d opdrachten aan het bestand toe
-A copy from before the change: %s	Kopie van vóór de wijziging: %s
-Other settings stay as they are. A copy of the file is kept: %s	Andere instellingen blijven zoals ze zijn. Er wordt een kopie van het bestand bewaard: %s
-Test connection	Verbinding testen
-What changed	Wat is gewijzigd
-Checking…	Controleren…
-NotNow receives signals. Now start a session in the agent	NotNow ontvangt signalen. Start nu een sessie in de agent
-NotNow's helper did not answer. Turn the switch off and on	Het NotNow-hulpprogramma antwoordt niet. Zet de schakelaar uit en weer aan
-Open folder	Map openen
-Own icon on the panel	Eigen pictogram op het paneel
-Connections	Verbindingen
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow weet via de hooks van een agent wat die doet: korte opdrachten die de agent zelf uitvoert. Tekst van verzoeken en opdrachten wordt nooit opgeslagen of getoond.
-Found on this PC	Gevonden op deze pc
-Not found on this PC: %s	Niet gevonden op deze pc: %s
-Your own script or program	Eigen script of programma
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Voor eigen scripts: voeg een naam toe, dan meldt het script zijn status met de opdracht hieronder. Alleen de status wordt vastgelegd.
-Copied	Gekopieerd
-Disconnect all	Alles loskoppelen
-Do this before you uninstall NotNow	Doe dit voordat u NotNow verwijdert
 just now	zojuist
 %d min ago	%d min geleden
 %d h ago	%d u geleden
 %d d ago	%d d geleden
-Player	Speler
-Mic	Mic
-Devs	Apparaat
-Device charge	Batterij van apparaten
-Wireless devices: nothing to charge	Draadloze apparaten: niets op te laden
-. Middle click turns it off	. Middelste klik schakelt uit
-Player: nothing is playing	Speler: er wordt niets afgespeeld
-Drag a part anywhere along the bar: it stays where you let go of it.	Sleep een onderdeel naar elke plek op de balk: het blijft staan waar u het loslaat.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Elk pictogram kan als eigen eiland worden losgemaakt: speler, microfoon, batterij van apparaten, bestandsplank, knop voor verborgen pictogrammen.
-No hidden icons	Geen verborgen pictogrammen
-Hidden tray icons (arrows, Enter, Esc)	Verborgen systeemvakpictogrammen (pijlen, Enter, Esc)
-Launching 	Starten: 
-Drive not available: 	Schijf niet beschikbaar: 
-Did not start in time: 	Niet op tijd gestart: 
-Phone	Telefoon
-File received: 	Bestand ontvangen: 
-battery 	batterij 
-, charging	, wordt opgeladen
 Phone link is off	Telefoonkoppeling staat uit
 No phone is paired yet	Nog geen telefoon gekoppeld
  paired	 gekoppeld
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Gedeeld klembord, bestanden en links, telefoonmeldingen en de pc bedienen vanaf uw Android-telefoon. Windows kan vragen om NotNow op het netwerk toe te staan: sta het toe op privénetwerken.
-Turn on phone link	Telefoonkoppeling inschakelen
- wants to connect	 wil verbinden
-Is this the same number as on the phone?	Is dit hetzelfde getal als op de telefoon?
-Same	Zelfde
-Different	Anders
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Op de telefoon: open NotNow, tik op “Computer zoeken” en kies deze pc. Beide schermen tonen een getal.
-Forget	Vergeten
-Connect a phone	Telefoon koppelen
-Connect another phone	Nog een telefoon koppelen
-Shared clipboard	Gedeeld klembord
-Phone notifications	Telefoonmeldingen
-Receive files from the phone	Bestanden van de telefoon ontvangen
-Received files	Ontvangen bestanden
-Phone app (APK)	Telefoon-app (APK)
 The phone app file was not found next to NotNow Shell.	Het bestand van de telefoon-app is niet naast NotNow Shell gevonden.
 NotNow Shell — phone	NotNow Shell – telefoon
-Now confirm on the phone…	Bevestig nu op de telefoon…
-Sharing	Delen
-Without the app	Zonder app
-Send files to a phone	Bestanden naar een telefoon sturen
-Receive files from a phone	Bestanden van een telefoon ontvangen
-Scan with the phone's camera	Scan met de camera van de telefoon
-Stop sharing	Delen stoppen
-To the phone	Naar de telefoon
-Programs on the phone	Programma's op de telefoon
-Choose	Kiezen
-Tick the programs the phone can start. The phone shows only these.	Vink de programma's aan die de telefoon mag starten. De telefoon toont alleen deze.
-Sent to the phone: 	Naar de telefoon verzonden: 
-Links	Links
-Images	Afbeeldingen
-Nothing here yet	Nog niets hier
-Copied text appears here.	Gekopieerde tekst verschijnt hier.
-Copied links appear here.	Gekopieerde links verschijnen hier.
-Copied pictures appear here.	Gekopieerde afbeeldingen verschijnen hier.
-Copied files appear here.	Gekopieerde bestanden verschijnen hier.
-Pin an entry and it stays here.	Maak een item vast en het blijft hier.
-Hours	Uren
-Minutes	Minuten
-Choose how long.	Kies de duur.
-Notifications pause until it ends.	Meldingen worden onderbroken tot het einde.
-h	uur
-min	min
-Focus 	Focus 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Een kleine kaart met vaak gebruikte schakelaars: Wi-Fi, Bluetooth, nachtlampje, niet storen en schermtoetsenbord. Het meldingencentrum bewaart je laatste meldingen. De tegel ‘Focus’ opent een wiel om de timer in minuten in te stellen; zolang die loopt, toont de balk onder de klok de resterende minuten.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Alles wat u kopieert wordt onthouden, zodat u de lijst kunt openen, een oudere tekst of afbeelding kunt kiezen en plakken. Wachtwoorden die uit een wachtwoordbeheerder zijn gekopieerd, worden nooit bewaard. Standaard staat de geschiedenis alleen in het geheugen en verdwijnt bij afsluiten; u kunt hem op schijf laten staan of uitschakelen. Tabbladen delen de lijst in naar tekst, links, afbeeldingen, bestanden en vastgezet. De opgeslagen geschiedenis is versleuteld voor uw Windows-account.
-Encrypt the saved clipboard history for this Windows account	Opgeslagen klembordgeschiedenis versleutelen voor dit Windows-account
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Druk op Tab of Ctrl+1…6 om van tabblad te wisselen: Alles, Tekst, Links, Afbeeldingen, Bestanden, Vastgezet.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Druk op de tegel ‘Focus’, draai de wielen naar de gewenste tijd en druk op Starten.
-The saved history is readable only from your Windows account.	De opgeslagen geschiedenis is alleen leesbaar vanuit uw Windows-account.
-How windows glide into place	Hoe vensters op hun plek glijden
-A new window appears	Nieuw venster verschijnt
-Switching workspaces	Bureaublad wisselen
-Springy (a little overshoot)	Veerkrachtig (lichte terugslag)
-Quick and sharp	Snel en scherp
-Smooth	Vloeiend
-Just there	Meteen op zijn plek
-Grows out of its tile	Groeit op zijn plek
-Slides away and fades	Schuift weg en vervaagt
-Fades	Vervaagt
-Layout by number of windows (for example 4:grid;7:columns)	Indeling op basis van aantal vensters (bijv. 4:grid;7:columns)
-Pointer follows focus shortcuts	Aanwijzer volgt focussneltoetsen
-Record the screen	Scherm opnemen
-Window	Venster
-Click a window  ·  W back to an area  ·  Esc cancel	Klik op een venster  ·  W terug naar een gebied  ·  Esc annuleren
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Wat opnemen  ·  sleep een gebied  ·  F hele scherm  ·  W venster  ·  Esc annuleren
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Sleep een gebied  ·  F hele scherm  ·  W venster  ·  Esc annuleren
-Resume	Hervatten
-Paused	Gepauzeerd
-The disk is full: free some space and try again	De schijf is vol: maak ruimte vrij en probeer opnieuw
-Could not write the file: check the folder and access	Bestand kon niet worden geschreven: controleer de map en toegang
-Screen recording (needs the screenshot switch above)	Schermopname (vereist de schakelaar voor schermafbeeldingen hierboven)
-Quality of screen videos	Kwaliteit van schermvideo's
-Frames per second of screen videos	Beelden per seconde van schermvideo's
-Highlight the pointer and clicks in screen videos	Aanwijzer en klikken markeren in schermvideo's
-Folder for screen videos (empty: Videos\\Recordings)	Map voor schermvideo's (leeg: Videos\\Recordings)
-Normal (smaller files)	Normaal (kleinere bestanden)
-High (sharp text)	Hoog (scherpe tekst)
-60 (smooth, bigger files)	60 (vloeiend, grotere bestanden)
-Panel wallpaper	Paneelachtergrond
-Panel wallpaper dim, %	Dimmen van paneelachtergrond, %
-Wallpaper dim	Achtergrond dimmen
-Desktop	Bureaublad
-File…	Bestand…
-Desktop wallpaper	Bureaubladachtergrond
-Choose picture…	Afbeelding kiezen…
 Active frame mode	Actieve kadermodus
 Windows 11 border (0 ms)	Windows 11-rand (0 ms)
 Overlay frame (thickness / gradient)	Overlaykader (dikte / verloop)

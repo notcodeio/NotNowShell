@@ -7,6 +7,9 @@
 // A live resize uses the same cloak, but the picture is a flat plate with the program icon: the
 // neighbour's contents stay hidden until the drag ends and the real window is shown once.
 #include "window_cloak.hpp"
+#include "motion.hpp"
+#include "vsync.hpp"
+#include <atomic>
 #include <vector>
 
 namespace winghost {
@@ -20,6 +23,50 @@ inline bool nearRect(const RECT& a, const RECT& b) {
     return close(a.left, b.left) && close(a.top, b.top) && close(a.right, b.right) && close(a.bottom, b.bottom);
 }
 
+struct ReadyProbe {
+    std::atomic<long> refs{2};
+    std::atomic<bool> answered{false};
+    std::atomic<bool> done{false};
+    HWND target = nullptr;
+    UINT timeoutMs = 90;
+    HMODULE self = nullptr;
+
+    void release() {
+        if (--refs == 0) delete this;
+    }
+};
+
+inline DWORD WINAPI readyProbeThread(void* param) {
+    auto* probe = static_cast<ReadyProbe*>(param);
+    DWORD_PTR reply = 0;
+    if (probe->target && IsWindow(probe->target) && !IsHungAppWindow(probe->target) &&
+        SendMessageTimeoutW(probe->target, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, probe->timeoutMs, &reply)) {
+        DwmFlush();
+        probe->answered.store(true, std::memory_order_release);
+    }
+    probe->done.store(true, std::memory_order_release);
+    HMODULE mod = probe->self;
+    probe->release();
+    if (mod) FreeLibraryAndExitThread(mod, 0);
+    return 0;
+}
+
+inline ReadyProbe* startReadyProbe(HWND target, UINT timeoutMs) {
+    if (!target || !IsWindow(target) || IsHungAppWindow(target)) return nullptr;
+    auto* probe = new ReadyProbe{};
+    probe->target = target;
+    probe->timeoutMs = timeoutMs;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&readyProbeThread, &probe->self);
+    HANDLE thread = CreateThread(nullptr, 0, readyProbeThread, probe, 0, nullptr);
+    if (!thread) {
+        if (probe->self) FreeLibrary(probe->self);
+        delete probe;
+        return nullptr;
+    }
+    CloseHandle(thread);
+    return probe;
+}
+
 struct Ghost {
     HWND source = nullptr;
     HWND host = nullptr;
@@ -30,8 +77,12 @@ struct Ghost {
     bool hidden = false; // the real window accepted a cloak (other programs usually refuse)
     RECT visual{};
     RECT expect{};
-    ULONGLONG phaseAt = 0;
-    int phase = 0; // 0 picture moving, 1 real window catching up, 2 picture fading off the settled window
+    double phaseAt = 0;
+    double ceilingMs = 90.0;
+    int probeVblanks = 0;
+    ReadyProbe* probe = nullptr;
+    BYTE alpha = 255;
+    int phase = 0; // 0 moving, 1 waiting real window rect, 2 non-blocking WM_NULL/DwmFlush readiness, 3 fading alpha out
 };
 
 inline std::vector<Ghost>& ghosts() {
@@ -62,7 +113,7 @@ inline void clearClip(HWND window) { cloak::clearClip(window); }
 // Keeps `window` from drawing anything outside `cover`. The program is not resized, so it does not reflow; the plate
 // paints the covered area. Works on windows that refuse to be cloaked.
 inline void clipTo(HWND window, const RECT& cover) {
-    if (!window || !IsWindow(window)) return;
+    if (!window || !IsWindow(window) || IsHungAppWindow(window) || cloak::isNoRedirectionBitmap(window)) return;
     RECT win{};
     if (!GetWindowRect(window, &win)) return;
     RECT inter{};
@@ -72,11 +123,14 @@ inline void clipTo(HWND window, const RECT& cover) {
     else
         region = CreateRectRgn(inter.left - win.left, inter.top - win.top, inter.right - win.left, inter.bottom - win.top);
     if (!region) return;
-    if (SetWindowRgn(window, region, TRUE)) SetPropW(window, ClipMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
-    else DeleteObject(region);
+    if (cloak::applyWindowRegion(window, region)) SetPropW(window, ClipMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
 }
 
 inline void destroyHost(Ghost& ghost) {
+    if (ghost.probe) {
+        ghost.probe->release();
+        ghost.probe = nullptr;
+    }
     if (ghost.thumb) DwmUnregisterThumbnail(ghost.thumb);
     ghost.thumb = nullptr;
     if (ghost.icon) DestroyIcon(ghost.icon);
@@ -196,7 +250,7 @@ inline void paint(Ghost& ghost, const RECT& at, bool first) {
         props.dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE | DWM_TNP_OPACITY;
         props.rcDestination = {0, 0, width, height};
         props.fVisible = TRUE;
-        props.opacity = 255;
+        props.opacity = ghost.alpha;
         DwmUpdateThumbnailProperties(ghost.thumb, &props);
     } else if (ghost.plate && resized) {
         InvalidateRect(ghost.host, nullptr, FALSE);
@@ -238,9 +292,16 @@ inline bool attach(HWND source, const RECT& visual) {
 inline bool attachPlate(HWND source, const RECT& visual, COLORREF fill) {
     if (!source || !IsWindow(source) || visual.right - visual.left < 16 || visual.bottom - visual.top < 16) return false;
     if (auto* existing = findGhost(source); existing && existing->plate && existing->host && IsWindow(existing->host)) {
+        if (existing->probe) {
+            existing->probe->release();
+            existing->probe = nullptr;
+        }
         existing->fill = fill;
         existing->phase = 0;
         existing->phaseAt = 0;
+        existing->probeVblanks = 0;
+        existing->alpha = 255;
+        SetLayeredWindowAttributes(existing->host, 0, 255, LWA_ALPHA);
         clearClip(source);
         if (!cloakedNow(source) && !cloak(source)) {
             erase(source, true);
@@ -258,14 +319,15 @@ inline bool attachPlate(HWND source, const RECT& visual, COLORREF fill) {
         return false;
     }
     int width = visual.right - visual.left, height = visual.bottom - visual.top;
-    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, L"NotNow.TileGhost", L"",
-                                WS_POPUP, visual.left, visual.top, width, height, nullptr, nullptr,
-                                GetModuleHandleW(nullptr), nullptr);
+    HWND host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
+                                L"NotNow.TileGhost", L"", WS_POPUP, visual.left, visual.top, width, height, nullptr,
+                                nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!host) {
         if (icon) DestroyIcon(icon);
         if (GetPropW(source, Mark)) uncloak(source);
         return false;
     }
+    SetLayeredWindowAttributes(host, 0, 255, LWA_ALPHA);
     int corner = 2; // DWMWCP_ROUND, same rounded frame as a snapped window
     DwmSetWindowAttribute(host, 33, &corner, sizeof(corner)); // DWMWA_WINDOW_CORNER_PREFERENCE
     Ghost ghost;
@@ -313,21 +375,44 @@ inline void finish(HWND source, const RECT& target) {
     paint(*ghost, target, false);
     ghost->expect = target;
     ghost->phase = 1;
-    ghost->phaseAt = GetTickCount64();
-    SetWindowPos(source, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top,
-                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS | SWP_DEFERERASE);
+    ghost->phaseAt = vsync::nowMs();
+    UINT flags = SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS;
+    if (!cloak::isNoRedirectionBitmap(source)) flags |= SWP_DEFERERASE;
+    SetWindowPos(source, nullptr, target.left, target.top, target.right - target.left, target.bottom - target.top, flags);
 }
 
-inline void settle() {
-    auto now = GetTickCount64();
+// Heavy webview/office/terminal/Java apps can need up to ~200 ms after uncloak; ordinary windows default to a 90 ms ceiling.
+inline UINT plateCeilingMs(HWND w) {
+    wchar_t cls[64]{};
+    if (!GetClassNameW(w, cls, 64)) return 200;
+    for (auto slow : {L"Chrome_WidgetWin", L"MozillaWindowClass", L"ApplicationFrameWindow",
+                      L"OpusApp", L"XLMAIN", L"CASCADIA_HOSTING_WINDOW_CLASS", L"SunAwtFrame"})
+        if (wcsstr(cls, slow)) return 200;
+    return 90;
+}
+
+inline void applyGhostAlpha(Ghost& ghost, BYTE alpha) {
+    ghost.alpha = alpha;
+    if (ghost.thumb) {
+        DWM_THUMBNAIL_PROPERTIES props{};
+        props.dwFlags = DWM_TNP_OPACITY;
+        props.opacity = alpha;
+        DwmUpdateThumbnailProperties(ghost.thumb, &props);
+    } else if (ghost.plate && ghost.host && IsWindow(ghost.host)) {
+        SetLayeredWindowAttributes(ghost.host, 0, alpha, LWA_ALPHA);
+    }
+}
+
+inline void settle(bool reduced = motion::reducedMotion()) {
+    double now = vsync::nowMs();
     auto& all = ghosts();
     for (size_t i = 0; i < all.size();) {
         auto& ghost = all[i];
         if (ghost.phase == 0) { ++i; continue; }
         RECT actual{};
-        bool alive = IsWindow(ghost.source);
+        bool alive = IsWindow(ghost.source) != FALSE;
         bool arrived = alive && GetWindowRect(ghost.source, &actual) && nearRect(actual, ghost.expect);
-        if (ghost.phase == 1 && (arrived || !alive || now - ghost.phaseAt > 250)) {
+        if (ghost.phase == 1 && (arrived || !alive || now - ghost.phaseAt > 250.0)) {
             if (alive) {
                 clearClip(ghost.source);
                 uncloak(ghost.source);
@@ -337,23 +422,41 @@ inline void settle() {
                 all.erase(all.begin() + (std::ptrdiff_t)i);
                 continue;
             }
+            UINT ceiling = ghost.plate ? plateCeilingMs(ghost.source) : 90u;
+            ghost.ceilingMs = (double)ceiling;
+            ghost.probeVblanks = 0;
+            ghost.probe = startReadyProbe(ghost.source, ceiling);
             ghost.phase = 2;
             ghost.phaseAt = now;
         }
-        // Heavy webview/office/terminal/Java apps need ~200 ms to redraw after uncloak; native apps settle cleanly in 90 ms.
-        auto plateHoldMs = [](HWND w) -> ULONGLONG {
-            wchar_t cls[64]{};
-            if (!GetClassNameW(w, cls, 64)) return 200;
-            for (auto slow : {L"Chrome_WidgetWin", L"MozillaWindowClass", L"ApplicationFrameWindow",
-                              L"OpusApp", L"XLMAIN", L"CASCADIA_HOSTING_WINDOW_CLASS", L"SunAwtFrame"})
-                if (wcsstr(cls, slow)) return 200;
-            return 90;
-        };
-        ULONGLONG hold = ghost.plate ? plateHoldMs(ghost.source) : 90;
-        if (ghost.phase == 2 && now - ghost.phaseAt > hold) {
-            destroyHost(ghost);
-            all.erase(all.begin() + (std::ptrdiff_t)i);
-            continue;
+        if (ghost.phase == 2) {
+            ++ghost.probeVblanks;
+            bool probedReady = ghost.probe && ghost.probe->answered.load(std::memory_order_acquire) && ghost.probeVblanks >= 1;
+            bool ceilingHit = (now - ghost.phaseAt) >= ghost.ceilingMs;
+            if (probedReady || ceilingHit) {
+                if (ghost.probe) {
+                    ghost.probe->release();
+                    ghost.probe = nullptr;
+                }
+                if (reduced) {
+                    destroyHost(ghost);
+                    all.erase(all.begin() + (std::ptrdiff_t)i);
+                    continue;
+                }
+                ghost.phase = 3;
+                ghost.phaseAt = now;
+            }
+        }
+        if (ghost.phase == 3) {
+            double fadeDurationMs = std::clamp((double)motion::Fast * 550.0, 50.0, 90.0);
+            double t = std::clamp((now - ghost.phaseAt) / fadeDurationMs, 0.0, 1.0);
+            BYTE nextAlpha = (BYTE)std::lround(255.0 * (1.0 - motion::ease((float)t)));
+            if (t >= 1.0 || nextAlpha == 0 || reduced) {
+                destroyHost(ghost);
+                all.erase(all.begin() + (std::ptrdiff_t)i);
+                continue;
+            }
+            if (nextAlpha != ghost.alpha) applyGhostAlpha(ghost, nextAlpha);
         }
         ++i;
     }

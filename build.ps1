@@ -48,8 +48,6 @@ try {
     if ($LASTEXITCODE) { throw 'File index helper build failed' }
     & $Compiler c++ @common src/quick.cpp assets/icons/NotNowQuick.rc -o "$out\NotNowQuick.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -loleacc -lpowrprof -ldxva2 -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lsetupapi -lhid
     if ($LASTEXITCODE) { throw 'Quick settings build failed' }
-    & $Compiler c++ @common src/overview.cpp assets/icons/NotNowOverview.rc -o "$out\NotNowOverview.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
-    if ($LASTEXITCODE) { throw 'Window overview build failed' }
     & $Compiler c++ @common src/clip.cpp assets/icons/NotNowClip.rc -o "$out\NotNowClip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lcrypt32 -lbcrypt
     if ($LASTEXITCODE) { throw 'Clipboard history build failed' }
     & $Compiler c++ @common src/shelf.cpp -o "$out\NotNowShelf.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
@@ -60,10 +58,6 @@ try {
     if ($LASTEXITCODE) { throw 'AI agents card build failed' }
     & $Compiler c++ @common src/keyboard.cpp assets/icons/NotNowKeys.rc -o "$out\NotNowKeys.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32
     if ($LASTEXITCODE) { throw 'On-screen keyboard build failed' }
-    & $Compiler c++ @common src/peek.cpp assets/icons/NotNowPeek.rc -o "$out\NotNowPeek.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmf
-    if ($LASTEXITCODE) { throw 'Quick preview build failed' }
-    & $Compiler c++ @common src/snip.cpp assets/icons/NotNowSnip.rc -o "$out\NotNowSnip.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lmfplat -lmfreadwrite
-    if ($LASTEXITCODE) { throw 'Screenshot tool build failed' }
     & $Compiler c++ @common src/phone.cpp -o "$out\NotNowPhone.exe" -municode '-Wl,--subsystem,windows' @libs -luuid -luxtheme -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleaut32 -lws2_32 -lbcrypt -lcrypt32 -lpowrprof -liphlpapi
     if ($LASTEXITCODE) { throw 'Phone link build failed' }
     # The Android app of the phone link (android/): built only when its sources are newer than the apk (and an Android SDK is installed).
@@ -147,7 +141,7 @@ try {
             if ($LASTEXITCODE) { throw 'QR code tests failed' }
         } -Requires @("$out\phone-server-tests.exe")
         Invoke-TestStep 'Test build failed' {
-            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lmfplat -lmfreadwrite -lwindowscodecs -lole32 -luuid -lcrypt32 -lbcrypt
+            & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lwindowscodecs -lole32 -luuid -lcrypt32 -lbcrypt
             if ($LASTEXITCODE) { throw 'Test build failed' }
         } -Produces "$out\unit-tests.exe"
         Invoke-TestStep 'Tests failed' {
@@ -333,16 +327,8 @@ try {
             & "$out\panel-autohide-tests.exe" "$out\NotNow.exe"
             if ($LASTEXITCODE) { throw 'Panel auto-hide tests failed' }
         } -Requires @("$out\panel-autohide-tests.exe","$out\NotNow.exe")
-        Invoke-TestStep 'Quick preview test build failed' {
-            & $Compiler c++ @common tests/peek_ui.cpp -o "$out\peek-tests.exe" -municode @libs
-            if ($LASTEXITCODE) { throw 'Quick preview test build failed' }
-        } -Produces "$out\peek-tests.exe"
-        Invoke-TestStep 'Quick preview tests failed' {
-            & "$out\peek-tests.exe" "$out\NotNowPeek.exe"
-            if ($LASTEXITCODE) { throw 'Quick preview tests failed' }
-        } -Requires @("$out\peek-tests.exe","$out\NotNowPeek.exe")
         # Regression programs that used to be run by hand (batch2_*, codex_regressions, panel_regressions, seven_header_regressions): panel, tray, index, save and archive
-        # cases. Each one is its own program with its own main(). The probes (media_probe, pdf_probe, phone_harness, batch2_panel_shots) stay manual tools.
+        # cases. Each one is its own program with its own main(). The probes (media_probe, phone_harness, batch2_panel_shots) stay manual tools.
         $regressionLibs = @('-luuid', '-luxtheme', '-lwindowscodecs', '-loleaut32', '-ld2d1', '-ldwrite', '-ld3d11', '-ldxgi', '-ldcomp', '-lmfplat', '-lmfreadwrite', '-lcrypt32', '-lbcrypt', '-lws2_32', '-lsetupapi', '-lhid', '-limm32', '-loleacc', '-lpsapi', '-liphlpapi')
         foreach ($regression in @('batch2_edit', 'batch2_gdi', 'batch2_icons', 'batch2_index', 'batch2_index_server', 'batch2_layout', 'batch2_menu_pages', 'batch2_panel', 'batch2_save', 'batch2_tray', 'codex_regressions', 'panel_regressions', 'seven_header_regressions')) {
             $program = Join-Path $out (($regression -replace '_', '-') + '-tests.exe')

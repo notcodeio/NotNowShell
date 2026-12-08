@@ -1,32 +1,60 @@
-Finished 	Bitti:
- ago	 önce
-Waiting for your answer	Yanıtınız bekleniyor
-Thinking	Düşünüyor
-Ready for a task	Göreve hazır
-Asks: 	Soruyor:
-Open	Aç
+ waiting for you	 sizi bekliyor
+ working	 çalışıyor
+waiting for your answer	yanıtınızı bekliyor
+needs permission: 	izin istiyor: 
+thinking	düşünüyor
+working	çalışıyor
 done	bitti
-ready	hazır
+no news for a while	uzun süredir haber yok
+waiting for a task	görev bekliyor
+Go to	Git
+Show all	Tümünü göster
+Clear finished	Bitenleri kaldır
 AI agents	Yapay zeka ajanları
-waiting: 	bekliyor: 
- session	 oturum
- sessions	 oturum
+%d more	%d tane daha
 No sessions right now	Şu an oturum yok
-Connect an agent below	Aşağıdan bir ajan bağlayın
-Start a task in a connected agent: it shows here.	Bağlı bir ajanda görev başlatın: burada görünür.
-Then you see here what it does and when it needs you.	Ne yaptığını ve ne zaman size ihtiyaç duyduğunu burada görürsünüz.
-No supported agent found on this PC	Bu bilgisayarda desteklenen ajan bulunamadı
-  connected	  bağlı
-Disconnect	Bağlantıyı kes
+Nobody is working right now	Şu anda kimse çalışmıyor
+ or 	 veya 
+Connect an agent on the Connections page.	Bağlantılar sayfasından bir ajan bağlayın.
+Start a task in %s: it shows up here.	%s içinde bir görev başlatın: burada görünür.
+Connections ›	Bağlantılar ›
+Not connected	Bağlı değil
+Connected. Open a new session: it shows up here	Bağlandı. Yeni bir oturum açın: burada görünür
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Bağlandı. Codex hook'ları soracak: /hooks yazın ve Trust'ı seçin
+Working · last signal %s	Çalışıyor · son sinyal %s
+Could not change the settings file: it is busy or damaged	Ayar dosyası değiştirilemedi: kullanımda veya bozuk
+NotNow added %d commands to the file	NotNow dosyaya %d komut ekledi
+NotNow adds %d commands to the file	NotNow dosyaya %d komut ekler
+A copy from before the change: %s	Değişiklikten önceki kopya: %s
+Other settings stay as they are. A copy of the file is kept: %s	Diğer ayarlar değişmez. Dosyanın bir kopyası saklanır: %s
 Connect	Bağlan
-Could not change its settings file	Ayar dosyası değiştirilemedi
-Codex asks once to trust the hooks: confirm in /hooks	Codex kancalara güvenmeyi bir kez sorar: /hooks içinde onaylayın
+Test connection	Bağlantıyı test et
+What changed	Neler değişti
+Checking…	Denetleniyor…
+NotNow receives signals. Now start a session in the agent	NotNow sinyalleri alıyor. Şimdi ajanda bir oturum başlatın
+NotNow's helper did not answer. Turn the switch off and on	NotNow yardımcı programı yanıt vermedi. Anahtarı kapatıp açın
+Open folder	Klasörü aç
+Own icon on the panel	Panelde ayrı simge
+Connections	Bağlantılar
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow bir ajanın ne yaptığını hook'ları aracılığıyla öğrenir: ajanın kendisinin çalıştırdığı kısa komutlar. İstek ve komut metinleri asla saklanmaz veya gösterilmez.
+Found on this PC	Bu bilgisayarda bulunanlar
+No supported agent found on this PC	Bu bilgisayarda desteklenen ajan bulunamadı
+Not found on this PC: %s	Bu bilgisayarda bulunamadı: %s
+Your own script or program	Kendi betiğiniz veya programınız
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Kendi betikleriniz için: bir ad ekleyin, betik durumunu aşağıdaki komutla bildirir. Yalnızca durum kaydedilir.
+Copied	Kopyalandı
+Remove	Kaldır
++ Add agent	+ Ajan ekle
+Disconnect all	Tümünün bağlantısını kes
+Do this before you uninstall NotNow	NotNow'u kaldırmadan önce bunu yapın
+Custom agent 	Custom agent 
+Agent name	Ajan adı
+How the card and the panel call it	Kartta ve panelde bu adla görünür
+Add	Ekle
+Back	Geri
+Remove from the list	Listeden kaldır
 NotNow Shell — AI agents	NotNow Shell — Yapay zeka ajanları
-now	şimdi
- min	 dk
- h 	 sa 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows, Store uygulamasını başlatamadı.\nHata kodu: 0x%08lX
-— Slide 	— Slayt 
 Microphone	Mikrofon
 Output device	Çıkış aygıtı
 Connecting…	Bağlanıyor…
@@ -37,24 +65,37 @@ Could not disconnect	Bağlantı kesilemedi
 Windows could not connect it	Windows bağlanamadı
 Connected	Bağlı
 Paired	Eşleşti
-Not connected	Bağlı değil
-Retry	Yeniden dene
-No Bluetooth adapter found	Bluetooth bağdaştırıcısı bulunamadı
-No paired devices	Eşleştirilmiş cihaz yok
 Pinned	Sabitlenenler
 Recent	Son kullanılanlar
  item	 öğe
  items	 öğe
 Image 	Görsel
  and 	 ve daha 
+All	Tümü
+Text	Metin
+Links	Bağlantılar
+Images	Resimler
+Files	Dosyalar
+Copied text appears here.	Kopyalanan metin burada görünür.
+Copied links appear here.	Kopyalanan bağlantılar burada görünür.
+Copied pictures appear here.	Kopyalanan resimler burada görünür.
+Copied files appear here.	Kopyalanan dosyalar burada görünür.
+Pin an entry and it stays here.	Bir girdiyi sabitleyin, burada kalsın.
+Clipboard history is off	Pano geçmişi kapalı
 Nothing copied yet	Henüz bir şey kopyalanmadı
+Nothing here yet	Burada henüz bir şey yok
 Nothing found	Hiçbir şey bulunamadı
+Turn it on in Settings → Laboratory	Ayarlar → Laboratuvar'dan açın
 Text, files and images you copy appear here.	Kopyaladığınız metin, dosya ve görseller burada görünür.
 Clipboard	Pano
 Search	Ara
+Admin window: press Ctrl+V	Yönetici penceresi: Ctrl+V'ye basın
 Clear	Temizle
 NotNow Shell — clipboard	NotNow Shell — pano
  more	
+Launching 	Başlatılıyor: 
+Drive not available: 	Sürücüye ulaşılamıyor: 
+Did not start in time: 	Zamanında başlamadı: 
 Could not launch: 	Başlatılamadı:
 Disconnect from %s?	%s ağından bağlantı kesilsin mi?
 Could not disconnect.	Bağlantı kesilemedi.
@@ -67,6 +108,7 @@ No networks found nearby	Yakında ağ bulunamadı
 Looking for networks…	Ağlar aranıyor…
 Saved	Kayıtlı
 Secured	Güvenli
+Open	Aç
 , build 	, derleme
 NotNow Shell version	NotNow Shell sürümü
 Monitor 	Monitör
@@ -82,16 +124,16 @@ The desktop folder was not found	Masaüstü klasörü bulunamadı
 Cannot make a temporary folder	Geçici klasör oluşturulamadı
 Windows could not pack the files (tar.exe)	Windows dosyaları paketleyemedi (tar.exe)
 Cannot start the work	İş başlatılamadı
+Admin window: keys are blocked	Yönetici penceresi: tuşlar engellendi
 Keyboard	Klavye
 NotNow Shell — keyboard	NotNow Shell — klavye
 uninstall	kaldır
-All	Tümü
 Programs	Programlar
 Games	Oyunlar
-Files	Dosyalar
 Type a file or folder name	Bir dosya veya klasör adı yazın
 Empty tab: right-click a program and add it here	Boş sekme: bir programa sağ tıklayıp buraya ekleyin
 OK	Tamam
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Ad yazın · Enter kaydet · Esc iptal
 No room for more tabs	Daha fazla sekme için yer yok
 New tab · Ctrl+T	Yeni sekme · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter notu kaydeder · Esc kapat
 Enter opens the notes file · Esc close	Enter not dosyasını açar · Esc kapat
 ? web search · c text in files · Tab category · Esc close	? web araması · c dosyalarda metin · Tab kategori · Esc kapat
 NotNow setting	NotNow ayarı
-Screenshot or screen recording	Ekran görüntüsü veya ekran kaydı
-Search apps and files	Uygulama ve dosya ara
-Search apps	Uygulama ara
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Ekranı kaydet
+Phone	Telefon
 Pinned · 	Sabitlenen ·
 Hidden · 	Gizli ·
 Search the web for 	Web'de ara:
+Search 	Web araması · 
 Web search · Enter opens the browser	Web araması · Enter tarayıcıyı açar
  · Enter copies the result	 · Enter sonucu kopyalar
 Calculator	Hesap Makinesi
 Percentage	Yüzde
 Date	Tarih
+Division by zero	Division by zero
 Emoji	Emoji
 Save note: 	Notu kaydet:
 Notes · Enter adds it to the notes file in Documents	Notlar · Enter, Belgeler'deki not dosyasına ekler
 Open the notes file	Not dosyasını aç
 Notes · Enter opens it	Notlar · Enter açar
 Searching file contents…	Dosya içerikleri aranıyor…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Dosya içeriklerinde bir şey bulunamadı
 Text files in your folders · c text	Klasörlerinizdeki metin dosyaları · c metin
 Type text to look for inside files	Dosyaların içinde aranacak metni yazın
 c text · text files in your folders	c metin · klasörlerinizdeki metin dosyaları
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Uygulama ve dosya ara
+Search apps	Uygulama ara
 Open terminal	Terminali aç
 Run as administrator	Yönetici olarak çalıştır
 NotNow Shell settings (panel, windows, keys)	NotNow Shell ayarları (panel, pencereler, tuşlar)
@@ -165,10 +222,12 @@ Open file location	Dosya konumunu aç
 Remove from tab «	Sekmeden kaldır «
 Add to tab «	Sekmeye ekle «
 Add to a new tab	Yeni sekmeye ekle
-Remove from the list	Listeden kaldır
 Add application…	Uygulama ekle…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell art arda birkaç kez beklenmedik şekilde kapandı. Güvenli modda başlatılsın mı (klavye ve fare kancaları yok, Explorer görev çubuğuna dokunulmaz, döşeme yok)? Güvenli mod 10 saniye içinde kendiliğinden başlar.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Explorer hâlâ çalışıyor. Önizleme modunu kullanın veya NotNow Shell'i kabuk olarak seçip oturum açtıktan sonra --shell ile başlatın.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 daha — Windows karıştırıcı
 No microphone found	Mikrofon bulunamadı
 Sound	Ses
 Input	Giriş
@@ -179,40 +238,15 @@ Microphone: 	Mikrofon:
 , muted	, sessiz
 Arrow keys change the volume, M mutes	Ok tuşları sesi değiştirir, M sessize alır
 Mute or unmute	Sessize al veya sesi aç
-Welcome to NotNow Shell	NotNow Shell'e hoş geldiniz
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Size uyum sağlayan bir kabuk: pencereler kendiliğinden yerine oturur, ihtiyacınız olan her şey tek tuş uzağınızda.
-Start typing and find anything: programs and files.	Yazmaya başlayın, her şeyi bulun: programlar ve dosyalar.
-Panel	Panel
-Right-click → Edit panel	Sağ tık → Paneli düzenle
-Themes	Temalar
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Her şeyi tek tıkla yeniden renklendirin: hazır temalar veya duvar kâğıdınızın renkleri.
-Settings → Appearance	Ayarlar → Görünüm
-Always at hand	Her zaman elinizin altında
-Find and start anything	Her şeyi bulun ve başlatın
-WHAT NOTNOW CAN DO	NOTNOW NELER YAPAR
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Kılavuz dosyalarınıza veya pencerelerinize dokunmaz. Panel menüsünden veya Ayarlar'daki Hakkında bölümünden yeniden açabilirsiniz.
-What's new	Yenilikler
-Nothing new yet.	Henüz yenilik yok.
-VERSION 	SÜRÜM
-GESTURES	hareketler
-KEYS	TUŞLAR
-SETTINGS	AYARLAR
-Start	Başla
-Next: 	Sonraki:
-Done	Bitti
-Close	Kapat
-Start tiling	Döşemeyi başlat
+NotNow Shell · getting started	NotNow Shell · başlangıç
+Open the settings	Ayarları aç
+All settings	Tüm ayarlar
 on	açık
 off	kapalı
 Material (wallpaper)	Material (duvar kâğıdı)
 Could not save the setting. Check access to the settings folder.	Ayar kaydedilemedi. Ayarlar klasörüne erişimi kontrol edin.
 Changes apply at once.	Değişiklikler hemen uygulanır.
-Find a feature	Özellik bul
-NotNow Shell · getting started	NotNow Shell · başlangıç
-All settings	Tüm ayarlar
-en	tr
 en-	tr-
-Video	Video
 NEW	YENİ
 WINDOWS	PENCERELER
 PANEL AND LAUNCH	PANEL VE BAŞLATMA
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Döşenmiş bir pencereyi diğerinin üzerine sürükleyin: yer değiştirirler.
 Drag a floating window to a screen edge: it joins the layout.	Yüzen pencereyi ekran kenarına sürükleyin: düzene katılır.
 Highlight the place a dragged window would take.	Sürüklenen pencerenin alacağı yeri vurgula.
-Overview	Genel bakış
-Every workspace and window on one screen.	Tüm çalışma alanları ve pencereler tek ekranda.
-Click a window to go to it; middle click closes it.	Pencereye geçmek için tıklayın; orta tık kapatır.
-Drag a window onto another panel to move it there.	Pencereyi başka bir panele sürükleyerek oraya taşıyın.
-Show all windows at once	Tüm pencereleri bir arada göster
 Appearance	Görünüm
 Theme, window style and panel look in one click.	Tema, pencere stili ve panel görünümü tek tıkla.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Bir renk teması seçin veya pencerelerin ve panelin görünümünü değiştirin. Ayarlar'da tüm galeriyi gezebilir, özel temalar oluşturabilirsiniz.
 Press "All settings of the section" for theme gallery.	Tema galerisi için "Bu bölümün tüm ayarları" düğmesine basın.
-Open the settings	Ayarları aç
 Colour theme of the shell.	Kabuğun renk teması.
 Font for interface and menus.	Arayüz ve menüler için yazı tipi.
 Round, slightly round or square corners of windows.	Pencerelerin yuvarlak, hafif yuvarlak veya köşeli köşeleri.
 Windows not in front let the wallpaper through (100 = solid).	Öndeki olmayan pencereler duvar kâğıdını geçirir (100 = opak).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Programlar, çalışma alanları, tepsi ve saat tek çubukta.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	Panel, çalışan ve sabitlenmiş programları, çalışma alanlarını ve tepsiyi gösterir. Bir program düğmesine gelince penceresinin canlı önizlemesi açılır; bir programın birden çok penceresi tek düğmeyi paylaşabilir. Düğmenin altındaki ince çizgi programın meşgul olduğunu gösterir. Panel size göre şekillenir: boyutu, köşeleri, saydamlığı, ekran kenarı ve üzerindeki her parça değiştirilebilir.
 Point at a button: a preview of the window opens above it.	Bir düğmeye gelin: üzerinde pencere önizlemesi açılır.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Bir programın pencereleri tek dü
 A click on the button of the active window minimizes it.	Etkin pencerenin düğmesine tıklamak onu küçültür.
 Show the windows of every workspace on the panel.	Panelde tüm çalışma alanlarının pencerelerini göster.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	1…9 rakamlı kısayollar panelin ilk dokuz düğmesine basar.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Panelde boş bir yere sağ tıklayıp “Paneli düzenle”yi seçin. Aşağıdakilerin hepsi orada yapılır, sonuç hemen görünür.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Paneli ekranın istediğiniz kenarına taşıyın, tüm kenara uzatın veya içeriğe göre daraltın, kenardan uzaklığı ayarlayın.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Parçaları çubuk boyunca sürükleyin (logo, masaüstleri, programlar, sistem tepsisi, saat) ve gizlemek ya da göstermek için bir parçaya tıklayın.
+Floating islands: the bar falls apart into separate floating plates.	Yüzen adalar: çubuk ayrı yüzen levhalara bölünür.
+Drag a part anywhere along the bar: it stays where you let go of it.	Bir parçayı çubuğun herhangi bir yerine sürükleyin: bıraktığınız yerde kalır.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Her simge ayrı bir ada olarak çıkarılabilir: oynatıcı, mikrofon, cihaz şarjı, dosya rafı, gizli simgeler düğmesi.
+AI agents island: what your coding agents are doing; switch it on in the editor.	Yapay zekâ ajanları adası: ajanlarınızın ne yaptığı; düzenleyicide açılır.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Dosya rafı: panelde sayaçlı bir simge. Dosyaları üzerine bırakın, sonra istediğiniz programa sürükleyin. Varsayılan olarak kapalı: düzenleyiciden açın (Pencere öğeleri, Araçlar).
+Your own font and colours for the panel are in Settings → Panel.	Panelin kendi yazı tipi ve renkleri Ayarlar → Panel içindedir.
 One search box for programs, files and sums.	Programlar, dosyalar ve hesaplar için tek arama kutusu.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Arama tuşuna basın, birkaç harf yazın ve Enter'a basın. Programları ve dosyaları bulur, hesap da yapar. Menülerde aramaya son.
 Open search	Aramayı aç
 Run a command from search	Aramadan komut çalıştır
-Open the clipboard history	Pano geçmişini aç
 Find files on your disks by name.	Disklerinizdeki dosyaları adıyla bulun.
 Type a sum and search gives the answer.	Bir işlem yazın, arama cevabı versin.
 Find apps from the Microsoft Store too.	Microsoft Store uygulamalarını da bul.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Başlattıklarınızı hatırla ve �
 How many results the list shows.	Listenin kaç sonuç göstereceği.
 Quick settings	Hızlı ayarlar
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, ses, gece ışığı ve bildirimler elinizin altında.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Sık kullanılan anahtarlar için küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi son bildirimlerinizi saklar. «Odak» kutucuğu dakika cinsinden zamanlayıcı için bir çark açar; çalışırken panel saatin altında kalan dakikayı gösterir.
+Press the Focus tile, turn the wheels to the time you need and press Start.	«Odak» kutucuğuna basın, çarkları istediğiniz süreye getirin ve Başlat'a basın.
 Open quick settings	Hızlı ayarları aç
 Open the notification center	Bildirim merkezini aç
 Notifications of programs appear as a card near the panel.	Programların bildirimleri panelin yanında kart olarak görünür.
 The standard Windows banner is not shown.	Standart Windows bildirim başlığı gösterilmez.
 A player card with the track that is playing.	Çalan parçayı gösteren oynatıcı kartı.
-Screenshots and recording	Ekran görüntüsü ve kayıt
-A picture, a GIF or a video of any part of the screen.	Ekranın herhangi bir bölümünün resmi, GIF'i veya videosu.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow'un ekran görüntüsü aracı Windows'unkinden fazlasını yapar: görüntüyü doğrudan ekranda ok, çerçeve, kalem veya bulanıklaştırmayla işaretleyin, kopyalayın, kaydedin veya pencerelerin üstüne sabitleyin. GIF ve Video düğmeleri seçilen alanı kaydeder: sohbet için tek tıkla GIF, bilgisayar sesiyle ve isterseniz mikrofonla video. İkinci tuş olan PrintScreen oyunlarda da çalışır. Varsayılan olarak bu tuşlar Windows aracına aittir; NotNow'unkini aşağıdan açın.
 Select an area with the mouse, then pick a tool on the bar under it.	Fareyle bir alan seçin, ardından altındaki çubuktan bir araç seçin.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	GIF veya Video'ya basın: kayıt 3 saniye sonra başlar. Durdurmak için zamanlayıcıya tıklayın; dosya Videolar içindeki Recordings klasörüne gider.
-Screenshot (once switched on below)	Ekran görüntüsü (aşağıdan açıldığında)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S ve PrintScreen, Windows aracı yerine NotNow'un aracını açar.
-What plays on the computer is recorded with the video.	Bilgisayarda çalan ses videoyla birlikte kaydedilir.
-Your voice is recorded with the video too.	Sesiniz de videoyla birlikte kaydedilir.
 On-screen keyboard	Ekran klavyesi
 Type with the mouse or a touch screen.	Fare veya dokunmatik ekranla yazın.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	İngilizce ve Rusça düzenli küçük bir klavye ekranda durur ve yazdığınız programdan odağı almaz. Hızlı ayarlardan açın, istediğiniz yere sürükleyin ve kenarlarından boyutlandırın.
 Paste something you copied a while ago.	Bir süre önce kopyaladığınız şeyi yapıştırın.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Kopyaladığınız her şey hatırlanır; listeyi açıp eski bir metni veya resmi seçip yapıştırabilirsiniz. Parola yöneticisinden kopyalanan parolalar asla saklanmaz. Varsayılan olarak geçmiş yalnızca bellekte tutulur ve çıkınca silinir; diskte kalmasını sağlayabilir veya kapatabilirsiniz. Sekmeler listeyi metin, bağlantı, resim, dosya ve sabitlenenler olarak ayırır. Kaydedilen geçmiş Windows hesabınız için şifrelenir.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Sekmeleri değiştirmek için Tab veya Ctrl+1…6 tuşlarına basın: Tümü, Metin, Bağlantılar, Resimler, Dosyalar, Sabitlenenler.
+Open the clipboard history	Pano geçmişini aç
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow geçmişi tutar ve kısayoluyla açar (Tuşlar sayfası).
 Keep the history on the disk after you quit.	Çıktıktan sonra geçmişi diskte tut.
+The saved history is readable only from your Windows account.	Kaydedilen geçmiş yalnızca Windows hesabınızdan okunabilir.
 How many entries are kept.	Kaç girdinin tutulacağı.
 Entries older than this many days are deleted.	Bu günden daha eski girdiler silinir.
+Start tiling	Döşemeyi başlat
+Turn on clipboard history	Pano geçmişini aç
 Welcome	Hoş Geldiniz
+What's new	Yenilikler
+Welcome to NotNow Shell	NotNow Shell'e hoş geldiniz
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Size uyum sağlayan bir kabuk: pencereler kendiliğinden yerine oturur, ihtiyacınız olan her şey tek tuş uzağınızda.
+Start typing and find anything: programs and files.	Yazmaya başlayın, her şeyi bulun: programlar ve dosyalar.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panel senin, kurallar senin: istediğin kenara taşı, uzat, simgeleri gizle, adalar halinde grupla, kendi yazı tipini ve renklerini seç.
+Right-click → Edit panel	Sağ tık → Paneli düzenle
+Themes	Temalar
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Her şeyi tek tıkla yeniden renklendirin: hazır temalar veya duvar kâğıdınızın renkleri.
+Settings → Appearance	Ayarlar → Görünüm
+Settings → Laboratory	Ayarlar → Laboratuvar
+Find and start anything	Her şeyi bulun ve başlatın
+WHAT NOTNOW CAN DO	NOTNOW NELER YAPAR
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Kılavuz dosyalarınıza veya pencerelerinize dokunmaz. Panel menüsünden veya Ayarlar'daki Hakkında bölümünden yeniden açabilirsiniz.
+Nothing new yet.	Henüz yenilik yok.
+VERSION 	SÜRÜM
+Off for now: turn it on with the button below or in Settings → Laboratory.	Şimdilik kapalı: aşağıdaki düğmeyle veya Ayarlar → Laboratuvar içinde açın.
+YOUR PANEL, YOUR WAY	PANELİNİZ, SİZİN TARZINIZ
+GESTURES	hareketler
+KEYS	TUŞLAR
+SETTINGS	AYARLAR
+Start	Başla
+Next: 	Sonraki:
+Done	Bitti
+Close	Kapat
+en	tr
+Find a feature	Özellik bul
 Dark	Koyu
 Light	Açık
 From wallpaper	Duvar kâğıdından
 NotNow replaced the taskbar	NotNow görev çubuğunun yerini aldı
 Windows itself is untouched. Three things work differently now:	Windows'un kendisine dokunulmadı. Artık üç şey farklı çalışıyor:
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows görev çubuğu gizlenir; yerine NotNow paneli gelir
 The Win key opens the search for programs and files	Win tuşu program ve dosya aramasını açar
 Windows take their places side by side by themselves	Pencereler kendi kendine yan yana dizilir ve birbirini kapatmaz
 Take everything back	Her şeyi eski haline getir
@@ -330,6 +394,7 @@ I move and resize windows myself	Pencereleri kendim taşır ve boyutlandırırı
 Switch it later with	Daha sonra şununla değiştirin:
 The main key	Ana tuş
 Every NotNow shortcut starts with it.	Tüm NotNow kısayolları bununla başlar.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Önerilir. Kısa kısayollar: Win + Boşluk aramayı açar, düzen değiştirmeyi değil.
 Nothing is taken from Windows; the shortcuts are longer.	Windows'tan hiçbir şey alınmaz; kısayollar daha uzundur.
 It worked. Esc closes the search.	Oldu. Esc aramayı kapatır.
 Try it now: press	Hemen deneyin: basın
@@ -338,17 +403,17 @@ All set	Her şey hazır
 Three things to start with:	Başlangıç için üç şey:
 find and start anything	her şeyi bulun ve başlatın
 go to another desktop	başka bir masaüstüne geçin
-see every window at once	tüm pencereleri aynı anda görün
 Start NotNow together with Windows	NotNow'ı Windows ile birlikte başlat
 Open the guide to everything  ›	Kapsamlı kılavuzu aç  ›
 Settings and this guide: right-click the panel.	Ayarlar ve bu kılavuz: panele sağ tıklayın.
 Skip	Atla
-Back	Geri
 Next	İleri
-Empty	Boş
 New workspace	Yeni çalışma alanı
+Workspace 	Çalışma alanı 
+Empty	Boş
 No open windows	Açık pencere yok
-NotNow Shell — overview	NotNow Shell — genel bakış
+Focus 	Odaklanma 
+ min	 dk
 Tray icons	Tepsi simgeleri
 hidden	gizli
 Off	Kapalı
@@ -357,18 +422,29 @@ More	Daha fazla
 Cancel	İptal
 TILE	DÖŞE
 FREE	SERB
+Lang	Dil
 Net	Ağ
+Speed	Hız
+Battery	Pil
+Quick	Hızlı
 CPU	CPU
+Agents	Ajanlar
+Player	Oynatıcı
+Mic	Mik.
+Devs	Cih.
+Shelf	Raf
+Hidden	Gizli
 Could not save	Kaydedilemedi
 Pictures	Resimler
 Picture for the logo	Logo için resim
+Panel wallpaper	Panel duvar kâğıdı
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Takvim ve bildirimler
 Tiling is on. Click to pause	Döşeme açık. Duraklatmak için tıklayın
 Windows are free. Click to tile them	Pencereler serbest. Döşemek için tıklayın
 Keyboard layout	Klavye düzeni
 Network	Ağ
 Network speed	Ağ hızı
-Battery	Pil
 System load	Sistem yükü
 Exit safe mode (restart)	Güvenli moddan çık (yeniden başlat)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	Güvenli mod klavye kancaları, görev çubuğu değişiklikleri, tepsi devralma ve döşeme olmadan çalışır
@@ -379,12 +455,15 @@ Clock	Saat
 Window title	Pencere başlığı
 File Explorer	Dosya Gezgini
 Show desktop	Masaüstünü göster
+Device charge	Cihaz şarjı
+File shelf	Dosya rafı
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	NotNow'ı yeniden başlat
+Settings and help	Ayarlar ve yardım
 Edit panel	Paneli düzenle
 Restart in safe mode	Güvenli modda yeniden başlat
 Recovery	Kurtarma
 Select block	Bloğu seç
-Workspace 	Çalışma alanı 
 Toggle tiling	Döşemeyi aç/kapat
 Remove divider	Ayırıcıyı kaldır
 Unpin from panel	Panelden kaldır
@@ -395,36 +474,66 @@ Always on top	Her zaman üstte
 Why is it here?	Neden burada?
 New window	Yeni pencere
 Pin to panel	Panele sabitle
-today at 	bugün 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	Bu 7-Zip arşivindeki dosya listesi okunamayan bir başlık düzeni kullanıyor: gösterilmiyor.
 folder	klasör
-folders	klasör
-The file is empty.	Dosya boş.
-The file is not available.	Dosya kullanılamıyor.
-This picture can't be shown.	Bu resim gösterilemiyor.
-+ lines	+ satır
- lines	 satır
-This PDF can't be shown (it may be protected).	Bu PDF gösterilemiyor (korumalı olabilir).
- pages	 sayfa
-No text could be read from this document.	Bu belgeden metin okunamadı.
-The contents of this archive can't be listed.	Bu arşivin içeriği listelenemiyor.
-There is no preview for this file.	Bu dosya için önizleme yok.
-Windows can't play this file here. Enter opens it in your player.	Windows bu dosyayı burada oynatamıyor. Enter tuşu oynatıcınızda açar.
-… the first 64 KB are shown	… ilk 64 KB gösteriliyor
-The folder is empty.	Klasör boş.
-Loading…	Yükleniyor…
-NotNow Shell — preview	NotNow Shell — önizleme
-Folder	Klasör
-Text	Metin
-Log	Günlük
-Icon	Simge
-File	Dosya
-file	dosya
-files	dosya
-Power saver	Güç tasarrufu
-Balanced	Dengeli
-Better performance	Daha iyi performans
-Best performance	En iyi performans
+File received: 	Dosya alındı: 
+Sent to the phone: 	Telefona gönderildi: 
+NotNow Shell — quick settings	NotNow Shell — hızlı ayarlar
+NotNow Shell — now playing	NotNow Shell — şu an çalınan
+NotNow Shell — notifications	NotNow Shell — bildirimler
+Show	Göster
+Volume	Ses düzeyi
+Brightness	Parlaklık
+PC screen only	Yalnızca bilgisayar ekranı
+Duplicate	Yinele
+Extend	Genişlet
+Second screen only	Yalnızca ikinci ekran
+  (recommended)	  (önerilen)
+ Hz	 Hz
+Mute	Sesi kapat
+Customize	Özelleştir
+Add device	Cihaz ekle
+Hours	Saat
+Minutes	Dakika
+Pause	Duraklat
+Play	Oynat
+Previous	Önceki
+Clear all	Tümünü temizle
+Do not disturb	Rahatsız etmeyin
+Nothing is playing	Hiçbir şey çalmıyor
+History is off in Privacy	Geçmiş “Gizlilik” bölümünde kapalı
+No notifications	Bildirim yok
+h	sa
+min	dk
+Notifications pause until it ends.	Bildirimler bitene kadar duraklatılır.
+Choose how long.	Süreyi seçin.
+battery 	pil 
+, charging	, şarj oluyor
+Receive files from a phone	Telefondan dosya al
+Send files to a phone	Telefona dosya gönder
+Scan with the phone's camera	Telefonun kamerasıyla tarayın
+ min left	 dk kaldı
+Stop sharing	Paylaşımı durdur
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Ortak pano, dosyalar ve bağlantılar, telefon bildirimleri ve Android telefonunuzdan bilgisayarı denetleme. Windows, NotNow için ağ izni isteyebilir: özel ağlarda izin verin.
+Turn on phone link	Telefon bağlantısını aç
+ wants to connect	 bağlanmak istiyor
+Is this the same number as on the phone?	Telefondaki sayıyla aynı mı?
+Now confirm on the phone…	Şimdi telefonda onaylayın…
+Same	Aynı
+Different	Farklı
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Telefonda: NotNow’u açın, “Bilgisayarı bul”a dokunun ve bu bilgisayarı seçin. İki ekranda da bir sayı görünecek.
+Forget	Unut
+Connect a phone	Telefon bağla
+Connect another phone	Başka telefon bağla
+Sharing	Paylaşım
+Without the app	Uygulamasız
+Shared clipboard	Ortak pano
+Phone notifications	Telefon bildirimleri
+Receive files from the phone	Telefondan dosya al
+Tick the programs the phone can start. The phone shows only these.	Telefonun başlatabileceği programları işaretleyin. Telefon yalnızca bunları gösterir.
+Programs on the phone	Telefondaki programlar
+Choose	Seç
+Received files	Alınan dosyalar
+Phone app (APK)	Telefon uygulaması (APK)
 Landscape	Yatay
 Portrait	Dikey
 Landscape (flipped)	Yatay (döndürülmüş)
@@ -432,8 +541,6 @@ Portrait (flipped)	Dikey (döndürülmüş)
 Monitors	Monitörler
 Night light	Gece ışığı
 Colour filter	Renk filtresi
-Built-in display	Dahili ekran
-Display	Ekran
 Grey	Gri
 Invert	Ters çevir
 None	Yok
@@ -441,25 +548,24 @@ Night, filter	Gece, filtre
 Night light on	Gece ışığı açık
 Filter: 	Filtre: 
 Monitors, colour	Monitörler ve renk
+ h	 sa
+ h 	 sa 
 No adapter	Bağdaştırıcı yok
 On	Açık
 Airplane mode	Uçak modu
 Unavailable	Kullanılamıyor
-Do not disturb	Rahatsız etmeyin
 Power mode	Güç modu
 Project	Yansıt
  display	 ekran
 Focus	Odaklanma
- min left	 dk kaldı
 Theme	Tema
- h	 sa
+Display	Ekran
  d	 gün
 Primary	Birincil
 Resolution	Çözünürlük
 Refresh rate	Yenileme hızı
 Scale	Ölçek
 Orientation	Yönlendirme
- Hz	 Hz
 In Windows settings	Windows ayarlarında
 SDR brightness	SDR parlaklığı
 all screens	tüm ekranlarda
@@ -469,22 +575,14 @@ Keep these display settings?	Bu görüntü ayarları korunsun mu?
 Keep	Koru
 Revert	Geri al
 Brightness unavailable	Parlaklık kullanılamıyor
-Add device	Cihaz ekle
 Windows display settings	Windows görüntü ayarları
-Nothing is playing	Hiçbir şey çalmıyor
-Clear all	Tümünü temizle
-No notifications	Bildirim yok
-Show	Göster
-Volume	Ses düzeyi
-Brightness	Parlaklık
-PC screen only	Yalnızca bilgisayar ekranı
-Duplicate	Yinele
-Extend	Genişlet
-Second screen only	Yalnızca ikinci ekran
-  (recommended)	  (önerilen)
-NotNow Shell — quick settings	NotNow Shell — hızlı ayarlar
-NotNow Shell — now playing	NotNow Shell — şu an çalınan
-NotNow Shell — notifications	NotNow Shell — bildirimler
+Power saver	Güç tasarrufu
+Balanced	Dengeli
+Better performance	Daha iyi performans
+Best performance	En iyi performans
+Built-in display	Dahili ekran
+Search settings	Ayarlarda ara
+NotNow Shell settings	NotNow Shell ayarları
 Uninstall 	Kaldır 
 The installer is damaged	Yükleyici hasarlı
 Download it again.	Yeniden indirin.
@@ -502,37 +600,29 @@ Finish	Son
 Launch NotNow Shell	NotNow Shell'i Başlat
 Remove 	Kaldır 
 The program and its settings will be removed.	Program ve ayarları kaldırılacaktır.
-Remove	Kaldır
 Close it and try again.	Kapatın ve yeniden deneyin.
  is removed	 kaldırıldı
 Could not remove everything	Her şey kaldırılamadı
-Shelf	Raf
 Drop files here	Dosyaları buraya bırakın
 Drag all	Tümünü sürükle
-The files stay where they are	Dosyalar yerinde kalır
-Drag a row into any program	Bir satırı herhangi bir programa sürükleyin
+Drop files here, then drag them out	Dosyaları buraya bırakın, sonra
+into any program	istediğiniz programa sürükleyin
+To the phone	Telefona
 NotNow Shell — shelf	NotNow Shell — raf
- file	 dosya
- files	 dosya
+Change	Değiştir
 NotNow Shell — pinned picture	NotNow Shell — sabitlenmiş resim
-Frame	Çerçeve
-Arrow	Ok
-Blur	Bulanıklaştır
-Pen	Kalem
 Pin	Sabitle
-Save	Kaydet
-Copy	Kopyala
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Alan seçmek için sürükleyin  ·  F tam ekran  ·  Esc iptal
-Recording starts in 	Kayıt başlıyor: 
+Window	Pencere
+Click a window  ·  W back to an area  ·  Esc cancel	Bir pencereye tıklayın  ·  W alana dön  ·  Esc iptal
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Bir alan seçin  ·  F tüm ekran  ·  W pencere  ·  Esc iptal
 Stop	Durdur
+Resume	Devam et
+Paused	Duraklatıldı
 Saving…	Kaydediliyor…
-No video encoder — try GIF	Video kodlayıcı yok — GIF deneyin
-Could not record	Kaydedilemedi
-NotNow Shell — recording	NotNow Shell — ekran kaydı
-Select a larger area to record	Kaydetmek için daha büyük bir alan seçin
+The disk is full: free some space and try again	Disk dolu: yer açıp yeniden deneyin
+Could not write the file: check the folder and access	Dosya yazılamadı: klasörü ve erişimi denetleyin
 Saved: 	Kaydedildi: 
 Couldn't save the picture	Resim kaydedilemedi
-NotNow Shell — screenshot	NotNow Shell — ekran görüntüsü
 Apps	Uygulamalar
 AI	Yapay Zeka
 System	Sistem
@@ -565,7 +655,6 @@ Columns	Sütunlar
 Monocle	Tek pencere
 File manager	Dosya yöneticisi
 Power settings	Güç ayarları
-NotNow Shell settings	NotNow Shell ayarları
 Restore Windows Explorer & Exit	Varsayılan Explorer'ı Geri Yükle ve Çık
 Exit NotNow	NotNow'dan Çık
 Activate	Aç
@@ -675,7 +764,6 @@ Calculator and unit converter	Hesap makinesi ve birim dönüştürücü
 Read the NTFS file table for a fast file index (asks for administrator rights)	Hızlı dosya dizini için NTFS dosya tablosunu oku (yönetici izni gerektirir)
 Folders for content search (semicolon-separated; empty = your user folder)	İçerik araması yapılacak klasörler (noktalı virgülle ayrılmış; boş = kullanıcı klasörünüz)
 Notifications and calendar	Bildirimler ve takvim
-Window overview	Pencerelere genel bakış
 Follow Windows	Windows'a uy
 English	İngilizce
 Russian	Rusça
@@ -735,7 +823,6 @@ Motion	Animasyonlar
 Follow system	Sisteme uy
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Bu geri alma işlemi başka bir çalışma alanını da etkiler. Önce oradaki daha yeni değişiklikleri geri alın. Geçmişin süresi dolmuşsa bu aktarım artık geri alınamaz.
 Got it	Anladım
-Change	Değiştir
 Smart layout templates (experimental)	Akıllı düzen şablonları (deneysel)
 Save this workspace layout	Bu çalışma alanı düzenini kaydet
 Restore this workspace layout	Bu çalışma alanı düzenini geri yükle
@@ -778,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	1…9 raka
 Show where a dragged window will land	Sürüklenen pencerenin nereye yerleşeceğini göster
 Tile here	Buraya döşe
 Show the charge of keyboard, mouse and gamepad	Klavye, fare ve oyun kumandasının şarjını göster
- of 	 / 
-memory	bellek
-GPU	GPU
-working	çalışıyor
 waiting for you	yanıtınızı bekliyor
 AI agents: click to connect	Yapay Zeka aracıları: bağlanmak için tıklayın
 AI agents: no sessions	Yapay Zeka aracıları: oturum yok
+No hidden icons	Gizli simge yok
 Order, names, and which icons stay on the panel	Sıra, adlar ve panelde kalan simgeler
 Order and names of the icons	Simgelerin sırası ve adları
 No application icons yet	Henüz uygulama simgesi yok
@@ -798,17 +882,22 @@ Network: Wi-Fi	Ağ: Wi-Fi
 Network: Ethernet	Ağ: Ethernet
 No network connection	Ağ bağlantısı yok
 Network speed: 	Ağ hızı: 
+Wireless devices: nothing to charge	Kablosuz cihazlar: şarj edilecek bir şey yok
 , charge it	, şarj edin
+. Middle click turns it off	. Orta tıklama kapatır
 Microphone off: 	Mikrofon kapalı: 
 . Middle click turns it on	. Orta tıklama açar
-Shelf: 	Raf: 
-. Click to open	. Açmak için tıklayın
+ · right click: arrange	 · sağ tık: düzenle
+Player: nothing is playing	Oynatıcı: hiçbir şey çalmıyor
 Battery 	Pil 
 , on mains power	, prize takılı
 Microphone off	Mikrofon kapalı
 Microphone on	Mikrofon açık
+Focus is over	Odaklanma sona erdi
+Notifications are back on.	Bildirimler yeniden açık.
+Missed: 	Kaçırılan: 
+Nothing missed.	Kaçırılan yok.
 Unmute	Sesi aç
-Mute	Sesi kapat
 Volume mixer	Ses karıştırıcısı
 Turn the microphone on	Mikrofonu aç
 Networks and Wi-Fi	Ağlar ve Wi-Fi
@@ -819,13 +908,14 @@ Language and keyboard settings	Dil ve klavye ayarları
 Task Manager	Görev Yöneticisi
 Open the shelf	Rafı aç
 Turn the shelf off	Rafı kapat
-Pause	Duraklat
-Play	Oynat
 Next track	Sonraki parça
 Previous track	Önceki parça
 Hide the player	Oynatıcıyı gizle
 Context menu	Bağlam menüsü
- · right click: arrange	 · sağ tık: düzenle
+Your free trial has ended	Ücretsiz deneme süreniz sona erdi
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Telegram üzerinden tam sürümü edinin. Ayarlarınız olduğu gibi kalır.
+Buy NotNow Shell	NotNow Shell’i satın al
+Exit	Çıkış
 Style	Stil
 Elements	Öğeler
 Behavior	Davranış
@@ -863,19 +953,20 @@ Corner radius	Köşe yarıçapı
 Opacity	Opaklık
 Distance from edge	Kenardan uzaklık
 Width	Genişlik
+Wallpaper dim	Duvar kâğıdı karartma
 How many desktops	Kaç masaüstü
 Fit content width	İçerik genişliğine sığdır
 Show the panel on this screen	Paneli bu ekranda göster
 Tray icons on this screen	Bu ekrandaki tepsi simgeleri
 Floating islands	Yüzen adalar
-The mouse wheel over the panel switches desktops	Panel üzerindeki fare tekerleği masaüstlerini değiştirir
+Wheel over the panel switches desktops	Panel üzerinde tekerlek masaüstü değiştirir
 Windows of one program share a button	Bir programa ait pencereler tek düğmeyi paylaşır
 Windows of every desktop	Tüm masaüstlerinin pencereleri
 Window thumbnail on hover	Üzerine gelindiğinde pencere küçük resmi
 The middle mouse button closes a window	Orta fare düğmesi pencereyi kapatır
 Show desktop button in the corner	Köşedeki masaüstünü göster düğmesi
 AI agents: what your assistants are doing	Yapay Zeka aracıları: yardımcılarınız ne yapıyor
-File shelf at the screen edge	Ekran kenarında dosya rafı
+File shelf: an icon on the panel	Dosya rafı: panelde bir simge
 Tray icons in a drawer	Tepsi simgelerini bir çekmecede topla
 12-hour time (AM / PM)	12 saatlik zaman (AM / PM)
 Keyboard layout (EN / RU)	Klavye düzeni (EN / RU)
@@ -890,6 +981,8 @@ Accent	Vurgu
 Muted	Soluk
 ‹ Previous	‹ Önceki
 Next ›	Sonraki ›
+Desktop	Masaüstü
+File…	Dosya…
 Middle	Orta
 End	Son
 When window maximized	Pencere ekranı kapladığında
@@ -915,6 +1008,7 @@ Panel text colour (empty = the theme's)	Panel metin rengi (boş = temanınki)
 Panel edge, px (0 = a thin line)	Panel kenarlığı, px (0 = ince çizgi)
 Panel edge colour (empty = accent)	Panel kenarlık rengi (boş = vurgu)
 Panel shadow, %	Panel gölgesi, %
+Panel wallpaper dim, %	Panel duvar kâğıdı karartma, %
 Desktops on the panel	Paneldeki masaüstleri
 Desktop labels, comma separated (up to 2 characters each)	Masaüstü etiketleri, virgülle ayrılmış (en fazla 2 karakter)
 Frame colour (empty = accent)	Çerçeve rengi (boş = vurgu)
@@ -924,8 +1018,10 @@ Window corners	Pencere köşeleri
 Opacity of windows not in front, % (100 = solid)	Önde olmayan pencerelerin opaklığı, % (100 = mat)
 Comfortable window width	Rahat pencere genişliği
 Comfortable window height	Rahat pencere yüksekliği
+The mouse wheel over the panel switches desktops	Panel üzerindeki fare tekerleği masaüstlerini değiştirir
 Window management (tiling)	Pencere yönetimi (döşeme)
 Tray icons in the panel	Paneldeki tepsi simgeleri
+Web search engine	Web arama motoru
 More games for the Games tab	Oyunlar sekmesi için daha fazla oyun
 Drives to search for files (empty = all)	Dosya aranacak sürücüler (boş = tümü)
 Folders left out of the file search	Dosya aramasından hariç tutulan klasörler
@@ -937,19 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Panel uzunluğu, kenarın %'s
 Show Windows notifications in NotNow Shell's card	Windows bildirimlerini NotNow Shell kartında göster
 Hide the Windows banner of those notifications	Bu bildirimlerin Windows başlığını gizle
 Now playing player	Şu an çalınan oynatıcı
-Second screenshot key (works in games too)	İkinci ekran görüntüsü tuşu (oyunlarda da çalışır)
+Clipboard history (turn it on in Laboratory)	Pano geçmişi (Laboratuvar’dan açın)
 Run a command (opens search)	Komut çalıştır (aramayı açar)
 Terminal (Windows Terminal)	Terminal (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Gizli tepsi simgeleri (oklar, Enter, Esc)
 Microphone off / on	Mikrofon kapalı / açık
 Show an icon while the microphone is off	Mikrofon kapalıyken bir simge göster
-Quick preview on Space	Boşluk tuşu ile hızlı önizleme
-Quick preview key	Hızlı önizleme tuşu
-Quick preview on Space in Windows Explorer and on the desktop	Windows Explorer'da ve masaüstünde Boşluk ile hızlı önizleme
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Tam ekranı oyun olmayan programlar (NotNow kısayolları orada çalışmaya devam eder)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows aracı yerine NotNow ekran görüntüleri (Win+Shift+S ve PrintScreen)
-Screenshot	Ekran görüntüsü
-Computer sound in screen videos	Ekran videolarında bilgisayar sesi
-Microphone in screen videos	Ekran videolarında mikrofon
+Folder for screen videos (empty: Videos\\Recordings)	Ekran videoları klasörü (boşsa: Videos\\Recordings)
 System load (processor, memory, graphics card)	Sistem yükü (işlemci, bellek, grafik kartı)
 Network speed (download and upload)	Ağ hızı (indirme ve yükleme)
 Keep the Windows Start menu (Win key) with the taskbar hidden	Görev çubuğu gizliyken Windows Başlat menüsünü koru (Win tuşu)
@@ -958,6 +1049,7 @@ Keep a clipboard history	Pano geçmişini tut
 Clipboard entries kept	Tutulan pano girdisi sayısı
 Clipboard history age, days (0 = no limit)	Pano geçmişi süresi, gün (0 = sınırsız)
 Keep the clipboard history after a restart	Yeniden başlatmanın ardından pano geçmişini koru
+Encrypt the saved clipboard history for this Windows account	Kaydedilen pano geçmişini bu Windows hesabı için şifrele
 Application icon shape	Uygulama simgesi şekli
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Özel simgeler için köşe yarıçapı, boyutun %'si (0 kare, 50 daire)
 Seconds on the panel clock	Panel saatinde saniyeler
@@ -968,6 +1060,11 @@ Pin window on top	Pencereyi en üste sabitle
 Floating console (show or hide)	Kayan konsol (göster veya gizle)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Pencerelerin yerine kayması
+A new window appears	Yeni pencere belirmesi
+Switching workspaces	Masaüstü değiştirme
+Layout by number of windows (for example 4:grid;7:columns)	Pencere sayısına göre düzen (örn. 4:grid;7:columns)
+Pointer follows focus shortcuts	İşaretçi odak kısayollarını izler
 How many windows glide at once (0 = none)	Aynı anda kaç pencerenin kayacağı (0 = hiçbiri)
 Live wallpaper behind windows	Pencerelerin arkasında canlı duvar kâğıdı
 Monospace font for code (empty = automatic)	Kod için eşaralıklı yazı tipi (boş = otomatik)
@@ -1006,7 +1103,14 @@ Check rules: hold here and drag onto a window	Kuralları denetle: burayı basıl
 Version	Sürüm
 Settings file	Ayarlar dosyası
 Emergency exit, at any moment	Acil çıkış — herhangi bir anda
+Licence	Lisans
+Free trial	Ücretsiz deneme
+Privacy policy (opens the web page)	Gizlilik ilkesi (web sayfasını açar)
+Help	Yardım
+Your settings	Ayarlarınız
 Third-party licenses (opens the folder)	Üçüncü taraf lisansları (klasörü açar)
+Save settings to a file…	Ayarları dosyaya kaydet…
+Load settings from a file…	Ayarları dosyadan yükle…
 Open the data folder (settings and logs)	Veri klasörünü aç (ayarlar ve günlükler)
 Collect report (a zip on the desktop)	Rapor topla (masaüstünde bir zip)
 Theme name	Tema adı
@@ -1026,14 +1130,14 @@ More settings (	Daha fazla ayar (
 Edit the panel…	Paneli düzenle…
 Give the Win key back to Windows	Win tuşunu Windows'a geri ver
 Give Windows its dark/light mode back	Windows'un koyu/açık modunu geri yükle
-Do not start NotNow with Windows	NotNow'ı Windows ile başlatma
+Windows taskbar	Windows görev çubuğu
+Windows Snap (window snapping)	Windows Snap (pencere yakalama)
 Give everything back and exit (taskbar, Snap, Explorer)	Her şeyi geri ver ve çık (görev çubuğu, Snap, Explorer)
 Leave as is	Olduğu gibi bırak
 Tiled	Döşenmiş
 Floating	Kayan
 Custom	Özel
 Win (recommended)	Win (önerilen)
-Hidden	Gizli
 Icon with a player window	Oynatıcı pencereli simge
 Just what is on it	Yalnızca üzerindekiler
 A share of the edge	Kenarın bir kısmı
@@ -1052,12 +1156,51 @@ Numbers	Sayılar
 While a window is maximized	Bir pencere ekranı kapladığında
 Always (shows at the edge or while Win is held)	Her zaman (kenarda veya Win basılı tutulduğunda görünür)
 Never	Asla
+Normal (smaller files)	Normal (daha küçük dosyalar)
+High (sharp text)	Yüksek (net metin)
+60 (smooth, bigger files)	60 (akıcı, daha büyük dosyalar)
+Springy (a little overshoot)	Yaylı (hafif geri tepme)
+Quick and sharp	Hızlı ve keskin
+Smooth	Yumuşak
+Just there	Hemen yerinde
+Grows out of its tile	Kendi yerinde büyür
+Slides away and fades	Yana kayar ve solar
+Fades	Solar
 Slightly round	Hafif yuvarlak
 As Windows draws them	Windows'un çizdiği gibi
 As they are	Olduğu gibi
 Roomy	Ferah
 Never pause it	Asla duraklatma
 Pause while windows cover the desktop	Pencereler masaüstünü kaplarken duraklat
+Programs and files	Programlar ve dosyalar
+ on the panel	 panelde
+Cannot be applied: 	Uygulanamaz: 
+✓ applied	✓ uygulandı
+yours	sizinki
+licence: 	lisans: 
+New rule	Yeni kural
+New theme	Yeni tema
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Henüz kural yok. Kural, NotNow’a bir programın pencereleriyle ne yapacağını söyler: yüzen, üstte sabit, hangi masaüstü, hangi boyut.
+The Windows dark/light mode is back as it was	Windows koyu/açık modu eski haline döndü
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Bu işlem NotNow Shell\'i kapatır ve Windows\'u eski durumuna getirir:\n\n• Windows görev çubuğu ve masaüstü alanı geri gelir;\n• pencere hizalama (Snap) yeniden açılır;\n• NotNow ayarlanmışsa oturum açma kabuğu ayarı Explorer\'a döner;\n• Explorer başlar.\n\nAyarlarınız korunur. Devam edilsin mi?
+• NotNow no longer starts with Windows;\n	• NotNow artık Windows ile başlamaz;\n
+• the Windows dark/light mode returns to what it was;\n	• Windows koyu/açık modu önceki durumuna döner;\n
+Release the button over the window	Düğmeyi pencerenin üzerinde bırakın
+Release the button over another program's window	Düğmeyi başka bir programın penceresi üzerinde bırakın
+Program and class filled in	Program ve sınıf dolduruldu
+No rule matches this window	Bu pencereyle eşleşen kural yok
+covered by an earlier rule	daha önceki bir kural tarafından kapsandı
+Hold the mouse button on this row and release it over a window	Fare düğmesini bu satırda basılı tutun ve bir pencerenin üzerinde bırakın
+The new emergency shortcut works after NotNow restarts.	Yeni acil durum kısayolu NotNow yeniden başlatıldıktan sonra çalışır.
+Choose a colour or enter six hex digits.	Bir renk seçin veya altı hex basamağı girin.
+Automatic	Otomatik
+Desktop wallpaper	Masaüstü duvar kâğıdı
+Choose picture…	Resim seç…
+Commercial software, all rights reserved	Ticari yazılım, tüm hakları saklıdır
+Days left: %d	Kalan gün: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows görev çubuğu değiştirildi. Tepsi simgeleri NotNow yeniden başlatıldıktan sonra taşınır.
+Switched off in Windows: Settings > Apps > Startup	Windows’ta kapatıldı: Ayarlar > Uygulamalar > Başlangıç
+Could not change the start with Windows.	Windows ile başlatma değiştirilemedi.
 Looking at this computer…	Bu bilgisayar inceleniyor…
 Collecting the report…	Rapor toplanıyor…
 The report is on the desktop	Rapor masaüstünde
@@ -1074,6 +1217,11 @@ Default look applied	Varsayılan görünüm uygulandı
 This theme cannot be applied: 	Bu tema uygulanamıyor: 
 Theme applied: 	Tema uygulandı: 
 This build has no licenses folder	Bu derlemede licenses klasörü yok
+Could not write the settings file	Ayar dosyası yazılamadı
+Settings saved to the file	Ayarlar dosyaya kaydedildi
+This is not a NotNow settings file	Bu bir NotNow ayar dosyası değil
+The file has a value NotNow does not accept: 	Dosyada NotNow’un kabul etmediği bir değer var: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ayarlar yüklendi. Eskileri notnow.ini.before-load.bak içinde; acil durum kısayolu yeniden başlatınca değişir.
 ignored	yoksayıldı
 floating	kayan
 tiled	döşenmiş
@@ -1086,26 +1234,6 @@ A pattern has unusable characters	Desende geçersiz karakterler var
 Name a program, a class or a title: a rule for everything is not allowed	Bir program, sınıf veya başlık belirtin: her şey için bir kurala izin verilmez
 A number is out of range	Bir sayı aralık dışında
 Fix the highlighted fields first	Önce vurgulanan alanları düzeltin
-Release the button over another program's window	Düğmeyi başka bir programın penceresi üzerinde bırakın
-Program and class filled in	Program ve sınıf dolduruldu
-No rule matches this window	Bu pencereyle eşleşen kural yok
-✓ applied	✓ uygulandı
-covered by an earlier rule	daha önceki bir kural tarafından kapsandı
-Hold the mouse button on this row and release it over a window	Fare düğmesini bu satırda basılı tutun ve bir pencerenin üzerinde bırakın
-Choose a colour or enter six hex digits.	Bir renk seçin veya altı hex basamağı girin.
-Automatic	Otomatik
-The Windows dark/light mode is back as it was	Windows koyu/açık modu eski haline döndü
-Could not change the start with Windows.	Windows ile başlatma değiştirilemedi.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Bu işlem NotNow Shell\'i kapatır ve Windows\'u eski durumuna getirir:\n\n• Windows görev çubuğu ve masaüstü alanı geri gelir;\n• pencere hizalama (Snap) yeniden açılır;\n• NotNow ayarlanmışsa oturum açma kabuğu ayarı Explorer\'a döner;\n• Explorer başlar.\n\nAyarlarınız korunur. Devam edilsin mi?
-• the Windows dark/light mode returns to what it was;\n	• Windows koyu/açık modu önceki durumuna döner;\n
-Release the button over the window	Düğmeyi pencerenin üzerinde bırakın
-Programs and files	Programlar ve dosyalar
- on the panel	 panelde
-Cannot be applied: 	Uygulanamaz: 
-yours	sizinki
-licence: 	lisans: 
-New rule	Yeni kural
-New theme	Yeni tema
 NotNow is running alongside 	NotNow şununla birlikte çalışıyor: 
 . Windows may jump around. Turn off tiling in one of the programs.	. Pencereler sıçrayabilir. Programlardan birinde döşemeyi kapatın.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Bu pencere yönetici olarak çalışan bir programa ait ve Windows, NotNow'ın onu değiştirmesine izin vermiyor. Üstte tutmak için NotNow'ı da yönetici olarak başlatın.
@@ -1215,260 +1343,63 @@ Game bar	Game Bar
 Multitasking	Çoklu görev
 Remote Desktop	Uzak Masaüstü
 USB	USB
-Show all	Tümünü göster
+Finished 	Bitti:
+ ago	 önce
+Waiting for your answer	Yanıtınız bekleniyor
+Thinking	Düşünüyor
+Ready for a task	Göreve hazır
+Asks: 	Soruyor:
+ready	hazır
+waiting: 	bekliyor: 
+ session	 oturum
+ sessions	 oturum
+Connect an agent below	Aşağıdan bir ajan bağlayın
+Start a task in a connected agent: it shows here.	Bağlı bir ajanda görev başlatın: burada görünür.
+Then you see here what it does and when it needs you.	Ne yaptığını ve ne zaman size ihtiyaç duyduğunu burada görürsünüz.
+  connected	  bağlı
+Disconnect	Bağlantıyı kes
+Could not change its settings file	Ayar dosyası değiştirilemedi
+Codex asks once to trust the hooks: confirm in /hooks	Codex kancalara güvenmeyi bir kez sorar: /hooks içinde onaylayın
+now	şimdi
+— Slide 	— Slayt 
+Retry	Yeniden dene
+No Bluetooth adapter found	Bluetooth bağdaştırıcısı bulunamadı
+No paired devices	Eşleştirilmiş cihaz yok
+Folder	Klasör
+files	dosya
+The files stay where they are	Dosyalar yerinde kalır
+Drag a row into any program	Bir satırı herhangi bir programa sürükleyin
+ file	 dosya
+ files	 dosya
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Alan seçmek için sürükleyin  ·  F tam ekran  ·  Esc iptal
+ of 	 / 
+memory	bellek
+GPU	GPU
+Shelf: 	Raf: 
+. Click to open	. Açmak için tıklayın
+File shelf at the screen edge	Ekran kenarında dosya rafı
+Do not start NotNow with Windows	NotNow'ı Windows ile başlatma
   active	  etkin
   custom	  özel
-+ Add agent	+ Ajan ekle
 + Custom	+ Özel
 Add preset or custom agent:	Hazır birini seçin veya kendinizinkini ekleyin:
 Copied: 	Kopyalandı: 
 Restore removed	Kaldırılanları geri getir
-Search settings	Ayarlarda ara
-Search 	Web araması · 
-Web search engine	Web arama motoru
-Privacy policy (opens the web page)	Gizlilik ilkesi (web sayfasını açar)
-Licence	Lisans
-Commercial software, all rights reserved	Ticari yazılım, tüm hakları saklıdır
-Agent name	Ajan adı
-How the card and the panel call it	Kartta ve panelde bu adla görünür
-Add	Ekle
-Save settings to a file…	Ayarları dosyaya kaydet…
-Load settings from a file…	Ayarları dosyadan yükle…
-Settings saved to the file	Ayarlar dosyaya kaydedildi
 Settings loaded from the file	Ayarlar dosyadan yüklendi
-This is not a NotNow settings file	Bu bir NotNow ayar dosyası değil
-Could not write the settings file	Ayar dosyası yazılamadı
-Help	Yardım
-Your settings	Ayarlarınız
-Scissors: screenshots, GIFs and screen recording.	Kesme aracı: ekran görüntüsü, GIF ve ekran kaydı.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	Panel senin, kurallar senin: istediğin kenara taşı, uzat, simgeleri gizle, adalar halinde grupla, kendi yazı tipini ve renklerini seç.
-YOUR PANEL, YOUR WAY	PANELİNİZ, SİZİN TARZINIZ
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Panelde boş bir yere sağ tıklayıp “Paneli düzenle”yi seçin. Aşağıdakilerin hepsi orada yapılır, sonuç hemen görünür.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Paneli ekranın istediğiniz kenarına taşıyın, tüm kenara uzatın veya içeriğe göre daraltın, kenardan uzaklığı ayarlayın.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Parçaları çubuk boyunca sürükleyin (logo, masaüstleri, programlar, sistem tepsisi, saat) ve gizlemek ya da göstermek için bir parçaya tıklayın.
-Floating islands: the bar falls apart into separate floating plates.	Yüzen adalar: çubuk ayrı yüzen levhalara bölünür.
-AI agents island: what your coding agents are doing; switch it on in the editor.	Yapay zekâ ajanları adası: ajanlarınızın ne yaptığı; düzenleyicide açılır.
-Your own font and colours for the panel are in Settings → Panel.	Panelin kendi yazı tipi ve renkleri Ayarlar → Panel içindedir.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Şimdilik kapalı: aşağıdaki düğmeyle veya Ayarlar → Laboratuvar içinde açın.
-Use NotNow screenshots	NotNow ekran görüntülerini kullan
-Turn on clipboard history	Pano geçmişini aç
-Windows taskbar	Windows görev çubuğu
-Windows Snap (window snapping)	Windows Snap (pencere yakalama)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows görev çubuğu değiştirildi. Tepsi simgeleri NotNow yeniden başlatıldıktan sonra taşınır.
-Switched off in Windows: Settings > Apps > Startup	Windows’ta kapatıldı: Ayarlar > Uygulamalar > Başlangıç
-• NotNow no longer starts with Windows;\n	• NotNow artık Windows ile başlamaz;\n
-The new emergency shortcut works after NotNow restarts.	Yeni acil durum kısayolu NotNow yeniden başlatıldıktan sonra çalışır.
-The file has a value NotNow does not accept: 	Dosyada NotNow’un kabul etmediği bir değer var: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Ayarlar yüklendi. Eskileri notnow.ini.before-load.bak içinde; acil durum kısayolu yeniden başlatınca değişir.
-Wheel over the panel switches desktops	Panel üzerinde tekerlek masaüstü değiştirir
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Henüz kural yok. Kural, NotNow’a bir programın pencereleriyle ne yapacağını söyler: yüzen, üstte sabit, hangi masaüstü, hangi boyut.
-The Windows taskbar is hidden; the NotNow panel replaces it	Windows görev çubuğu gizlenir; yerine NotNow paneli gelir
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Önerilir. Kısa kısayollar: Win + Boşluk aramayı açar, düzen değiştirmeyi değil.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Genel bakış tuşuna basın; her masaüstü, diğer masaüstlerinde gizli olanlar dahil, pencerelerinin simgelerini içeren bir panel olarak görünür. Bir pencereye tıklayarak doğrudan oraya geçin veya başka bir panele sürükleyerek taşıyın. Esc genel bakışı kapatır.
-Settings → Laboratory	Ayarlar → Laboratuvar
-Clipboard history (turn it on in Laboratory)	Pano geçmişi (Laboratuvar’dan açın)
 No news for a while	Bir süredir haber yok
-Clipboard history is off	Pano geçmişi kapalı
-Turn it on in Settings → Laboratory	Ayarlar → Laboratuvar'dan açın
-Admin window: press Ctrl+V	Yönetici penceresi: Ctrl+V'ye basın
-Admin window: keys are blocked	Yönetici penceresi: tuşlar engellendi
 Could not write the file: check free space and access	Dosya yazılamadı: boş alanı ve erişimi kontrol edin
 The shelf clears when NotNow closes	NotNow kapanınca raf boşalır
-History is off in Privacy	Geçmiş “Gizlilik” bölümünde kapalı
-Focus is over	Odaklanma sona erdi
-Notifications are back on.	Bildirimler yeniden açık.
-Missed: 	Kaçırılan: 
-Nothing missed.	Kaçırılan yok.
- more — Windows mixer	 daha — Windows karıştırıcı
-Previous	Önceki
-Customize	Özelleştir
-Lang	Dil
-Speed	Hız
-Quick	Hızlı
-Agents	Ajanlar
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Bitenleri kaldır
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Bir adayı çubuğun sol, orta veya sağ üçte birine sürükleyin: adalar tüm kenara yayılır.
-Your free trial has ended	Ücretsiz deneme süreniz sona erdi
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell’i denediğiniz için teşekkürler. Kullanmaya devam etmek için Telegram üzerinden tam sürümü edinin. Ayarlarınız olduğu gibi kalır.
-Buy NotNow Shell	NotNow Shell’i satın al
-Exit	Çıkış
-Free trial	Ücretsiz deneme
-Days left: %d	Kalan gün: %d
-File shelf	Dosya rafı
-File shelf: an icon on the panel	Dosya rafı: panelde bir simge
-Drop files here, then drag them out	Dosyaları buraya bırakın, sonra
-into any program	istediğiniz programa sürükleyin
-Settings and help	Ayarlar ve yardım
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Dosya rafı: panelde sayaçlı bir simge. Dosyaları üzerine bırakın, sonra istediğiniz programa sürükleyin. Varsayılan olarak kapalı: düzenleyiciden açın (Pencere öğeleri, Araçlar).
- waiting for you	 sizi bekliyor
- working	 çalışıyor
-waiting for your answer	yanıtınızı bekliyor
-needs permission: 	izin istiyor: 
-thinking	düşünüyor
-no news for a while	uzun süredir haber yok
-waiting for a task	görev bekliyor
-Go to	Git
-%d more	%d tane daha
-Nobody is working right now	Şu anda kimse çalışmıyor
- or 	 veya 
-Connect an agent on the Connections page.	Bağlantılar sayfasından bir ajan bağlayın.
-Start a task in %s: it shows up here.	%s içinde bir görev başlatın: burada görünür.
-Connections ›	Bağlantılar ›
-Connected. Open a new session: it shows up here	Bağlandı. Yeni bir oturum açın: burada görünür
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Bağlandı. Codex hook'ları soracak: /hooks yazın ve Trust'ı seçin
-Working · last signal %s	Çalışıyor · son sinyal %s
-Could not change the settings file: it is busy or damaged	Ayar dosyası değiştirilemedi: kullanımda veya bozuk
-NotNow added %d commands to the file	NotNow dosyaya %d komut ekledi
-NotNow adds %d commands to the file	NotNow dosyaya %d komut ekler
-A copy from before the change: %s	Değişiklikten önceki kopya: %s
-Other settings stay as they are. A copy of the file is kept: %s	Diğer ayarlar değişmez. Dosyanın bir kopyası saklanır: %s
-Test connection	Bağlantıyı test et
-What changed	Neler değişti
-Checking…	Denetleniyor…
-NotNow receives signals. Now start a session in the agent	NotNow sinyalleri alıyor. Şimdi ajanda bir oturum başlatın
-NotNow's helper did not answer. Turn the switch off and on	NotNow yardımcı programı yanıt vermedi. Anahtarı kapatıp açın
-Open folder	Klasörü aç
-Own icon on the panel	Panelde ayrı simge
-Connections	Bağlantılar
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow bir ajanın ne yaptığını hook'ları aracılığıyla öğrenir: ajanın kendisinin çalıştırdığı kısa komutlar. İstek ve komut metinleri asla saklanmaz veya gösterilmez.
-Found on this PC	Bu bilgisayarda bulunanlar
-Not found on this PC: %s	Bu bilgisayarda bulunamadı: %s
-Your own script or program	Kendi betiğiniz veya programınız
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Kendi betikleriniz için: bir ad ekleyin, betik durumunu aşağıdaki komutla bildirir. Yalnızca durum kaydedilir.
-Copied	Kopyalandı
-Disconnect all	Tümünün bağlantısını kes
-Do this before you uninstall NotNow	NotNow'u kaldırmadan önce bunu yapın
 just now	az önce
 %d min ago	%d dk önce
 %d h ago	%d sa önce
 %d d ago	%d gün önce
-Player	Oynatıcı
-Mic	Mik.
-Devs	Cih.
-Device charge	Cihaz şarjı
-Wireless devices: nothing to charge	Kablosuz cihazlar: şarj edilecek bir şey yok
-. Middle click turns it off	. Orta tıklama kapatır
-Player: nothing is playing	Oynatıcı: hiçbir şey çalmıyor
-Drag a part anywhere along the bar: it stays where you let go of it.	Bir parçayı çubuğun herhangi bir yerine sürükleyin: bıraktığınız yerde kalır.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Her simge ayrı bir ada olarak çıkarılabilir: oynatıcı, mikrofon, cihaz şarjı, dosya rafı, gizli simgeler düğmesi.
-No hidden icons	Gizli simge yok
-Hidden tray icons (arrows, Enter, Esc)	Gizli tepsi simgeleri (oklar, Enter, Esc)
-Launching 	Başlatılıyor: 
-Drive not available: 	Sürücüye ulaşılamıyor: 
-Did not start in time: 	Zamanında başlamadı: 
-Phone	Telefon
-File received: 	Dosya alındı: 
-battery 	pil 
-, charging	, şarj oluyor
 Phone link is off	Telefon bağlantısı kapalı
 No phone is paired yet	Henüz eşleşmiş telefon yok
  paired	 eşleşmiş
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Ortak pano, dosyalar ve bağlantılar, telefon bildirimleri ve Android telefonunuzdan bilgisayarı denetleme. Windows, NotNow için ağ izni isteyebilir: özel ağlarda izin verin.
-Turn on phone link	Telefon bağlantısını aç
- wants to connect	 bağlanmak istiyor
-Is this the same number as on the phone?	Telefondaki sayıyla aynı mı?
-Same	Aynı
-Different	Farklı
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	Telefonda: NotNow’u açın, “Bilgisayarı bul”a dokunun ve bu bilgisayarı seçin. İki ekranda da bir sayı görünecek.
-Forget	Unut
-Connect a phone	Telefon bağla
-Connect another phone	Başka telefon bağla
-Shared clipboard	Ortak pano
-Phone notifications	Telefon bildirimleri
-Receive files from the phone	Telefondan dosya al
-Received files	Alınan dosyalar
-Phone app (APK)	Telefon uygulaması (APK)
 The phone app file was not found next to NotNow Shell.	Telefon uygulaması dosyası NotNow Shell’in yanında bulunamadı.
 NotNow Shell — phone	NotNow Shell – telefon
-Now confirm on the phone…	Şimdi telefonda onaylayın…
-Sharing	Paylaşım
-Without the app	Uygulamasız
-Send files to a phone	Telefona dosya gönder
-Receive files from a phone	Telefondan dosya al
-Scan with the phone's camera	Telefonun kamerasıyla tarayın
-Stop sharing	Paylaşımı durdur
-To the phone	Telefona
-Programs on the phone	Telefondaki programlar
-Choose	Seç
-Tick the programs the phone can start. The phone shows only these.	Telefonun başlatabileceği programları işaretleyin. Telefon yalnızca bunları gösterir.
-Sent to the phone: 	Telefona gönderildi: 
-Links	Bağlantılar
-Images	Resimler
-Nothing here yet	Burada henüz bir şey yok
-Copied text appears here.	Kopyalanan metin burada görünür.
-Copied links appear here.	Kopyalanan bağlantılar burada görünür.
-Copied pictures appear here.	Kopyalanan resimler burada görünür.
-Copied files appear here.	Kopyalanan dosyalar burada görünür.
-Pin an entry and it stays here.	Bir girdiyi sabitleyin, burada kalsın.
-Hours	Saat
-Minutes	Dakika
-Choose how long.	Süreyi seçin.
-Notifications pause until it ends.	Bildirimler bitene kadar duraklatılır.
-h	sa
-min	dk
-Focus 	Odaklanma 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Sık kullanılan anahtarlar için küçük bir kart: Wi-Fi, Bluetooth, gece ışığı, rahatsız etme ve ekran klavyesi. Bildirim merkezi son bildirimlerinizi saklar. «Odak» kutucuğu dakika cinsinden zamanlayıcı için bir çark açar; çalışırken panel saatin altında kalan dakikayı gösterir.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Kopyaladığınız her şey hatırlanır; listeyi açıp eski bir metni veya resmi seçip yapıştırabilirsiniz. Parola yöneticisinden kopyalanan parolalar asla saklanmaz. Varsayılan olarak geçmiş yalnızca bellekte tutulur ve çıkınca silinir; diskte kalmasını sağlayabilir veya kapatabilirsiniz. Sekmeler listeyi metin, bağlantı, resim, dosya ve sabitlenenler olarak ayırır. Kaydedilen geçmiş Windows hesabınız için şifrelenir.
-Encrypt the saved clipboard history for this Windows account	Kaydedilen pano geçmişini bu Windows hesabı için şifrele
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Sekmeleri değiştirmek için Tab veya Ctrl+1…6 tuşlarına basın: Tümü, Metin, Bağlantılar, Resimler, Dosyalar, Sabitlenenler.
-Press the Focus tile, turn the wheels to the time you need and press Start.	«Odak» kutucuğuna basın, çarkları istediğiniz süreye getirin ve Başlat'a basın.
-The saved history is readable only from your Windows account.	Kaydedilen geçmiş yalnızca Windows hesabınızdan okunabilir.
-How windows glide into place	Pencerelerin yerine kayması
-A new window appears	Yeni pencere belirmesi
-Switching workspaces	Masaüstü değiştirme
-Springy (a little overshoot)	Yaylı (hafif geri tepme)
-Quick and sharp	Hızlı ve keskin
-Smooth	Yumuşak
-Just there	Hemen yerinde
-Grows out of its tile	Kendi yerinde büyür
-Slides away and fades	Yana kayar ve solar
-Fades	Solar
-Layout by number of windows (for example 4:grid;7:columns)	Pencere sayısına göre düzen (örn. 4:grid;7:columns)
-Pointer follows focus shortcuts	İşaretçi odak kısayollarını izler
-Record the screen	Ekranı kaydet
-Window	Pencere
-Click a window  ·  W back to an area  ·  Esc cancel	Bir pencereye tıklayın  ·  W alana dön  ·  Esc iptal
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Neyi kaydedelim  ·  bir alan seçin  ·  F tüm ekran  ·  W pencere  ·  Esc iptal
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Bir alan seçin  ·  F tüm ekran  ·  W pencere  ·  Esc iptal
-Resume	Devam et
-Paused	Duraklatıldı
-The disk is full: free some space and try again	Disk dolu: yer açıp yeniden deneyin
-Could not write the file: check the folder and access	Dosya yazılamadı: klasörü ve erişimi denetleyin
-Screen recording (needs the screenshot switch above)	Ekran kaydı (yukarıdaki ekran görüntüsü anahtarını gerektirir)
-Quality of screen videos	Ekran videolarının kalitesi
-Frames per second of screen videos	Ekran videolarında saniyedeki kare sayısı
-Highlight the pointer and clicks in screen videos	Ekran videolarında işaretçiyi ve tıklamaları vurgula
-Folder for screen videos (empty: Videos\\Recordings)	Ekran videoları klasörü (boşsa: Videos\\Recordings)
-Normal (smaller files)	Normal (daha küçük dosyalar)
-High (sharp text)	Yüksek (net metin)
-60 (smooth, bigger files)	60 (akıcı, daha büyük dosyalar)
-Panel wallpaper	Panel duvar kâğıdı
-Panel wallpaper dim, %	Panel duvar kâğıdı karartma, %
-Wallpaper dim	Duvar kâğıdı karartma
-Desktop	Masaüstü
-File…	Dosya…
-Desktop wallpaper	Masaüstü duvar kâğıdı
-Choose picture…	Resim seç…
 Active frame mode	Etkin çerçeve modu
 Windows 11 border (0 ms)	Windows 11 kenarlığı (0 ms)
 Overlay frame (thickness / gradient)	Bindirme çerçevesi (kalınlık / gradyan)

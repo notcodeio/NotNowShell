@@ -186,13 +186,12 @@ namespace grouped { inline void select(HWND window, bool restoreMinimized = fals
 struct Client;
 static Client* find(HWND w);
 static HMONITOR monitorFor(Client& c);
-static bool isGame(HWND w);
 static void focusWindow(HWND window) {
     if (ribbonTiling) ribbon::select(window);
     if (groupTiling) grouped::select(window);
     focused[current] = window;
     if (IsWindowVisible(window)) {
-        activate(window, isGame(window));
+        activate(window);
         pendingFocus = nullptr;
         KillTimer(sink, 1);
     } else {
@@ -421,10 +420,6 @@ static bool isGame(const Client& c) {
     if (c.isGame || c.floatSource == whyhere::SourceGame) return true;
     if (borderlessFullscreen(c.w) && !keepHooksProcess(c.pid) && !shellSurfaceProcess(c.pid)) return true;
     return false;
-}
-static bool isGame(HWND w) {
-    auto c = find(w);
-    return c && isGame(*c);
 }
 // Window effects (window_effects.hpp): corner style and see-through windows not in front, on every managed window.
 static effects::Settings windowEffects;
@@ -673,26 +668,31 @@ static void hide(Client& c) {
         c.ownHideAt = GetTickCount64();
         ShowWindowAsync(c.w, SW_MINIMIZE);
         ShowWindowAsync(c.w, SW_HIDE);
+        cloak::sharedSession().noteSwHide(false);
         c.hidden = true;
         return;
     }
+    bool triedCloak = false;
     if (!GetPropW(c.w, cloak::MotionMark)) {
         if (GetPropW(c.w, cloak::ParkedMark)) {
             SetPropW(c.w, cloak::WorkspaceMark, (HANDLE)(UINT_PTR)GetCurrentProcessId());
             c.hidden = true;
             return;
         }
+        triedCloak = true;
         auto pid = (HANDLE)(UINT_PTR)GetCurrentProcessId();
-        if (SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true) && cloak::cloakedNow(c.w)) {
+        bool shelled = SetPropW(c.w, cloak::WorkspaceMark, pid) && cloak::shell(c.w, true);
+        if (shelled && cloak::cloakedNow(c.w)) {
             c.hidden = true;
             return;
         }
-        cloak::shell(c.w, false);
+        if (shelled) cloak::shell(c.w, false);
         RemovePropW(c.w, cloak::WorkspaceMark);
     }
     ++c.ownHides;
     c.ownHideAt = GetTickCount64();
     ShowWindowAsync(c.w, SW_HIDE);
+    cloak::sharedSession().noteSwHide(triedCloak);
     c.hidden = true;
 }
 // EV_HIDDEN: a window hidden for another workspace got hidden. Our own SW_HIDE comes back as such an event; any other is its
@@ -713,7 +713,7 @@ static void hiddenEvent(Client& c) {
     trace(L"win hidden by its application", c.w);
 }
 // A window of another workspace the user brought to the foreground (Alt+Tab to a window that stays visible, a click on its
-// notification, an application that raised itself) is not dragged here: the user goes to ITS workspace (followForeground).
+// notification, an application that raised itself) is not dragged here: workspace switching stays with the user (panel, keys).
 // The delay keeps a window whose asynchronous hide is still pending from being taken for one the user asked for.
 static HWND followTarget = nullptr;
 static bool reclaimed(Client& c) {
@@ -737,7 +737,10 @@ static void show(Client& c) {
             if (wasCloaked) cloak::uncloakWindow(c.w, cloak::WorkspaceMark);
             // Always balance an earlier async SW_HIDE even if IsWindowVisible has not flipped yet.
             if (isGame(c)) ShowWindowAsync(c.w, SW_RESTORE);
-            else if (!wasCloaked || !IsWindowVisible(c.w)) ShowWindowAsync(c.w, SW_SHOWNA);
+            else if (!wasCloaked || !IsWindowVisible(c.w)) {
+                ShowWindowAsync(c.w, SW_SHOWNA);
+                cloak::refreshNoRedirection(c.w);
+            }
         }
         RemovePropW(c.w, L"NotNow.Hidden");
         c.hidden = false;
@@ -805,8 +808,9 @@ static layout::Size minimumSize(Client& client, UINT targetDpi) {
     GetWindowRect(client.w, &outer);
     visible = outer;
     DwmGetWindowAttribute(client.w, DWMWA_EXTENDED_FRAME_BOUNDS, &visible, sizeof(visible));
-    return {std::max(1L, client.minimumTrack.x - ((outer.right - outer.left) - (visible.right - visible.left))),
-            std::max(1L, client.minimumTrack.y - ((outer.bottom - outer.top) - (visible.bottom - visible.top)))};
+    UINT shadowDpi = monitorDpi(MonitorFromWindow(client.w, MONITOR_DEFAULTTONEAREST));
+    return {framebounds::visibleMinimumFromOuter(client.minimumTrack.x, outer.right - outer.left, visible.right - visible.left, shadowDpi ? shadowDpi : dpi, targetDpi),
+            framebounds::visibleMinimumFromOuter(client.minimumTrack.y, outer.bottom - outer.top, visible.bottom - visible.top, shadowDpi ? shadowDpi : dpi, targetDpi)};
 }
 #include "windows_motion.hpp"
 #include "windows_classic_nav.hpp"
@@ -1214,6 +1218,9 @@ extern "C" __declspec(dllexport) BOOL Start(const Host* h) {
     effectsWorker.start();
     effectsWorker.sweepStale(); // looks left by a core that died with its watcher
     winghost::dropAll(); // a crash during a glide can leave the real window cloaked; uncover it before anything is tiled
+    cloak::sharedSession().resetStats();
+    cloak::sharedSession().setLogger([](void*, const wchar_t* msg) { startupLog(host, msg); });
+    cloak::sharedSession().probeStartup(wc.hInstance);
     bindKeys();
     return TRUE;
 }
@@ -1444,6 +1451,7 @@ extern "C" __declspec(dllexport) void Stop() {
     resizePump.stop();
     KillTimer(sink, TileTimer);
     tileGlide.clear();
+    if (auto summary = cloak::sharedSession().formatSummary(); !summary.empty()) startupLog(host, summary.c_str());
     winghost::shutdown();
     frameGate.on = false;
     applicationFront.clear();

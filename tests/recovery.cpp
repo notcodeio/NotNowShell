@@ -6,6 +6,7 @@
 #include "../src/recovery_journal.hpp"
 #include "../src/workarea.hpp"
 #include "../src/shell_restore.hpp"
+#include "recovery_stages.hpp"
 #include <iostream>
 #include <functional>
 #include <filesystem>
@@ -397,6 +398,33 @@ int wmain(int argc, wchar_t** argv) {
         check(shellrestore::undoShell(HKEY_CURRENT_USER, key.c_str(), true) && shellrestore::readString(HKEY_CURRENT_USER, key.c_str(), L"Shell").empty(),
               "a per-user Shell value naming NotNow is deleted");
         RegDeleteTreeW(HKEY_CURRENT_USER, (L"Software\\NotNowRecoveryTest" + std::to_wstring(GetCurrentProcessId())).c_str());
+    }
+    {
+        recoverystages::Env stageEnv{
+            exe,
+            config,
+            workStore,
+            taskbarStore,
+            snapStore,
+            journalFile,
+            m,
+            real,
+            baseline,
+            [] { pump(); },
+            [](const std::function<bool()>& fn, int ms) { return until(fn, ms); },
+            [](const workarea::Monitor& mon, int fl) { seed(mon, fl); },
+            [](const std::wstring& args) { return spawn(args); },
+            [](const std::wstring& args) { return runToEnd(args); },
+            [](const std::wstring& img) { return processesOf(img); },
+            [] { return primary(); },
+            [] { return flags(); },
+            [] { return snapIs(); },
+            [](const workarea::Monitor& mon, int h) { return beside(mon, h); },
+            [](const RECT& x, const RECT& y) { return sameRect(x, y); },
+            [] { return realWork(); },
+            [](bool ok, const char* msg) { check(ok, msg); },
+        };
+        recoverystages::runStageKillTests(stageEnv);
     }
     DestroyWindow(window);
     SetThreadDesktop(original);

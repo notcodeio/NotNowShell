@@ -23,6 +23,7 @@
 #include "safe_mode.hpp"
 #include "skin.hpp"
 #include "tiling_types.hpp"
+#include "uipi.hpp"
 #include "strings.hpp"
 
 struct TilingPreview {
@@ -48,7 +49,9 @@ constexpr UINT EV_REFRESH = WM_APP + 10, EV_COMMAND = WM_APP + 11, EV_STATUS = W
                EV_GAME = WM_APP + 25,
                // To the modules: lParam = a window that carries `NotNow.Hidden` (kept hidden for another workspace) just got hidden. When
                // that was not our own SW_HIDE, its application hid it (closed to the tray) and it must not be shown on return (windows.cpp).
-               EV_HIDDEN = WM_APP + 26;
+               EV_HIDDEN = WM_APP + 26,
+               // Posted when Explorer's own Shell_TrayWnd/Shell_SecondaryTrayWnd shows, moves, or appears (P1 workarea/taskbar).
+               EV_EXPLORER_BAR = WM_APP + 27;
 // Property of the controller window while a fullscreen game is in front (set by the core before EV_GAME is sent).
 inline constexpr wchar_t GameProperty[] = L"NotNow.GameFront";
 inline constexpr wchar_t GameMonitorProperty[] = L"NotNow.GameMonitor";
@@ -196,7 +199,7 @@ inline COLORREF color(const wchar_t* f, const wchar_t* key, const wchar_t* def) 
     if (v.size() != 6 || *end) x = wcstoul(def, nullptr, 16);
     return RGB((x >> 16) & 255, (x >> 8) & 255, x & 255);
 }
-inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=` (empty = Cascadia Mono; Peek falls back to Consolas when it is not installed)
+inline std::wstring monoFontName(const wchar_t* f) { // `[appearance] monoFont=` (empty = Cascadia Mono)
     auto face = ini(f, L"appearance", L"monoFont", L"");
     return face.empty() ? L"Cascadia Mono" : face;
 }
@@ -395,15 +398,18 @@ inline HWND foregroundWindow() {
         if (IsWindowVisible(w) && !IsIconic(w)) return w;
     return nullptr;
 }
+inline bool styleHasCaption(LONG_PTR style) { return (style & WS_CAPTION) && !(style & WS_POPUP); }
+inline bool hasNoCaption(HWND window);
 // The foreground window when it covers `monitor` like a fullscreen game or
 // video: borderless or exclusive, not maximized. Shell surfaces are ignored.
 inline HWND coveringWindow(HWND w, HMONITOR monitor) {
     if (!w || !IsWindowVisible(w) || IsIconic(w)) return nullptr;
     // A browser can enter video fullscreen in the same HWND that was our FullTile. Its caption disappears,
     // so the old FullTile marker (or WS_MAXIMIZE) must not exempt the video from hiding the panel.
-    bool caption = (GetWindowLongPtrW(w, GWL_STYLE) & WS_CAPTION) != 0;
+    // Borderless popups (e.g. Dota 2: WS_POPUP | WS_CAPTION) have no visible title bar, so treat them via hasNoCaption().
+    bool caption = !hasNoCaption(w);
     if (caption && (IsZoomed(w) || GetPropW(w, L"NotNow.FullTile"))) return nullptr;
-    // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
+    // A full-screen overlay of ours in another process is no game either: while it was taken
     // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
     if (GetPropW(w, L"NotNow.Overlay")) return nullptr;
     DWORD pid = 0;
@@ -444,27 +450,45 @@ inline bool gameInFront() { return gameMonitorInFront() != nullptr; }
 // never came up from the panel, while Explorer's taskbar opened the prompt. The Alt+Tab switch does both inside the window manager.
 // Only a user's click asks for it (`userChoice`): the tiling focus calls activate() on its own, and the Alt+Tab switch there
 // moved windows of the layout (integration test "foreign smart window restores its previous layout slot").
-inline void activate(HWND w, bool userChoice = false) {
-    bool iconic = IsIconic(w);
-    if (iconic) ShowWindowAsync(w, SW_RESTORE);
-    auto inFront = [&] { return GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(w, GA_ROOT); };
-    bool front = SetForegroundWindow(w) && inFront();
+struct ActivateOps {
+    bool (*isIconic)(HWND) = [](HWND h) -> bool { return IsIconic(h) != FALSE; };
+    void (*restoreAsync)(HWND) = [](HWND h) { ShowWindowAsync(h, SW_RESTORE); };
+    bool (*setForeground)(HWND) = [](HWND h) -> bool { return SetForegroundWindow(h) != FALSE; };
+    bool (*inFront)(HWND) = [](HWND h) -> bool { return GetAncestor(GetForegroundWindow(), GA_ROOT) == GetAncestor(h, GA_ROOT); };
+    HWND (*foreground)() = []() -> HWND { return GetForegroundWindow(); };
+    DWORD (*threadPid)(HWND, DWORD*) = [](HWND h, DWORD* pid) -> DWORD { return GetWindowThreadProcessId(h, pid); };
+    DWORD (*selfThread)() = []() -> DWORD { return GetCurrentThreadId(); };
+    bool (*isHung)(HWND) = [](HWND h) -> bool { return IsHungAppWindow(h) != FALSE; };
+    bool (*attach)(DWORD, DWORD, BOOL) = [](DWORD a, DWORD b, BOOL f) -> bool { return AttachThreadInput(a, b, f) != FALSE; };
+    void (*bringToTop)(HWND) = [](HWND h) { BringWindowToTop(h); };
+    bool (*uipiBlocked)(HWND) = [](HWND h) -> bool { return uipi::blocksInput(h); };
+    void (*switchTo)(HWND) = [](HWND h) { SwitchToThisWindow(h, TRUE); };
+};
+inline void activateWith(HWND w, bool userChoice, const ActivateOps& ops) {
+    bool iconic = ops.isIconic(w);
+    if (iconic) ops.restoreAsync(w);
+    bool front = ops.setForeground(w) && ops.inFront(w);
     if (userChoice && !front) {
         // A resident background program (the Alt+Tab strip) has no right to take the focus: Windows hands it only to the program
         // that got the last input. Joining the input queue of the window that has the focus borrows that right for a moment.
-        HWND currentFront = GetForegroundWindow();
-        DWORD mine = GetCurrentThreadId(), theirs = currentFront ? GetWindowThreadProcessId(currentFront, nullptr) : 0;
-        bool joined = theirs && theirs != mine && !IsHungAppWindow(currentFront) && AttachThreadInput(mine, theirs, TRUE);
-        BringWindowToTop(w);
-        SetForegroundWindow(w);
-        if (joined) AttachThreadInput(mine, theirs, FALSE);
-        front = inFront();
+        HWND currentFront = ops.foreground();
+        DWORD mine = ops.selfThread(), theirs = currentFront ? ops.threadPid(currentFront, nullptr) : 0;
+        bool joined = theirs && theirs != mine && !ops.isHung(currentFront) && ops.attach(mine, theirs, TRUE);
+        ops.bringToTop(w);
+        ops.setForeground(w);
+        if (joined) ops.attach(mine, theirs, FALSE);
+        front = ops.inFront(w);
     }
-    if (userChoice && (!front || (iconic && IsIconic(w)))) SwitchToThisWindow(w, TRUE);
+    // Same-IL ShowWindowAsync(SW_RESTORE) is queued asynchronously and does not flip IsIconic instantaneously: reserve
+    // SwitchToThisWindow strictly as the final fallback when foreground activation failed or UIPI dropped SW_RESTORE.
+    if (userChoice && (!front || (iconic && ops.uipiBlocked(w) && ops.isIconic(w)))) ops.switchTo(w);
 }
+inline void activate(HWND w, bool userChoice = false) { activateWith(w, userChoice, ActivateOps{}); }
 // Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
 // the tray). A hotkey asks the same element, so the flyout stands in the same place however it was opened. The panel and the
 // tray answer this message with the screen point where the flyout hangs (packed, see packAnchor), 0 for "not mine".
+// LPARAM 0 is that point. For the clock, LPARAM 1 is the clock rectangle's top-left and LPARAM 2 its bottom-right (same packing):
+// the calendar grows from that rectangle.
 enum FlyoutKind { FlyoutClock = 1, FlyoutQuick = 2, FlyoutTray = 3, FlyoutSound = 4, FlyoutNetwork = 5, FlyoutPower = 6 };
 inline UINT flyoutAnchorMessage() {
     static const UINT message = RegisterWindowMessageW(L"NotNow.FlyoutAnchor");
@@ -499,11 +523,39 @@ inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
         }
     return found;
 }
+// The clock rectangle (screen pixels) of the panel a click would use. `sameProcess`: the panel and the launcher share
+// NotNow.exe; the calendar process passes false because it is NotNowQuick.exe. Coordinates use the same 16-bit packing as the anchor.
+inline bool flyoutOrigin(FlyoutKind kind, RECT& out, bool sameProcess = true) {
+    if (kind != FlyoutClock) return false;
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto here = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    bool found = false;
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"NotNow.Panel", nullptr)) != nullptr;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (sameProcess && pid != GetCurrentProcessId()) continue;
+        auto ask = [&](LPARAM part, POINT& at) {
+            DWORD_PTR answer = 0;
+            return SendMessageTimeoutW(w, flyoutAnchorMessage(), (WPARAM)kind, part, SMTO_ABORTIFHUNG, 200, &answer) &&
+                   unpackAnchor((LRESULT)answer, at);
+        };
+        POINT lt{}, rb{};
+        if (!ask(1, lt) || !ask(2, rb) || rb.x <= lt.x || rb.y <= lt.y) continue;
+        RECT r{lt.x, lt.y, rb.x, rb.y};
+        bool onThis = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST) == here;
+        if (!found || onThis) {
+            out = r;
+            found = true;
+        }
+        if (onThis) return true;
+    }
+    return found;
+}
 // A window with no title bar. Dota 2 is a WS_POPUP covering the whole monitor yet carries the WS_CAPTION bits (style
 // 0x96CA0000, owner test 11.11.2026); a popup has no visible caption, so it counts as borderless too.
 inline bool hasNoCaption(HWND window) {
-    auto style = GetWindowLongPtrW(window, GWL_STYLE);
-    return !(style & WS_CAPTION) || (style & WS_POPUP);
+    return !styleHasCaption(GetWindowLongPtrW(window, GWL_STYLE));
 }
 inline bool borderlessFullscreen(HWND window, bool includeHidden = false) {
     if ((!includeHidden && !IsWindowVisible(window)) || IsIconic(window) || IsZoomed(window) ||
@@ -632,18 +684,8 @@ struct Entry {
     HWND window;
     int id;
     bool block = false; // swallowed only: the chord does nothing and Windows never sees it
-    bool (*when)() = nullptr; // an extra condition checked on the hook thread (a bare Space only counts in a file manager); must be quick
+    bool (*when)() = nullptr; // an extra condition checked on the hook thread; must be quick
 };
-// When the last key that is no modifier went down (before the one being looked at): a Space within a second of another key is
-// part of typing ("type to find" in a file list), not a request for a preview.
-inline ULONGLONG& previousKeyAt() {
-    static ULONGLONG at = 0;
-    return at;
-}
-inline ULONGLONG& lastKeyAt() {
-    static ULONGLONG at = 0;
-    return at;
-}
 inline std::vector<Entry>& table() {
     static std::vector<Entry> entries;
     return entries;
@@ -702,12 +744,6 @@ inline LRESULT CALLBACK proc(int code, WPARAM w, LPARAM l) {
                 }
             } else if (w == WM_KEYDOWN || w == WM_SYSKEYDOWN) {
                 if (at != keys.end()) return 1; // auto-repeat of a swallowed key
-                if (key->vkCode != VK_SHIFT && key->vkCode != VK_LSHIFT && key->vkCode != VK_RSHIFT && key->vkCode != VK_CONTROL && key->vkCode != VK_LCONTROL &&
-                    key->vkCode != VK_RCONTROL && key->vkCode != VK_MENU && key->vkCode != VK_LMENU && key->vkCode != VK_RMENU && key->vkCode != VK_LWIN &&
-                    key->vkCode != VK_RWIN) {
-                    previousKeyAt() = lastKeyAt();
-                    lastKeyAt() = GetTickCount64();
-                }
                 // Most keys are no chord at all: look at the table by key code first, and ask for the modifier state (four system calls)
                 // only for a key that some chord uses.
                 bool used = false;
@@ -865,7 +901,7 @@ inline bool bind(HWND w, int id, const wchar_t* file, const wchar_t* key, const 
 // virtual desktops, widgets, Copilot, Game Bar, snap layouts ...). `[keys] blocked=` lists the ones the keyboard hook
 // swallows; an empty value gives all of them back to Windows.
 inline const wchar_t* DefaultBlockedChords =
-    L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma";
+    L"Win+D;Win+M;Win+Home;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma";
 constexpr int BlockedFirstId = 100, BlockedMaxCount = 32;
 // The chords of the list that can be swallowed: a chord the user gave to something else in [keys] stays theirs.
 inline std::vector<std::pair<UINT, UINT>> blockedChords(const wchar_t* file, BOOL shell = FALSE) {
@@ -1090,6 +1126,7 @@ inline void forget(HWND w) {
     RemovePropW(w, L"NotNow.Managed");
     RemovePropW(w, L"NotNow.Generation");
     RemovePropW(w, L"NotNow.Floating");
+    RemovePropW(w, L"NotNow.FullTile");
     RemovePropW(w, L"NotNow.Hidden");
     RemovePropW(w, L"NotNow.RibbonParked");
     RemovePropW(w, L"NotNow.ParkedCloak");

@@ -42,7 +42,7 @@ The theme names are those projects' names, used to say where a palette comes fro
 - The toolchain itself (downloaded by `setup-toolchain.ps1`, SHA-256 checked): a build dependency only.
 - `tools/*.reference.cs` (reading notes following ManagedShell by Cairo Shell, Apache-2.0): not compiled, not shipped;
   origin in [REFERENCE-CS-PROVENANCE.md](REFERENCE-CS-PROVENANCE.md).
-- Archive and PDF previews (`archive_read.hpp`, `lzma_decode.hpp`, `pdf_render.hpp`) are our own code on Windows APIs.
+- Archive reading (`archive_read.hpp`, `lzma_decode.hpp`) is our own code on Windows APIs.
 
 Rule: every piece of code or content that is not ours, where it is used and its licence is added to this file in the
 same commit that brings it in. GPL code is never added; LGPL only as a separate DLL.

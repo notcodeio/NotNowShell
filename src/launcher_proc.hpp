@@ -146,18 +146,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (a == 2) openSettings();
             else if (a == 3) openFlyout(L"NotNowQuick.exe", L"--quick", FlyoutQuick);
             else if (a == 4) openFlyout(L"NotNowQuick.exe", L"--center", FlyoutClock);
-            else if (a == 5 || a == 7) openFlyout(L"NotNowOverview.exe", L"");
-            else if (a == 15 || a == 16) {
-                if (auto strip = FindWindowW(L"NotNow.Switcher", nullptr)) PostMessageW(strip, WM_APP + 2, a == 16, 0);
-                else openFlyout(L"NotNowOverview.exe", a == 16 ? L"--switch --prev" : L"--switch");
-            }
             else if (a == 6) openFlyout(L"NotNowClip.exe", L"--show"); // stands in the middle of the screen by design (clip.cpp centred())
             else if (a == 8) open();
-            else if (a == 9 || a == 13) openFlyout(L"NotNowSnip.exe", L"");
-            else if (a == 17) openFlyout(L"NotNowSnip.exe", L"--record");
             else if (a == 14) openTerminal(false);
             else if (a == 10) command(host, OpenFiles);
-            else if (a == 11) openPeekForExplorer();
             else open();
             return 0;
         case WM_DISPLAYCHANGE: // a mode change resets the gamma ramp: the night light comes back

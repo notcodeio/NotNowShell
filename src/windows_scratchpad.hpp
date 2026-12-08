@@ -173,7 +173,7 @@ static void switchSpace(int space, HWND keep = nullptr) {
             break;
         }
 }
-// The foreground window belongs to another workspace: show that workspace, leave the window itself alone.
+// The foreground window belongs to another workspace: show that workspace, as Windows does for its virtual desktops.
 static void followForeground(HWND window, HWND foreground) {
     auto client = find(window);
     if (!client || window != foreground || client->pinned || client->scratchpad || client->space == current) return;

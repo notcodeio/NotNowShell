@@ -54,4 +54,38 @@ template <class Check> void runMediaTests(Check check) {
     check(a == b, "a track that simply played on is not a change");
     b.position = 40;
     check(!(a == b), "a jump forward while playing is a change");
+    CoverCrossfade fade;
+    fade.begin(false);
+    check(fade.progress == 0.f && fade.shown() == 0.f, "progress 0 shows the old cover");
+    check(fade.step(0.05f, false) && fade.progress > 0.f && fade.progress < 1.f && fade.shown() > 0.f && fade.shown() < 1.f,
+          "a short step is still dissolving");
+    fade.progress = 1.f;
+    check(fade.shown() == 1.f, "progress 1 shows the new cover");
+    fade.begin(true);
+    check(fade.progress == 1.f && fade.shown() == 1.f, "reduced motion shows the new cover at once");
+    fade.begin(false);
+    check(!fade.step(0.05f, true) && fade.progress == 1.f, "reduced motion finishes a running dissolve at once");
+    Snapshot cur = a, nxt = a;
+    cur.title = nxt.title = L"Song";
+    cur.artist = nxt.artist = L"Band";
+    cur.app = nxt.app = L"Spotify";
+    cur.status = nxt.status = Status::Playing;
+    cur.position = 30;
+    cur.duration = nxt.duration = 200;
+    cur.stamp = 1000000000ull;
+    nxt.position = 31;
+    nxt.stamp = cur.stamp + 30000000ull; // 3 s later, only 1 s further: a second behind the forecast
+    nxt.art = {1, 2, 3, 4};
+    nxt.artWidth = 2;
+    nxt.artHeight = 2;
+    auto kept = adopt(cur, nxt);
+    check(kept.artWidth == 2 && positionAt(kept, nxt.stamp) == positionAt(cur, nxt.stamp), "a new picture of the same track does not rewind the bar");
+    nxt.position = 5;
+    nxt.stamp = cur.stamp;
+    check(adopt(cur, nxt).position == 5.0, "a real seek still moves the bar");
+    nxt.title = L"Other";
+    nxt.position = 1;
+    auto changed = adopt(cur, nxt);
+    check(changed.title == L"Other" && changed.position == 1.0, "a new track takes its own position at once");
+    check(coverChanged(cur, nxt) && !coverChanged(cur, cur), "the dissolve runs when the cover or the names change");
 }

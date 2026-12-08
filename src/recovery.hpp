@@ -25,7 +25,15 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
     bool hasClip = cloak::ownsProp(w, cloak::ClipMark, ownerPid, managedMatch);
     bool hasBorder = cloak::ownsProp(w, cloak::BorderMark, ownerPid, managedMatch);
     if (!managedMatch && !hasMotionCloak && !hasWorkspaceCloak && !hasParkedCloak && !hasClip && !hasBorder) return TRUE;
+    if (hasClip) cloak::clearClip(w);
+    if (hasMotionCloak || hasWorkspaceCloak || hasParkedCloak) cloak::uncloakWindow(w);
+    if (hasBorder) cloak::clearBorderColor(w);
     if (managedMatch) {
+        bool hiddenByUs = GetPropW(w, L"NotNow.Hidden") != nullptr;
+        if (hiddenByUs) {
+            ShowWindowAsync(w, SW_SHOWNA);
+            cloak::refreshNoRedirection(w);
+        }
         WINDOWPLACEMENT p{sizeof(p)};
         if (GetWindowPlacement(w, &p)) {
             int v[5];
@@ -34,19 +42,15 @@ inline BOOL CALLBACK restore(HWND w, LPARAM pid) {
                 p.rcNormalPosition = {v[0], v[1], v[0] + v[2], v[1] + v[3]};
                 p.showCmd = v[4];
                 // A window its application hid itself (closed to the tray) keeps its place but stays hidden (windows.cpp Stop).
-                if (!IsWindowVisible(w) && !GetPropW(w, L"NotNow.Hidden")) p.showCmd = SW_HIDE;
+                if (!IsWindowVisible(w) && !hiddenByUs) p.showCmd = SW_HIDE;
                 restorePlacement(w, p);
             }
         }
-        if (GetPropW(w, L"NotNow.Hidden")) ShowWindowAsync(w, SW_SHOWNA);
         // A window pinned on top stays on top after a crash: take it off again (asynchronously, the window may be hung).
         if (GetPropW(w, L"NotNow.PinTop"))
             SetWindowPos(w, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+        forget(w);
     }
-    if (hasClip) cloak::clearClip(w);
-    if (hasMotionCloak || hasWorkspaceCloak || hasParkedCloak) cloak::uncloakWindow(w);
-    if (hasBorder) cloak::clearBorderColor(w);
-    if (managedMatch) forget(w);
     return TRUE;
 }
 struct Find {
@@ -69,6 +73,34 @@ inline HWND controller(DWORD pid) {
     Find f{pid, nullptr};
     EnumWindows(find, (LPARAM)&f);
     return f.window;
+}
+// Restores windows/cloaks/clips/borders/effects left by dead NotNow processes (when --watch could not run, e.g. process tree kill).
+inline int restoreOrphans() {
+    struct OrphanScan {
+        DWORD self = GetCurrentProcessId();
+        int undone = 0;
+    } scan;
+    EnumWindows(
+        [](HWND w, LPARAM value) -> BOOL {
+            auto* scan = (OrphanScan*)value;
+            DWORD owner = 0;
+            for (auto prop : {L"NotNow.Managed", cloak::MotionMark, cloak::WorkspaceMark, cloak::ParkedMark,
+                              cloak::ClipMark, cloak::BorderMark}) {
+                auto val = (DWORD)(UINT_PTR)GetPropW(w, prop);
+                if (val > 1) {
+                    owner = val;
+                    break;
+                }
+            }
+            if (!owner || owner == scan->self || effects::ownerAlive(owner) || controller(owner)) return TRUE;
+            restore(w, (LPARAM)owner);
+            ++scan->undone;
+            return TRUE;
+        },
+        (LPARAM)&scan);
+    cloak::sharedSession().release();
+    effects::sweep(0);
+    return scan.undone;
 }
 inline ULONGLONG awakeMilliseconds() {
     ULONGLONG ticks = 0;

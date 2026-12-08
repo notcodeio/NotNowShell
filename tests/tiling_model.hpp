@@ -293,9 +293,62 @@ inline void run() {
             if (active.count(selected->first)) active[selected->first] = selected->second;
         }
         expect(stress.size() == known.size(), "random lifecycle preserves window count");
-        auto solution = stress.solve(area, iteration % 21);
-        validate(solution, area, iteration % 21, active);
-        expect(equal(solution, stress.solve(area, iteration % 21)), "repeated solve is pure and stable");
+        layout::Rect stepArea = (iteration % 5 == 0)
+                                    ? layout::Rect{-1920, -1080, 1920, 1080}
+                                    : (iteration % 7 == 0) ? layout::Rect{0, 0, 1280, 720} : area;
+        auto solution = stress.solve(stepArea, iteration % 21);
+        validate(solution, stepArea, iteration % 21, active);
+        expect(equal(solution, stress.solve(stepArea, iteration % 21)), "repeated solve is pure and stable");
+    }
+
+    // Multi-mode pure layout fuzzer across Master/Grid/Columns/Monocle, negative coordinates, and extreme constraints.
+    {
+        std::mt19937 layoutRng(0x5EED2026u);
+        const layout::Mode modes[] = {layout::Mode::Master, layout::Mode::Grid, layout::Mode::Columns, layout::Mode::Monocle};
+        const layout::Rect areas[] = {
+            {0, 0, 3840, 2072}, {3840, 0, 2560, 1392}, {-1920, 0, 1920, 1040}, {0, 0, 640, 480}, {0, 0, 12, 12}, {0, 0, 1, 1}};
+        for (int iter = 0; iter < 2500; ++iter) {
+            auto mon = areas[layoutRng() % std::size(areas)];
+            auto mode = modes[layoutRng() % std::size(modes)];
+            int count = static_cast<int>(layoutRng() % 17); // 0..16 windows
+            int gapVal = static_cast<int>(layoutRng() % 41);
+            int ratioVal = static_cast<int>(20 + layoutRng() % 61);
+            int masterShare = (layoutRng() % 3 == 0) ? 0 : static_cast<int>(2000 + layoutRng() % 6001);
+            std::vector<layout::Size> mins(count);
+            for (int k = 0; k < count; ++k) {
+                int mw = (layoutRng() % 9 == 0) ? 1600 : static_cast<int>(layoutRng() % 420);
+                int mh = (layoutRng() % 9 == 0) ? 1200 : static_cast<int>(layoutRng() % 280);
+                mins[k] = {mw, mh};
+            }
+            auto first = layout::constrained(mon, gapVal, ratioVal, mode, mins, nullptr, nullptr, masterShare);
+            auto second = layout::constrained(mon, gapVal, ratioVal, mode, mins, nullptr, nullptr, masterShare);
+            expect((int)first.size() == count && first.size() == second.size(), "constrained output count matches input");
+            for (int k = 0; k < count; ++k) {
+                expect(equal(first[k], second[k]), "constrained solve is deterministic");
+                expect(first[k].w >= 1 && first[k].h >= 1, "constrained tiles stay positive");
+                if (mon.w >= 3 && mon.h >= 3) {
+                    expect(first[k].x >= mon.x && first[k].y >= mon.y &&
+                               static_cast<std::int64_t>(first[k].x) + first[k].w <= static_cast<std::int64_t>(mon.x) + mon.w &&
+                               static_cast<std::int64_t>(first[k].y) + first[k].h <= static_cast<std::int64_t>(mon.y) + mon.h,
+                           "constrained tile stays within monitor work area");
+                }
+            }
+            bool stacked = count > 1 && first[0].x == first[1].x && first[0].y == first[1].y;
+            if (mode != layout::Mode::Monocle && !stacked) {
+                if (count >= 2) {
+                    for (int k = 0; k < count; ++k)
+                        expect(first[k].w >= mins[k].w && first[k].h >= mins[k].h,
+                               "non-overlapping multi-window layout respects minimums");
+                }
+                for (int i = 0; i < count; ++i)
+                    for (int j = i + 1; j < count; ++j)
+                        expect(static_cast<std::int64_t>(first[i].x) + first[i].w <= first[j].x ||
+                                   static_cast<std::int64_t>(first[j].x) + first[j].w <= first[i].x ||
+                                   static_cast<std::int64_t>(first[i].y) + first[i].h <= first[j].y ||
+                                   static_cast<std::int64_t>(first[j].y) + first[j].h <= first[i].y,
+                               "non-overlapping multi-mode tiles never overlap");
+            }
+        }
     }
 
     auto measured = balanced(20, {0, 0, 1920, 1080}, 10);

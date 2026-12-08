@@ -40,10 +40,8 @@
 #include "live_pause_tests.hpp"
 #include "text_field_tests.hpp"
 #include "sysmon_tests.hpp"
-#include "snip_tests.hpp"
 #include "winsettings_tests.hpp"
 #include "keyboard_tests.hpp"
-#include "peek_tests.hpp"
 #include "archive_tests.hpp"
 #include "codex_regression_tests.hpp"
 #include "config_regression_tests.hpp"
@@ -58,7 +56,6 @@
 #include "panel_screens_tests.hpp"
 #include "device_battery_tests.hpp"
 #include "bluetooth_tests.hpp"
-#include "record_tests.hpp"
 #include "frame_bounds_tests.hpp"
 #include "fullscreen_shift_tests.hpp"
 #include "auto_minimize_games_tests.hpp"
@@ -66,6 +63,9 @@
 #include "elevated_autostart_tests.hpp"
 #include "wave4_tests.hpp"
 #include "license_tests.hpp"
+#include "cloak_tests.hpp"
+#include "activate_tests.hpp"
+#include "workarea_sync_tests.hpp"
 #include "../src/recovery_journal.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -1904,10 +1904,8 @@ int main() {
     runLivePauseTests(check);
     runTextFieldTests(check);
     runSysmonTests(check);
-    runSnipTests(check);
     runWinSettingsTests(check);
     runKeyboardTests(check);
-    runPeekTests(check);
     runArchiveTests(check);
     runFlyoutTests(check);
     runWindowEffectsTests(check);
@@ -1920,12 +1918,14 @@ int main() {
     runPanelScreensTests(check);
     runDeviceBatteryTests(check);
     runBluetoothTests(check);
-    runRecordTests(check);
     runFrameBoundsTests(check);
     runFullscreenShiftTests(check);
     runAutoMinimizeGamesTests(check);
     runCompatRulesTests(check);
     runElevatedAutostartTests(check);
     runWave4Tests(check);
+    runCloakTests(check);
+    runActivateTests(check);
+    runWorkAreaSyncTests(check);
     std::cout << checks << " checks passed\n";
 }

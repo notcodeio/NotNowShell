@@ -1,7 +1,8 @@
 #pragma once
 // Part of panel.cpp: auto-hide, slide animation, panel placement and work area
 // ---- Auto-hide (panel_autohide.hpp) ----
-constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11, EditFocusTimer = 95;
+constexpr UINT_PTR AutoHideTimer = 7, SlideTimer = 8, MotionFrame = 66, TitleTimer = 11, EditFocusTimer = 95,
+                   WorkAreaTimer = 5, FocusTimer = 12;
 // The name of the application window in front for Block::Title ("" when the desktop, the panel or a system window has the focus).
 static std::wstring frontTitle() {
     HWND root = GetAncestor(GetForegroundWindow(), GA_ROOT);
@@ -175,7 +176,7 @@ static void autoHideTick(Panel* p) {
     if (gameFront) {
         p->covered = true;
         p->coverAt = now;
-    } else if (now - p->coverAt >= 150 || !p->autoHideInterval) { // without the poll every check is an event: look again
+    } else if (now - p->coverAt >= (p->onGameMonitor && p->covered ? 1000 : 150) || !p->autoHideInterval) { // without the poll every check is an event: look again
         p->covered = coveredApplication(p) != nullptr;
         p->coverAt = now;
     }
@@ -213,7 +214,7 @@ static void autoHideTick(Panel* p) {
     // A fullscreen game on THIS monitor: with two monitors the core never goes into game mode (gameFront stays false, the other
     // screen's bar must live on), so the game is asked about here, per panel (owner, 19.11.2026: Dota, two screens, the bar slid
     // up over the chat when the mouse went to the bottom edge). Videos and browsers keep their edge reveal (fullscreenForeground).
-    bool gameHere = fullscreen && (gameFront || fullscreenForeground(p->monitor) != nullptr);
+    bool gameHere = fullscreen && (gameFront || p->onGameMonitor || fullscreenForeground(p->monitor) != nullptr);
     bool pointerMatters = !(gameHere && !p->hide.shown);
     bool pointer = pointerMatters && GetCursorPos(&pt) && !(pt.x == 0 && pt.y == 0 && !onInputDesktop());
     RECT m = mi.rcMonitor;
@@ -246,8 +247,9 @@ static void autoHideTick(Panel* p) {
 // foreground window (its location change reaches the core) and every window refresh call autoHideTick (it used to tick 20
 // times a second all day: ~9 ms of CPU per second live, 7.11.2026).
 static void autoHideArm(Panel* p) {
-    bool poll = (gameFront || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown) && !(offSaved(p) && !editing);
-    UINT interval = poll ? (gameFront ? 250 : 50) : 0;
+    bool gameSlow = gameFront || p->onGameMonitor;
+    bool poll = (gameSlow || p->hide.fullscreen || p->hideWanted || p->concealed || !p->hide.shown) && !(offSaved(p) && !editing);
+    UINT interval = poll ? (gameSlow ? 250 : 50) : 0;
     if (interval == p->autoHideInterval) return;
     p->autoHideInterval = interval;
     if (interval) SetTimer(p->w, AutoHideTimer, interval, nullptr);
@@ -296,7 +298,7 @@ static void place(Panel* p) {
     publishSlide(p);
     updatePanelLayout(p);
     autoHideArm(p);
-    keepWorkArea(p); // restored in releaseWorkArea
+    keepWorkArea(p, true); // restored in releaseWorkArea
     // Icons the user left in the strip the panel now covers move out of it (the work area alone does not move them).
     RECT barScreen = p->layout.bar;
     OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
@@ -314,5 +316,6 @@ static void releaseWorkArea(const Panel* p) {
     auto file = journal::path(host.config);
     journal::Box bounds, original;
     if (journal::originalOf(file, mi.device, bounds, original) && bounds == journal::box(mi.bounds)) target = journal::rect(original);
-    if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
+    if (EqualRect(&mi.work, &target)) journal::clearCutFile(file, mi.device);
+    else if (workarea::set(mi, target, true)) journal::clearCutFile(file, mi.device);
 }

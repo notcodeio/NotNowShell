@@ -23,9 +23,8 @@ struct Field {
 // A field in this group is a valid setting (themes, reset, validation) that no settings page lists: the colour theme is picked on the Themes page.
 inline constexpr int NoPage = 100;
 inline constexpr int PrivacyGroup = 8; // what is kept on disk: clipboard and notification history
-inline constexpr int FilesGroup = 9; // quick preview
+inline constexpr int FilesGroup = 9; // free id (no rows)
 inline constexpr int ExperimentalGroup = 10; // unfinished features: saved layouts (ordinary fields of this group)
-inline constexpr int SnipGroup = 12;     // screenshots and screen recording (NotNowSnip.exe)
 inline constexpr int AdvancedGroup = 13; // settings an ordinary user never needs (4.11.2026, owner: the other pages stay short)
 // Rows of a page follow this list. Order inside a page: what people change most first (4.11.2026 review).
 inline const std::vector<Field>& fields() {
@@ -102,7 +101,6 @@ inline const std::vector<Field>& fields() {
         {2, L"keys", L"settings", L"Mod+S", Kind::Hotkey},
         {2, L"keys", L"quick", L"Mod+A", Kind::Hotkey},
         {2, L"keys", L"center", L"Mod+N", Kind::Hotkey},
-        {2, L"keys", L"overview", L"Mod+Tab", Kind::Hotkey},
         {2, L"keys", L"files", L"Mod+E", Kind::Hotkey},
         {2, L"keys", L"terminal", L"Mod+Enter", Kind::Hotkey},
         {2, L"keys", L"clipboard", L"Mod+V", Kind::Hotkey},
@@ -198,21 +196,6 @@ inline const std::vector<Field>& fields() {
         {ExperimentalGroup, L"clipboard", L"persist", L"0", Kind::Toggle},
         {ExperimentalGroup, L"clipboard", L"encrypt", L"1", Kind::Toggle},
         {PrivacyGroup, L"notifications", L"keepHistory", L"1", Kind::Toggle},
-        // ---- Files
-        {ExperimentalGroup, L"peek", L"enabled", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"peek", L"explorer", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"keys", L"peek", L"Space", Kind::Hotkey},
-        // ---- Screenshots and recording: Windows' own tool by default (3.11.2026, owner), ours on request
-        {ExperimentalGroup, L"snip", L"hotkeys", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"keys", L"snip", L"Mod+Shift+S", Kind::Hotkey},
-        {ExperimentalGroup, L"keys", L"snipKey", L"PrintScreen", Kind::Hotkey},
-        {ExperimentalGroup, L"snip", L"recordSound", L"1", Kind::Toggle},
-        {ExperimentalGroup, L"snip", L"recordMic", L"0", Kind::Toggle},
-        {ExperimentalGroup, L"keys", L"record", L"Mod+Shift+R", Kind::Hotkey},
-        {ExperimentalGroup, L"snip", L"recordQuality", L"high", Kind::Choice, 0, 0, {L"high", L"normal"}},
-        {ExperimentalGroup, L"snip", L"recordFps", L"30", Kind::Choice, 0, 0, {L"30", L"60"}},
-        {ExperimentalGroup, L"snip", L"recordHighlight", L"1", Kind::Toggle},
-        {ExperimentalGroup, L"snip", L"recordFolder", L"", Kind::Text},
         // ---- Experimental
         {ExperimentalGroup, L"windows", L"layoutMemory", L"0", Kind::Toggle},
         // ---- Advanced
@@ -284,7 +267,7 @@ inline bool offPage(const Field& field) {
 }
 // Rows of a page that go under "More settings" whatever their number: the things people change least (the table of block K).
 inline bool secondary(const Field& field) {
-    if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"overview", L"quick"});
+    if (field.group == 2) return !fieldIs(field, L"keys", {L"emergency", L"modifier", L"launcher", L"settings", L"quick"});
     return fieldIs(field, L"appearance", {L"density", L"popupOpacity", L"settingsOpacity", L"panelSpaceLabels", L"cornerRadius", L"motionSpeed", L"panelFont", L"panelBackground", L"panelText",
                                                 L"panelBorder", L"panelBorderColor", L"panelShadow"}) ||
            fieldIs(field, L"wallpapers", {L"livePause"}) ||

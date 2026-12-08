@@ -1,5 +1,5 @@
 #pragma once
-// LZMA decoder (the algorithm of the public LZMA specification), written for the 7-Zip file lists of the quick preview: it unpacks a
+// LZMA decoder (the algorithm of the public LZMA specification), written for the 7-Zip file lists of the archive reader: it unpacks a
 // small stream (the compressed header of a 7z file) into memory, so the whole output doubles as the dictionary.
 #include <cstdint>
 #include <vector>

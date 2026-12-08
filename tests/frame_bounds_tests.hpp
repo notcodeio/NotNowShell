@@ -31,4 +31,30 @@ template<class Check> void runFrameBoundsTests(Check check) {
     check(EqualRect(&tool,&screen),"tool window placement remains in screen coordinates");
     auto full=framebounds::workspacePosition(screen,monitor,monitor,false);
     check(EqualRect(&full,&screen),"unreserved native work area needs no restore-coordinate offset");
+
+    framebounds::Insets in144{10,0,10,10};
+    auto in96=framebounds::scaleInsets(in144,144,96);
+    check(in96.left==7&&in96.top==0&&in96.right==7&&in96.bottom==7,"insets scale down from 144 DPI to 96 DPI");
+    auto back144=framebounds::scaleInsets(framebounds::Insets{8,0,8,8},96,144);
+    check(back144.left==12&&back144.right==12&&back144.bottom==12,"insets scale up from 96 DPI to 144 DPI");
+    auto sameIn=framebounds::scaleInsets(in144,144,144);
+    check(sameIn.left==10&&sameIn.bottom==10,"same DPI leaves insets unchanged");
+
+    check(framebounds::visibleMinimumFromOuter(320,1020,1000,144,96)==307,
+          "cross-DPI minimum scales current 144 DPI shadow before subtracting from 96 DPI target");
+    check(framebounds::visibleMinimumFromOuter(480,1014,1000,96,144)==459,
+          "cross-DPI minimum scales current 96 DPI shadow up before subtracting from 144 DPI target");
+
+    RECT before4k{0,0,1800,1200}, moved1440{3840,0,5040,800}, movedHeaderJitter{3840,0,5054,812};
+    RECT resizedDrop{3840,0,4740,800}, sameSize{3840,0,5640,1200};
+    check(framebounds::isDpiScaledCarry(before4k,moved1440,144,96),
+          "exact 150% -> 100% carry is classified as move rather than user resize");
+    check(framebounds::isDpiScaledCarry(before4k,movedHeaderJitter,144,96),
+          "150% -> 100% carry tolerates non-client frame/caption rounding");
+    check(framebounds::isDpiScaledCarry(moved1440,before4k,96,144),
+          "100% -> 150% return carry is also recognized");
+    check(!framebounds::isDpiScaledCarry(before4k,resizedDrop,144,96),
+          "explicit user resize across DPI boundary stays classified as resize");
+    check(!framebounds::isDpiScaledCarry(before4k,sameSize,144,144),
+          "same-DPI check never masks actual pixel differences");
 }

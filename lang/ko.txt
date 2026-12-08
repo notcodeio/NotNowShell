@@ -1,32 +1,60 @@
-Finished 	완료
- ago	 전
-Waiting for your answer	답변을 기다리는 중
-Thinking	생각 중
-Ready for a task	작업 준비됨
-Asks: 	질문:
-Open	열기
+ waiting for you	개가 기다리는 중
+ working	개 작업 중
+waiting for your answer	답변을 기다리는 중
+needs permission: 	권한 요청: 
+thinking	생각 중
+working	작업 중
 done	완료
-ready	준비됨
+no news for a while	한동안 소식 없음
+waiting for a task	작업 대기 중
+Go to	이동
+Show all	모두 보기
+Clear finished	완료 항목 지우기
 AI agents	AI 에이전트
-waiting: 	대기 중: 
- session	개 세션
- sessions	개 세션
+%d more	%d개 더
 No sessions right now	현재 세션 없음
-Connect an agent below	아래에서 에이전트를 연결하세요
-Start a task in a connected agent: it shows here.	연결된 에이전트에서 작업을 시작하면 여기에 표시됩니다.
-Then you see here what it does and when it needs you.	에이전트가 하는 일과 사용자의 응답이 필요한 때를 여기서 볼 수 있습니다.
-No supported agent found on this PC	이 PC에서 지원되는 에이전트를 찾을 수 없음
-  connected	  연결됨
-Disconnect	연결 끊기
+Nobody is working right now	지금 작업 중인 에이전트가 없습니다
+ or 	 또는 
+Connect an agent on the Connections page.	[연결] 페이지에서 에이전트를 연결하세요.
+Start a task in %s: it shows up here.	%s에서 작업을 시작하면 여기에 표시됩니다.
+Connections ›	연결 ›
+Not connected	연결 안 됨
+Connected. Open a new session: it shows up here	연결됨. 새 세션을 열면 여기에 표시됩니다
+Connected. Codex asks about the hooks: type /hooks and choose Trust	연결됨. Codex가 훅에 대해 묻습니다: /hooks를 입력하고 Trust를 선택하세요
+Working · last signal %s	작동 중 · 마지막 신호 %s
+Could not change the settings file: it is busy or damaged	설정 파일을 바꿀 수 없습니다: 사용 중이거나 손상되었습니다
+NotNow added %d commands to the file	NotNow가 파일에 명령 %d개를 추가했습니다
+NotNow adds %d commands to the file	NotNow가 파일에 명령 %d개를 추가합니다
+A copy from before the change: %s	변경 전 사본: %s
+Other settings stay as they are. A copy of the file is kept: %s	다른 설정은 바뀌지 않습니다. 파일 사본이 보관됩니다: %s
 Connect	연결
-Could not change its settings file	설정 파일을 변경할 수 없습니다
-Codex asks once to trust the hooks: confirm in /hooks	Codex가 후크를 신뢰할지 한 번 묻습니다. /hooks에서 확인하세요
+Test connection	연결 테스트
+What changed	변경 내용
+Checking…	확인 중…
+NotNow receives signals. Now start a session in the agent	NotNow가 신호를 받고 있습니다. 이제 에이전트에서 세션을 시작하세요
+NotNow's helper did not answer. Turn the switch off and on	NotNow 도우미가 응답하지 않습니다. 스위치를 껐다 켜세요
+Open folder	폴더 열기
+Own icon on the panel	패널에 별도 아이콘
+Connections	연결
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow는 에이전트의 훅(에이전트가 직접 실행하는 짧은 명령)으로 에이전트가 하는 일을 압니다. 요청과 명령의 텍스트는 저장하거나 표시하지 않습니다.
+Found on this PC	이 PC에서 찾음
+No supported agent found on this PC	이 PC에서 지원되는 에이전트를 찾을 수 없음
+Not found on this PC: %s	이 PC에서 찾지 못함: %s
+Your own script or program	직접 만든 스크립트나 프로그램
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	직접 만든 스크립트용: 이름을 추가하면 스크립트가 아래 명령으로 상태를 알립니다. 상태만 기록됩니다.
+Copied	복사됨
+Remove	제거
++ Add agent	+ 에이전트 추가
+Disconnect all	모두 연결 해제
+Do this before you uninstall NotNow	NotNow를 제거하기 전에 하세요
+Custom agent 	Custom agent 
+Agent name	에이전트 이름
+How the card and the panel call it	카드와 패널에 표시되는 이름
+Add	추가
+Back	뒤로
+Remove from the list	목록에서 제거
 NotNow Shell — AI agents	NotNow Shell — AI 에이전트
-now	방금
- min	분
- h 	시간 
 Windows could not start the Store app.\nError code: 0x%08lX	Windows에서 Store 앱을 시작할 수 없습니다.\n오류 코드: 0x%08lX
-— Slide 	— 슬라이드 
 Microphone	마이크
 Output device	출력 장치
 Connecting…	연결하는 중…
@@ -37,24 +65,37 @@ Could not disconnect	연결을 끊을 수 없습니다
 Windows could not connect it	Windows에서 연결할 수 없습니다
 Connected	연결됨
 Paired	페어링됨
-Not connected	연결 안 됨
-Retry	다시 시도
-No Bluetooth adapter found	Bluetooth 어댑터를 찾을 수 없음
-No paired devices	페어링된 장치 없음
 Pinned	고정됨
 Recent	최근
  item	개 항목
  items	개 항목
 Image 	이미지
  and 	 및 추가 
+All	모두
+Text	텍스트
+Links	링크
+Images	이미지
+Files	파일
+Copied text appears here.	복사한 텍스트가 여기에 표시됩니다.
+Copied links appear here.	복사한 링크가 여기에 표시됩니다.
+Copied pictures appear here.	복사한 이미지가 여기에 표시됩니다.
+Copied files appear here.	복사한 파일이 여기에 표시됩니다.
+Pin an entry and it stays here.	항목을 고정하면 여기에 남아 있습니다.
+Clipboard history is off	클립보드 기록이 꺼져 있습니다
 Nothing copied yet	아직 복사한 항목 없음
+Nothing here yet	아직 아무것도 없습니다
 Nothing found	결과 없음
+Turn it on in Settings → Laboratory	설정 → 실험실에서 켤 수 있습니다
 Text, files and images you copy appear here.	복사한 텍스트, 파일, 이미지가 여기에 표시됩니다.
 Clipboard	클립보드
 Search	검색
+Admin window: press Ctrl+V	관리자 창: Ctrl+V를 누르세요
 Clear	지우기
 NotNow Shell — clipboard	NotNow Shell — 클립보드
  more	개
+Launching 	실행 중: 
+Drive not available: 	드라이브를 사용할 수 없음: 
+Did not start in time: 	제때 시작되지 않음: 
 Could not launch: 	실행할 수 없음:
 Disconnect from %s?	%s 연결을 끊으시겠습니까?
 Could not disconnect.	연결을 끊을 수 없습니다.
@@ -67,6 +108,7 @@ No networks found nearby	주변에서 네트워크를 찾을 수 없음
 Looking for networks…	네트워크 검색 중…
 Saved	저장됨
 Secured	보안됨
+Open	열기
 , build 	, 빌드
 NotNow Shell version	NotNow Shell 버전
 Monitor 	모니터
@@ -82,16 +124,16 @@ The desktop folder was not found	바탕 화면 폴더를 찾을 수 없습니다
 Cannot make a temporary folder	임시 폴더를 만들 수 없습니다
 Windows could not pack the files (tar.exe)	Windows에서 파일을 압축할 수 없습니다(tar.exe)
 Cannot start the work	작업을 시작할 수 없습니다
+Admin window: keys are blocked	관리자 창: 키 입력이 차단되었습니다
 Keyboard	키보드
 NotNow Shell — keyboard	NotNow Shell — 키보드
 uninstall	제거
-All	모두
 Programs	프로그램
 Games	게임
-Files	파일
 Type a file or folder name	파일 또는 폴더 이름 입력
 Empty tab: right-click a program and add it here	빈 탭: 프로그램을 마우스 오른쪽 단추로 클릭해 여기에 추가하세요
 OK	확인
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	이름 입력 · Enter 저장 · Esc 취소
 No room for more tabs	탭을 더 추가할 공간이 없습니다
 New tab · Ctrl+T	새 탭 · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter 메모 저장 · Esc 닫기
 Enter opens the notes file · Esc close	Enter 메모 파일 열기 · Esc 닫기
 ? web search · c text in files · Tab category · Esc close	? 웹 검색 · c 파일 내 텍스트 · Tab 범주 · Esc 닫기
 NotNow setting	NotNow 설정
-Screenshot or screen recording	스크린샷 또는 화면 녹화
-Search apps and files	앱 및 파일 검색
-Search apps	앱 검색
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	화면 녹화
+Phone	휴대폰
 Pinned · 	고정됨 ·
 Hidden · 	숨김 ·
 Search the web for 	웹에서 검색:
+Search 	검색: 
 Web search · Enter opens the browser	웹 검색 · Enter로 브라우저 열기
  · Enter copies the result	 · Enter로 결과 복사
 Calculator	계산기
 Percentage	백분율
 Date	날짜
+Division by zero	Division by zero
 Emoji	이모지
 Save note: 	메모 저장:
 Notes · Enter adds it to the notes file in Documents	메모 · Enter를 누르면 문서의 메모 파일에 추가됩니다
 Open the notes file	메모 파일 열기
 Notes · Enter opens it	메모 · Enter로 열기
 Searching file contents…	파일 내용 검색 중…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	파일 내용에서 결과를 찾을 수 없음
 Text files in your folders · c text	폴더의 텍스트 파일 · c 텍스트
 Type text to look for inside files	파일 내에서 찾을 텍스트 입력
 c text · text files in your folders	c 텍스트 · 폴더의 텍스트 파일
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	앱 및 파일 검색
+Search apps	앱 검색
 Open terminal	터미널 열기
 Run as administrator	관리자 권한으로 실행
 NotNow Shell settings (panel, windows, keys)	NotNow Shell 설정(패널, 창, 키)
@@ -165,10 +222,12 @@ Open file location	파일 위치 열기
 Remove from tab «	탭에서 제거 «
 Add to tab «	탭에 추가 «
 Add to a new tab	새 탭에 추가
-Remove from the list	목록에서 제거
 Add application…	앱 추가…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell이 연속으로 여러 번 예기치 않게 종료되었습니다. 안전 모드(키보드·마우스 후크 없음, 탐색기 작업 표시줄 유지, 타일링 없음)로 시작하시겠습니까? 10초 후 안전 모드가 자동으로 시작됩니다.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	탐색기가 아직 실행 중입니다. 미리 보기 모드를 사용하거나, NotNow Shell을 셸로 지정해 로그인한 후 --shell로 시작하세요.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 개 더 — Windows 믹서
 No microphone found	마이크를 찾을 수 없음
 Sound	소리
 Input	입력
@@ -179,40 +238,15 @@ Microphone: 	마이크:
 , muted	, 음소거됨
 Arrow keys change the volume, M mutes	화살표 키로 볼륨 조절, M으로 음소거
 Mute or unmute	음소거 또는 해제
-Welcome to NotNow Shell	NotNow Shell에 오신 것을 환영합니다
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	사용자에게 맞춰지는 셸: 창이 알아서 제자리를 찾고, 필요한 모든 기능이 키 하나로 가까이에 있습니다.
-Start typing and find anything: programs and files.	입력만 시작하면 프로그램과 파일 등 무엇이든 찾을 수 있습니다.
-Panel	패널
-Right-click → Edit panel	오른쪽 클릭 → 패널 편집
-Themes	테마
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	클릭 한 번으로 모든 색을 바꿉니다. 기본 제공 테마 또는 배경 화면 색을 사용하세요.
-Settings → Appearance	설정 → 모양
-Always at hand	항상 가까이에
-Find and start anything	무엇이든 찾아서 실행
-WHAT NOTNOW CAN DO	NOTNOW 기능
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	이 안내는 파일이나 창에 영향을 주지 않습니다. 패널 메뉴 또는 설정의 정보에서 다시 열 수 있습니다.
-What's new	새로운 기능
-Nothing new yet.	아직 새로운 내용이 없습니다.
-VERSION 	버전
-GESTURES	제스처
-KEYS	키
-SETTINGS	설정
-Start	시작
-Next: 	다음:
-Done	완료
-Close	닫기
-Start tiling	타일링 시작
+NotNow Shell · getting started	NotNow Shell · 시작하기
+Open the settings	설정 열기
+All settings	모든 설정
 on	켬
 off	끔
 Material (wallpaper)	Material(배경 화면)
 Could not save the setting. Check access to the settings folder.	설정을 저장할 수 없습니다. 설정 폴더에 대한 액세스를 확인하세요.
 Changes apply at once.	변경 내용이 즉시 적용됩니다.
-Find a feature	기능 찾기
-NotNow Shell · getting started	NotNow Shell · 시작하기
-All settings	모든 설정
-en	ko
 en-	ko-
-Video	비디오
 NEW	새 기능
 WINDOWS	창
 PANEL AND LAUNCH	패널 및 실행
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	타일링된 창을 다른 창 위로 끌면 서로 자리가 바뀝니다.
 Drag a floating window to a screen edge: it joins the layout.	플로팅 창을 화면 가장자리로 끌면 레이아웃에 합류합니다.
 Highlight the place a dragged window would take.	끌고 있는 창이 놓일 위치를 강조 표시합니다.
-Overview	개요
-Every workspace and window on one screen.	모든 작업 영역과 창을 한 화면에 표시합니다.
-Click a window to go to it; middle click closes it.	창을 클릭하면 해당 창으로 이동하고, 가운데 단추를 클릭하면 닫힙니다.
-Drag a window onto another panel to move it there.	창을 다른 패널로 끌어 옮기세요.
-Show all windows at once	모든 창을 한 번에 표시
 Appearance	모양
 Theme, window style and panel look in one click.	테마, 창 스타일, 패널 모양을 한 번에 설정합니다.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	색 테마를 선택하거나 창과 패널의 모양을 변경하세요. 설정에서 전체 갤러리를 둘러보고 사용자 지정 테마를 만들 수 있습니다.
 Press "All settings of the section" for theme gallery.	테마 갤러리를 보려면 "이 섹션의 모든 설정"을 누르세요.
-Open the settings	설정 열기
 Colour theme of the shell.	셸의 색 테마입니다.
 Font for interface and menus.	인터페이스와 메뉴의 글꼴입니다.
 Round, slightly round or square corners of windows.	창 모서리를 둥글게, 약간 둥글게 또는 각지게 설정합니다.
 Windows not in front let the wallpaper through (100 = solid).	앞에 있지 않은 창에서 배경 화면이 비쳐 보입니다(100 = 불투명).
+Panel	패널
 Programs, workspaces, tray and clock in one bar.	프로그램, 작업 영역, 트레이, 시계를 한 막대에 표시합니다.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	패널에는 실행 중이거나 고정한 프로그램, 작업 영역, 트레이가 표시됩니다. 프로그램 단추를 가리키면 창의 실시간 미리 보기가 나타나며, 한 프로그램의 여러 창이 단추 하나를 공유할 수 있습니다. 단추 아래의 가는 막대는 프로그램이 작업 중임을 뜻합니다. 패널은 크기, 모서리, 투명도, 화면 위치, 각 구성 요소까지 원하는 대로 바꿀 수 있습니다.
 Point at a button: a preview of the window opens above it.	단추를 가리키면 위쪽에 창 미리 보기가 열립니다.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	한 프로그램의 창이 단추 
 A click on the button of the active window minimizes it.	활성 창의 단추를 클릭하면 최소화됩니다.
 Show the windows of every workspace on the panel.	모든 작업 영역의 창을 패널에 표시합니다.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	숫자 1…9와 함께 쓰는 바로 가기는 패널의 처음 아홉 개 단추를 누릅니다.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	패널의 빈 곳을 마우스 오른쪽 버튼으로 누르고 “패널 편집”을 선택하세요. 아래 모든 작업이 거기서 이루어지고 결과가 바로 보입니다.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	패널을 화면의 어느 가장자리로든 옮기고, 가장자리 전체로 늘리거나 내용에 맞게 줄이고, 가장자리와의 간격을 정하세요.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	막대를 따라 요소(로고, 데스크톱, 프로그램, 트레이, 시계)를 끌어 옮기고, 요소를 눌러 숨기거나 표시하세요.
+Floating islands: the bar falls apart into separate floating plates.	떠 있는 섬: 막대가 떨어져 있는 별도의 판들로 나뉩니다.
+Drag a part anywhere along the bar: it stays where you let go of it.	부분을 막대의 원하는 위치로 끌어다 놓으면 놓은 자리에 그대로 있습니다.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	모든 아이콘을 독립된 섬으로 꺼낼 수 있습니다: 플레이어, 마이크, 기기 배터리, 파일 선반, 숨겨진 아이콘 버튼.
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI 에이전트 섬: 에이전트가 하는 일을 보여 줍니다. 편집기에서 켭니다.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	파일 선반: 개수가 표시되는 패널 아이콘. 파일을 놓은 뒤 원하는 프로그램으로 끌어 놓으세요. 기본값은 꺼짐: 편집기에서 켜세요(위젯, 도구).
+Your own font and colours for the panel are in Settings → Panel.	패널 전용 글꼴과 색은 “설정 → 패널”에 있습니다.
 One search box for programs, files and sums.	프로그램, 파일, 계산을 한 검색 상자에서 처리합니다.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	검색 키를 누르고 몇 글자를 입력한 다음 Enter를 누르세요. 프로그램과 파일을 찾아 주고 계산도 해 줍니다. 더 이상 메뉴를 뒤질 필요가 없습니다.
 Open search	검색 열기
 Run a command from search	검색에서 명령 실행
-Open the clipboard history	클립보드 기록 열기
 Find files on your disks by name.	디스크에서 이름으로 파일을 찾습니다.
 Type a sum and search gives the answer.	수식을 입력하면 검색이 답을 알려 줍니다.
 Find apps from the Microsoft Store too.	Microsoft Store 앱도 찾습니다.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	실행한 항목을 기억해 먼저
 How many results the list shows.	목록에 표시할 결과 수입니다.
 Quick settings	빠른 설정
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, 소리, 야간 모드, 알림을 바로 사용합니다.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다. “집중” 타일은 분 단위 타이머를 정하는 휠을 엽니다. 타이머가 도는 동안 패널은 시계 아래에 남은 시간을 분으로 보여 줍니다.
+Press the Focus tile, turn the wheels to the time you need and press Start.	“집중” 타일을 누르고, 휠을 원하는 시간으로 돌린 다음 시작을 누르세요.
 Open quick settings	빠른 설정 열기
 Open the notification center	알림 센터 열기
 Notifications of programs appear as a card near the panel.	프로그램 알림이 패널 근처에 카드로 표시됩니다.
 The standard Windows banner is not shown.	Windows 기본 알림 배너는 표시되지 않습니다.
 A player card with the track that is playing.	재생 중인 곡이 표시되는 플레이어 카드입니다.
-Screenshots and recording	스크린샷 및 녹화
-A picture, a GIF or a video of any part of the screen.	화면의 원하는 부분을 사진, GIF, 비디오로 저장합니다.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow의 스크린샷 도구는 Windows 도구보다 기능이 많습니다. 화면에서 바로 화살표, 상자, 펜, 흐림 효과로 표시하고 복사, 저장하거나 창 위에 고정할 수 있습니다. GIF 및 비디오 단추는 선택한 영역을 녹화합니다. GIF는 클릭 한 번으로 채팅용으로, 비디오는 컴퓨터 소리와 원하면 마이크까지 담습니다. 두 번째 키인 PrintScreen은 게임에서도 작동합니다. 기본적으로 이 키는 Windows 도구가 사용하며, 아래에서 NotNow의 도구를 켤 수 있습니다.
 Select an area with the mouse, then pick a tool on the bar under it.	마우스로 영역을 선택한 다음 아래 막대에서 도구를 선택하세요.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	GIF 또는 비디오를 누르면 3초 후 녹화가 시작됩니다. 타이머를 클릭하면 중지되며, 파일은 비디오 폴더의 Recordings에 저장됩니다.
-Screenshot (once switched on below)	스크린샷(아래에서 켠 경우)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S와 PrintScreen이 Windows 도구 대신 NotNow 도구를 엽니다.
-What plays on the computer is recorded with the video.	컴퓨터에서 재생되는 소리가 비디오와 함께 녹음됩니다.
-Your voice is recorded with the video too.	사용자의 음성도 비디오와 함께 녹음됩니다.
 On-screen keyboard	화상 키보드
 Type with the mouse or a touch screen.	마우스나 터치 스크린으로 입력합니다.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	영어와 러시아어 배열의 작은 키보드가 화면에 표시되며, 입력 중인 프로그램의 포커스를 빼앗지 않습니다. 빠른 설정에서 열고, 원하는 곳으로 끌고, 가장자리를 끌어 크기를 조절하세요.
 Paste something you copied a while ago.	예전에 복사한 항목을 붙여넣습니다.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	복사한 모든 항목이 기억되므로 목록을 열어 이전 텍스트나 그림을 골라 붙여넣을 수 있습니다. 암호 관리자에서 복사한 암호는 저장되지 않습니다. 기본적으로 기록은 메모리에만 있다가 종료하면 사라지며, 디스크에 유지하거나 끌 수도 있습니다. 탭은 목록을 텍스트, 링크, 이미지, 파일, 고정된 항목으로 나눕니다. 저장된 기록은 사용 중인 Windows 계정용으로 암호화됩니다.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tab 또는 Ctrl+1…6을 눌러 탭을 전환하세요: 전체, 텍스트, 링크, 이미지, 파일, 고정됨.
+Open the clipboard history	클립보드 기록 열기
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow가 기록을 보관하고 바로 가기(키 페이지)로 엽니다.
 Keep the history on the disk after you quit.	종료 후에도 기록을 디스크에 유지합니다.
+The saved history is readable only from your Windows account.	저장된 기록은 사용 중인 Windows 계정에서만 읽을 수 있습니다.
 How many entries are kept.	보관할 항목 수입니다.
 Entries older than this many days are deleted.	이 일수보다 오래된 항목은 삭제됩니다.
+Start tiling	타일링 시작
+Turn on clipboard history	클립보드 기록 켜기
 Welcome	시작
+What's new	새로운 기능
+Welcome to NotNow Shell	NotNow Shell에 오신 것을 환영합니다
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	사용자에게 맞춰지는 셸: 창이 알아서 제자리를 찾고, 필요한 모든 기능이 키 하나로 가까이에 있습니다.
+Start typing and find anything: programs and files.	입력만 시작하면 프로그램과 파일 등 무엇이든 찾을 수 있습니다.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	내 패널, 내 규칙: 원하는 가장자리로 옮기고, 늘리고, 아이콘을 숨기고, 섬으로 묶고, 글꼴과 색을 직접 고르세요.
+Right-click → Edit panel	오른쪽 클릭 → 패널 편집
+Themes	테마
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	클릭 한 번으로 모든 색을 바꿉니다. 기본 제공 테마 또는 배경 화면 색을 사용하세요.
+Settings → Appearance	설정 → 모양
+Settings → Laboratory	설정 → 실험실
+Find and start anything	무엇이든 찾아서 실행
+WHAT NOTNOW CAN DO	NOTNOW 기능
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	이 안내는 파일이나 창에 영향을 주지 않습니다. 패널 메뉴 또는 설정의 정보에서 다시 열 수 있습니다.
+Nothing new yet.	아직 새로운 내용이 없습니다.
+VERSION 	버전
+Off for now: turn it on with the button below or in Settings → Laboratory.	지금은 꺼져 있음: 아래 버튼이나 “설정 → 실험실”에서 켜세요.
+YOUR PANEL, YOUR WAY	내 패널, 내 방식대로
+GESTURES	제스처
+KEYS	키
+SETTINGS	설정
+Start	시작
+Next: 	다음:
+Done	완료
+Close	닫기
+en	ko
+Find a feature	기능 찾기
 Dark	어둡게
 Light	밝게
 From wallpaper	배경 화면에서 가져오기
 NotNow replaced the taskbar	NotNow가 작업 표시줄을 대체했습니다
 Windows itself is untouched. Three things work differently now:	Windows 자체는 그대로 유지됩니다. 이제 세 가지 동작이 달라집니다:
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows 작업 표시줄은 숨겨지고 NotNow 패널이 대신합니다
 The Win key opens the search for programs and files	Win 키로 프로그램 및 파일 검색을 엽니다
 Windows take their places side by side by themselves	창이 겹치지 않고 자동으로 나란히 정렬됩니다
 Take everything back	원래대로 복원
@@ -330,6 +394,7 @@ I move and resize windows myself	직접 창 이동 및 크기 조절
 Switch it later with	나중에 전환하는 방법:
 The main key	기본 키
 Every NotNow shortcut starts with it.	모든 NotNow 바로 가기 키는 이 키로 시작합니다.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	권장. 짧은 단축키: Win + Space는 자판 배열 전환이 아니라 검색을 엽니다.
 Nothing is taken from Windows; the shortcuts are longer.	Windows 기본 키를 변경하지 않지만 바로 가기 키가 더 길어집니다.
 It worked. Esc closes the search.	완료되었습니다. Esc 키로 검색을 닫습니다.
 Try it now: press	지금 눌러보세요:
@@ -338,17 +403,17 @@ All set	모든 준비 완료
 Three things to start with:	시작하기 위한 세 가지 추천:
 find and start anything	무엇이든 검색하고 실행
 go to another desktop	다른 바탕 화면으로 이동
-see every window at once	모든 창을 한눈에 보기
 Start NotNow together with Windows	Windows 시작 시 NotNow 실행
 Open the guide to everything  ›	전체 가이드 열기  ›
 Settings and this guide: right-click the panel.	설정 및 가이드: 패널을 마우스 오른쪽 단추로 클릭하세요.
 Skip	건너뛰기
-Back	뒤로
 Next	다음
-Empty	비어 있음
 New workspace	새 데스크톱
+Workspace 	데스크톱 
+Empty	비어 있음
 No open windows	열린 창 없음
-NotNow Shell — overview	NotNow Shell — 창 개요
+Focus 	집중 지원 
+ min	분
 Tray icons	트레이 아이콘
 hidden	숨김
 Off	끔
@@ -357,18 +422,29 @@ More	자세히
 Cancel	취소
 TILE	타일
 FREE	자유
+Lang	언어
 Net	네트워크
+Speed	속도
+Battery	배터리
+Quick	빠른
 CPU	CPU
+Agents	에이전트
+Player	플레이어
+Mic	마이크
+Devs	기기
+Shelf	셸프
+Hidden	숨김
 Could not save	저장할 수 없음
 Pictures	사진
 Picture for the logo	로고 이미지
+Panel wallpaper	패널 배경화면
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	달력 및 알림
 Tiling is on. Click to pause	타일 정렬 사용 중. 클릭하여 일시 중지
 Windows are free. Click to tile them	창이 자유 배치 상태입니다. 클릭하여 타일 정렬
 Keyboard layout	키보드 레이아웃
 Network	네트워크
 Network speed	네트워크 속도
-Battery	배터리
 System load	시스템 부하
 Exit safe mode (restart)	안전 모드 종료 (다시 시작)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	안전 모드에서는 키보드 후크, 작업 표시줄 변경, 트레이 제어 및 타일 정렬 없이 실행됩니다
@@ -379,12 +455,15 @@ Clock	시계
 Window title	창 제목
 File Explorer	파일 탐색기
 Show desktop	바탕 화면 표시
+Device charge	기기 배터리
+File shelf	파일 선반
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	NotNow 다시 시작
+Settings and help	설정 및 도움말
 Edit panel	패널 편집
 Restart in safe mode	안전 모드로 다시 시작
 Recovery	복구
 Select block	블록 선택
-Workspace 	데스크톱 
 Toggle tiling	타일 정렬 전환
 Remove divider	구분선 제거
 Unpin from panel	패널에서 고정 해제
@@ -395,36 +474,66 @@ Always on top	항상 위에 표시
 Why is it here?	왜 여기에 있나요?
 New window	새 창
 Pin to panel	패널에 고정
-today at 	오늘 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	이 7-Zip 압축 파일의 파일 목록 헤더를 읽을 수 없어 표시되지 않습니다.
 folder	개 폴더
-folders	개 폴더
-The file is empty.	파일이 비어 있습니다.
-The file is not available.	파일을 사용할 수 없습니다.
-This picture can't be shown.	이 이미지를 표시할 수 없습니다.
-+ lines	+ 줄
- lines	줄
-This PDF can't be shown (it may be protected).	이 PDF를 표시할 수 없습니다(보호되어 있을 수 있음).
- pages	페이지
-No text could be read from this document.	이 문서에서 텍스트를 읽을 수 없습니다.
-The contents of this archive can't be listed.	이 압축 파일의 내용을 표시할 수 없습니다.
-There is no preview for this file.	이 파일에 대한 미리 보기가 없습니다.
-Windows can't play this file here. Enter opens it in your player.	Windows에서 이 파일을 재생할 수 없습니다. Enter 키를 누르면 플레이어에서 열립니다.
-… the first 64 KB are shown	… 처음 64KB만 표시됨
-The folder is empty.	폴더가 비어 있습니다.
-Loading…	로드 중…
-NotNow Shell — preview	NotNow Shell — 미리 보기
-Folder	폴더
-Text	텍스트
-Log	로그
-Icon	아이콘
-File	파일
-file	개 파일
-files	개 파일
-Power saver	최고의 전원 효율성
-Balanced	균형 잡힌
-Better performance	향상된 성능
-Best performance	최고의 성능
+File received: 	파일을 받았습니다: 
+Sent to the phone: 	휴대폰으로 보냄: 
+NotNow Shell — quick settings	NotNow Shell — 빠른 설정
+NotNow Shell — now playing	NotNow Shell — 현재 재생 중
+NotNow Shell — notifications	NotNow Shell — 알림
+Show	표시
+Volume	볼륨
+Brightness	밝기
+PC screen only	PC 화면만
+Duplicate	복제
+Extend	확장
+Second screen only	두 번째 화면만
+  (recommended)	  (권장)
+ Hz	Hz
+Mute	음소거
+Customize	사용자 지정
+Add device	장치 추가
+Hours	시간
+Minutes	분
+Pause	일시 중지
+Play	재생
+Previous	이전
+Clear all	모두 지우기
+Do not disturb	방해 금지
+Nothing is playing	재생 중인 미디어가 없음
+History is off in Privacy	기록이 “개인 정보”에서 꺼져 있습니다
+No notifications	새 알림이 없습니다
+h	시간
+min	분
+Notifications pause until it ends.	알림은 끝날 때까지 일시 중지됩니다.
+Choose how long.	길이를 선택하세요.
+battery 	배터리 
+, charging	, 충전 중
+Receive files from a phone	휴대폰에서 파일 받기
+Send files to a phone	휴대폰으로 파일 보내기
+Scan with the phone's camera	휴대폰 카메라로 스캔하세요
+ min left	분 남음
+Stop sharing	공유 중지
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	공유 클립보드, 파일과 링크 보내기, 휴대폰 알림 보기, Android 휴대폰으로 PC 제어를 지원합니다. Windows가 NotNow의 네트워크 허용을 물을 수 있습니다. 개인 네트워크에서 허용하세요.
+Turn on phone link	휴대폰 연결 켜기
+ wants to connect	 연결을 요청합니다
+Is this the same number as on the phone?	휴대폰에 표시된 번호와 같습니까?
+Now confirm on the phone…	이제 휴대폰에서 확인하세요…
+Same	일치
+Different	불일치
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	휴대폰에서 NotNow를 열고 “컴퓨터 찾기”를 눌러 이 PC를 선택하세요. 두 화면에 번호가 표시됩니다.
+Forget	삭제
+Connect a phone	휴대폰 연결
+Connect another phone	다른 휴대폰 연결
+Sharing	공유
+Without the app	앱 없이
+Shared clipboard	공유 클립보드
+Phone notifications	휴대폰 알림
+Receive files from the phone	휴대폰에서 파일 받기
+Tick the programs the phone can start. The phone shows only these.	휴대폰에서 실행할 수 있는 프로그램을 선택하세요. 휴대폰에는 이 프로그램만 표시됩니다.
+Programs on the phone	휴대폰의 프로그램
+Choose	선택
+Received files	받은 파일
+Phone app (APK)	휴대폰 앱 (APK)
 Landscape	가로
 Portrait	세로
 Landscape (flipped)	가로(대칭 이동)
@@ -432,8 +541,6 @@ Portrait (flipped)	세로(대칭 이동)
 Monitors	모니터
 Night light	야간 모드
 Colour filter	색상 필터
-Built-in display	내장 디스플레이
-Display	디스플레이
 Grey	회색조
 Invert	반전
 None	없음
@@ -441,25 +548,24 @@ Night, filter	야간, 필터
 Night light on	야간 모드 켬
 Filter: 	필터: 
 Monitors, colour	모니터 및 색상
+ h	시간
+ h 	시간 
 No adapter	어댑터 없음
 On	켬
 Airplane mode	비행기 탑승 모드
 Unavailable	사용할 수 없음
-Do not disturb	방해 금지
 Power mode	전원 모드
 Project	프로젝트
  display	개 디스플레이
 Focus	집중 지원
- min left	분 남음
 Theme	테마
- h	시간
+Display	디스플레이
  d	일
 Primary	기본
 Resolution	해상도
 Refresh rate	새로 고침 빈도
 Scale	배율
 Orientation	방향
- Hz	Hz
 In Windows settings	Windows 설정에서
 SDR brightness	SDR 밝기
 all screens	모든 화면
@@ -469,22 +575,14 @@ Keep these display settings?	이 디스플레이 설정을 유지하시겠습니
 Keep	변경 내용 유지
 Revert	되돌리기
 Brightness unavailable	밝기를 사용할 수 없음
-Add device	장치 추가
 Windows display settings	Windows 디스플레이 설정
-Nothing is playing	재생 중인 미디어가 없음
-Clear all	모두 지우기
-No notifications	새 알림이 없습니다
-Show	표시
-Volume	볼륨
-Brightness	밝기
-PC screen only	PC 화면만
-Duplicate	복제
-Extend	확장
-Second screen only	두 번째 화면만
-  (recommended)	  (권장)
-NotNow Shell — quick settings	NotNow Shell — 빠른 설정
-NotNow Shell — now playing	NotNow Shell — 현재 재생 중
-NotNow Shell — notifications	NotNow Shell — 알림
+Power saver	최고의 전원 효율성
+Balanced	균형 잡힌
+Better performance	향상된 성능
+Best performance	최고의 성능
+Built-in display	내장 디스플레이
+Search settings	설정 검색
+NotNow Shell settings	NotNow Shell 설정
 Uninstall 	제거 
 The installer is damaged	설치 프로그램이 손상되었습니다
 Download it again.	다시 다운로드하세요.
@@ -502,37 +600,29 @@ Finish	완료
 Launch NotNow Shell	NotNow Shell 실행
 Remove 	제거 
 The program and its settings will be removed.	프로그램과 해당 설정이 제거됩니다.
-Remove	제거
 Close it and try again.	종료한 후 다시 시도하세요.
  is removed	이(가) 제거되었습니다
 Could not remove everything	모든 항목을 제거할 수 없습니다
-Shelf	셸프
 Drop files here	여기에 파일 놓기
 Drag all	모두 드래그
-The files stay where they are	원본 파일은 원래 위치에 유지됩니다
-Drag a row into any program	원하는 프로그램으로 행 드래그
+Drop files here, then drag them out	여기에 파일을 놓으면 나중에
+into any program	원하는 프로그램으로 끌어 놓을 수 있습니다
+To the phone	휴대폰으로
 NotNow Shell — shelf	NotNow Shell — 셸프
- file	개 파일
- files	개 파일
+Change	변경
 NotNow Shell — pinned picture	NotNow Shell — 고정된 이미지
-Frame	테두리
-Arrow	화살표
-Blur	흐림
-Pen	펜
 Pin	고정
-Save	저장
-Copy	복사
-Drag to select an area  ·  F whole screen  ·  Esc cancel	드래그하여 영역 선택  ·  F 전체 화면  ·  Esc 취소
-Recording starts in 	녹화 시작까지: 
+Window	창
+Click a window  ·  W back to an area  ·  Esc cancel	창을 클릭하세요  ·  W 영역 선택으로 돌아가기  ·  Esc 취소
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	영역을 드래그하세요  ·  F 전체 화면  ·  W 창  ·  Esc 취소
 Stop	중지
+Resume	계속
+Paused	일시 중지됨
 Saving…	저장 중…
-No video encoder — try GIF	비디오 인코더 없음 — GIF로 시도하세요
-Could not record	녹화할 수 없음
-NotNow Shell — recording	NotNow Shell — 화면 녹화
-Select a larger area to record	녹화할 영역을 더 크게 선택하세요
+The disk is full: free some space and try again	디스크가 가득 찼습니다. 공간을 확보한 후 다시 시도하세요
+Could not write the file: check the folder and access	파일을 쓸 수 없습니다. 폴더와 액세스 권한을 확인하세요
 Saved: 	저장됨: 
 Couldn't save the picture	이미지를 저장할 수 없습니다
-NotNow Shell — screenshot	NotNow Shell — 화면 캡처
 Apps	앱
 AI	AI
 System	시스템
@@ -565,7 +655,6 @@ Columns	열
 Monocle	모노클
 File manager	파일 관리자
 Power settings	전원 설정
-NotNow Shell settings	NotNow Shell 설정
 Restore Windows Explorer & Exit	Windows 탐색기 복원 및 종료
 Exit NotNow	NotNow 종료
 Activate	활성화
@@ -675,7 +764,6 @@ Calculator and unit converter	계산기 및 단위 변환기
 Read the NTFS file table for a fast file index (asks for administrator rights)	빠른 파일 인덱스를 위해 NTFS 파일 테이블 읽기 (관리자 권한 필요)
 Folders for content search (semicolon-separated; empty = your user folder)	내용 검색 대상 폴더 (세미콜론으로 구분, 비워 둠 = 사용자 폴더)
 Notifications and calendar	알림 및 달력
-Window overview	창 개요
 Follow Windows	Windows 설정 따름
 English	영어
 Russian	러시아어
@@ -735,7 +823,6 @@ Motion	애니메이션
 Follow system	시스템 설정 따름
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	이 실행 취소는 다른 데스크톱에도 영향을 줍니다. 먼저 해당 데스크톱의 최신 변경 사항을 취소하세요. 기록이 만료된 경우 이 이동을 취소할 수 없습니다.
 Got it	확인
-Change	변경
 Smart layout templates (experimental)	스마트 레이아웃 템플릿 (실험적 기능)
 Save this workspace layout	이 데스크톱 레이아웃 저장
 Restore this workspace layout	이 데스크톱 레이아웃 복원
@@ -778,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	숫자 1�
 Show where a dragged window will land	드래그한 창이 놓일 위치 표시
 Tile here	여기에 타일 정렬
 Show the charge of keyboard, mouse and gamepad	키보드, 마우스 및 게임패드 잔량 표시
- of 	 / 
-memory	메모리
-GPU	GPU
-working	작업 중
 waiting for you	응답 대기 중
 AI agents: click to connect	AI 에이전트: 클릭하여 연결
 AI agents: no sessions	AI 에이전트: 세션 없음
+No hidden icons	숨겨진 아이콘이 없습니다
 Order, names, and which icons stay on the panel	아이콘 순서, 이름 및 패널에 유지할 아이콘
 Order and names of the icons	아이콘 순서 및 이름
 No application icons yet	앱 아이콘이 아직 없습니다
@@ -798,17 +882,22 @@ Network: Wi-Fi	네트워크: Wi-Fi
 Network: Ethernet	네트워크: 이더넷
 No network connection	네트워크 연결 없음
 Network speed: 	네트워크 속도: 
+Wireless devices: nothing to charge	무선 장치: 충전할 것 없음
 , charge it	, 충전하세요
+. Middle click turns it off	. 가운데 버튼 클릭으로 끕니다
 Microphone off: 	마이크 꺼짐: 
 . Middle click turns it on	. 가운데 클릭으로 켬
-Shelf: 	셸프: 
-. Click to open	. 클릭하여 열기
+ · right click: arrange	 · 마우스 오른쪽 클릭: 정렬
+Player: nothing is playing	플레이어: 재생 중인 항목 없음
 Battery 	배터리 
 , on mains power	, 전원에 연결됨
 Microphone off	마이크 꺼짐
 Microphone on	마이크 켜짐
+Focus is over	집중 지원이 끝났습니다
+Notifications are back on.	알림이 다시 켜졌습니다.
+Missed: 	놓침: 
+Nothing missed.	놓친 알림이 없습니다.
 Unmute	음소거 해제
-Mute	음소거
 Volume mixer	볼륨 믹서
 Turn the microphone on	마이크 켜기
 Networks and Wi-Fi	네트워크 및 Wi-Fi
@@ -819,13 +908,14 @@ Language and keyboard settings	언어 및 키보드 설정
 Task Manager	작업 관리자
 Open the shelf	셸프 열기
 Turn the shelf off	셸프 끄기
-Pause	일시 중지
-Play	재생
 Next track	다음 트랙
 Previous track	이전 트랙
 Hide the player	플레이어 숨기기
 Context menu	상황에 맞는 메뉴
- · right click: arrange	 · 마우스 오른쪽 클릭: 정렬
+Your free trial has ended	무료 체험 기간이 끝났습니다
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell을 사용해 주셔서 감사합니다. 계속 사용하려면 Telegram에서 정식 버전을 받으세요. 설정은 그대로 유지됩니다.
+Buy NotNow Shell	NotNow Shell 구입
+Exit	종료
 Style	스타일
 Elements	요소
 Behavior	동작
@@ -863,19 +953,20 @@ Corner radius	모서리 반경
 Opacity	불투명도
 Distance from edge	가장자리와의 거리
 Width	너비
+Wallpaper dim	배경화면 어둡기
 How many desktops	데스크톱 수
 Fit content width	콘텐츠 너비에 맞춤
 Show the panel on this screen	이 화면에 패널 표시
 Tray icons on this screen	이 화면에 트레이 아이콘 표시
 Floating islands	플로팅 아일랜드
-The mouse wheel over the panel switches desktops	패널 위에서 마우스 휠로 데스크톱 전환
+Wheel over the panel switches desktops	패널 위 휠로 데스크톱 전환
 Windows of one program share a button	같은 프로그램의 창들을 하나의 단추로 결합
 Windows of every desktop	모든 데스크톱의 창 표시
 Window thumbnail on hover	마우스를 올리면 창 축소판 그림 표시
 The middle mouse button closes a window	마우스 가운데 단추로 창 닫기
 Show desktop button in the corner	모서리에 '바탕 화면 표시' 단추 배치
 AI agents: what your assistants are doing	AI 에이전트: 도우미들이 하는 일
-File shelf at the screen edge	화면 가장자리의 파일 셸프
+File shelf: an icon on the panel	파일 선반: 패널의 아이콘
 Tray icons in a drawer	트레이 아이콘을 서랍에 숨기기
 12-hour time (AM / PM)	12시간 형식 (오전/오후)
 Keyboard layout (EN / RU)	키보드 레이아웃 (EN / RU)
@@ -890,6 +981,8 @@ Accent	테마 컬러
 Muted	흐리게
 ‹ Previous	‹ 이전
 Next ›	다음 ›
+Desktop	바탕화면
+File…	파일…
 Middle	가운데
 End	끝
 When window maximized	창이 최대화되었을 때
@@ -915,6 +1008,7 @@ Panel text colour (empty = the theme's)	패널 텍스트 색상 (비워 둠 = �
 Panel edge, px (0 = a thin line)	패널 가장자리 테두리 (px, 0 = 얇은 선)
 Panel edge colour (empty = accent)	패널 테두리 색상 (비워 둠 = 테마 컬러)
 Panel shadow, %	패널 그림자 (%)
+Panel wallpaper dim, %	패널 배경화면 어둡기, %
 Desktops on the panel	패널의 데스크톱
 Desktop labels, comma separated (up to 2 characters each)	데스크톱 라벨 (쉼표 구분, 각 최대 2자)
 Frame colour (empty = accent)	테두리 색상 (비워 둠 = 테마 컬러)
@@ -924,8 +1018,10 @@ Window corners	창 모서리
 Opacity of windows not in front, % (100 = solid)	비활성 창 불투명도 (%) (100 = 완전 불투명)
 Comfortable window width	적정 창 너비
 Comfortable window height	적정 창 높이
+The mouse wheel over the panel switches desktops	패널 위에서 마우스 휠로 데스크톱 전환
 Window management (tiling)	창 관리 (타일 정렬)
 Tray icons in the panel	패널의 트레이 아이콘
+Web search engine	웹 검색 엔진
 More games for the Games tab	'게임' 탭의 추가 게임
 Drives to search for files (empty = all)	파일 검색 드라이브 (비워 둠 = 전체)
 Folders left out of the file search	파일 검색에서 제외할 폴더
@@ -937,19 +1033,14 @@ Panel length, % of the edge (for the percent mode)	패널 길이 (화면 가장�
 Show Windows notifications in NotNow Shell's card	NotNow Shell 카드에 Windows 알림 표시
 Hide the Windows banner of those notifications	해당 알림의 Windows 기본 배너 숨기기
 Now playing player	'현재 재생 중' 플레이어
-Second screenshot key (works in games too)	보조 화면 캡처 키 (게임에서도 작동)
+Clipboard history (turn it on in Laboratory)	클립보드 기록(실험실에서 켜기)
 Run a command (opens search)	명령 실행 (검색 열기)
 Terminal (Windows Terminal)	터미널 (Windows 터미널)
+Hidden tray icons (arrows, Enter, Esc)	숨겨진 트레이 아이콘(화살표, Enter, Esc)
 Microphone off / on	마이크 켜기 / 끄기
 Show an icon while the microphone is off	마이크가 꺼져 있을 때 아이콘 표시
-Quick preview on Space	Space 키로 빠른 미리 보기
-Quick preview key	빠른 미리 보기 키
-Quick preview on Space in Windows Explorer and on the desktop	Windows 파일 탐색기 및 바탕 화면에서 Space 키로 빠른 미리 보기
 Programs whose full screen is no game (NotNow shortcuts keep working there)	전체 화면이지만 게임이 아닌 프로그램 (NotNow 바로 가기 유지)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	Windows 도구 대신 NotNow 화면 캡처 사용 (Win+Shift+S 및 PrintScreen)
-Screenshot	화면 캡처
-Computer sound in screen videos	화면 녹화에 컴퓨터 소리 포함
-Microphone in screen videos	화면 녹화에 마이크 소리 포함
+Folder for screen videos (empty: Videos\\Recordings)	화면 동영상 폴더 (비우면: Videos\\Recordings)
 System load (processor, memory, graphics card)	시스템 부하 (프로세서, 메모리, 그래픽 카드)
 Network speed (download and upload)	네트워크 속도 (다운로드 및 업로드)
 Keep the Windows Start menu (Win key) with the taskbar hidden	작업 표시줄이 숨겨진 상태에서도 Windows 시작 메뉴(Win 키) 유지
@@ -958,6 +1049,7 @@ Keep a clipboard history	클립보드 검색 기록 유지
 Clipboard entries kept	보관할 클립보드 항목 수
 Clipboard history age, days (0 = no limit)	클립보드 기록 보관 일수 (0 = 제한 없음)
 Keep the clipboard history after a restart	다시 시작한 후에도 클립보드 기록 유지
+Encrypt the saved clipboard history for this Windows account	저장된 클립보드 기록을 이 Windows 계정용으로 암호화
 Application icon shape	응용 프로그램 아이콘 모양
 Corner radius for custom icons, % of the size (0 square, 50 circle)	사용자 지정 아이콘 모서리 곡률 (% 비율, 0 = 사각형, 50 = 원)
 Seconds on the panel clock	패널 시계에 초 표시
@@ -968,6 +1060,11 @@ Pin window on top	창을 항상 위에 고정
 Floating console (show or hide)	플로팅 콘솔 (표시 또는 숨기기)
 Scratchpad 2	스크래치패드 2
 Scratchpad 3	스크래치패드 3
+How windows glide into place	창이 제자리로 이동하는 방식
+A new window appears	새 창 나타나기
+Switching workspaces	작업 공간 전환
+Layout by number of windows (for example 4:grid;7:columns)	창 개수에 따른 레이아웃(예: 4:grid;7:columns)
+Pointer follows focus shortcuts	포커스 단축키를 포인터가 따라감
 How many windows glide at once (0 = none)	동시에 미끄러지듯 이동하는 창 수 (0 = 없음)
 Live wallpaper behind windows	창 뒤에 라이브 배경 화면 표시
 Monospace font for code (empty = automatic)	코드용 고정폭 글꼴 (비워 둠 = 자동)
@@ -1006,7 +1103,14 @@ Check rules: hold here and drag onto a window	규칙 확인: 여기를 누른 �
 Version	버전
 Settings file	설정 파일
 Emergency exit, at any moment	긴급 종료 (언제든지 가능)
+Licence	라이선스
+Free trial	무료 체험
+Privacy policy (opens the web page)	개인정보 처리방침(웹 페이지 열기)
+Help	도움말
+Your settings	내 설정
 Third-party licenses (opens the folder)	타사 라이선스 (폴더 열기)
+Save settings to a file…	설정을 파일로 저장…
+Load settings from a file…	파일에서 설정 불러오기…
 Open the data folder (settings and logs)	데이터 폴더 열기 (설정 및 로그)
 Collect report (a zip on the desktop)	보고서 수집 (바탕 화면에 zip 파일 생성)
 Theme name	테마 이름
@@ -1026,14 +1130,14 @@ More settings (	추가 설정 (
 Edit the panel…	패널 편집…
 Give the Win key back to Windows	Win 키를 Windows로 반환
 Give Windows its dark/light mode back	어둡게/밝게 모드를 원래대로 복원
-Do not start NotNow with Windows	Windows 시작 시 NotNow를 실행하지 않음
+Windows taskbar	Windows 작업 표시줄
+Windows Snap (window snapping)	Windows 스냅(창 맞추기)
 Give everything back and exit (taskbar, Snap, Explorer)	모두 원래대로 복원하고 종료 (작업 표시줄, 스냅, 탐색기)
 Leave as is	유지
 Tiled	타일 정렬됨
 Floating	플로팅
 Custom	사용자 지정
 Win (recommended)	Win (권장)
-Hidden	숨김
 Icon with a player window	플레이어 창이 있는 아이콘
 Just what is on it	콘텐츠 크기만큼만
 A share of the edge	화면 가장자리의 일부
@@ -1052,12 +1156,51 @@ Numbers	숫자
 While a window is maximized	창이 최대화되어 있을 때
 Always (shows at the edge or while Win is held)	항상 (가장자리에 마우스를 올리거나 Win 키를 누르면 표시)
 Never	안 함
+Normal (smaller files)	보통 (파일이 작음)
+High (sharp text)	높음 (선명한 텍스트)
+60 (smooth, bigger files)	60 (부드러움, 파일이 큼)
+Springy (a little overshoot)	탄력 있게(살짝 튕김)
+Quick and sharp	빠르고 날렵하게
+Smooth	부드럽게
+Just there	바로 제자리에
+Grows out of its tile	제자리에서 커지기
+Slides away and fades	옆으로 밀리며 사라짐
+Fades	서서히 사라짐
 Slightly round	약간 둥글게
 As Windows draws them	Windows 표준 모양
 As they are	있는 그대로
 Roomy	여유롭게
 Never pause it	일시 중지하지 않음
 Pause while windows cover the desktop	창이 바탕 화면을 가릴 때 일시 중지
+Programs and files	프로그램 및 파일
+ on the panel	 패널에 표시
+Cannot be applied: 	적용할 수 없음: 
+✓ applied	✓ 적용됨
+yours	사용자 생성
+licence: 	라이선스: 
+New rule	새 규칙
+New theme	새 테마
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	아직 규칙이 없습니다. 규칙은 한 프로그램의 창을 어떻게 할지(플로팅, 항상 위, 데스크톱, 크기) NotNow에 알려 줍니다.
+The Windows dark/light mode is back as it was	Windows 어둡게/밝게 모드가 원래대로 복원되었습니다
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	NotNow Shell을 닫고 Windows를 원래 상태로 복원합니다:\n\n• Windows 작업 표시줄 및 바탕 화면 영역이 복원됩니다.\n• 창 스냅 기능이 다시 켜집니다.\n• 로그인 셸 설정이 탐색기로 복원됩니다(설정된 경우).\n• 탐색기가 시작됩니다.\n\n설정은 유지됩니다. 계속하시겠습니까?
+• NotNow no longer starts with Windows;\n	• NotNow가 더 이상 Windows와 함께 시작되지 않습니다.\n
+• the Windows dark/light mode returns to what it was;\n	• Windows 어둡게/밝게 모드가 이전 상태로 복원됩니다.\n
+Release the button over the window	창 위에서 마우스 단추를 놓으세요
+Release the button over another program's window	다른 프로그램의 창 위에서 마우스 단추를 놓으세요
+Program and class filled in	프로그램 및 클래스가 입력되었습니다
+No rule matches this window	이 창과 일치하는 규칙이 없습니다
+covered by an earlier rule	이전 규칙에 의해 덮어써짐
+Hold the mouse button on this row and release it over a window	이 행에서 마우스 단추를 누른 채 창 위에서 놓으세요
+The new emergency shortcut works after NotNow restarts.	새 비상 단축키는 NotNow를 다시 시작한 뒤 적용됩니다.
+Choose a colour or enter six hex digits.	색상을 선택하거나 6자리 16진수 숫자를 입력하세요.
+Automatic	자동
+Desktop wallpaper	바탕 화면 배경
+Choose picture…	사진 선택…
+Commercial software, all rights reserved	상용 소프트웨어, 모든 권리 보유
+Days left: %d	남은 일수: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows 작업 표시줄을 전환했습니다. 트레이 아이콘은 NotNow를 다시 시작하면 옮겨집니다.
+Switched off in Windows: Settings > Apps > Startup	Windows에서 꺼져 있음: 설정 > 앱 > 시작 프로그램
+Could not change the start with Windows.	Windows 시작 설정을 변경할 수 없습니다.
 Looking at this computer…	이 컴퓨터를 확인하는 중…
 Collecting the report…	보고서를 수집하는 중…
 The report is on the desktop	보고서가 바탕 화면에 저장되었습니다
@@ -1074,6 +1217,11 @@ Default look applied	기본 모양이 적용되었습니다
 This theme cannot be applied: 	이 테마를 적용할 수 없음: 
 Theme applied: 	테마 적용됨: 
 This build has no licenses folder	이 빌드에는 licenses 폴더가 없습니다
+Could not write the settings file	설정 파일을 쓸 수 없습니다
+Settings saved to the file	설정을 파일에 저장했습니다
+This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
+The file has a value NotNow does not accept: 	파일에 NotNow가 받아들이지 않는 값이 있습니다: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	설정을 불러왔습니다. 이전 설정은 notnow.ini.before-load.bak에 있습니다. 비상 단축키는 다시 시작하면 바뀝니다.
 ignored	무시됨
 floating	플로팅
 tiled	타일 정렬됨
@@ -1086,26 +1234,6 @@ A pattern has unusable characters	패턴에 사용할 수 없는 문자가 있�
 Name a program, a class or a title: a rule for everything is not allowed	프로그램, 클래스 또는 제목을 지정하세요. 모든 창을 대상으로 하는 규칙은 허용되지 않습니다
 A number is out of range	숫자가 범위를 벗어났습니다
 Fix the highlighted fields first	강조 표시된 필드를 먼저 수정하세요
-Release the button over another program's window	다른 프로그램의 창 위에서 마우스 단추를 놓으세요
-Program and class filled in	프로그램 및 클래스가 입력되었습니다
-No rule matches this window	이 창과 일치하는 규칙이 없습니다
-✓ applied	✓ 적용됨
-covered by an earlier rule	이전 규칙에 의해 덮어써짐
-Hold the mouse button on this row and release it over a window	이 행에서 마우스 단추를 누른 채 창 위에서 놓으세요
-Choose a colour or enter six hex digits.	색상을 선택하거나 6자리 16진수 숫자를 입력하세요.
-Automatic	자동
-The Windows dark/light mode is back as it was	Windows 어둡게/밝게 모드가 원래대로 복원되었습니다
-Could not change the start with Windows.	Windows 시작 설정을 변경할 수 없습니다.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	NotNow Shell을 닫고 Windows를 원래 상태로 복원합니다:\n\n• Windows 작업 표시줄 및 바탕 화면 영역이 복원됩니다.\n• 창 스냅 기능이 다시 켜집니다.\n• 로그인 셸 설정이 탐색기로 복원됩니다(설정된 경우).\n• 탐색기가 시작됩니다.\n\n설정은 유지됩니다. 계속하시겠습니까?
-• the Windows dark/light mode returns to what it was;\n	• Windows 어둡게/밝게 모드가 이전 상태로 복원됩니다.\n
-Release the button over the window	창 위에서 마우스 단추를 놓으세요
-Programs and files	프로그램 및 파일
- on the panel	 패널에 표시
-Cannot be applied: 	적용할 수 없음: 
-yours	사용자 생성
-licence: 	라이선스: 
-New rule	새 규칙
-New theme	새 테마
 NotNow is running alongside 	NotNow가 다음 프로그램과 함께 실행 중입니다: 
 . Windows may jump around. Turn off tiling in one of the programs.	. 창이 불안정하게 움직일 수 있습니다. 둘 중 한 프로그램의 타일 정렬을 끄세요.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	이 창은 관리자 권한으로 실행 중인 프로그램에 속해 있어 Windows에서 NotNow의 수정을 허용하지 않습니다. 항상 위에 두려면 NotNow도 관리자 권한으로 실행하세요.
@@ -1215,260 +1343,63 @@ Game bar	Xbox Game Bar
 Multitasking	멀티태스킹
 Remote Desktop	원격 데스크톱
 USB	USB
-Show all	모두 보기
+Finished 	완료
+ ago	 전
+Waiting for your answer	답변을 기다리는 중
+Thinking	생각 중
+Ready for a task	작업 준비됨
+Asks: 	질문:
+ready	준비됨
+waiting: 	대기 중: 
+ session	개 세션
+ sessions	개 세션
+Connect an agent below	아래에서 에이전트를 연결하세요
+Start a task in a connected agent: it shows here.	연결된 에이전트에서 작업을 시작하면 여기에 표시됩니다.
+Then you see here what it does and when it needs you.	에이전트가 하는 일과 사용자의 응답이 필요한 때를 여기서 볼 수 있습니다.
+  connected	  연결됨
+Disconnect	연결 끊기
+Could not change its settings file	설정 파일을 변경할 수 없습니다
+Codex asks once to trust the hooks: confirm in /hooks	Codex가 후크를 신뢰할지 한 번 묻습니다. /hooks에서 확인하세요
+now	방금
+— Slide 	— 슬라이드 
+Retry	다시 시도
+No Bluetooth adapter found	Bluetooth 어댑터를 찾을 수 없음
+No paired devices	페어링된 장치 없음
+Folder	폴더
+files	개 파일
+The files stay where they are	원본 파일은 원래 위치에 유지됩니다
+Drag a row into any program	원하는 프로그램으로 행 드래그
+ file	개 파일
+ files	개 파일
+Drag to select an area  ·  F whole screen  ·  Esc cancel	드래그하여 영역 선택  ·  F 전체 화면  ·  Esc 취소
+ of 	 / 
+memory	메모리
+GPU	GPU
+Shelf: 	셸프: 
+. Click to open	. 클릭하여 열기
+File shelf at the screen edge	화면 가장자리의 파일 셸프
+Do not start NotNow with Windows	Windows 시작 시 NotNow를 실행하지 않음
   active	  사용 중
   custom	  사용자 지정
-+ Add agent	+ 에이전트 추가
 + Custom	+ 사용자 지정
 Add preset or custom agent:	프리셋을 고르거나 직접 추가하세요:
 Copied: 	복사됨: 
 Restore removed	제거한 항목 복원
-Search settings	설정 검색
-Search 	검색: 
-Web search engine	웹 검색 엔진
-Privacy policy (opens the web page)	개인정보 처리방침(웹 페이지 열기)
-Licence	라이선스
-Commercial software, all rights reserved	상용 소프트웨어, 모든 권리 보유
-Agent name	에이전트 이름
-How the card and the panel call it	카드와 패널에 표시되는 이름
-Add	추가
-Save settings to a file…	설정을 파일로 저장…
-Load settings from a file…	파일에서 설정 불러오기…
-Settings saved to the file	설정을 파일에 저장했습니다
 Settings loaded from the file	파일에서 설정을 불러왔습니다
-This is not a NotNow settings file	NotNow 설정 파일이 아닙니다
-Could not write the settings file	설정 파일을 쓸 수 없습니다
-Help	도움말
-Your settings	내 설정
-Scissors: screenshots, GIFs and screen recording.	캡처 도구: 스크린샷, GIF, 화면 녹화.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	내 패널, 내 규칙: 원하는 가장자리로 옮기고, 늘리고, 아이콘을 숨기고, 섬으로 묶고, 글꼴과 색을 직접 고르세요.
-YOUR PANEL, YOUR WAY	내 패널, 내 방식대로
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	패널의 빈 곳을 마우스 오른쪽 버튼으로 누르고 “패널 편집”을 선택하세요. 아래 모든 작업이 거기서 이루어지고 결과가 바로 보입니다.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	패널을 화면의 어느 가장자리로든 옮기고, 가장자리 전체로 늘리거나 내용에 맞게 줄이고, 가장자리와의 간격을 정하세요.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	막대를 따라 요소(로고, 데스크톱, 프로그램, 트레이, 시계)를 끌어 옮기고, 요소를 눌러 숨기거나 표시하세요.
-Floating islands: the bar falls apart into separate floating plates.	떠 있는 섬: 막대가 떨어져 있는 별도의 판들로 나뉩니다.
-AI agents island: what your coding agents are doing; switch it on in the editor.	AI 에이전트 섬: 에이전트가 하는 일을 보여 줍니다. 편집기에서 켭니다.
-Your own font and colours for the panel are in Settings → Panel.	패널 전용 글꼴과 색은 “설정 → 패널”에 있습니다.
-Off for now: turn it on with the button below or in Settings → Laboratory.	지금은 꺼져 있음: 아래 버튼이나 “설정 → 실험실”에서 켜세요.
-Use NotNow screenshots	NotNow 스크린샷 사용
-Turn on clipboard history	클립보드 기록 켜기
-Windows taskbar	Windows 작업 표시줄
-Windows Snap (window snapping)	Windows 스냅(창 맞추기)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	Windows 작업 표시줄을 전환했습니다. 트레이 아이콘은 NotNow를 다시 시작하면 옮겨집니다.
-Switched off in Windows: Settings > Apps > Startup	Windows에서 꺼져 있음: 설정 > 앱 > 시작 프로그램
-• NotNow no longer starts with Windows;\n	• NotNow가 더 이상 Windows와 함께 시작되지 않습니다.\n
-The new emergency shortcut works after NotNow restarts.	새 비상 단축키는 NotNow를 다시 시작한 뒤 적용됩니다.
-The file has a value NotNow does not accept: 	파일에 NotNow가 받아들이지 않는 값이 있습니다: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	설정을 불러왔습니다. 이전 설정은 notnow.ini.before-load.bak에 있습니다. 비상 단축키는 다시 시작하면 바뀝니다.
-Wheel over the panel switches desktops	패널 위 휠로 데스크톱 전환
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	아직 규칙이 없습니다. 규칙은 한 프로그램의 창을 어떻게 할지(플로팅, 항상 위, 데스크톱, 크기) NotNow에 알려 줍니다.
-The Windows taskbar is hidden; the NotNow panel replaces it	Windows 작업 표시줄은 숨겨지고 NotNow 패널이 대신합니다
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	권장. 짧은 단축키: Win + Space는 자판 배열 전환이 아니라 검색을 엽니다.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	개요 키를 누르면 각 데스크톱이, 다른 데스크톱에 숨은 창까지 포함해, 창 아이콘이 있는 패널로 나타납니다. 창을 클릭하면 바로 이동하고, 다른 패널로 끌면 옮겨집니다. Esc로 개요를 닫습니다.
-Settings → Laboratory	설정 → 실험실
-Clipboard history (turn it on in Laboratory)	클립보드 기록(실험실에서 켜기)
 No news for a while	한동안 응답 없음
-Clipboard history is off	클립보드 기록이 꺼져 있습니다
-Turn it on in Settings → Laboratory	설정 → 실험실에서 켤 수 있습니다
-Admin window: press Ctrl+V	관리자 창: Ctrl+V를 누르세요
-Admin window: keys are blocked	관리자 창: 키 입력이 차단되었습니다
 Could not write the file: check free space and access	파일을 쓸 수 없습니다: 여유 공간과 접근 권한을 확인하세요
 The shelf clears when NotNow closes	NotNow를 닫으면 보관함이 비워집니다
-History is off in Privacy	기록이 “개인 정보”에서 꺼져 있습니다
-Focus is over	집중 지원이 끝났습니다
-Notifications are back on.	알림이 다시 켜졌습니다.
-Missed: 	놓침: 
-Nothing missed.	놓친 알림이 없습니다.
- more — Windows mixer	 개 더 — Windows 믹서
-Previous	이전
-Customize	사용자 지정
-Lang	언어
-Speed	속도
-Quick	빠른
-Agents	에이전트
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	완료 항목 지우기
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	아일랜드를 막대의 왼쪽, 가운데 또는 오른쪽 3분의 1로 끌어 놓으면 아일랜드가 가장자리 전체에 퍼집니다.
-Your free trial has ended	무료 체험 기간이 끝났습니다
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	NotNow Shell을 사용해 주셔서 감사합니다. 계속 사용하려면 Telegram에서 정식 버전을 받으세요. 설정은 그대로 유지됩니다.
-Buy NotNow Shell	NotNow Shell 구입
-Exit	종료
-Free trial	무료 체험
-Days left: %d	남은 일수: %d
-File shelf	파일 선반
-File shelf: an icon on the panel	파일 선반: 패널의 아이콘
-Drop files here, then drag them out	여기에 파일을 놓으면 나중에
-into any program	원하는 프로그램으로 끌어 놓을 수 있습니다
-Settings and help	설정 및 도움말
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	파일 선반: 개수가 표시되는 패널 아이콘. 파일을 놓은 뒤 원하는 프로그램으로 끌어 놓으세요. 기본값은 꺼짐: 편집기에서 켜세요(위젯, 도구).
- waiting for you	개가 기다리는 중
- working	개 작업 중
-waiting for your answer	답변을 기다리는 중
-needs permission: 	권한 요청: 
-thinking	생각 중
-no news for a while	한동안 소식 없음
-waiting for a task	작업 대기 중
-Go to	이동
-%d more	%d개 더
-Nobody is working right now	지금 작업 중인 에이전트가 없습니다
- or 	 또는 
-Connect an agent on the Connections page.	[연결] 페이지에서 에이전트를 연결하세요.
-Start a task in %s: it shows up here.	%s에서 작업을 시작하면 여기에 표시됩니다.
-Connections ›	연결 ›
-Connected. Open a new session: it shows up here	연결됨. 새 세션을 열면 여기에 표시됩니다
-Connected. Codex asks about the hooks: type /hooks and choose Trust	연결됨. Codex가 훅에 대해 묻습니다: /hooks를 입력하고 Trust를 선택하세요
-Working · last signal %s	작동 중 · 마지막 신호 %s
-Could not change the settings file: it is busy or damaged	설정 파일을 바꿀 수 없습니다: 사용 중이거나 손상되었습니다
-NotNow added %d commands to the file	NotNow가 파일에 명령 %d개를 추가했습니다
-NotNow adds %d commands to the file	NotNow가 파일에 명령 %d개를 추가합니다
-A copy from before the change: %s	변경 전 사본: %s
-Other settings stay as they are. A copy of the file is kept: %s	다른 설정은 바뀌지 않습니다. 파일 사본이 보관됩니다: %s
-Test connection	연결 테스트
-What changed	변경 내용
-Checking…	확인 중…
-NotNow receives signals. Now start a session in the agent	NotNow가 신호를 받고 있습니다. 이제 에이전트에서 세션을 시작하세요
-NotNow's helper did not answer. Turn the switch off and on	NotNow 도우미가 응답하지 않습니다. 스위치를 껐다 켜세요
-Open folder	폴더 열기
-Own icon on the panel	패널에 별도 아이콘
-Connections	연결
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow는 에이전트의 훅(에이전트가 직접 실행하는 짧은 명령)으로 에이전트가 하는 일을 압니다. 요청과 명령의 텍스트는 저장하거나 표시하지 않습니다.
-Found on this PC	이 PC에서 찾음
-Not found on this PC: %s	이 PC에서 찾지 못함: %s
-Your own script or program	직접 만든 스크립트나 프로그램
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	직접 만든 스크립트용: 이름을 추가하면 스크립트가 아래 명령으로 상태를 알립니다. 상태만 기록됩니다.
-Copied	복사됨
-Disconnect all	모두 연결 해제
-Do this before you uninstall NotNow	NotNow를 제거하기 전에 하세요
 just now	방금
 %d min ago	%d분 전
 %d h ago	%d시간 전
 %d d ago	%d일 전
-Player	플레이어
-Mic	마이크
-Devs	기기
-Device charge	기기 배터리
-Wireless devices: nothing to charge	무선 장치: 충전할 것 없음
-. Middle click turns it off	. 가운데 버튼 클릭으로 끕니다
-Player: nothing is playing	플레이어: 재생 중인 항목 없음
-Drag a part anywhere along the bar: it stays where you let go of it.	부분을 막대의 원하는 위치로 끌어다 놓으면 놓은 자리에 그대로 있습니다.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	모든 아이콘을 독립된 섬으로 꺼낼 수 있습니다: 플레이어, 마이크, 기기 배터리, 파일 선반, 숨겨진 아이콘 버튼.
-No hidden icons	숨겨진 아이콘이 없습니다
-Hidden tray icons (arrows, Enter, Esc)	숨겨진 트레이 아이콘(화살표, Enter, Esc)
-Launching 	실행 중: 
-Drive not available: 	드라이브를 사용할 수 없음: 
-Did not start in time: 	제때 시작되지 않음: 
-Phone	휴대폰
-File received: 	파일을 받았습니다: 
-battery 	배터리 
-, charging	, 충전 중
 Phone link is off	휴대폰 연결이 꺼져 있습니다
 No phone is paired yet	아직 연결된 휴대폰이 없습니다
  paired	대 연결됨
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	공유 클립보드, 파일과 링크 보내기, 휴대폰 알림 보기, Android 휴대폰으로 PC 제어를 지원합니다. Windows가 NotNow의 네트워크 허용을 물을 수 있습니다. 개인 네트워크에서 허용하세요.
-Turn on phone link	휴대폰 연결 켜기
- wants to connect	 연결을 요청합니다
-Is this the same number as on the phone?	휴대폰에 표시된 번호와 같습니까?
-Same	일치
-Different	불일치
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	휴대폰에서 NotNow를 열고 “컴퓨터 찾기”를 눌러 이 PC를 선택하세요. 두 화면에 번호가 표시됩니다.
-Forget	삭제
-Connect a phone	휴대폰 연결
-Connect another phone	다른 휴대폰 연결
-Shared clipboard	공유 클립보드
-Phone notifications	휴대폰 알림
-Receive files from the phone	휴대폰에서 파일 받기
-Received files	받은 파일
-Phone app (APK)	휴대폰 앱 (APK)
 The phone app file was not found next to NotNow Shell.	NotNow Shell 옆에서 휴대폰 앱 파일을 찾을 수 없습니다.
 NotNow Shell — phone	NotNow Shell – 휴대폰
-Now confirm on the phone…	이제 휴대폰에서 확인하세요…
-Sharing	공유
-Without the app	앱 없이
-Send files to a phone	휴대폰으로 파일 보내기
-Receive files from a phone	휴대폰에서 파일 받기
-Scan with the phone's camera	휴대폰 카메라로 스캔하세요
-Stop sharing	공유 중지
-To the phone	휴대폰으로
-Programs on the phone	휴대폰의 프로그램
-Choose	선택
-Tick the programs the phone can start. The phone shows only these.	휴대폰에서 실행할 수 있는 프로그램을 선택하세요. 휴대폰에는 이 프로그램만 표시됩니다.
-Sent to the phone: 	휴대폰으로 보냄: 
-Links	링크
-Images	이미지
-Nothing here yet	아직 아무것도 없습니다
-Copied text appears here.	복사한 텍스트가 여기에 표시됩니다.
-Copied links appear here.	복사한 링크가 여기에 표시됩니다.
-Copied pictures appear here.	복사한 이미지가 여기에 표시됩니다.
-Copied files appear here.	복사한 파일이 여기에 표시됩니다.
-Pin an entry and it stays here.	항목을 고정하면 여기에 남아 있습니다.
-Hours	시간
-Minutes	분
-Choose how long.	길이를 선택하세요.
-Notifications pause until it ends.	알림은 끝날 때까지 일시 중지됩니다.
-h	시간
-min	분
-Focus 	집중 지원 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	자주 쓰는 스위치를 모은 작은 카드입니다: Wi-Fi, Bluetooth, 야간 모드, 방해 금지, 화상 키보드. 알림 센터에는 최근 알림이 보관됩니다. “집중” 타일은 분 단위 타이머를 정하는 휠을 엽니다. 타이머가 도는 동안 패널은 시계 아래에 남은 시간을 분으로 보여 줍니다.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	복사한 모든 항목이 기억되므로 목록을 열어 이전 텍스트나 그림을 골라 붙여넣을 수 있습니다. 암호 관리자에서 복사한 암호는 저장되지 않습니다. 기본적으로 기록은 메모리에만 있다가 종료하면 사라지며, 디스크에 유지하거나 끌 수도 있습니다. 탭은 목록을 텍스트, 링크, 이미지, 파일, 고정된 항목으로 나눕니다. 저장된 기록은 사용 중인 Windows 계정용으로 암호화됩니다.
-Encrypt the saved clipboard history for this Windows account	저장된 클립보드 기록을 이 Windows 계정용으로 암호화
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	Tab 또는 Ctrl+1…6을 눌러 탭을 전환하세요: 전체, 텍스트, 링크, 이미지, 파일, 고정됨.
-Press the Focus tile, turn the wheels to the time you need and press Start.	“집중” 타일을 누르고, 휠을 원하는 시간으로 돌린 다음 시작을 누르세요.
-The saved history is readable only from your Windows account.	저장된 기록은 사용 중인 Windows 계정에서만 읽을 수 있습니다.
-How windows glide into place	창이 제자리로 이동하는 방식
-A new window appears	새 창 나타나기
-Switching workspaces	작업 공간 전환
-Springy (a little overshoot)	탄력 있게(살짝 튕김)
-Quick and sharp	빠르고 날렵하게
-Smooth	부드럽게
-Just there	바로 제자리에
-Grows out of its tile	제자리에서 커지기
-Slides away and fades	옆으로 밀리며 사라짐
-Fades	서서히 사라짐
-Layout by number of windows (for example 4:grid;7:columns)	창 개수에 따른 레이아웃(예: 4:grid;7:columns)
-Pointer follows focus shortcuts	포커스 단축키를 포인터가 따라감
-Record the screen	화면 녹화
-Window	창
-Click a window  ·  W back to an area  ·  Esc cancel	창을 클릭하세요  ·  W 영역 선택으로 돌아가기  ·  Esc 취소
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	녹화할 대상  ·  영역을 드래그  ·  F 전체 화면  ·  W 창  ·  Esc 취소
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	영역을 드래그하세요  ·  F 전체 화면  ·  W 창  ·  Esc 취소
-Resume	계속
-Paused	일시 중지됨
-The disk is full: free some space and try again	디스크가 가득 찼습니다. 공간을 확보한 후 다시 시도하세요
-Could not write the file: check the folder and access	파일을 쓸 수 없습니다. 폴더와 액세스 권한을 확인하세요
-Screen recording (needs the screenshot switch above)	화면 녹화 (위의 스크린샷 스위치가 필요합니다)
-Quality of screen videos	화면 동영상 품질
-Frames per second of screen videos	화면 동영상의 초당 프레임 수
-Highlight the pointer and clicks in screen videos	화면 동영상에서 포인터와 클릭 강조
-Folder for screen videos (empty: Videos\\Recordings)	화면 동영상 폴더 (비우면: Videos\\Recordings)
-Normal (smaller files)	보통 (파일이 작음)
-High (sharp text)	높음 (선명한 텍스트)
-60 (smooth, bigger files)	60 (부드러움, 파일이 큼)
-Panel wallpaper	패널 배경화면
-Panel wallpaper dim, %	패널 배경화면 어둡기, %
-Wallpaper dim	배경화면 어둡기
-Desktop	바탕화면
-File…	파일…
-Desktop wallpaper	바탕 화면 배경
-Choose picture…	사진 선택…
 Active frame mode	활성 테두리 모드
 Windows 11 border (0 ms)	Windows 11 기본 테두리 (0 ms)
 Overlay frame (thickness / gradient)	오버레이 테두리 (두께 / 그라데이션)

@@ -565,3 +565,27 @@ static void updatePanelLayout(Panel* p) {
     // Alpha-only margins still receive mouse input across processes. A native region excludes those pixels.
     p->inputShape.apply(p->w,p->layout.bar,panelInputRadius(p,p->layout.bar));
 }
+static bool taskElevatedWith(HWND w, bool (*probe)(HWND) = uipi::blocksInput) {
+    if (!w || !IsWindow(w) || isPinProxy(w)) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    if (!pid || (probe == uipi::blocksInput && pid == GetCurrentProcessId())) return false;
+    struct Entry { DWORD pid = 0; ULONGLONG at = 0; bool elevated = false; };
+    static Entry cache[32]{};
+    static size_t cursor = 0;
+    ULONGLONG now = GetTickCount64();
+    for (auto& e : cache)
+        if (e.pid == pid && e.at && now - e.at < 3000) return e.elevated;
+    bool elevated = probe(w);
+    cache[cursor % 32] = {pid, now ? now : 1, elevated};
+    ++cursor;
+    return elevated;
+}
+static bool taskElevated(HWND w) { return taskElevatedWith(w, uipi::blocksInput); }
+static std::wstring formatTaskLabel(const std::wstring& titleText, bool elevated, bool detailed = false) {
+    if (!elevated) return titleText;
+    std::wstring suffix = detailed ? tr::pick(L" — Administrator (not tiled)", L" — Администратор (без тайлинга)")
+                                   : tr::pick(L" — Administrator", L" — Администратор");
+    return titleText.empty() ? suffix.substr(3) : titleText + suffix;
+}
+static std::wstring taskLabel(HWND w, bool detailed = false) { return formatTaskLabel(title(w), taskElevated(w), detailed); }

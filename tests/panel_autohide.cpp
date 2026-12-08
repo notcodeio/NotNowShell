@@ -8,6 +8,7 @@
 //   panel-autohide-tests.exe <NotNow.exe>
 #include "suite_lock.hpp"
 #include "../src/common.hpp"
+#include "panel_workarea_tests.hpp"
 #include <functional>
 #include <iostream>
 static int count = 0;
@@ -256,6 +257,9 @@ int wmain(int argc, wchar_t** argv) {
         CloseHandle(pi.hProcess);
         Sleep(500);
     }
+    panelworktests::run(
+        exe, base, name, [] { pump(); },
+        [](const std::function<bool()>& fn, int ms) { return until(fn, ms); }, check);
     for (auto file : {config, base + L".work.ini", base + L".taskbar.ini", base+L".snap.ini"}) DeleteFileW(file.c_str());
     SetThreadDesktop(original);
     CloseDesktop(desk);
