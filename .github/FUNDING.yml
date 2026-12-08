@@ -1,4 +1,4 @@
-# Кнопка «Sponsor» на GitHub и ссылки на добровольную поддержку.
-# Добавьте github: notcodeio после включения GitHub Sponsors в настройках аккаунта.
+# Кнопка «Sponsor» работает после одобрения профиля на https://github.com/sponsors
+github: notcodeio
 custom:
   - https://t.me/notnowshell
