@@ -11,6 +11,8 @@ static flyouts::Placement placement; // under the panel button, or beside a left
 static flyouts::Shown frameShown;
 static double openedAt = 0, closingAt = 0, lastTick = 0;
 static int anchorX = 0, anchorY = 0, panelWidth = 0;
+static RECT clockFrom{}; // screen rectangle of the clock the calendar grows from
+static bool hasClock = false;
 static HMONITOR flyMonitor = nullptr; // the one monitor the flyout stands on: placement, width, list height and the brightness slider all use it
 static vsync::Pump frames;
 constexpr UINT RadiosReady = WM_APP + 1, BrightnessReady = WM_APP + 2;
@@ -35,7 +37,7 @@ static int selected = -1, contentHeight = 0;
 static int pageScroll = 0, pageScrollMax = 0; // a page taller than the screen scrolls under its header (Display, Bluetooth)
 // Keyboard focus ring (design system, section 7): shown only after a key moved the selection, gone with the mouse.
 static bool keyed = false;
-// Opening like the other flyouts: the card grows from its first row while the rows come in group by group.
+// Quick settings and the player grow from the first row. The calendar grows from the clock instead (hasClock).
 static float heightShown = 0;
 static std::vector<float> appear;
 static float appearClock = 0.f; // seconds since the groups started to come in (they all finish within ui::time::Open)

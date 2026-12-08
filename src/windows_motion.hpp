@@ -671,7 +671,7 @@ static void refresh(HWND hintWindow) {
         if (valid(client)) {
             if (client.floating || ((smartTiling || ribbonTiling || groupTiling) && client.smartFloating)) SetPropW(client.w, L"NotNow.Floating", (HANDLE)1);
             else RemovePropW(client.w, L"NotNow.Floating");
-            // The window overview (NotNowOverview.exe) reads where every window lives, also the hidden ones.
+            // Other modules read where every window lives through window properties, also the hidden ones.
             if ((UINT_PTR)GetPropW(client.w, L"NotNow.Workspace") != (UINT_PTR)(client.space + 1))
                 SetPropW(client.w, L"NotNow.Workspace", (HANDLE)(UINT_PTR)(client.space + 1));
         }

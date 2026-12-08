@@ -15,19 +15,43 @@ static bool clockAnchor(Panel* p, POINT& at) {
     }
     return true;
 }
+// The clock's own rectangle in screen pixels: the calendar grows from here. False when this panel shows no clock.
+static bool clockScreen(Panel* p, RECT& screen) {
+    if (!p || p->layout.clock.right <= p->layout.clock.left) return false;
+    screen = p->layout.clock;
+    MapWindowPoints(p->w, nullptr, (POINT*)&screen, 2);
+    return screen.right > screen.left && screen.bottom > screen.top;
+}
+// A fullscreen game on this panel's monitor: the calendar must not open over it. A second press still closes one that is already up.
+static bool calendarBlocked(Panel* p) {
+    return p && p->monitor && !FindWindowW(L"NotNow.Center", nullptr) && fullscreenForeground(p->monitor);
+}
 // A flyout process (quick settings, calendar, clipboard) opened from the panel's own menus stands where its element is, as after a click.
 static void openFlyoutAt(HWND owner, const wchar_t* exe, const wchar_t* option, FlyoutKind kind) {
+    auto panel = owner ? (Panel*)GetWindowLongPtrW(owner, GWLP_USERDATA) : nullptr;
+    if (kind == FlyoutClock && option && !wcscmp(option, L"--center") && calendarBlocked(panel)) return;
     auto arguments = std::wstring(option) + L" --config \"" + host.config + L"\"";
     POINT at{};
     if (kind && flyoutAnchor(kind, at)) arguments += L" --anchor " + std::to_wstring(at.x) + L" " + std::to_wstring(at.y);
+    RECT origin{};
+    if (kind == FlyoutClock && clockScreen(panel, origin))
+        arguments += L" --origin " + std::to_wstring(origin.left) + L" " + std::to_wstring(origin.top) + L" " + std::to_wstring(origin.right) + L" " + std::to_wstring(origin.bottom);
     run(owner, exe, arguments.c_str());
 }
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     Activity active(host);
     auto p = (Panel*)GetWindowLongPtrW(w, GWLP_USERDATA);
     if (m == flyoutAnchorMessage()) {
-        POINT at{};
-        return a == FlyoutClock && clockAnchor(p, at) ? packAnchor(at) : 0;
+        if (a != FlyoutClock) return 0;
+        if (!b) {
+            POINT at{};
+            return clockAnchor(p, at) ? packAnchor(at) : 0;
+        }
+        RECT origin{};
+        if (!clockScreen(p, origin)) return 0;
+        if (b == 1) return packAnchor(POINT{origin.left, origin.top});
+        if (b == 2) return packAnchor(POINT{origin.right, origin.bottom});
+        return 0;
     }
     if (m == WM_NCCREATE) {
         p = (Panel*)((CREATESTRUCTW*)b)->lpCreateParams;
@@ -50,12 +74,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
         case WM_MOUSEACTIVATE: return editing ? MA_ACTIVATE : MA_NOACTIVATE;
         case WM_CREATE:
             p->dpi = GetDpiForWindow(w);
-            p->theme.init(host.config, p->dpi);
+            p->theme.init(host.config, p->dpi, 14, true);
             if (editing) SetPropW(w, L"NotNow.PanelEditing", (HANDLE)1);
             SetPropW(w, L"NotNow.PanelIconState", p->iconState.get());
             DragAcceptFiles(w, TRUE); // a file let go on a button opens in that program (WM_DROPFILES)
             SetTimer(w, 1, clockSeconds ? 1000 : 1000 * (60 - (GetTickCount() / 1000) % 60), nullptr);
-            SetTimer(w, 5, 5000, nullptr);
+            SetTimer(w, FocusTimer, 5000, nullptr);
+            scheduleWorkArea(p, workarea_sync::Trigger::Startup);
             return 0;
         case WM_DROPFILES: {
             POINT at{};
@@ -75,7 +100,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_SETTINGCHANGE:
-            if (a == SPI_SETWORKAREA) SetTimer(w, 5, 300, nullptr); // debounced: our own write comes back here too
+            if (a == SPI_SETWORKAREA && p) scheduleWorkArea(p, workarea_sync::Trigger::SettingChange);
             return 0;
         case WM_MOUSEMOVE: {
             // Tooltip: the title of the window under the pointer (the row of a vertical panel shows only an icon).
@@ -191,6 +216,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             int target = -1;
             for (size_t i = 0; i < p->taskRects.size() && i < p->tasks.size(); ++i)
                 if (PtInRect(&p->taskRects[i], pt)) target = (int)i;
+            int overSpace = -1;
+            if (target < 0)
+                for (size_t i = 0; i < p->layout.spaces.size(); ++i)
+                    if (PtInRect(&p->layout.spaces[i], pt)) { overSpace = (int)i; break; }
             bool overMode = windowModule && PtInRect(&p->layout.mode, pt);
             bool overClock = PtInRect(&p->layout.clock, pt) != 0;
             bool overLaunch = PtInRect(&p->layout.launch, pt);
@@ -208,16 +237,17 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (!overClock) p->clockPressed = p->clockTipOff = false;
                 SetTimer(w, 6, 15, nullptr);
             }
-            if (overClock && p->clockTipOff) overClock = false; // the calendar is open under the clock: no tip over its corner
-            if (target >= 0 || overMode || overClock || overLaunch) {
-                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overLaunch ? p->layout.launch : overClock ? p->layout.clock : p->layout.mode;
+            if (overClock && (p->clockTipOff || FindWindowW(L"NotNow.Center", nullptr))) overClock = false; // the calendar is open: no tip over its corner
+            if (target >= 0 || overSpace >= 0 || overMode || overClock || overLaunch) {
+                RECT window{}, anchor = target >= 0 ? p->taskRects[target] : overSpace >= 0 ? p->layout.spaces[overSpace] : overLaunch ? p->layout.launch : overClock ? p->layout.clock : p->layout.mode;
                 GetWindowRect(w, &window);
                 OffsetRect(&anchor, window.left, window.top);
                 ui::Style style;
                 style.init(host.config, p->dpi);
                 auto side = panel::isVertical(edge) ? (edge == panel::Edge::Left ? ui::TipSide::Right : ui::TipSide::Left)
                                                     : (edge == panel::Edge::Bottom ? ui::TipSide::Above : ui::TipSide::Below);
-                std::wstring text = target >= 0 ? title(p->tasks[target])
+                std::wstring text = target >= 0 ? taskLabel(p->tasks[target], true)
+                                    : overSpace >= 0 ? spaceTip(p, overSpace)
                                     : overLaunch ? tr::pick(L"Search", L"Поиск")
                                     : overClock ? tr::pick(L"Calendar and notifications", L"Календарь и уведомления")
                                     : tiled ? tr::pick(L"Tiling is on. Click to pause", L"Авто-раскладка включена. Нажмите, чтобы приостановить")
@@ -226,7 +256,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 if (target >= 0 && previewOn && !editing && !p->dragging && !isPinProxy(p->tasks[target])) {
                     p->tip.leave();
                     std::vector<ui::TaskPreview::Item> items;
-                    for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, title(member), isForegroundRoot(member)});
+                    for (auto member : windowsOf(p, p->tasks[target])) items.push_back({member, taskLabel(member, false), isForegroundRoot(member)});
                     p->preview.hover(device, style, items, anchor, side);
                 } else {
                     p->preview.leave();
@@ -476,7 +506,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 return 0;
             }
             if (a == TitleTimer) { // repaint only when the name of the window in front changed (another window, or a new tab title)
-                if (!gameFront && frontTitle() != p->shownTitle) { updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); }
+                if (!gameFront && !p->concealed && frontTitle() != p->shownTitle) { updatePanelLayout(p); InvalidateRect(w, nullptr, FALSE); }
                 return 0;
             }
             if (a == SlideTimer) {
@@ -489,14 +519,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 refresh(p);
                 return 0;
             }
-            if (a == 5) {
-                SetTimer(w, 5, 2000, nullptr);
-                if (!gameFront) keepWorkArea(p);
-                if (int minutes = focusMinutesNow(); minutes != p->focusShown) { // a Focus session started, ran a minute down or ended
-                    bool widthChanges = (minutes > 0) != (p->focusShown > 0);
-                    p->focusShown = minutes;
-                    if (widthChanges) updatePanelLayout(p); // the clock is as wide as its longer line
-                    InvalidateRect(w, nullptr, FALSE);
+            if (a == WorkAreaTimer) {
+                KillTimer(w, WorkAreaTimer);
+                if (!gameFront) keepWorkArea(p, false);
+                return 0;
+            }
+            if (a == FocusTimer) {
+                if (!gameFront) {
+                    if (int minutes = focusMinutesNow(); minutes != p->focusShown) { // a Focus session started, ran a minute down or ended
+                        bool widthChanges = (minutes > 0) != (p->focusShown > 0);
+                        p->focusShown = minutes;
+                        if (widthChanges) updatePanelLayout(p); // the clock is as wide as its longer line
+                        InvalidateRect(w, nullptr, FALSE);
+                    }
                 }
                 return 0;
             }
@@ -506,15 +541,19 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
                 GetLocalTime(&now);
                 SetTimer(w, 1, clockSeconds ? 1000 - now.wMilliseconds : (60 - now.wSecond) * 1000 - now.wMilliseconds, nullptr);
             }
-            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
+            if (!gameFront && !p->concealed) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_DPICHANGED:
             p->dpi = HIWORD(a);
             p->theme.free();
-            p->theme.init(host.config, p->dpi);
+            p->theme.init(host.config, p->dpi, 14, true);
+            place(p);
+            InvalidateRect(w, nullptr, FALSE);
+            return 0;
+        case WM_DISPLAYCHANGE:
+            if (p) scheduleWorkArea(p, workarea_sync::Trigger::Display);
             place(p);
             return 0;
-        case WM_DISPLAYCHANGE: place(p); return 0;
         case WM_WINDOWPOSCHANGED:
             if (p->appbar) {
                 APPBARDATA d{sizeof(d)};
@@ -676,6 +715,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             if (PtInRect(&p->layout.clock, pt)) {
                 if (downKey != PressClock) { p->clockPressed = false; InvalidateRect(w, nullptr, FALSE); return 0; }
                 p->clockPressed = false;
+                if (calendarBlocked(p)) { InvalidateRect(w, nullptr, FALSE); return 0; }
                 p->clockTipOff = true;
                 p->tip.hideNow();
                 InvalidateRect(w, nullptr, FALSE);
@@ -685,7 +725,13 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             }
             if (PtInRect(&p->layout.launch, pt)) { if (downLaunch) command(host, Launch); return 0; }
             for (size_t i = 0; i < p->layout.spaces.size(); ++i)
-                if (PtInRect(&p->layout.spaces[i], pt)) { if (downKey == PressSpace + (int)i) command(host, Workspace + (int)i); return 0; }
+                if (PtInRect(&p->layout.spaces[i], pt)) {
+                    if (downKey == PressSpace + (int)i) {
+                        p->tip.hideNow();
+                        command(host, Workspace + (int)i);
+                    }
+                    return 0;
+                }
             return 0;
         }
         case WM_MOUSEWHEEL: {
@@ -727,7 +773,8 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             RemovePropW(w, L"NotNow.TaskOverlays");
             KillTimer(w, 1);
             KillTimer(w, 4);
-            KillTimer(w, 5);
+            KillTimer(w, WorkAreaTimer);
+            KillTimer(w, FocusTimer);
             KillTimer(w, 6);
             p->surface.detach();
             freeIcons(p);
@@ -741,7 +788,7 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
             return 0;
         case PanelIconsReady:
             acceptIcons(p);
-            if (!gameFront) InvalidateRect(w, nullptr, FALSE);
+            if (!gameFront && !p->concealed) InvalidateRect(w, nullptr, FALSE);
             return 0;
         case WM_APP+95: {
             DWORD pid=0; auto foreground=GetForegroundWindow(); GetWindowThreadProcessId(foreground,&pid);

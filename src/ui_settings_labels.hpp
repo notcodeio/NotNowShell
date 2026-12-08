@@ -48,7 +48,6 @@ inline std::wstring groupName(int group) {
     if (group == AboutGroup) return tr::pick(L"About", L"О программе");
     if (group == ThemesGroup) return tr::pick(L"Themes", L"Темы");
     if (group == ExperimentalGroup) return tr::pick(L"Laboratory (beta)", L"Лаборатория (бета)");
-    if (group == SnipGroup) return tr::pick(L"Screenshots and recording", L"Снимки и запись экрана");
     if (group == AdvancedGroup) return tr::pick(L"Advanced", L"Дополнительно");
     if (group == DiagnosticsGroup) return tr::pick(L"Diagnostics", L"Диагностика");
     if (group == 3) return tr::pick(L"Panel", L"Панель");
@@ -93,7 +92,7 @@ inline tr::Id fieldLabel(const Field& field) {
         {L"tray/pinned", tr::PrefPinned}, {L"tray/layout", tr::PrefKeyboard},
         {L"tray/network", tr::MenuNetwork}, {L"tray/sound", tr::MenuSound},
         {L"tray/battery", tr::PrefBattery}, {L"quick/devices", tr::QuickDevices}, {L"tray/files", tr::MenuFiles}, {L"tray/quick", tr::PrefQuickSettings},
-        {L"keys/quick", tr::PrefQuickHotkey}, {L"keys/center", tr::PrefCenterHotkey}, {L"keys/overview", tr::PrefOverviewHotkey},
+        {L"keys/quick", tr::PrefQuickHotkey}, {L"keys/center", tr::PrefCenterHotkey},
         {L"launcher/ai", tr::PrefAi}, {L"launcher/games", tr::PrefGames},
         {L"launcher/history", tr::SettingsHistory}, {L"launcher/storeApps", tr::PrefStoreApps},
         {L"launcher/width", tr::PrefWidth}, {L"launcher/maxResults", tr::PrefMaxResults},
@@ -154,25 +153,12 @@ inline std::wstring fieldName(const Field& field) {
         {L"notifications/hideSystem", {L"Hide the Windows banner of those notifications", L"Скрывать при этом системный баннер Windows"}},
         {L"media/mode", {L"Now playing player", L"Плеер «Сейчас играет»"}},
         {L"keys/clipboard", {L"Clipboard history (turn it on in Laboratory)", L"История буфера обмена (включается в «Лаборатории»)"}},
-        {L"keys/snipKey", {L"Second screenshot key (works in games too)", L"Вторая клавиша снимка (работает и в играх)"}},
         {L"keys/run", {L"Run a command (opens search)", L"Выполнить команду (открывает поиск)"}},
         {L"keys/terminal", {L"Terminal (Windows Terminal)", L"Терминал (Windows Terminal)"}},
         {L"keys/trayDrawer", {L"Hidden tray icons (arrows, Enter, Esc)", L"Скрытые значки трея (стрелки, Enter, Esc)"}},
         {L"keys/micMute", {L"Microphone off / on", L"Выключить / включить микрофон"}},
         {L"tray/micIcon", {L"Show an icon while the microphone is off", L"Значок на панели, пока микрофон выключен"}},
-        {L"peek/enabled", {L"Quick preview on Space", L"Быстрый предпросмотр по Space"}},
-        {L"keys/peek", {L"Quick preview key", L"Клавиша быстрого предпросмотра"}},
-        {L"peek/explorer", {L"Quick preview on Space in Windows Explorer and on the desktop", L"Быстрый предпросмотр по Space в Проводнике и на рабочем столе"}},
         {L"game/keepHooks", {L"Programs whose full screen is no game (NotNow shortcuts keep working there)", L"Программы, у которых полный экран — не игра (там работают сочетания NotNow)"}},
-        {L"snip/hotkeys", {L"NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)", L"Снимки NotNow вместо средства Windows (Win+Shift+S и PrintScreen)"}},
-        {L"keys/snip", {L"Screenshot", L"Снимок экрана"}},
-        {L"snip/recordSound", {L"Computer sound in screen videos", L"Звук компьютера в видео"}},
-        {L"snip/recordMic", {L"Microphone in screen videos", L"Микрофон в видео"}},
-        {L"keys/record", {L"Screen recording (needs the screenshot switch above)", L"Запись экрана (работает вместе с переключателем снимков выше)"}},
-        {L"snip/recordQuality", {L"Quality of screen videos", L"Качество видео с экрана"}},
-        {L"snip/recordFps", {L"Frames per second of screen videos", L"Кадров в секунду в видео с экрана"}},
-        {L"snip/recordHighlight", {L"Highlight the pointer and clicks in screen videos", L"Подсвечивать курсор и клики в видео"}},
-        {L"snip/recordFolder", {L"Folder for screen videos (empty: Videos\\Recordings)", L"Папка для видео с экрана (пусто: Видео\\Recordings)"}},
         {L"keys/files", {L"File manager", L"Файловый менеджер"}},
         {L"tray/system", {L"System load (processor, memory, graphics card)", L"Нагрузка системы (процессор, память, видеокарта)"}},
         {L"tray/speed", {L"Network speed (download and upload)", L"Скорость сети (загрузка и отдача)"}},
@@ -362,10 +348,6 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
         return value == L"native" ? tr::pick(L"Windows 11 border (0 ms)", L"Нативная рамка Windows 11 (без задержек)")
                : value == L"frame" ? tr::pick(L"Overlay frame (thickness / gradient)", L"Оверлей-рамка (толщина и градиент)")
                                    : tr::pick(L"Automatic (native + overlay)", L"Автоматически (нативная и оверлей)");
-    if (field.section == L"snip" && field.key == L"recordQuality")
-        return value == L"normal" ? tr::pick(L"Normal (smaller files)", L"Обычное (файлы меньше)") : tr::pick(L"High (sharp text)", L"Высокое (чёткий текст)");
-    if (field.section == L"snip" && field.key == L"recordFps")
-        return value == L"60" ? tr::pick(L"60 (smooth, bigger files)", L"60 (плавно, файлы больше)") : std::wstring(L"30");
     if (field.section == L"windows" && field.key == L"motionStyle") // motion::parseTileStyle
         return value == L"spring" ? tr::pick(L"Springy (a little overshoot)", L"Упруго (лёгкий отскок)")
                : value == L"snap" ? tr::pick(L"Quick and sharp", L"Быстро и резко") : tr::pick(L"Smooth", L"Плавно");

@@ -7,6 +7,7 @@
 //   [appearance] panelSpaceLabels=W,C,一   one label per desktop, at most 2 characters each (a letter pair, a kanji, an emoji):
 //                the cells of the bar are square, as for the numbers
 // Theme keys: [panel] spaces= and spaceLabels= in format 2 (theme_pack.hpp).
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -49,5 +50,72 @@ inline std::wstring text(Style style, const std::vector<std::wstring>& names, si
     if (style == Style::Dots || style == Style::Pills) return L"";
     if (style == Style::Labels && index < names.size() && !names[index].empty()) return names[index];
     return std::to_wstring(index + 1);
+}
+// Pictures of the windows on a desktop, drawn in its cell (about 10 dp). At most three; the rest is "+N", not a fourth picture.
+inline constexpr int MaxIcons = 3;
+struct IconFit {
+    int shown = 0;
+    int more = 0;  // windows that did not get a picture
+    float side = 0; // picture side in px; 0 means this cell cannot hold them (it stays as it is)
+};
+// Number and label cells: the pictures sit under the digit, which keeps its own band. A short cell returns a zero side.
+inline IconFit fitUnderNumber(float cellW, float cellH, float s, int windows) {
+    IconFit out;
+    if (windows <= 0 || s <= 0.f || cellW <= 0.f || cellH <= 0.f) return out;
+    int shown = std::min(windows, MaxIcons);
+    float pad = 2.f * s, gap = 1.f * s, want = 10.f * s, minSide = 7.f * s;
+    float roomH = cellH - 15.f * s - 5.f * s; // the digit's band, then the current-desktop mark along the bottom
+    float roomW = cellW - 2.f * pad - (shown - 1) * gap;
+    if (roomH < minSide || roomW <= 0.f) return out;
+    float side = std::min(want, roomH);
+    side = std::min(side, roomW / shown);
+    if (side < minSide) return out;
+    out.shown = shown;
+    out.more = windows - shown;
+    out.side = side;
+    return out;
+}
+// Dots and pills keep their mark. Pictures are added only when one side of the mark has room for the whole row at 10 dp.
+inline bool fitsBesideMark(float cellAlong, float markAlong, float s, int windows) {
+    if (windows <= 0 || s <= 0.f || !(cellAlong > markAlong)) return false;
+    int shown = std::min(windows, MaxIcons);
+    int more = windows - shown;
+    float gap = 1.f * s;
+    float row = shown * 10.f * s + (shown - 1) * gap;
+    if (more > 0) row += gap + 12.f * s;
+    return (cellAlong - markAlong) * 0.5f >= row + 2.f * s;
+}
+// "Document - Notepad" and "Документ — Блокнот" name the program after the last dash. A title without one is already the name.
+inline std::wstring programName(const std::wstring& title) {
+    size_t at = std::wstring::npos, length = 0;
+    auto consider = [&](const wchar_t* sep, size_t sepLength) {
+        auto found = title.rfind(sep);
+        if (found == std::wstring::npos || (at != std::wstring::npos && found <= at)) return;
+        at = found;
+        length = sepLength;
+    };
+    consider(L" — ", 3);
+    consider(L" - ", 3);
+    if (at == std::wstring::npos) return title;
+    auto name = title.substr(at + length);
+    while (!name.empty() && name.front() == L' ') name.erase(name.begin());
+    while (!name.empty() && name.back() == L' ') name.pop_back();
+    return name.empty() ? title : name;
+}
+inline void rememberProgram(std::vector<std::wstring>& names, const std::wstring& name) {
+    if (name.empty()) return;
+    for (const auto& have : names)
+        if (have == name) return;
+    names.push_back(name);
+}
+// "Workspace 2: Notepad, Calculator" — the desktop, then the program names. No names: the desktop alone.
+inline std::wstring tipLine(const std::wstring& desktop, const std::vector<std::wstring>& programs) {
+    if (programs.empty()) return desktop;
+    std::wstring out = desktop + L": ";
+    for (size_t i = 0; i < programs.size(); ++i) {
+        if (i) out += L", ";
+        out += programs[i];
+    }
+    return out;
 }
 } // namespace panelspaces

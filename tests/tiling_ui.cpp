@@ -148,7 +148,7 @@ static void settingsChecks(const Host& host, HWND window, render::Device& device
           "tray reset restores aggregate indicator order");
     page.visibleRows = 11;
     for (int g = 0; g < preferences::GroupCount; ++g) {
-        if (g == preferences::ThemesGroup || g == preferences::SnipGroup || g == preferences::FilesGroup) continue; // not pages any more: the gallery is the top of Appearance, snip/files rows live in the Laboratory
+        if (g == preferences::ThemesGroup || g == preferences::FilesGroup || g == 12) continue; // not pages any more: the gallery is the top of Appearance, files rows live in the Laboratory; 12 is a free id since the screenshots were removed (8.12.2026)
         page.enter(g);
         check(page.group == g, "entered settings group");
         check(page.count() > 0, "settings group has rows");

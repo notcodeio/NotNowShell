@@ -1,32 +1,60 @@
-Finished 	已完成
- ago	 前
-Waiting for your answer	等待您的回覆
-Thinking	思考中
-Ready for a task	準備好接受任務
-Asks: 	詢問：
-Open	開啟
+ waiting for you	 等待你
+ working	 工作中
+waiting for your answer	等待你回答
+needs permission: 	要求權限：
+thinking	思考中
+working	正在運作
 done	完成
-ready	就緒
+no news for a while	很久沒有消息
+waiting for a task	等待工作
+Go to	前往
+Show all	顯示全部
+Clear finished	清除已完成
 AI agents	AI 代理程式
-waiting: 	等候中：
- session	 個工作階段
- sessions	 個工作階段
+%d more	還有 %d 個
 No sessions right now	目前沒有工作階段
-Connect an agent below	請在下方連線代理程式
-Start a task in a connected agent: it shows here.	在已連線的代理程式中開始任務，就會顯示在這裡。
-Then you see here what it does and when it needs you.	這裡會顯示它的進度，以及何時需要您。
-No supported agent found on this PC	此電腦上找不到支援的代理程式
-  connected	  已連線
-Disconnect	中斷連線
+Nobody is working right now	現在沒有人在工作
+ or 	 或 
+Connect an agent on the Connections page.	在「連線」頁面連線代理程式。
+Start a task in %s: it shows up here.	在 %s 中開始工作：它會顯示在這裡。
+Connections ›	連線 ›
+Not connected	未連線
+Connected. Open a new session: it shows up here	已連線。開啟新工作階段：它會顯示在這裡
+Connected. Codex asks about the hooks: type /hooks and choose Trust	已連線。Codex 會詢問掛鉤：輸入 /hooks 並選擇 Trust
+Working · last signal %s	運作中 · 最後訊號 %s
+Could not change the settings file: it is busy or damaged	無法變更設定檔：檔案正被使用或已損毀
+NotNow added %d commands to the file	NotNow 已在檔案中加入 %d 個命令
+NotNow adds %d commands to the file	NotNow 將在檔案中加入 %d 個命令
+A copy from before the change: %s	變更前的副本：%s
+Other settings stay as they are. A copy of the file is kept: %s	其他設定維持不變。將保留檔案副本：%s
 Connect	連線
-Could not change its settings file	無法變更其設定檔
-Codex asks once to trust the hooks: confirm in /hooks	Codex 會詢問一次是否信任 hook：請在 /hooks 中確認
+Test connection	測試連線
+What changed	變更內容
+Checking…	正在檢查…
+NotNow receives signals. Now start a session in the agent	NotNow 能收到訊號。現在在代理程式中開始工作階段
+NotNow's helper did not answer. Turn the switch off and on	NotNow 協助程式沒有回應。請關閉再開啟開關
+Open folder	開啟資料夾
+Own icon on the panel	在面板上單獨顯示圖示
+Connections	連線
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow 透過代理程式的掛鉤得知它在做什麼：掛鉤是代理程式自己執行的簡短命令。要求與命令的文字從不儲存或顯示。
+Found on this PC	在這台電腦上找到
+No supported agent found on this PC	此電腦上找不到支援的代理程式
+Not found on this PC: %s	這台電腦上找不到：%s
+Your own script or program	自己的指令碼或程式
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	用於自己的指令碼：加入名稱後，指令碼會用下方命令回報狀態。只記錄狀態。
+Copied	已複製
+Remove	移除
++ Add agent	+ 新增代理
+Disconnect all	全部中斷連線
+Do this before you uninstall NotNow	解除安裝 NotNow 前請先執行此操作
+Custom agent 	Custom agent 
+Agent name	代理名稱
+How the card and the panel call it	在卡片和面板上顯示的名稱
+Add	新增
+Back	上一步
+Remove from the list	從清單中移除
 NotNow Shell — AI agents	NotNow Shell — AI 代理程式
-now	剛剛
- min	 分鐘
- h 	小時
 Windows could not start the Store app.\nError code: 0x%08lX	Windows 無法啟動 Store 應用程式。\n錯誤碼：0x%08lX
-— Slide 	— 投影片 
 Microphone	麥克風
 Output device	輸出裝置
 Connecting…	正在連線…
@@ -37,24 +65,37 @@ Could not disconnect	無法中斷連線
 Windows could not connect it	Windows 無法連線此裝置
 Connected	已連線
 Paired	已配對
-Not connected	未連線
-Retry	重試
-No Bluetooth adapter found	找不到 Bluetooth 介面卡
-No paired devices	沒有已配對的裝置
 Pinned	已釘選
 Recent	最近
  item	 個項目
  items	 個項目
 Image 	影像
  and 	 及另外 
+All	全部
+Text	文字
+Links	連結
+Images	圖片
+Files	檔案
+Copied text appears here.	複製的文字會顯示在這裡。
+Copied links appear here.	複製的連結會顯示在這裡。
+Copied pictures appear here.	複製的圖片會顯示在這裡。
+Copied files appear here.	複製的檔案會顯示在這裡。
+Pin an entry and it stays here.	釘選項目後，它會留在這裡。
+Clipboard history is off	剪貼簿記錄已關閉
 Nothing copied yet	尚未複製任何內容
+Nothing here yet	這裡還沒有內容
 Nothing found	找不到任何項目
+Turn it on in Settings → Laboratory	在 設定 → 實驗室 中開啟
 Text, files and images you copy appear here.	您複製的文字、檔案和影像會顯示在這裡。
 Clipboard	剪貼簿
 Search	搜尋
+Admin window: press Ctrl+V	系統管理員視窗：請按 Ctrl+V
 Clear	清除
 NotNow Shell — clipboard	NotNow Shell — 剪貼簿
  more	 個
+Launching 	正在啟動 
+Drive not available: 	磁碟機無法使用：
+Did not start in time: 	未能及時啟動：
 Could not launch: 	無法啟動：
 Disconnect from %s?	要中斷與 %s 的連線嗎？
 Could not disconnect.	無法中斷連線。
@@ -67,6 +108,7 @@ No networks found nearby	附近找不到網路
 Looking for networks…	正在搜尋網路…
 Saved	已儲存
 Secured	已加密
+Open	開啟
 , build 	，組建
 NotNow Shell version	NotNow Shell 版本
 Monitor 	螢幕
@@ -82,16 +124,16 @@ The desktop folder was not found	找不到桌面資料夾
 Cannot make a temporary folder	無法建立暫存資料夾
 Windows could not pack the files (tar.exe)	Windows 無法封裝檔案 (tar.exe)
 Cannot start the work	無法開始作業
+Admin window: keys are blocked	系統管理員視窗：按鍵被封鎖
 Keyboard	鍵盤
 NotNow Shell — keyboard	NotNow Shell — 鍵盤
 uninstall	解除安裝
-All	全部
 Programs	程式
 Games	遊戲
-Files	檔案
 Type a file or folder name	輸入檔案或資料夾名稱
 Empty tab: right-click a program and add it here	索引標籤是空的：在程式上按一下滑鼠右鍵即可加入此處
 OK	確定
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	輸入名稱 · Enter 儲存 · Esc 取消
 No room for more tabs	沒有空間容納更多索引標籤
 New tab · Ctrl+T	新增索引標籤 · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter 儲存筆記 · Esc 關閉
 Enter opens the notes file · Esc close	Enter 開啟筆記檔 · Esc 關閉
 ? web search · c text in files · Tab category · Esc close	? 網頁搜尋 · c 檔案內文 · Tab 類別 · Esc 關閉
 NotNow setting	NotNow 設定
-Screenshot or screen recording	螢幕擷取畫面或螢幕錄製
-Search apps and files	搜尋應用程式和檔案
-Search apps	搜尋應用程式
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	錄製螢幕
+Phone	手機
 Pinned · 	已釘選 ·
 Hidden · 	已隱藏 ·
 Search the web for 	在網路上搜尋
+Search 	搜尋 
 Web search · Enter opens the browser	網頁搜尋 · Enter 開啟瀏覽器
  · Enter copies the result	 · Enter 複製結果
 Calculator	計算機
 Percentage	百分比
 Date	日期
+Division by zero	Division by zero
 Emoji	表情符號
 Save note: 	儲存筆記：
 Notes · Enter adds it to the notes file in Documents	筆記 · Enter 新增至「文件」中的筆記檔
 Open the notes file	開啟筆記檔
 Notes · Enter opens it	筆記 · Enter 開啟
 Searching file contents…	正在搜尋檔案內容…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	檔案內容中找不到任何項目
 Text files in your folders · c text	資料夾中的文字檔 · c 文字
 Type text to look for inside files	輸入要在檔案內搜尋的文字
 c text · text files in your folders	c 文字 · 資料夾中的文字檔
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	搜尋應用程式和檔案
+Search apps	搜尋應用程式
 Open terminal	開啟終端機
 Run as administrator	以系統管理員身分執行
 NotNow Shell settings (panel, windows, keys)	NotNow Shell 設定 (面板、視窗、按鍵)
@@ -165,10 +222,12 @@ Open file location	開啟檔案位置
 Remove from tab «	從索引標籤「移除
 Add to tab «	加入索引標籤「
 Add to a new tab	加入新索引標籤
-Remove from the list	從清單中移除
 Add application…	新增應用程式…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	NotNow Shell 連續多次非預期結束。要以安全模式啟動嗎 (不使用鍵盤和滑鼠攔截、不變更檔案總管的工作列、不自動排列視窗)？安全模式將在 10 秒後自動啟動。
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	檔案總管仍在執行。請使用預覽模式，或在以 NotNow Shell 作為殼層登入後啟動 --shell。
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 個 — Windows 混音器
 No microphone found	找不到麥克風
 Sound	音效
 Input	輸入
@@ -179,40 +238,15 @@ Microphone: 	麥克風：
 , muted	，已靜音
 Arrow keys change the volume, M mutes	方向鍵調整音量，M 靜音
 Mute or unmute	靜音或取消靜音
-Welcome to NotNow Shell	歡迎使用 NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	會配合您的殼層：視窗自動就定位，您需要的一切只要按一個鍵。
-Start typing and find anything: programs and files.	開始輸入就能找到任何項目：程式和檔案。
-Panel	面板
-Right-click → Edit panel	按右鍵 → 編輯面板
-Themes	主題
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	一鍵變換所有色彩：使用現成主題或桌布的顏色。
-Settings → Appearance	設定 → 外觀
-Always at hand	隨手可得
-Find and start anything	尋找並啟動任何項目
-WHAT NOTNOW CAN DO	NOTNOW 的功能
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	導覽不會變更您的檔案或視窗。您可以從面板功能表或「設定」的「關於」再次開啟。
-What's new	新功能
-Nothing new yet.	目前沒有新內容。
-VERSION 	版本
-GESTURES	手勢
-KEYS	按鍵
-SETTINGS	設定
-Start	開始
-Next: 	下一步：
-Done	完成
-Close	關閉
-Start tiling	啟用自動排列
+NotNow Shell · getting started	NotNow Shell · 快速入門
+Open the settings	開啟設定
+All settings	所有設定
 on	開啟
 off	關閉
 Material (wallpaper)	Material (依桌布)
 Could not save the setting. Check access to the settings folder.	無法儲存設定。請檢查設定資料夾的存取權限。
 Changes apply at once.	變更會立即套用。
-Find a feature	尋找功能
-NotNow Shell · getting started	NotNow Shell · 快速入門
-All settings	所有設定
-en	zh-TW
 en-	zh-TW-
-Video	影片
 NEW	新增
 WINDOWS	視窗
 PANEL AND LAUNCH	面板與啟動
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	將已排列的視窗拖到另一個視窗上：兩者會交換位置。
 Drag a floating window to a screen edge: it joins the layout.	將浮動視窗拖到螢幕邊緣：它會加入版面配置。
 Highlight the place a dragged window would take.	醒目提示拖曳中的視窗將佔用的位置。
-Overview	總覽
-Every workspace and window on one screen.	所有工作區和視窗盡在一個畫面。
-Click a window to go to it; middle click closes it.	按一下視窗即可切換；按滑鼠中鍵可關閉。
-Drag a window onto another panel to move it there.	將視窗拖到另一個面板即可移過去。
-Show all windows at once	一次顯示所有視窗
 Appearance	外觀
 Theme, window style and panel look in one click.	一鍵設定主題、視窗樣式和面板外觀。
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	選擇色彩主題，或變更視窗和面板的外觀。在「設定」中可瀏覽完整圖庫並建立自訂主題。
 Press "All settings of the section" for theme gallery.	按「此區段的所有設定」可開啟主題圖庫。
-Open the settings	開啟設定
 Colour theme of the shell.	殼層的色彩主題。
 Font for interface and menus.	介面和功能表的字型。
 Round, slightly round or square corners of windows.	視窗的圓角、微圓角或直角。
 Windows not in front let the wallpaper through (100 = solid).	非前景視窗會透出桌布 (100 = 不透明)。
+Panel	面板
 Programs, workspaces, tray and clock in one bar.	程式、工作區、系統匣和時鐘集中在同一列。
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	面板會顯示執行中和已釘選的程式、工作區及系統匣。將游標移到程式按鈕上即可即時預覽其視窗；同一程式的多個視窗可共用一個按鈕。按鈕下方的細條表示程式正在忙碌。面板可自由調整：大小、圓角、透明度、螢幕邊緣和其上的每個部分都能變更。
 Point at a button: a preview of the window opens above it.	將游標移到按鈕上：視窗預覽會在其上方開啟。
@@ -274,11 +303,19 @@ Windows of one program share a single button.	同一程式的視窗共用一個�
 A click on the button of the active window minimizes it.	按一下使用中視窗的按鈕會將它最小化。
 Show the windows of every workspace on the panel.	在面板上顯示所有工作區的視窗。
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	含數字 1…9 的快速鍵會按下面板上的前九個按鈕。
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	在面板空白處按右鍵，選擇「編輯面板」。以下一切都在那裡完成，效果立即可見。
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	將面板移到螢幕任一邊緣，拉長到整條邊或依內容縮小，並設定與邊緣的距離。
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	沿面板拖曳各部分（標誌、桌面、程式、系統匣、時鐘），點選某一部分即可隱藏或顯示。
+Floating islands: the bar falls apart into separate floating plates.	浮動島：面板分成彼此獨立的浮動板塊。
+Drag a part anywhere along the bar: it stays where you let go of it.	將元件拖到列上的任意位置：它會停在你放開的地方。
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何圖示都可以單獨取出成為一個島：播放器、麥克風、裝置電量、檔案架、隱藏圖示按鈕。
+AI agents island: what your coding agents are doing; switch it on in the editor.	AI 代理島：顯示你的代理正在做什麼；在編輯器中開啟。
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	檔案架：面板上帶計數的圖示。把檔案拖放到圖示上，之後再拖到任何程式中。預設關閉：在編輯器中開啟（小工具，工具）。
+Your own font and colours for the panel are in Settings → Panel.	面板專用的字型與色彩在「設定 → 面板」中。
 One search box for programs, files and sums.	一個搜尋方塊，可找程式、檔案和算式。
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	按下搜尋鍵，輸入幾個字母後按 Enter。它能找到程式和檔案，還能做算術。不用再逐層翻找功能表。
 Open search	開啟搜尋
 Run a command from search	從搜尋執行命令
-Open the clipboard history	開啟剪貼簿歷程記錄
 Find files on your disks by name.	依名稱尋找磁碟上的檔案。
 Type a sum and search gives the answer.	輸入算式，搜尋就會給出答案。
 Find apps from the Microsoft Store too.	也搜尋 Microsoft Store 的應用程式。
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	記住您啟動過的項目並優先
 How many results the list shows.	清單顯示的結果數量。
 Quick settings	快速設定
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi、音效、夜間光線和通知，隨手可得。
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	一張小卡片，放著常用開關：Wi-Fi、藍牙、夜間模式、勿擾和螢幕小鍵盤。通知中心保留最近的通知。「專注」圖磚會開啟一個轉輪，用來設定以分鐘計的計時器；計時進行時，面板會在時鐘下方顯示剩餘分鐘數。
+Press the Focus tile, turn the wheels to the time you need and press Start.	點按「專注」圖磚，把轉輪轉到所需時間，然後按「開始」。
 Open quick settings	開啟快速設定
 Open the notification center	開啟通知中心
 Notifications of programs appear as a card near the panel.	程式通知會以卡片形式顯示在面板附近。
 The standard Windows banner is not shown.	不會顯示標準的 Windows 橫幅。
 A player card with the track that is playing.	顯示正在播放曲目的播放器卡片。
-Screenshots and recording	螢幕擷取畫面與錄製
-A picture, a GIF or a video of any part of the screen.	擷取螢幕任何區域的圖片、GIF 或影片。
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	NotNow 的擷取工具功能比 Windows 內建的更多：可直接在畫面上用箭號、方框、畫筆或模糊標註，並複製、儲存或釘選在視窗上方。「GIF」和「影片」按鈕可錄製所選區域：一鍵產生可用於聊天的 GIF，或錄製含電腦音效 (也可加入麥克風) 的影片。第二個按鍵 PrintScreen 在遊戲中也能使用。依預設，這些按鍵屬於 Windows 的工具；請在下方開啟 NotNow 的功能。
 Select an area with the mouse, then pick a tool on the bar under it.	用滑鼠選取區域，再從下方列中選擇工具。
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	按「GIF」或「影片」：3 秒後開始錄製。按一下計時器即可停止；檔案會存到「影片」的 Recordings 資料夾。
-Screenshot (once switched on below)	螢幕擷取畫面 (在下方開啟後)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	Win+Shift+S 和 PrintScreen 會開啟 NotNow 的工具，而不是 Windows 的工具。
-What plays on the computer is recorded with the video.	電腦播放的聲音會與影片一同錄製。
-Your voice is recorded with the video too.	您的聲音也會與影片一同錄製。
 On-screen keyboard	螢幕小鍵盤
 Type with the mouse or a touch screen.	使用滑鼠或觸控螢幕輸入。
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	附英文和俄文配置的小型鍵盤會留在螢幕上，且不會搶走您正在輸入之程式的焦點。可從快速設定開啟、拖曳到任何位置，並拖曳邊緣調整大小。
 Paste something you copied a while ago.	貼上先前複製的內容。
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	您複製的所有內容都會被記住，因此可以開啟清單，選擇較早的文字或圖片並貼上。從密碼管理員複製的密碼絕不會保留。依預設，歷程記錄只存在記憶體中，結束後即消失；您可以讓它保留在磁碟上，或將它關閉。分頁會把清單分成文字、連結、圖片、檔案和已釘選項目。已儲存的歷程記錄會為你的 Windows 帳戶加密。
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	按 Tab 或 Ctrl+1…6 切換分頁：全部、文字、連結、圖片、檔案、已釘選。
+Open the clipboard history	開啟剪貼簿歷程記錄
 NotNow keeps the history and opens it with its shortcut (Keys page).	NotNow 會保存歷程記錄，並以其快速鍵開啟 (「按鍵」頁面)。
 Keep the history on the disk after you quit.	結束後將歷程記錄保留在磁碟上。
+The saved history is readable only from your Windows account.	已儲存的歷程記錄只能從你的 Windows 帳戶讀取。
 How many entries are kept.	保留的項目數量。
 Entries older than this many days are deleted.	超過此天數的項目將被刪除。
+Start tiling	啟用自動排列
+Turn on clipboard history	開啟剪貼簿歷程記錄
 Welcome	歡迎
+What's new	新功能
+Welcome to NotNow Shell	歡迎使用 NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	會配合您的殼層：視窗自動就定位，您需要的一切只要按一個鍵。
+Start typing and find anything: programs and files.	開始輸入就能找到任何項目：程式和檔案。
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	面板由你做主：移到任一邊緣、拉長、隱藏圖示、分組成島、選擇自己的字型與色彩。
+Right-click → Edit panel	按右鍵 → 編輯面板
+Themes	主題
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	一鍵變換所有色彩：使用現成主題或桌布的顏色。
+Settings → Appearance	設定 → 外觀
+Settings → Laboratory	設定 → 實驗室
+Find and start anything	尋找並啟動任何項目
+WHAT NOTNOW CAN DO	NOTNOW 的功能
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	導覽不會變更您的檔案或視窗。您可以從面板功能表或「設定」的「關於」再次開啟。
+Nothing new yet.	目前沒有新內容。
+VERSION 	版本
+Off for now: turn it on with the button below or in Settings → Laboratory.	目前已關閉：用下方按鈕或在「設定 → 實驗室」中開啟。
+YOUR PANEL, YOUR WAY	你的面板，你說了算
+GESTURES	手勢
+KEYS	按鍵
+SETTINGS	設定
+Start	開始
+Next: 	下一步：
+Done	完成
+Close	關閉
+en	zh-TW
+Find a feature	尋找功能
 Dark	深色
 Light	淺色
 From wallpaper	取自桌布
 NotNow replaced the taskbar	NotNow 已取代工作列
 Windows itself is untouched. Three things work differently now:	Windows 本身未受影響。現在有三處不同：
+The Windows taskbar is hidden; the NotNow panel replaces it	Windows 工作列已隱藏，由 NotNow 面板取代
 The Win key opens the search for programs and files	Win 鍵用於開啟程式與檔案搜尋
 Windows take their places side by side by themselves	視窗會自動並排就定位
 Take everything back	全部還原
@@ -330,6 +394,7 @@ I move and resize windows myself	我自己移動並調整視窗大小
 Switch it later with	稍後可透過以下方式切換：
 The main key	主要按鍵
 Every NotNow shortcut starts with it.	所有 NotNow 快速鍵皆以此鍵開頭。
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	建議。快速鍵較短：Win + 空白鍵開啟搜尋，而不是切換輸入配置。
 Nothing is taken from Windows; the shortcuts are longer.	不佔用 Windows 任何快速鍵；快速鍵較長。
 It worked. Esc closes the search.	成功了。按 Esc 關閉搜尋。
 Try it now: press	現在試試看：按
@@ -338,17 +403,17 @@ All set	一切就緒
 Three things to start with:	先從這三件事開始：
 find and start anything	尋找並啟動任何內容
 go to another desktop	切換到另一個桌面
-see every window at once	同時檢視所有視窗
 Start NotNow together with Windows	隨 Windows 啟動 NotNow
 Open the guide to everything  ›	開啟完整指南  ›
 Settings and this guide: right-click the panel.	設定與本指南：在面板上按滑鼠右鍵。
 Skip	略過
-Back	上一步
 Next	下一步
-Empty	空白
 New workspace	新增工作區
+Workspace 	工作區 
+Empty	空白
 No open windows	沒有開啟的視窗
-NotNow Shell — overview	NotNow Shell — 概覽
+Focus 	專注 
+ min	 分鐘
 Tray icons	系統匣圖示
 hidden	已隱藏
 Off	關閉
@@ -357,18 +422,29 @@ More	更多
 Cancel	取消
 TILE	並排
 FREE	自由
+Lang	語言
 Net	網路
+Speed	速度
+Battery	電池
+Quick	快速
 CPU	CPU
+Agents	智慧代理
+Player	播放器
+Mic	麥克風
+Devs	裝置
+Shelf	暫存架
+Hidden	隱藏
 Could not save	無法儲存
 Pictures	圖片
 Picture for the logo	標誌圖片
+Panel wallpaper	面板桌布
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	行事曆與通知
 Tiling is on. Click to pause	自動排列已開啟。按一下可暫停
 Windows are free. Click to tile them	視窗為自由狀態。按一下可自動排列
 Keyboard layout	鍵盤配置
 Network	網路
 Network speed	網路速度
-Battery	電池
 System load	系統負載
 Exit safe mode (restart)	結束安全模式 (重新啟動)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	安全模式下不會攔截鍵盤、變更工作列、接管系統匣或自動排列視窗
@@ -379,12 +455,15 @@ Clock	時鐘
 Window title	視窗標題
 File Explorer	檔案總管
 Show desktop	顯示桌面
+Device charge	裝置電量
+File shelf	檔案架
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	重新啟動 NotNow
+Settings and help	設定與說明
 Edit panel	編輯面板
 Restart in safe mode	以安全模式重新啟動
 Recovery	復原
 Select block	選取區塊
-Workspace 	工作區 
 Toggle tiling	切換自動排列
 Remove divider	移除分隔線
 Unpin from panel	從面板取消釘選
@@ -395,36 +474,66 @@ Always on top	最上層顯示
 Why is it here?	為什麼在這裡？
 New window	開新視窗
 Pin to panel	釘選到面板
-today at 	今天 
-The list of files in this 7-Zip archive uses a header layout that cannot be read: not shown.	此 7-Zip 封存檔的檔案清單使用無法讀取的標頭配置：不予顯示。
 folder	個資料夾
-folders	個資料夾
-The file is empty.	檔案是空的。
-The file is not available.	檔案無法使用。
-This picture can't be shown.	無法顯示此圖片。
-+ lines	+ 行
- lines	 行
-This PDF can't be shown (it may be protected).	無法顯示此 PDF (可能受到保護)。
- pages	 頁
-No text could be read from this document.	無法從此文件讀取文字。
-The contents of this archive can't be listed.	無法列出此封存檔的內容。
-There is no preview for this file.	此檔案沒有預覽。
-Windows can't play this file here. Enter opens it in your player.	Windows 無法在此播放此檔案。按 Enter 在您的播放器中開啟。
-… the first 64 KB are shown	…僅顯示前 64 KB
-The folder is empty.	資料夾是空的。
-Loading…	正在載入…
-NotNow Shell — preview	NotNow Shell — 預覽
-Folder	資料夾
-Text	文字
-Log	記錄檔
-Icon	圖示
-File	檔案
-file	個檔案
-files	個檔案
-Power saver	最佳能源效率
-Balanced	平衡
-Better performance	較佳效能
-Best performance	最佳效能
+File received: 	已收到檔案：
+Sent to the phone: 	已傳送到手機：
+NotNow Shell — quick settings	NotNow Shell — 快速設定
+NotNow Shell — now playing	NotNow Shell — 正在播放
+NotNow Shell — notifications	NotNow Shell — 通知
+Show	顯示
+Volume	音量
+Brightness	亮度
+PC screen only	僅電腦螢幕
+Duplicate	同步顯示
+Extend	延伸
+Second screen only	僅第二個螢幕
+  (recommended)	  (建議)
+ Hz	 Hz
+Mute	靜音
+Customize	自訂
+Add device	新增裝置
+Hours	小時
+Minutes	分鐘
+Pause	暫停
+Play	播放
+Previous	上一個
+Clear all	全部清除
+Do not disturb	專注模式
+Nothing is playing	未播放任何內容
+History is off in Privacy	歷程記錄已在「隱私權」中關閉
+No notifications	沒有通知
+h	小時
+min	分鐘
+Notifications pause until it ends.	通知會暫停到結束。
+Choose how long.	選擇時長。
+battery 	電量 
+, charging	，充電中
+Receive files from a phone	接收手機檔案
+Send files to a phone	傳送檔案到手機
+Scan with the phone's camera	用手機相機掃描
+ min left	 分鐘剩餘
+Stop sharing	停止共用
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	共用剪貼簿、傳送檔案與連結、檢視手機通知，並用 Android 手機控制電腦。Windows 可能會詢問是否允許 NotNow 使用網路：請在私人網路上允許。
+Turn on phone link	開啟手機連線
+ wants to connect	 想要連線
+Is this the same number as on the phone?	這個數字與手機上的相同嗎？
+Now confirm on the phone…	現在請在手機上確認…
+Same	相同
+Different	不同
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	在手機上：開啟 NotNow，點選「尋找電腦」並選擇這台電腦。兩個螢幕上都會顯示一個數字。
+Forget	移除
+Connect a phone	連接手機
+Connect another phone	連接另一支手機
+Sharing	共用
+Without the app	無需應用程式
+Shared clipboard	共用剪貼簿
+Phone notifications	手機通知
+Receive files from the phone	接收手機傳來的檔案
+Tick the programs the phone can start. The phone shows only these.	勾選手機可以啟動的程式。手機上只會顯示這些程式。
+Programs on the phone	手機上的程式
+Choose	選擇
+Received files	已接收的檔案
+Phone app (APK)	手機應用程式 (APK)
 Landscape	橫向
 Portrait	直向
 Landscape (flipped)	橫向 (翻轉)
@@ -432,8 +541,6 @@ Portrait (flipped)	直向 (翻轉)
 Monitors	螢幕
 Night light	夜間光線
 Colour filter	色彩濾鏡
-Built-in display	內建顯示器
-Display	顯示器
 Grey	灰階
 Invert	反相
 None	無
@@ -441,25 +548,24 @@ Night, filter	夜間、濾鏡
 Night light on	夜間光線已開啟
 Filter: 	濾鏡：
 Monitors, colour	螢幕與色彩
+ h	 小時
+ h 	小時
 No adapter	無介面卡
 On	開啟
 Airplane mode	飛航模式
 Unavailable	無法使用
-Do not disturb	專注模式
 Power mode	電源模式
 Project	投影
  display	 個螢幕
 Focus	專注
- min left	 分鐘剩餘
 Theme	佈景主題
- h	 小時
+Display	顯示器
  d	 天
 Primary	主要
 Resolution	解析度
 Refresh rate	重新整理頻率
 Scale	縮放
 Orientation	方向
- Hz	 Hz
 In Windows settings	在 Windows 設定中
 SDR brightness	SDR 亮度
 all screens	所有螢幕
@@ -469,22 +575,14 @@ Keep these display settings?	要保留這些顯示設定嗎？
 Keep	保留變更
 Revert	還原
 Brightness unavailable	無法調整亮度
-Add device	新增裝置
 Windows display settings	Windows 顯示器設定
-Nothing is playing	未播放任何內容
-Clear all	全部清除
-No notifications	沒有通知
-Show	顯示
-Volume	音量
-Brightness	亮度
-PC screen only	僅電腦螢幕
-Duplicate	同步顯示
-Extend	延伸
-Second screen only	僅第二個螢幕
-  (recommended)	  (建議)
-NotNow Shell — quick settings	NotNow Shell — 快速設定
-NotNow Shell — now playing	NotNow Shell — 正在播放
-NotNow Shell — notifications	NotNow Shell — 通知
+Power saver	最佳能源效率
+Balanced	平衡
+Better performance	較佳效能
+Best performance	最佳效能
+Built-in display	內建顯示器
+Search settings	搜尋設定
+NotNow Shell settings	NotNow Shell 設定
 Uninstall 	解除安裝 
 The installer is damaged	安裝程式已損毀
 Download it again.	請重新下載。
@@ -502,37 +600,29 @@ Finish	完成
 Launch NotNow Shell	啟動 NotNow Shell
 Remove 	移除 
 The program and its settings will be removed.	此程式及其設定將會被移除。
-Remove	移除
 Close it and try again.	請將其關閉後再試一次。
  is removed	 已移除
 Could not remove everything	無法移除所有項目
-Shelf	暫存架
 Drop files here	將檔案拖放至此處
 Drag all	全部拖曳
-The files stay where they are	檔案仍會保留在原處
-Drag a row into any program	將一列拖曳至任何程式中
+Drop files here, then drag them out	把檔案拖到這裡，之後可以
+into any program	再拖到任何程式中
+To the phone	傳到手機
 NotNow Shell — shelf	NotNow Shell — 暫存架
- file	 個檔案
- files	 個檔案
+Change	變更
 NotNow Shell — pinned picture	NotNow Shell — 已釘選圖片
-Frame	方框
-Arrow	箭頭
-Blur	模糊
-Pen	繪圖筆
 Pin	釘選
-Save	儲存
-Copy	複製
-Drag to select an area  ·  F whole screen  ·  Esc cancel	拖曳選取區域  ·  F 全螢幕  ·  Esc 取消
-Recording starts in 	錄影即將開始，倒數：
+Window	視窗
+Click a window  ·  W back to an area  ·  Esc cancel	按一下視窗  ·  W 返回區域選取  ·  Esc 取消
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	拖曳選取區域  ·  F 整個螢幕  ·  W 視窗  ·  Esc 取消
 Stop	停止
+Resume	繼續
+Paused	已暫停
 Saving…	正在儲存…
-No video encoder — try GIF	無視訊編碼器 — 請嘗試 GIF
-Could not record	無法錄影
-NotNow Shell — recording	NotNow Shell — 螢幕錄影
-Select a larger area to record	請選取較大的區域進行錄影
+The disk is full: free some space and try again	磁碟已滿：請釋出空間後再試一次
+Could not write the file: check the folder and access	無法寫入檔案：請檢查資料夾和存取權限
 Saved: 	已儲存：
 Couldn't save the picture	無法儲存圖片
-NotNow Shell — screenshot	NotNow Shell — 螢幕擷取
 Apps	應用程式
 AI	AI
 System	系統
@@ -565,7 +655,6 @@ Columns	多欄
 Monocle	單一視窗
 File manager	檔案管理員
 Power settings	電源設定
-NotNow Shell settings	NotNow Shell 設定
 Restore Windows Explorer & Exit	還原 Windows 檔案總管並結束
 Exit NotNow	結束 NotNow
 Activate	啟用
@@ -675,7 +764,6 @@ Calculator and unit converter	計算機與單位轉換器
 Read the NTFS file table for a fast file index (asks for administrator rights)	讀取 NTFS 檔案表以快速建立檔案索引 (需要系統管理員權限)
 Folders for content search (semicolon-separated; empty = your user folder)	內文搜尋資料夾 (分號分隔；留空 = 您的使用者資料夾)
 Notifications and calendar	通知與行事曆
-Window overview	視窗概覽
 Follow Windows	遵循 Windows 設定
 English	英文
 Russian	俄文
@@ -735,7 +823,6 @@ Motion	動態效果
 Follow system	遵循系統設定
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	此復原操作亦會影響其他工作區。請先復原該工作區較新的變更。若其歷程記錄已過期，則無法再復原此移動。
 Got it	瞭解
-Change	變更
 Smart layout templates (experimental)	智慧版面配置範本 (實驗性)
 Save this workspace layout	儲存此工作區版面配置
 Restore this workspace layout	還原此工作區版面配置
@@ -778,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	包含數�
 Show where a dragged window will land	顯示拖曳視窗的放置位置預覽
 Tile here	排列在此
 Show the charge of keyboard, mouse and gamepad	顯示鍵盤、滑鼠與遊戲台的電量
- of 	 / 
-memory	記憶體
-GPU	GPU
-working	正在運作
 waiting for you	等待您的回應
 AI agents: click to connect	AI 代理：按一下以連線
 AI agents: no sessions	AI 代理：無工作階段
+No hidden icons	沒有隱藏的圖示
 Order, names, and which icons stay on the panel	排序、名稱以及保留在面板上的圖示
 Order and names of the icons	圖示順序與名稱
 No application icons yet	尚無應用程式圖示
@@ -798,17 +882,22 @@ Network: Wi-Fi	網路：Wi-Fi
 Network: Ethernet	網路：乙太網路
 No network connection	無網路連線
 Network speed: 	網路速度：
+Wireless devices: nothing to charge	無線裝置：無需充電
 , charge it	，請充電
+. Middle click turns it off	。按滑鼠中鍵可關閉
 Microphone off: 	麥克風已關閉：
 . Middle click turns it on	。按滑鼠中鍵開啟
-Shelf: 	暫存架：
-. Click to open	。按一下以開啟
+ · right click: arrange	 · 按滑鼠右鍵：排列
+Player: nothing is playing	播放器：沒有正在播放的內容
 Battery 	電池 
 , on mains power	，接通電源
 Microphone off	麥克風已關閉
 Microphone on	麥克風已開啟
+Focus is over	專注已結束
+Notifications are back on.	通知已恢復。
+Missed: 	錯過：
+Nothing missed.	沒有錯過任何內容。
 Unmute	取消靜音
-Mute	靜音
 Volume mixer	音量混音程式
 Turn the microphone on	開啟麥克風
 Networks and Wi-Fi	網路與 Wi-Fi
@@ -819,13 +908,14 @@ Language and keyboard settings	語言與鍵盤設定
 Task Manager	工作管理員
 Open the shelf	開啟暫存架
 Turn the shelf off	關閉暫存架
-Pause	暫停
-Play	播放
 Next track	下一首
 Previous track	上一首
 Hide the player	隱藏播放器
 Context menu	快顯功能表
- · right click: arrange	 · 按滑鼠右鍵：排列
+Your free trial has ended	免費試用已結束
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	感謝試用 NotNow Shell。若要繼續使用，請在 Telegram 取得完整版。您的設定會保持不變。
+Buy NotNow Shell	購買 NotNow Shell
+Exit	結束
 Style	樣式
 Elements	元素
 Behavior	行為
@@ -863,19 +953,20 @@ Corner radius	圓角半徑
 Opacity	不透明度
 Distance from edge	與邊緣距離
 Width	寬度
+Wallpaper dim	桌布變暗
 How many desktops	桌面數量
 Fit content width	符合內容寬度
 Show the panel on this screen	在此螢幕上顯示面板
 Tray icons on this screen	在此螢幕上顯示系統匣圖示
 Floating islands	浮動島嶼
-The mouse wheel over the panel switches desktops	在面板上捲動滑鼠滾輪可切換桌面
+Wheel over the panel switches desktops	面板上滾輪切換桌面
 Windows of one program share a button	同一程式的多個視窗共用一個按鈕
 Windows of every desktop	顯示所有桌面的視窗
 Window thumbnail on hover	停留時顯示視窗縮圖
 The middle mouse button closes a window	按滑鼠中鍵關閉視窗
 Show desktop button in the corner	在角落顯示「顯示桌面」按鈕
 AI agents: what your assistants are doing	AI 代理：您的助理正在做什麼
-File shelf at the screen edge	位於螢幕邊緣的檔案暫存架
+File shelf: an icon on the panel	檔案架：面板上的圖示
 Tray icons in a drawer	將系統匣圖示收納在抽屜中
 12-hour time (AM / PM)	12 小時制 (AM / PM)
 Keyboard layout (EN / RU)	鍵盤配置 (EN / RU)
@@ -890,6 +981,8 @@ Accent	輔色
 Muted	淡化
 ‹ Previous	‹ 上一個
 Next ›	下一個 ›
+Desktop	桌面
+File…	檔案…
 Middle	置中
 End	末端
 When window maximized	視窗最大化時
@@ -915,6 +1008,7 @@ Panel text colour (empty = the theme's)	面板文字色彩 (留空 = 使用佈�
 Panel edge, px (0 = a thin line)	面板外框，px (0 = 細線)
 Panel edge colour (empty = accent)	面板外框色彩 (留空 = 輔色)
 Panel shadow, %	面板陰影，%
+Panel wallpaper dim, %	面板桌布變暗，%
 Desktops on the panel	面板上的桌面列表
 Desktop labels, comma separated (up to 2 characters each)	桌面標籤，逗號分隔 (各最多 2 個字元)
 Frame colour (empty = accent)	外框色彩 (留空 = 輔色)
@@ -924,8 +1018,10 @@ Window corners	視窗角隅樣式
 Opacity of windows not in front, % (100 = solid)	非前景視窗的不透明度，% (100 = 不透明)
 Comfortable window width	舒適視窗寬度
 Comfortable window height	舒適視窗高度
+The mouse wheel over the panel switches desktops	在面板上捲動滑鼠滾輪可切換桌面
 Window management (tiling)	視窗管理 (自動排列)
 Tray icons in the panel	面板中的系統匣圖示
+Web search engine	網頁搜尋引擎
 More games for the Games tab	「遊戲」索引標籤的更多遊戲
 Drives to search for files (empty = all)	檔案搜尋磁碟機 (留空 = 全部)
 Folders left out of the file search	排除在檔案搜尋外的資料夾
@@ -937,19 +1033,14 @@ Panel length, % of the edge (for the percent mode)	面板長度，佔螢幕邊�
 Show Windows notifications in NotNow Shell's card	在 NotNow Shell 卡片中顯示 Windows 通知
 Hide the Windows banner of those notifications	隱藏這些通知的 Windows 橫幅
 Now playing player	「正在播放」播放器
-Second screenshot key (works in games too)	第二螢幕擷取鍵 (在遊戲中亦適用)
+Clipboard history (turn it on in Laboratory)	剪貼簿歷程（在實驗室中開啟）
 Run a command (opens search)	執行命令 (開啟搜尋)
 Terminal (Windows Terminal)	終端機 (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	隱藏的系統匣圖示（方向鍵、Enter、Esc）
 Microphone off / on	麥克風 開啟 / 關閉
 Show an icon while the microphone is off	麥克風關閉時顯示圖示
-Quick preview on Space	按空白鍵快速預覽
-Quick preview key	快速預覽按鍵
-Quick preview on Space in Windows Explorer and on the desktop	在 Windows 檔案總管與桌面上按空白鍵快速預覽
 Programs whose full screen is no game (NotNow shortcuts keep working there)	非遊戲的全螢幕程式 (NotNow 快速鍵在其中仍可運作)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	使用 NotNow 螢幕擷取取代 Windows 工具 (Win+Shift+S 和 PrintScreen)
-Screenshot	螢幕擷取
-Computer sound in screen videos	螢幕錄影中包含電腦音訊
-Microphone in screen videos	螢幕錄影中包含麥克風音訊
+Folder for screen videos (empty: Videos\\Recordings)	螢幕影片的資料夾（留空：Videos\\Recordings）
 System load (processor, memory, graphics card)	系統負載 (處理器、記憶體、顯示卡)
 Network speed (download and upload)	網路速度 (下載與上傳)
 Keep the Windows Start menu (Win key) with the taskbar hidden	隱藏工作列時仍保留 Windows「開始」功能表 (Win 鍵)
@@ -958,6 +1049,7 @@ Keep a clipboard history	保留剪貼簿歷程記錄
 Clipboard entries kept	保留的剪貼簿項目數
 Clipboard history age, days (0 = no limit)	剪貼簿歷程記錄保留天數 (0 = 無限制)
 Keep the clipboard history after a restart	重新啟動後保留剪貼簿歷程記錄
+Encrypt the saved clipboard history for this Windows account	為此 Windows 帳戶加密已儲存的剪貼簿歷程記錄
 Application icon shape	應用程式圖示形狀
 Corner radius for custom icons, % of the size (0 square, 50 circle)	自訂圖示圓角半徑，佔大小百分比 (0 = 方形，50 = 圓形)
 Seconds on the panel clock	面板時鐘顯示秒數
@@ -968,6 +1060,11 @@ Pin window on top	將視窗釘選在最上層
 Floating console (show or hide)	浮動主控台 (顯示或隱藏)
 Scratchpad 2	浮動便箋 2
 Scratchpad 3	浮動便箋 3
+How windows glide into place	視窗滑入位置的方式
+A new window appears	新視窗出現方式
+Switching workspaces	切換工作區
+Layout by number of windows (for example 4:grid;7:columns)	依視窗數量切換版面（例如 4:grid;7:columns）
+Pointer follows focus shortcuts	指標跟隨焦點快速鍵
 How many windows glide at once (0 = none)	同時滑動的視窗數量 (0 = 無)
 Live wallpaper behind windows	視窗下方顯示動態桌布
 Monospace font for code (empty = automatic)	程式碼等寬字型 (留空 = 自動)
@@ -1006,7 +1103,14 @@ Check rules: hold here and drag onto a window	檢查規則：在此按住並拖�
 Version	版本
 Settings file	設定檔案
 Emergency exit, at any moment	緊急結束，隨時可用
+Licence	授權
+Free trial	免費試用
+Privacy policy (opens the web page)	隱私權政策（開啟網頁）
+Help	說明
+Your settings	你的設定
 Third-party licenses (opens the folder)	協力廠商授權合約 (開啟資料夾)
+Save settings to a file…	將設定儲存到檔案…
+Load settings from a file…	從檔案載入設定…
 Open the data folder (settings and logs)	開啟資料資料夾 (設定與記錄檔)
 Collect report (a zip on the desktop)	收集報告 (在桌面建立 zip 檔)
 Theme name	佈景主題名稱
@@ -1026,14 +1130,14 @@ More settings (	更多設定 (
 Edit the panel…	編輯面板…
 Give the Win key back to Windows	將 Win 鍵歸還給 Windows
 Give Windows its dark/light mode back	將深色/淺色模式還原為 Windows 原始設定
-Do not start NotNow with Windows	不隨 Windows 啟動 NotNow
+Windows taskbar	Windows 工作列
+Windows Snap (window snapping)	Windows 貼齊（視窗吸附）
 Give everything back and exit (taskbar, Snap, Explorer)	全部還原並結束 (工作列、視窗貼齊、檔案總管)
 Leave as is	保持原樣
 Tiled	已自動排列
 Floating	浮動
 Custom	自訂
 Win (recommended)	Win (建議)
-Hidden	隱藏
 Icon with a player window	含播放器視窗的圖示
 Just what is on it	配合內容大小
 A share of the edge	佔螢幕邊緣比例
@@ -1052,12 +1156,51 @@ Numbers	數字
 While a window is maximized	當視窗最大化時
 Always (shows at the edge or while Win is held)	永遠 (靠近邊緣或按住 Win 鍵時顯示)
 Never	從不
+Normal (smaller files)	一般（檔案較小）
+High (sharp text)	高（文字清晰）
+60 (smooth, bigger files)	60（流暢，檔案較大）
+Springy (a little overshoot)	彈性（輕微回彈）
+Quick and sharp	快速俐落
+Smooth	平滑
+Just there	直接就位
+Grows out of its tile	在原位放大出現
+Slides away and fades	滑向一側並淡出
+Fades	淡出
 Slightly round	微圓角
 As Windows draws them	遵循 Windows 繪製樣式
 As they are	原樣呈現
 Roomy	寬敞
 Never pause it	永不暫停
 Pause while windows cover the desktop	當視窗遮蔽桌面時暫停
+Programs and files	程式與檔案
+ on the panel	 位於面板上
+Cannot be applied: 	無法套用：
+✓ applied	✓ 已套用
+yours	自訂
+licence: 	授權條款：
+New rule	新增規則
+New theme	新增佈景主題
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	尚無規則。規則告訴 NotNow 如何處理某個程式的視窗：浮動、置頂、所在桌面、大小。
+The Windows dark/light mode is back as it was	Windows 深色/淺色模式已還原為原樣
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	這將關閉 NotNow Shell 並將 Windows 還原至原始狀態：\n\n• 還原 Windows 工作列與桌面工作區；\n• 重新啟用視窗貼齊 (Snap)；\n• 登入外殼設定還原為檔案總管 (若曾修改過)；\n• 啟動檔案總管。\n\n您的設定將會保留。要繼續嗎？
+• NotNow no longer starts with Windows;\n	• NotNow 不再隨 Windows 啟動；\n
+• the Windows dark/light mode returns to what it was;\n	• Windows 深色/淺色模式還原為原樣；\n
+Release the button over the window	在視窗上方放開滑鼠按鈕
+Release the button over another program's window	在另一個程式的視窗上方放開滑鼠按鈕
+Program and class filled in	已填入程式與類別
+No rule matches this window	沒有符合此視窗的規則
+covered by an earlier rule	已被先前的規則覆蓋
+Hold the mouse button on this row and release it over a window	在此列按住滑鼠按鈕，並於目標視窗上方放開
+The new emergency shortcut works after NotNow restarts.	新的緊急快速鍵會在 NotNow 重新啟動後生效。
+Choose a colour or enter six hex digits.	選擇色彩或輸入 6 碼十六進位數字。
+Automatic	自動
+Desktop wallpaper	桌面桌布
+Choose picture…	選擇圖片…
+Commercial software, all rights reserved	商業軟體，保留所有權利
+Days left: %d	剩餘天數：%d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	已切換 Windows 工作列。系統匣圖示會在 NotNow 重新啟動後移動。
+Switched off in Windows: Settings > Apps > Startup	已在 Windows 中關閉：設定 > 應用程式 > 啟動
+Could not change the start with Windows.	無法變更隨 Windows 啟動設定。
 Looking at this computer…	正在檢查此電腦…
 Collecting the report…	正在收集報告…
 The report is on the desktop	報告已儲存於桌面上
@@ -1074,6 +1217,11 @@ Default look applied	已套用預設外觀
 This theme cannot be applied: 	無法套用此佈景主題：
 Theme applied: 	已套用佈景主題：
 This build has no licenses folder	此組建不含 licenses 資料夾
+Could not write the settings file	無法寫入設定檔
+Settings saved to the file	設定已儲存到檔案
+This is not a NotNow settings file	這不是 NotNow 設定檔
+The file has a value NotNow does not accept: 	檔案中有 NotNow 不接受的值：
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	設定已載入。舊設定保存在 notnow.ini.before-load.bak；緊急快速鍵重新啟動後變更。
 ignored	已忽略
 floating	浮動
 tiled	已自動排列
@@ -1086,26 +1234,6 @@ A pattern has unusable characters	模式包含無效字元
 Name a program, a class or a title: a rule for everything is not allowed	請指定程式名稱、類別或標題：不允許適用於所有項目的萬用規則
 A number is out of range	數值超出有效範圍
 Fix the highlighted fields first	請先修正反白標示的欄位
-Release the button over another program's window	在另一個程式的視窗上方放開滑鼠按鈕
-Program and class filled in	已填入程式與類別
-No rule matches this window	沒有符合此視窗的規則
-✓ applied	✓ 已套用
-covered by an earlier rule	已被先前的規則覆蓋
-Hold the mouse button on this row and release it over a window	在此列按住滑鼠按鈕，並於目標視窗上方放開
-Choose a colour or enter six hex digits.	選擇色彩或輸入 6 碼十六進位數字。
-Automatic	自動
-The Windows dark/light mode is back as it was	Windows 深色/淺色模式已還原為原樣
-Could not change the start with Windows.	無法變更隨 Windows 啟動設定。
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	這將關閉 NotNow Shell 並將 Windows 還原至原始狀態：\n\n• 還原 Windows 工作列與桌面工作區；\n• 重新啟用視窗貼齊 (Snap)；\n• 登入外殼設定還原為檔案總管 (若曾修改過)；\n• 啟動檔案總管。\n\n您的設定將會保留。要繼續嗎？
-• the Windows dark/light mode returns to what it was;\n	• Windows 深色/淺色模式還原為原樣；\n
-Release the button over the window	在視窗上方放開滑鼠按鈕
-Programs and files	程式與檔案
- on the panel	 位於面板上
-Cannot be applied: 	無法套用：
-yours	自訂
-licence: 	授權條款：
-New rule	新增規則
-New theme	新增佈景主題
 NotNow is running alongside 	NotNow 正與以下程式同時執行：
 . Windows may jump around. Turn off tiling in one of the programs.	。視窗可能會晃動跳躍。請關閉其中一個程式的自動排列功能。
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	此視窗屬於以系統管理員身分執行的程式，Windows 不允許 NotNow 修改它。若要維持置頂，請同樣以系統管理員身分啟動 NotNow。
@@ -1215,260 +1343,63 @@ Game bar	Xbox Game Bar
 Multitasking	多工
 Remote Desktop	遠端桌面
 USB	USB
-Show all	顯示全部
+Finished 	已完成
+ ago	 前
+Waiting for your answer	等待您的回覆
+Thinking	思考中
+Ready for a task	準備好接受任務
+Asks: 	詢問：
+ready	就緒
+waiting: 	等候中：
+ session	 個工作階段
+ sessions	 個工作階段
+Connect an agent below	請在下方連線代理程式
+Start a task in a connected agent: it shows here.	在已連線的代理程式中開始任務，就會顯示在這裡。
+Then you see here what it does and when it needs you.	這裡會顯示它的進度，以及何時需要您。
+  connected	  已連線
+Disconnect	中斷連線
+Could not change its settings file	無法變更其設定檔
+Codex asks once to trust the hooks: confirm in /hooks	Codex 會詢問一次是否信任 hook：請在 /hooks 中確認
+now	剛剛
+— Slide 	— 投影片 
+Retry	重試
+No Bluetooth adapter found	找不到 Bluetooth 介面卡
+No paired devices	沒有已配對的裝置
+Folder	資料夾
+files	個檔案
+The files stay where they are	檔案仍會保留在原處
+Drag a row into any program	將一列拖曳至任何程式中
+ file	 個檔案
+ files	 個檔案
+Drag to select an area  ·  F whole screen  ·  Esc cancel	拖曳選取區域  ·  F 全螢幕  ·  Esc 取消
+ of 	 / 
+memory	記憶體
+GPU	GPU
+Shelf: 	暫存架：
+. Click to open	。按一下以開啟
+File shelf at the screen edge	位於螢幕邊緣的檔案暫存架
+Do not start NotNow with Windows	不隨 Windows 啟動 NotNow
   active	  已啟用
   custom	  自訂
-+ Add agent	+ 新增代理
 + Custom	+ 自訂
 Add preset or custom agent:	選擇預設或新增自訂代理：
 Copied: 	已複製：
 Restore removed	還原已移除項
-Search settings	搜尋設定
-Search 	搜尋 
-Web search engine	網頁搜尋引擎
-Privacy policy (opens the web page)	隱私權政策（開啟網頁）
-Licence	授權
-Commercial software, all rights reserved	商業軟體，保留所有權利
-Agent name	代理名稱
-How the card and the panel call it	在卡片和面板上顯示的名稱
-Add	新增
-Save settings to a file…	將設定儲存到檔案…
-Load settings from a file…	從檔案載入設定…
-Settings saved to the file	設定已儲存到檔案
 Settings loaded from the file	已從檔案載入設定
-This is not a NotNow settings file	這不是 NotNow 設定檔
-Could not write the settings file	無法寫入設定檔
-Help	說明
-Your settings	你的設定
-Scissors: screenshots, GIFs and screen recording.	剪取工具：螢幕擷取畫面、GIF 和螢幕錄製。
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	面板由你做主：移到任一邊緣、拉長、隱藏圖示、分組成島、選擇自己的字型與色彩。
-YOUR PANEL, YOUR WAY	你的面板，你說了算
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	在面板空白處按右鍵，選擇「編輯面板」。以下一切都在那裡完成，效果立即可見。
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	將面板移到螢幕任一邊緣，拉長到整條邊或依內容縮小，並設定與邊緣的距離。
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	沿面板拖曳各部分（標誌、桌面、程式、系統匣、時鐘），點選某一部分即可隱藏或顯示。
-Floating islands: the bar falls apart into separate floating plates.	浮動島：面板分成彼此獨立的浮動板塊。
-AI agents island: what your coding agents are doing; switch it on in the editor.	AI 代理島：顯示你的代理正在做什麼；在編輯器中開啟。
-Your own font and colours for the panel are in Settings → Panel.	面板專用的字型與色彩在「設定 → 面板」中。
-Off for now: turn it on with the button below or in Settings → Laboratory.	目前已關閉：用下方按鈕或在「設定 → 實驗室」中開啟。
-Use NotNow screenshots	使用 NotNow 螢幕擷取
-Turn on clipboard history	開啟剪貼簿歷程記錄
-Windows taskbar	Windows 工作列
-Windows Snap (window snapping)	Windows 貼齊（視窗吸附）
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	已切換 Windows 工作列。系統匣圖示會在 NotNow 重新啟動後移動。
-Switched off in Windows: Settings > Apps > Startup	已在 Windows 中關閉：設定 > 應用程式 > 啟動
-• NotNow no longer starts with Windows;\n	• NotNow 不再隨 Windows 啟動；\n
-The new emergency shortcut works after NotNow restarts.	新的緊急快速鍵會在 NotNow 重新啟動後生效。
-The file has a value NotNow does not accept: 	檔案中有 NotNow 不接受的值：
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	設定已載入。舊設定保存在 notnow.ini.before-load.bak；緊急快速鍵重新啟動後變更。
-Wheel over the panel switches desktops	面板上滾輪切換桌面
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	尚無規則。規則告訴 NotNow 如何處理某個程式的視窗：浮動、置頂、所在桌面、大小。
-The Windows taskbar is hidden; the NotNow panel replaces it	Windows 工作列已隱藏，由 NotNow 面板取代
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	建議。快速鍵較短：Win + 空白鍵開啟搜尋，而不是切換輸入配置。
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	按下概覽鍵，每個桌面會顯示為一個面板，裡面是其視窗的圖示，包括其他桌面上隱藏的視窗。按一下視窗即可直接切換過去，或將它拖到另一個面板以移動。Esc 關閉概覽。
-Settings → Laboratory	設定 → 實驗室
-Clipboard history (turn it on in Laboratory)	剪貼簿歷程（在實驗室中開啟）
 No news for a while	已有一段時間沒有動靜
-Clipboard history is off	剪貼簿記錄已關閉
-Turn it on in Settings → Laboratory	在 設定 → 實驗室 中開啟
-Admin window: press Ctrl+V	系統管理員視窗：請按 Ctrl+V
-Admin window: keys are blocked	系統管理員視窗：按鍵被封鎖
 Could not write the file: check free space and access	無法寫入檔案：請檢查可用空間與存取權限
 The shelf clears when NotNow closes	關閉 NotNow 時，檔案架會清空
-History is off in Privacy	歷程記錄已在「隱私權」中關閉
-Focus is over	專注已結束
-Notifications are back on.	通知已恢復。
-Missed: 	錯過：
-Nothing missed.	沒有錯過任何內容。
- more — Windows mixer	 個 — Windows 混音器
-Previous	上一個
-Customize	自訂
-Lang	語言
-Speed	速度
-Quick	快速
-Agents	智慧代理
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	清除已完成
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	把島拖到列的左、中或右三分之一處：各個島會分布在整條邊上。
-Your free trial has ended	免費試用已結束
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	感謝試用 NotNow Shell。若要繼續使用，請在 Telegram 取得完整版。您的設定會保持不變。
-Buy NotNow Shell	購買 NotNow Shell
-Exit	結束
-Free trial	免費試用
-Days left: %d	剩餘天數：%d
-File shelf	檔案架
-File shelf: an icon on the panel	檔案架：面板上的圖示
-Drop files here, then drag them out	把檔案拖到這裡，之後可以
-into any program	再拖到任何程式中
-Settings and help	設定與說明
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	檔案架：面板上帶計數的圖示。把檔案拖放到圖示上，之後再拖到任何程式中。預設關閉：在編輯器中開啟（小工具，工具）。
- waiting for you	 等待你
- working	 工作中
-waiting for your answer	等待你回答
-needs permission: 	要求權限：
-thinking	思考中
-no news for a while	很久沒有消息
-waiting for a task	等待工作
-Go to	前往
-%d more	還有 %d 個
-Nobody is working right now	現在沒有人在工作
- or 	 或 
-Connect an agent on the Connections page.	在「連線」頁面連線代理程式。
-Start a task in %s: it shows up here.	在 %s 中開始工作：它會顯示在這裡。
-Connections ›	連線 ›
-Connected. Open a new session: it shows up here	已連線。開啟新工作階段：它會顯示在這裡
-Connected. Codex asks about the hooks: type /hooks and choose Trust	已連線。Codex 會詢問掛鉤：輸入 /hooks 並選擇 Trust
-Working · last signal %s	運作中 · 最後訊號 %s
-Could not change the settings file: it is busy or damaged	無法變更設定檔：檔案正被使用或已損毀
-NotNow added %d commands to the file	NotNow 已在檔案中加入 %d 個命令
-NotNow adds %d commands to the file	NotNow 將在檔案中加入 %d 個命令
-A copy from before the change: %s	變更前的副本：%s
-Other settings stay as they are. A copy of the file is kept: %s	其他設定維持不變。將保留檔案副本：%s
-Test connection	測試連線
-What changed	變更內容
-Checking…	正在檢查…
-NotNow receives signals. Now start a session in the agent	NotNow 能收到訊號。現在在代理程式中開始工作階段
-NotNow's helper did not answer. Turn the switch off and on	NotNow 協助程式沒有回應。請關閉再開啟開關
-Open folder	開啟資料夾
-Own icon on the panel	在面板上單獨顯示圖示
-Connections	連線
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	NotNow 透過代理程式的掛鉤得知它在做什麼：掛鉤是代理程式自己執行的簡短命令。要求與命令的文字從不儲存或顯示。
-Found on this PC	在這台電腦上找到
-Not found on this PC: %s	這台電腦上找不到：%s
-Your own script or program	自己的指令碼或程式
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	用於自己的指令碼：加入名稱後，指令碼會用下方命令回報狀態。只記錄狀態。
-Copied	已複製
-Disconnect all	全部中斷連線
-Do this before you uninstall NotNow	解除安裝 NotNow 前請先執行此操作
 just now	剛剛
 %d min ago	%d 分鐘前
 %d h ago	%d 小時前
 %d d ago	%d 天前
-Player	播放器
-Mic	麥克風
-Devs	裝置
-Device charge	裝置電量
-Wireless devices: nothing to charge	無線裝置：無需充電
-. Middle click turns it off	。按滑鼠中鍵可關閉
-Player: nothing is playing	播放器：沒有正在播放的內容
-Drag a part anywhere along the bar: it stays where you let go of it.	將元件拖到列上的任意位置：它會停在你放開的地方。
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	任何圖示都可以單獨取出成為一個島：播放器、麥克風、裝置電量、檔案架、隱藏圖示按鈕。
-No hidden icons	沒有隱藏的圖示
-Hidden tray icons (arrows, Enter, Esc)	隱藏的系統匣圖示（方向鍵、Enter、Esc）
-Launching 	正在啟動 
-Drive not available: 	磁碟機無法使用：
-Did not start in time: 	未能及時啟動：
-Phone	手機
-File received: 	已收到檔案：
-battery 	電量 
-, charging	，充電中
 Phone link is off	手機連線已關閉
 No phone is paired yet	尚未配對手機
  paired	 台已配對
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	共用剪貼簿、傳送檔案與連結、檢視手機通知，並用 Android 手機控制電腦。Windows 可能會詢問是否允許 NotNow 使用網路：請在私人網路上允許。
-Turn on phone link	開啟手機連線
- wants to connect	 想要連線
-Is this the same number as on the phone?	這個數字與手機上的相同嗎？
-Same	相同
-Different	不同
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	在手機上：開啟 NotNow，點選「尋找電腦」並選擇這台電腦。兩個螢幕上都會顯示一個數字。
-Forget	移除
-Connect a phone	連接手機
-Connect another phone	連接另一支手機
-Shared clipboard	共用剪貼簿
-Phone notifications	手機通知
-Receive files from the phone	接收手機傳來的檔案
-Received files	已接收的檔案
-Phone app (APK)	手機應用程式 (APK)
 The phone app file was not found next to NotNow Shell.	在 NotNow Shell 旁邊找不到手機應用程式檔案。
 NotNow Shell — phone	NotNow Shell – 手機
-Now confirm on the phone…	現在請在手機上確認…
-Sharing	共用
-Without the app	無需應用程式
-Send files to a phone	傳送檔案到手機
-Receive files from a phone	接收手機檔案
-Scan with the phone's camera	用手機相機掃描
-Stop sharing	停止共用
-To the phone	傳到手機
-Programs on the phone	手機上的程式
-Choose	選擇
-Tick the programs the phone can start. The phone shows only these.	勾選手機可以啟動的程式。手機上只會顯示這些程式。
-Sent to the phone: 	已傳送到手機：
-Links	連結
-Images	圖片
-Nothing here yet	這裡還沒有內容
-Copied text appears here.	複製的文字會顯示在這裡。
-Copied links appear here.	複製的連結會顯示在這裡。
-Copied pictures appear here.	複製的圖片會顯示在這裡。
-Copied files appear here.	複製的檔案會顯示在這裡。
-Pin an entry and it stays here.	釘選項目後，它會留在這裡。
-Hours	小時
-Minutes	分鐘
-Choose how long.	選擇時長。
-Notifications pause until it ends.	通知會暫停到結束。
-h	小時
-min	分鐘
-Focus 	專注 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	一張小卡片，放著常用開關：Wi-Fi、藍牙、夜間模式、勿擾和螢幕小鍵盤。通知中心保留最近的通知。「專注」圖磚會開啟一個轉輪，用來設定以分鐘計的計時器；計時進行時，面板會在時鐘下方顯示剩餘分鐘數。
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	您複製的所有內容都會被記住，因此可以開啟清單，選擇較早的文字或圖片並貼上。從密碼管理員複製的密碼絕不會保留。依預設，歷程記錄只存在記憶體中，結束後即消失；您可以讓它保留在磁碟上，或將它關閉。分頁會把清單分成文字、連結、圖片、檔案和已釘選項目。已儲存的歷程記錄會為你的 Windows 帳戶加密。
-Encrypt the saved clipboard history for this Windows account	為此 Windows 帳戶加密已儲存的剪貼簿歷程記錄
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	按 Tab 或 Ctrl+1…6 切換分頁：全部、文字、連結、圖片、檔案、已釘選。
-Press the Focus tile, turn the wheels to the time you need and press Start.	點按「專注」圖磚，把轉輪轉到所需時間，然後按「開始」。
-The saved history is readable only from your Windows account.	已儲存的歷程記錄只能從你的 Windows 帳戶讀取。
-How windows glide into place	視窗滑入位置的方式
-A new window appears	新視窗出現方式
-Switching workspaces	切換工作區
-Springy (a little overshoot)	彈性（輕微回彈）
-Quick and sharp	快速俐落
-Smooth	平滑
-Just there	直接就位
-Grows out of its tile	在原位放大出現
-Slides away and fades	滑向一側並淡出
-Fades	淡出
-Layout by number of windows (for example 4:grid;7:columns)	依視窗數量切換版面（例如 4:grid;7:columns）
-Pointer follows focus shortcuts	指標跟隨焦點快速鍵
-Record the screen	錄製螢幕
-Window	視窗
-Click a window  ·  W back to an area  ·  Esc cancel	按一下視窗  ·  W 返回區域選取  ·  Esc 取消
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	錄製什麼  ·  拖曳選取區域  ·  F 整個螢幕  ·  W 視窗  ·  Esc 取消
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	拖曳選取區域  ·  F 整個螢幕  ·  W 視窗  ·  Esc 取消
-Resume	繼續
-Paused	已暫停
-The disk is full: free some space and try again	磁碟已滿：請釋出空間後再試一次
-Could not write the file: check the folder and access	無法寫入檔案：請檢查資料夾和存取權限
-Screen recording (needs the screenshot switch above)	螢幕錄製（需要上方的螢幕擷取開關）
-Quality of screen videos	螢幕影片的品質
-Frames per second of screen videos	螢幕影片的每秒影格數
-Highlight the pointer and clicks in screen videos	在螢幕影片中醒目提示指標和點擊
-Folder for screen videos (empty: Videos\\Recordings)	螢幕影片的資料夾（留空：Videos\\Recordings）
-Normal (smaller files)	一般（檔案較小）
-High (sharp text)	高（文字清晰）
-60 (smooth, bigger files)	60（流暢，檔案較大）
-Panel wallpaper	面板桌布
-Panel wallpaper dim, %	面板桌布變暗，%
-Wallpaper dim	桌布變暗
-Desktop	桌面
-File…	檔案…
-Desktop wallpaper	桌面桌布
-Choose picture…	選擇圖片…
 Active frame mode	作用中視窗邊框模式
 Windows 11 border (0 ms)	Windows 11 原生邊框 (0 ms)
 Overlay frame (thickness / gradient)	疊加邊框（粗細 / 漸層）

@@ -28,6 +28,7 @@
 #include <thread>
 #include <shellapi.h>
 #include "taskbar.hpp"
+#include "workarea_sync.hpp"
 #include "workarea.hpp"
 #include "glass.hpp"
 #include "desktop_icons_shell.hpp"
@@ -81,6 +82,7 @@ struct Panel {
     bool appbar = false;
     bool workReserved = false; // overlay mode with our own taskbar: the band was cut out of the work area
     RECT journaledWork{}; // the cut last written to the recovery journal
+    workarea_sync::MonitorSync workSync;
     PanelInputShape inputShape;
     UINT appbarEdge = 0; // edge the appbar is registered for; a change needs ABM_REMOVE + ABM_NEW
     std::vector<HWND> tasks;
@@ -145,6 +147,7 @@ struct Panel {
     ULONGLONG uncoveredSince = 0;
     ULONGLONG coverAt = 0; // the covering-window check costs ~0.3 ms (cross-process window calls): redone at most every 150 ms, at once on a foreground change
     bool covered = false;
+    bool onGameMonitor = false;
     UINT autoHideInterval = 0;
     // The last auto-hide check found a reason to hide the panel (a maximized or fullscreen window in front, mode `always`), or
     // none was made yet. Without one, the pointer and Win key do not matter and the 20 Hz poll stops (panel_hide.hpp).
@@ -419,7 +422,7 @@ static void tellDesktop() {
     notify(FindWindowW(L"Progman", nullptr));
     for (HWND w = FindWindowW(L"WorkerW", nullptr); w; w = FindWindowExW(nullptr, w, L"WorkerW", nullptr)) notify(w);
 }
-static void keepWorkArea(Panel* p) {
+static void keepWorkArea(Panel* p, bool immediate = true) {
     if (safemode::active()) return;
     if (!ownTaskbarMode() && !reserveWorkArea) return;
     workarea::Monitor mi;
@@ -427,21 +430,15 @@ static void keepWorkArea(Panel* p) {
     // Auto-hide "always" keeps no band: the whole monitor (an Explorer taskbar strip left in it is taken back too).
     RECT work = autohide::reservesWorkArea(autoHide) && !offSaved(p) ? panel::without(mi.bounds, p->height, edge) : mi.bounds;
     p->workReserved = true;
-    if (!EqualRect(&mi.work, &work)) {
-        // Something keeps resetting it: Explorer settles for a few seconds after start (taskbar auto-hide): pause between bursts instead of writing every tick.
-        static ULONGLONG windowStart = 0, quietUntil = 0;
-        static int rounds = 0;
-        auto now = GetTickCount64();
-        if (now < quietUntil) return;
-        if (now - windowStart > 10000) { windowStart = now; rounds = 0; }
-        if (++rounds > 4) {
-            quietUntil = now + 5000;
-            startupLog(host, L"work area keeps being reset by another program; retrying in 5 s");
-            return;
-        }
-        wchar_t line[160];
-        swprintf(line, 160, L"work area reasserted was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls", mi.work.left, mi.work.top,
-                 mi.work.right, mi.work.bottom, work.left, work.top, work.right, work.bottom, stamp().c_str());
+    bool matches = EqualRect(&mi.work, &work) != FALSE;
+    auto d = p->workSync.evaluate(GetTickCount64(), matches, immediate);
+    if (d.enteredHoldoff)
+        startupLog(host, L"work area reset loop detected by another program; waiting for Explorer or display event");
+    if (d.writeNow) {
+        wchar_t line[200];
+        swprintf(line, 200, L"work area reasserted (%ls) was=%ld,%ld,%ld,%ld want=%ld,%ld,%ld,%ld t=%ls",
+                 workarea_sync::triggerName(d.writeSource), mi.work.left, mi.work.top, mi.work.right, mi.work.bottom,
+                 work.left, work.top, work.right, work.bottom, stamp().c_str());
         startupLog(host, line);
         // The journal first (what the area was, what we make it), so a crash after the write below can be undone.
         if (!EqualRect(&p->journaledWork, &work)) {
@@ -450,15 +447,20 @@ static void keepWorkArea(Panel* p) {
             else
                 startupLog(host, L"recovery journal not writable; the work area cut cannot be undone after a crash");
         }
-        workarea::set(mi, work, false);
-        tellDesktop();
+        if (workarea::set(mi, work, false)) tellDesktop();
     }
+    if (d.scheduleMs) SetTimer(p->w, 5, d.scheduleMs, nullptr);
+    else KillTimer(p->w, 5);
     // Every screen with a bar that keeps a band: icons never stand in it (not while the bar is being edited: the height changes live).
     if (!host.shell && !editing && autohide::reservesWorkArea(autoHide) && !offSaved(p)) {
         RECT barScreen = p->layout.bar;
         OffsetRect(&barScreen, p->bandRect.left, p->bandRect.top);
         desktopicons::nudgePanel(mi.bounds, barScreen, p->height, edge);
     }
+}
+static void scheduleWorkArea(Panel* p, workarea_sync::Trigger reason) {
+    if (!p || safemode::active() || (!ownTaskbarMode() && !reserveWorkArea)) return;
+    if (UINT delay = p->workSync.request(reason, GetTickCount64())) SetTimer(p->w, 5, delay, nullptr);
 }
 #include "panel_hide.hpp"
 #include "panel_taskbuttons.hpp"
@@ -771,6 +773,11 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             InvalidateRect(q->w, nullptr, FALSE);
         }
     }
+    if (m == EV_EXPLORER_BAR) {
+        for (auto p : panels)
+            if (!p->covered) scheduleWorkArea(p, workarea_sync::Trigger::ExplorerBar);
+        return;
+    }
     if (m == EV_GAME) {
         HMONITOR gm = (HMONITOR)b;
         if (!gm) {
@@ -783,9 +790,13 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 for (auto p : panels) {
                     p->coverAt = 0;
                     p->covered = true;
+                    p->onGameMonitor = true;
                     p->hide.fullscreen = true;
                     p->hide.shown = false;
                     p->concealed = true;
+                    p->workSync.enterGame();
+                    KillTimer(p->w, WorkAreaTimer);
+                    KillTimer(p->w, FocusTimer);
                     finishSlide(p);
                     for (auto& entry : p->icons) {
                         render::release(entry.second.bitmap);
@@ -801,8 +812,10 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
                 for (auto p : panels) {
                     p->coverAt = 0;
                     p->covered = false;
+                    p->onGameMonitor = false;
                     p->hide.fullscreen = false;
-                    SetTimer(p->w, 5, 300, nullptr); // look at the work area again
+                    SetTimer(p->w, FocusTimer, 5000, nullptr);
+                    scheduleWorkArea(p, workarea_sync::Trigger::GameExit);
                     autoHideArm(p);
                     autoHideTick(p);
                 }
@@ -815,12 +828,25 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             bool onGame = a != 0 && p->monitor == gm;
             p->coverAt = 0;
             p->covered = onGame;
+            p->onGameMonitor = onGame;
             p->hide.fullscreen = onGame;
             if (onGame) {
                 p->hide.shown = false;
                 p->concealed = true;
+                p->workSync.enterGame();
+                KillTimer(p->w, WorkAreaTimer);
+                KillTimer(p->w, FocusTimer);
                 finishSlide(p);
-            } else SetTimer(p->w, 5, 300, nullptr);
+                for (auto& entry : p->icons) {
+                    render::release(entry.second.bitmap);
+                    render::release(entry.second.overlayBitmap);
+                    entry.second.size = 0;
+                }
+                p->iconOwner = {};
+            } else {
+                SetTimer(p->w, FocusTimer, 5000, nullptr);
+                if (a == 0 || p->workSync.isPaused()) scheduleWorkArea(p, workarea_sync::Trigger::GameExit);
+            }
             autoHideArm(p);
             if (!onGame) autoHideTick(p);
         }
@@ -864,6 +890,7 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         else tilingNotice.destroy();
         for (auto p : panels) {
             recolour(p);
+            p->workSync.request(workarea_sync::Trigger::Display, GetTickCount64());
             place(p);
             refresh(p);
         }

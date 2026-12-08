@@ -201,6 +201,25 @@ template <class Check> void runThemePackTests(Check check) {
           "a desktop without a label keeps its number; dots and pills show no text");
     check(ps::labelsValid(L"W,C,一") && ps::labelsValid(L"") && !ps::labelsValid(L"abcd") && !ps::labelsValid(L"1,2,3,4,5,6,7,8,9,10") && !ps::labelsValid(L"a\nb"),
           "at most nine labels of two characters");
+    auto twoIcons = ps::fitUnderNumber(45.f, 45.f, 1.5f, 2);
+    auto threeIcons = ps::fitUnderNumber(45.f, 45.f, 1.5f, 3);
+    auto fourIcons = ps::fitUnderNumber(45.f, 45.f, 1.5f, 4);
+    auto tight = ps::fitUnderNumber(36.f, 36.f, 1.5f, 2);
+    check(ps::fitUnderNumber(45.f, 45.f, 1.5f, 0).side == 0.f && twoIcons.shown == 2 && twoIcons.more == 0 && twoIcons.side > 14.f && twoIcons.side < 16.f,
+          "two windows under a digit are two pictures of about 10 dp");
+    check(threeIcons.shown == 3 && threeIcons.more == 0 && threeIcons.side >= 10.5f && fourIcons.shown == 3 && fourIcons.more == 1,
+          "a fourth window is +N, not a fourth picture");
+    check(tight.side == 0.f && !ps::fitsBesideMark(45.f, 9.f, 1.5f, 2) && ps::fitsBesideMark(120.f, 9.f, 1.5f, 2),
+          "a narrow dot cell stays a dot; a wide one can take the pictures beside the mark");
+    std::vector<std::wstring> programs;
+    ps::rememberProgram(programs, ps::programName(L"Безымянный — Блокнот"));
+    ps::rememberProgram(programs, ps::programName(L"*Безымянный — Блокнот"));
+    ps::rememberProgram(programs, ps::programName(L"Calculator"));
+    check(programs.size() == 2 && programs[0] == L"Блокнот" && programs[1] == L"Calculator" && ps::programName(L"Untitled - Notepad") == L"Notepad" &&
+              ps::programName(L"Inbox - a@b - Outlook") == L"Outlook",
+          "a window title names the program after the last dash, once");
+    check(ps::tipLine(L"Workspace 2", programs) == L"Workspace 2: Блокнот, Calculator" && ps::tipLine(L"Workspace 1", {}) == L"Workspace 1",
+          "the tooltip is the desktop, then the program names");
     // ---- step 4 (13.11.2026): corner rounding, animation speed, the accent from the wallpaper
     write(root / L"s4" / L"a" / L"theme.ini", "[theme]\nformat=2\n[surfaces]\nradius=0\n[colors]\naccentFrom=wallpaper\n[motion]\nspeed=snappy\n");
     write(root / L"s4" / L"b" / L"theme.ini", "[appearance]\ncornerRadius=40\n");

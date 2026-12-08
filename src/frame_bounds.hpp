@@ -6,6 +6,7 @@
 #endif
 #include <windows.h>
 #include <algorithm>
+#include <cstdlib>
 namespace framebounds {
 struct Insets {
     LONG left=0, top=0, right=0, bottom=0;
@@ -13,6 +14,27 @@ struct Insets {
         return {visible.left-left,visible.top-top,visible.right+right,visible.bottom+bottom};
     }
 };
+inline Insets scaleInsets(const Insets& in, UINT fromDpi, UINT toDpi) {
+    if (!fromDpi || !toDpi || fromDpi == toDpi) return in;
+    return {MulDiv(in.left, (int)toDpi, (int)fromDpi), MulDiv(in.top, (int)toDpi, (int)fromDpi),
+            MulDiv(in.right, (int)toDpi, (int)fromDpi), MulDiv(in.bottom, (int)toDpi, (int)fromDpi)};
+}
+inline long visibleMinimumFromOuter(long outerMin, long outerSpan, long visibleSpan, UINT currentDpi, UINT targetDpi) {
+    UINT refDpi = currentDpi ? currentDpi : 96;
+    long limit = std::max(32L, (long)MulDiv(64, (int)refDpi, 96));
+    long shadow = std::clamp(outerSpan - visibleSpan, 0L, limit);
+    if (currentDpi && targetDpi && currentDpi != targetDpi) shadow = MulDiv(shadow, (int)targetDpi, (int)currentDpi);
+    return std::max(1L, outerMin - shadow);
+}
+inline bool isDpiScaledCarry(const RECT& before, const RECT& after, UINT fromDpi, UINT toDpi) {
+    if (!fromDpi || !toDpi || fromDpi == toDpi) return false;
+    long bw = before.right - before.left, bh = before.bottom - before.top;
+    long aw = after.right - after.left, ah = after.bottom - after.top;
+    long expW = MulDiv(bw, (int)toDpi, (int)fromDpi);
+    long expH = MulDiv(bh, (int)toDpi, (int)fromDpi);
+    long tol = std::max(16L, (long)MulDiv(28, (int)std::max(fromDpi, toDpi), 96));
+    return std::abs(aw - expW) <= tol && std::abs(ah - expH) <= tol;
+}
 inline RECT workspacePosition(RECT outer, const RECT& monitor, const RECT& work, bool toolWindow) {
     if (!toolWindow) {
         auto dx = work.left - monitor.left, dy = work.top - monitor.top;
