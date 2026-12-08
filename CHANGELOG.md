@@ -1,5 +1,28 @@
 # Список изменений
 
+## [1.4.0](https://github.com/notcodeio/NotNowShell/compare/v1.3.0...v1.4.0) (2026-12-08)
+
+### Новое
+
+* открытый релиз 0.0.1 под MIT, донаты и один GitHub Release ([057d805](https://github.com/notcodeio/NotNowShell/commit/057d805adefe758c7ce25d8c5da91322f7f32da2))
+* отмечает на панели окна от администратора и фиксирует ограничения Store для прав доступа ([d04c782](https://github.com/notcodeio/NotNowShell/commit/d04c782c8d0797c277c14a1b37bb3aab2defe0ac))
+
+### Исправления
+
+* вызывает запасной переключатель фокуса только после прямого клика в последнюю очередь ([3868497](https://github.com/notcodeio/NotNowShell/commit/3868497d7818efef51831c5fef24ddd6e48f16d5))
+* добавляет однократное логирование отказов скрытия окон и стартовую проверку на служебном окне ([496d9db](https://github.com/notcodeio/NotNowShell/commit/496d9dbf1af7b1cb051e1440dc5ce72877aa1a4a))
+* исправляет расчёт минимальных размеров, перенос окон и тему панели между мониторами с разным масштабом ([3157911](https://github.com/notcodeio/NotNowShell/commit/31579119d1d582e45db13e20d6e6c19d92b2e91a))
+* обновляет кадры DirectComposition без повторного изменения размера после снятия cloaking ([c452b34](https://github.com/notcodeio/NotNowShell/commit/c452b34ed958f3245d61081df67a4b256506b7c6))
+* переводит синхронизацию рабочей области на событийную схему и проверяет возврат состояния панели задач ([99dd6f5](https://github.com/notcodeio/NotNowShell/commit/99dd6f5aef3699489821bbddf11af2315685f556))
+* переносит изменение региона чужих окон с UI-потока в фоновую проверку ([ee444af](https://github.com/notcodeio/NotNowShell/commit/ee444af6bfaf2a4bd708a3137d2fb2e5691cf54b))
+* считает полноэкранные всплывающие окна с флагом заголовка безрамочными при скрытии панели ([f4e817c](https://github.com/notcodeio/NotNowShell/commit/f4e817c016905105ae502201c12a96bd5ec651d6))
+* убирает жёсткую паузу при скольжении окон в пользу проверки готовности и плавного исчезновения ([798cd57](https://github.com/notcodeio/NotNowShell/commit/798cd57f8eeef55a3a9430c5cfc182adf7702d50))
+* улучшает порядок аварийного восстановления окон и добавляет тесты снятия процесса на этапах ([e9ce848](https://github.com/notcodeio/NotNowShell/commit/e9ce84885183a2c71b648aa97162683826bcd84b))
+
+### Скорость
+
+* снижает нагрузку панели, трея и опроса игры при работе на двух мониторах ([5132587](https://github.com/notcodeio/NotNowShell/commit/51325872d4b69ba6b19f145f3bf29b71c6dc6d36))
+
 ## [0.0.1](https://github.com/notcodeio/NotNowShell/releases/tag/v0.0.1) (2026-12-08)
 
 ### Новое
