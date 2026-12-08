@@ -418,6 +418,8 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
             pump.enable(false);
             animRunning = false;
             dropBitmaps();
+            // The player card (its own process) may still be holding the previous cover bitmap.
+            if (HWND player = FindWindowW(L"NotNow.Player", nullptr)) PostMessageW(player, EV_GAME, 1, 0);
             auto left = render::park(device);
             startupLog(host, (L"tray: GPU given back, references left " + std::to_wstring(left)).c_str());
         } else {

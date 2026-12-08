@@ -94,12 +94,15 @@ static void loadIconShape() {
     iconCorner = shape == L"round" ? .5f : shape == L"square" ? 0.f : shape == L"custom" ? number(host.config, L"launcher", L"iconRadius", 25, 0, 50) / 100.f : -1.f;
 }
 static void openSettings(int group = -1);
-// Quick settings, notification centre and the window overview are their own processes; a second launch closes the flyout.
+// Quick settings and the notification centre are their own processes; a second launch closes the flyout.
 // `kind`: the panel element the flyout hangs on (a hotkey opens it where a click on that element would).
 static void openFlyout(const wchar_t* exe, const wchar_t* option, FlyoutKind kind = (FlyoutKind)0) {
     auto arguments = std::wstring(option) + (*option ? L" " : L"") + L"--config \"" + host.config + L"\"";
     POINT anchor{};
     if (kind && flyoutAnchor(kind, anchor)) arguments += L" --anchor " + std::to_wstring(anchor.x) + L" " + std::to_wstring(anchor.y);
+    RECT origin{};
+    if (kind == FlyoutClock && flyoutOrigin(kind, origin))
+        arguments += L" --origin " + std::to_wstring(origin.left) + L" " + std::to_wstring(origin.top) + L" " + std::to_wstring(origin.right) + L" " + std::to_wstring(origin.bottom);
     run(window, exe, arguments.c_str());
 }
 // The clipboard history watcher (NotNowClip.exe --watch) runs while the core does; it ends with the core. One copy per user.
@@ -130,22 +133,6 @@ static void startPhoneLink() {
     directory.resize(directory.find_last_of(L"\\/"));
     auto exe = directory + L"\\NotNowPhone.exe";
     auto line = L"\"" + exe + L"\" --serve --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
-    STARTUPINFOW si{sizeof(si)};
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-    }
-}
-// The Alt+Tab strip (NotNowOverview.exe --switch --standby) waits hidden so the chord shows it at once; it ends with the core.
-static void startSwitcher() {
-    if (FindWindowW(L"NotNow.Switcher", nullptr)) return;
-    wchar_t path[MAX_PATH];
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    std::wstring directory = path;
-    directory.resize(directory.find_last_of(L"\\/"));
-    auto exe = directory + L"\\NotNowOverview.exe";
-    auto line = L"\"" + exe + L"\" --switch --standby --parent " + std::to_wstring(GetCurrentProcessId()) + L" --config \"" + host.config + L"\"";
     STARTUPINFOW si{sizeof(si)};
     PROCESS_INFORMATION pi{};
     if (CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, directory.c_str(), &si, &pi)) {
@@ -502,54 +489,27 @@ static void hideNow() {
 }
 #include "launcher_apps.hpp"
 #include "launcher_icons.hpp"
-static bool altTabWanted() { return !gameInFront(); } // a fullscreen game keeps the system Alt+Tab
 static std::wstring hotkeyLabel;
 static void updateHotkeyLabel() { hotkeyLabel = hotkeyText(host.config, L"launcher", L"Mod+Space", host.shell); }
-// The launcher module's own hotkeys (WM_HOTKEY ids 1..6). False when the launcher chord itself could not be had.
+// The launcher module's own hotkeys (WM_HOTKEY ids 1–4 and 6). False when the launcher chord itself could not be had.
 static bool bindKeys(HWND w, const wchar_t* config, BOOL shell) {
     static const struct {
+        int id;
         const wchar_t *key, *fallback;
-    } keys[] = {{L"launcher", L"Mod+Space"}, {L"settings", L"Mod+S"}, {L"quick", L"Mod+A"}, {L"center", L"Mod+N"}, {L"overview", L"Mod+Tab"}, {L"clipboard", L"Mod+V"}};
+    } keys[] = {{1, L"launcher", L"Mod+Space"}, {2, L"settings", L"Mod+S"}, {3, L"quick", L"Mod+A"}, {4, L"center", L"Mod+N"}, {6, L"clipboard", L"Mod+V"}};
     bool launcherKey = true;
-    for (int id = 1; id <= 6; ++id) {
-        unbind(w, id);
-        if (id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 0, config) == 0) continue; // history off: Win+V stays Windows' own
-        bool ok = bind(w, id, config, keys[id - 1].key, keys[id - 1].fallback, shell);
-        if (id == 1) launcherKey = ok;
+    for (auto& entry : keys) {
+        unbind(w, entry.id);
+        if (entry.id == 6 && GetPrivateProfileIntW(L"clipboard", L"enabled", 0, config) == 0) continue; // history off: Win+V stays Windows' own
+        bool ok = bind(w, entry.id, config, entry.key, entry.fallback, shell);
+        if (entry.id == 1) launcherKey = ok;
     }
-    // Win+Tab opens Windows' Task View. With `[windows] disableSnap=1` it opens our overview whatever the overview chord is
-    // (id 7); when the overview chord already is Win+Tab (Mod+Tab with modifier=win) there is nothing to add.
-    unbind(w, 7);
-    // Next to Explorer this needs the keyboard hook (Win+Tab is Windows' own), so only with modifier=win.
-    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"windows", L"disableSnap", 1, config) != 0) {
-        UINT mods = 0, vk = 0;
-        bool covered = parseHotkey(ini(config, L"keys", L"overview", L"Mod+Tab"), mods, vk, modifierFor(config, shell)) && vk == VK_TAB &&
-                       (mods & ~(UINT)MOD_NOREPEAT) == MOD_WIN;
-        if (!covered && !(shell ? RegisterHotKey(w, 7, MOD_WIN | MOD_NOREPEAT, VK_TAB) : winkeys::add(w, 7, MOD_WIN, VK_TAB)))
-            startupLog(Host{w, config, FALSE}, L"NotNow Shell: Win+Tab could not be taken from Task View");
-    }
-    // Alt+Tab and Alt+Shift+Tab open our window strip (NotNowOverview.exe --switch). Windows owns these chords: only the keyboard hook can take
-    // them, so only with modifier=win; `[keys] altTab=0` leaves Alt+Tab to Windows. Not over a fullscreen game.
-    unbind(w, 15);
+    unbind(w, 5);  // legacy window overview
+    unbind(w, 7);  // legacy Win+Tab overview
+    unbind(w, 15); // legacy Alt+Tab strip
     unbind(w, 16);
-    if (keyboardHookAllowed(config, shell) && GetPrivateProfileIntW(L"keys", L"altTab", 1, config) != 0) {
-        winkeys::add(w, 15, MOD_ALT, VK_TAB, false, altTabWanted);
-        winkeys::add(w, 16, MOD_ALT | MOD_SHIFT, VK_TAB, false, altTabWanted);
-        startSwitcher();
-    }
     unbind(w, 8);
     bind(w, 8, config, L"run", L"Mod+R", shell); // opens the launcher: type a command or a program and press Enter
-    // [snip] hotkeys=1 hands Win+Shift+S and PrintScreen to NotNow's screenshot tool (off by default: they stay Windows' own).
-    bool snipKeys = GetPrivateProfileIntW(L"snip", L"hotkeys", 0, config) != 0;
-    unbind(w, 9);
-    if (snipKeys) bind(w, 9, config, L"snip", L"Mod+Shift+S", shell);
-    // The same tool on a key of its own (PrintScreen): an ordinary hotkey, no Win chord and no keyboard hook, so it also works where
-    // the hook is off or blind: a fullscreen game (the hook is removed on purpose) and windows run as administrator.
-    unbind(w, 13);
-    if (snipKeys) bind(w, 13, config, L"snipKey", L"PrintScreen", shell);
-    // Recording on a key of its own: the same layer, but it only offers what to record (area, screen, window) and GIF / Video.
-    unbind(w, 17);
-    if (snipKeys) bind(w, 17, config, L"record", L"Mod+Shift+R", shell);
     unbind(w, 14);
     bind(w, 14, config, L"terminal", L"Mod+Enter", shell); // Windows Terminal / PowerShell
     unbind(w, 10);

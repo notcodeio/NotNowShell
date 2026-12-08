@@ -5,7 +5,6 @@ launcher_draw.hpp=2
 panel_draw.hpp=6
 render.hpp=1
 skin.hpp=19
-snip.cpp=2
 theme_preview.hpp=2
 tray_drawer.hpp=1
 tray_notifications.hpp=1

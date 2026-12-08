@@ -26,32 +26,158 @@ static void drawMediaGlyph(const ui::Canvas& c, int id, float cx, float cy, floa
     render::text(c.rt, c.write, fluentFont ? std::wstring(1, fluent) : std::wstring(plain), box, fluentFont ? L"Segoe Fluent Icons" : L"Segoe UI Symbol",
                  r * 1.9f, DWRITE_FONT_WEIGHT_NORMAL, ink, DWRITE_TEXT_ALIGNMENT_CENTER);
 }
-// The player: cover, title, artist and program (no card behind them: the window is the card); the buttons and the seek bar are items of their own.
-static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
-    float s = style.s, side = box.bottom - box.top;
-    auto cover = D2D1::RectF(box.left, box.top, box.left + side, box.top + side);
-    bool drawn = false;
-    if (mediaNow.artWidth > 0 && (int)mediaNow.art.size() == mediaNow.artWidth * mediaNow.artHeight) {
-        ID2D1Bitmap* bitmap = nullptr;
-        D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        if (SUCCEEDED(c.rt->CreateBitmap(D2D1::SizeU((UINT32)mediaNow.artWidth, (UINT32)mediaNow.artHeight), mediaNow.art.data(), (UINT32)mediaNow.artWidth * 4, props, &bitmap)) && bitmap) {
-            float w = (float)mediaNow.artWidth, h = (float)mediaNow.artHeight, k = std::min(side / w, side / h); // the whole picture, centred
-            auto fit = D2D1::RectF((cover.left + cover.right - w * k) / 2, (cover.top + cover.bottom - h * k) / 2, (cover.left + cover.right + w * k) / 2, (cover.top + cover.bottom + h * k) / 2);
-            c.rt->DrawBitmap(bitmap, fit, 1.f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-            bitmap->Release();
-            drawn = true;
+// The previous cover and captions, kept only while they dissolve into the new ones. The bitmap is a device object:
+// a new render target and EV_GAME let it go at once, and the pixels go with it.
+struct PreviousCover {
+    std::wstring title, artist;
+    int width = 0, height = 0;
+    std::vector<uint32_t> pixels;
+    ID2D1Bitmap* bitmap = nullptr;
+    render::BitmapOwner owner;
+    void releaseBitmap() {
+        render::release(bitmap);
+        owner = {};
+    }
+    void clear() {
+        releaseBitmap();
+        pixels.clear();
+        pixels.shrink_to_fit();
+        width = height = 0;
+        title.clear();
+        artist.clear();
+    }
+};
+static PreviousCover mediaPrev;
+static ID2D1Bitmap* mediaBitmap = nullptr; // the cover on screen now; rebuilt when the picture or the device changes
+static render::BitmapOwner mediaBitmapOwner;
+static media::CoverCrossfade mediaFade;
+// NOTNOW_MEDIA_FADE_SPEED (0.01..1, read once) slows the 180 ms dissolve so a shot can catch the middle. Unset = 1.
+static float mediaFadeSpeed() {
+    static float speed = [] {
+        wchar_t text[32]{};
+        DWORD n = GetEnvironmentVariableW(L"NOTNOW_MEDIA_FADE_SPEED", text, 32);
+        if (!n || n >= 32) return 1.f;
+        float v = (float)_wtof(text);
+        return v >= 0.01f && v <= 1.f ? v : 1.f;
+    }();
+    return speed;
+}
+static void releaseMediaCovers() {
+    mediaPrev.clear();
+    render::release(mediaBitmap);
+    mediaBitmapOwner = {};
+    mediaFade.progress = 1.f;
+}
+// The render target was recreated (device reset): the held previous picture is stale and goes at once.
+static void dropStaleCovers(ID2D1RenderTarget* rt) {
+    bool stale = (mediaBitmap && !mediaBitmapOwner.is(rt)) || (mediaPrev.bitmap && !mediaPrev.owner.is(rt));
+    if (stale) releaseMediaCovers();
+}
+static bool stepMediaFade(float dt) {
+    if (!mediaFade.moving()) return false;
+    if (mediaFade.step(dt * mediaFadeSpeed(), ui::reducedMotion(), ui::time::Open)) return true;
+    mediaPrev.clear(); // the dissolve is over: the previous picture is no longer drawn
+    return false;
+}
+static std::wstring mediaLine(const media::Snapshot& s) {
+    if (!s.present()) return mediaRead ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : std::wstring();
+    return media::coverTitle(s);
+}
+// A new reading. The seek bar keeps `mediaNow` after adopt(), so a new picture of the same track does not rewind it.
+// The first reading is instant. The island on the bar draws neither a cover nor these captions, so it has nothing to dissolve.
+static void noteMedia(media::Snapshot next) {
+    next = media::adopt(mediaNow, std::move(next));
+    if (mediaRead && media::coverChanged(mediaNow, next)) {
+        if (ui::reducedMotion()) {
+            mediaPrev.clear();
+            mediaFade.progress = 1.f;
+        } else {
+            mediaPrev.clear();
+            mediaPrev.title = mediaLine(mediaNow);
+            mediaPrev.artist = mediaNow.artist;
+            mediaPrev.width = mediaNow.artWidth;
+            mediaPrev.height = mediaNow.artHeight;
+            mediaPrev.pixels = mediaNow.art;
+            mediaFade.begin(false);
+            wake();
         }
     }
-    if (!drawn) {
-        c.fill(cover, ui::radius::Card, c.fg(.08f));
-        RECT note{(LONG)cover.left, (LONG)cover.top, (LONG)cover.right, (LONG)cover.bottom}; // no cover: a note, not a pause sign
-        render::text(c.rt, c.write, L"♪", note, L"Segoe UI Symbol", 30 * s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    if (mediaNow.art != next.art || mediaNow.artWidth != next.artWidth || mediaNow.artHeight != next.artHeight) {
+        render::release(mediaBitmap);
+        mediaBitmapOwner = {};
     }
+    mediaNow = std::move(next);
+    mediaRead = true;
+}
+static ID2D1Bitmap* ensureCover(ID2D1RenderTarget* rt, ID2D1Bitmap*& bitmap, render::BitmapOwner& owner, const std::vector<uint32_t>& pixels, int w, int h) {
+    if (w <= 0 || h <= 0 || (int)pixels.size() != w * h) {
+        render::release(bitmap);
+        owner = {};
+        return nullptr;
+    }
+    if (bitmap && owner.is(rt)) return bitmap;
+    render::release(bitmap);
+    owner = {};
+    D2D1_BITMAP_PROPERTIES props = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+    if (SUCCEEDED(rt->CreateBitmap(D2D1::SizeU((UINT32)w, (UINT32)h), pixels.data(), (UINT32)w * 4, props, &bitmap)) && bitmap)
+        owner.take(rt);
+    else
+        render::release(bitmap);
+    return bitmap;
+}
+// `bitmap` null: the note placeholder already used when a track has no picture.
+static void paintCover(const ui::Canvas& c, const D2D1_RECT_F& cover, ID2D1Bitmap* bitmap, int w, int h, float opacity) {
+    if (opacity <= .01f) return;
+    if (bitmap) {
+        float side = cover.bottom - cover.top, pw = (float)w, ph = (float)h, k = std::min(side / pw, side / ph);
+        auto fit = D2D1::RectF((cover.left + cover.right - pw * k) / 2.f, (cover.top + cover.bottom - ph * k) / 2.f,
+                               (cover.left + cover.right + pw * k) / 2.f, (cover.top + cover.bottom + ph * k) / 2.f);
+        c.rt->DrawBitmap(bitmap, fit, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        return;
+    }
+    auto note = [&] {
+        c.fill(cover, ui::radius::Card, c.fg(.08f));
+        RECT box{(LONG)cover.left, (LONG)cover.top, (LONG)cover.right, (LONG)cover.bottom};
+        render::text(c.rt, c.write, L"♪", box, L"Segoe UI Symbol", 30 * c.st.s, DWRITE_FONT_WEIGHT_NORMAL, c.fg(.45f), DWRITE_TEXT_ALIGNMENT_CENTER);
+    };
+    if (opacity >= .999f) {
+        note();
+        return;
+    }
+    ui::FadeLayers layer(c.rt);
+    layer.row(opacity, 0, 0, cover);
+    note();
+}
+static void paintCaptions(const ui::Canvas& c, const RECT& title, const RECT& artist, const std::wstring& titleText, const std::wstring& artistText, float opacity) {
+    if (opacity <= .01f || (titleText.empty() && artistText.empty())) return;
+    ui::FadeLayers layer(c.rt);
+    layer.row(opacity, 0, 0, D2D1::RectF((float)title.left, (float)title.top, (float)title.right, (float)artist.bottom));
+    c.text(titleText, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
+    c.text(artistText, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+}
+// The player: cover, title, artist (no card behind them: the window is the card). On a track change the old cover and
+// captions dissolve into the new ones; the seek bar is a separate item and keeps the live position.
+static void drawMediaCard(const ui::Canvas& c, const D2D1_RECT_F& box) {
+    dropStaleCovers(c.rt);
+    float s = style.s, side = box.bottom - box.top;
+    auto cover = D2D1::RectF(box.left, box.top, box.left + side, box.top + side);
+    float neu = mediaFade.shown(), old = 1.f - neu;
+    bool fading = mediaFade.moving() && old > .01f;
+    if (fading) {
+        auto* bmp = ensureCover(c.rt, mediaPrev.bitmap, mediaPrev.owner, mediaPrev.pixels, mediaPrev.width, mediaPrev.height);
+        paintCover(c, cover, bmp, mediaPrev.width, mediaPrev.height, old);
+    }
+    auto* nowBmp = ensureCover(c.rt, mediaBitmap, mediaBitmapOwner, mediaNow.art, mediaNow.artWidth, mediaNow.artHeight);
+    paintCover(c, cover, nowBmp, mediaNow.artWidth, mediaNow.artHeight, fading ? neu : 1.f);
     float textLeft = cover.right + ui::space::Medium * s, textRight = box.right - 3 * 34 * s - 8 * s, top = box.top;
     RECT title{(LONG)textLeft, (LONG)(top + 4 * s), (LONG)textRight, (LONG)(top + 28 * s)};
     RECT artist{(LONG)textLeft, (LONG)(top + 28 * s), (LONG)textRight, (LONG)(top + 48 * s)};
-    c.text(!mediaNow.present() ? (mediaRead ? std::wstring(tr::pick(L"Nothing is playing", L"Ничего не играет")) : std::wstring()) : mediaNow.title.empty() ? mediaNow.app : mediaNow.title, title, ui::font::Heading, DWRITE_FONT_WEIGHT_SEMI_BOLD, c.fg());
-    c.text(mediaNow.artist, artist, ui::font::Text, DWRITE_FONT_WEIGHT_NORMAL, c.fg(ui::alpha::TextDim));
+    std::wstring titleNow = mediaLine(mediaNow);
+    if (fading && (mediaPrev.title != titleNow || mediaPrev.artist != mediaNow.artist)) {
+        paintCaptions(c, title, artist, mediaPrev.title, mediaPrev.artist, old);
+        paintCaptions(c, title, artist, titleNow, mediaNow.artist, neu);
+    } else
+        paintCaptions(c, title, artist, titleNow, mediaNow.artist, 1.f);
 }
 static uint64_t nowStamp() {
     FILETIME now;

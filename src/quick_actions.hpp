@@ -9,7 +9,7 @@ static void draw() {
     rt->Clear(render::color(style.bg));
     ui::card(c, render::rect(r));
     if (mode == 1) drawQuick(rt, r);
-    else drawCenter(rt, r);
+    else if (centerShowsContent()) drawCenter(rt, r); // a small calendar is only the card: no text, no list
     target.end();
 }
 static void step() {
@@ -19,6 +19,7 @@ static void step() {
     bool busy = ui::popupMoving(openedAt, closingAt, closing, now);
     for (size_t i = 0; i < hot.size(); ++i) busy |= ui::approach(hot[i], (int)i == selected ? 1.f : 0.f, dt, ui::time::Hover);
     busy |= press.step(dt, ui::reducedMotion());
+    busy |= stepMediaFade(dt); // the cover and the captions dissolve; the seek bar is not part of it
     busy |= quickfocus::step(dt); // the Focus page: the wheels ease to their rows
     appearClock += dt;
     for (size_t g = 0; g < appear.size(); ++g) { // groups come in one after another (bounded stagger), all done within the open time
@@ -41,8 +42,9 @@ static void step() {
             relayout();
         }
     }
-    float goal = (float)contentHeight; // the card grows to its content
-    heightShown = ui::reducedMotion() ? goal : heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
+    float goal = (float)contentHeight; // the card grows to its content; the calendar's open/close uses the clock rectangle instead
+    if (ui::reducedMotion() || centerGrowsFromClock()) heightShown = goal;
+    else heightShown = heightShown + (goal - heightShown) * (1.f - expf(-16.f * dt));
     if (fabsf(heightShown - goal) < .6f) heightShown = goal;
     busy |= heightShown != goal;
     for (auto at = slide.begin(); at != slide.end();) {
@@ -768,6 +770,7 @@ static void accessibilitySync() {
     accessible.update(view);
 }
 static void onActivate(int id) {
+    if (mode == 2 && !centerShowsContent()) return;
     if (mode == 1) activate(id);
     else activateCenter(id);
 }

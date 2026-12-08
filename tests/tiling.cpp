@@ -429,38 +429,20 @@ int main() {
     ShowWindow(first, SW_HIDE);
     switchSpace(current);
     check(focused[current] == legacy && !pendingFocus, "workspace skips a remembered window hidden by its application");
-    // Alt+Tab (or a notification click) to a window of another workspace goes to THAT workspace; the window is not dragged here.
-    ShowWindow(first, SW_SHOWNA);
+  {
+    auto before = current;
+    auto other = find(legacy);
+    other->space = 1;
+    other->hidden = false;
+    ShowWindow(legacy, SW_SHOWNA);
+    followForeground(legacy, legacy);
+    pump();
+    check(current == before, "followForeground does not switch workspace when Alt+Tab changes the foreground");
+    other->space = 0;
+    other->hidden = false;
     refresh();
     pump();
-    {
-        auto other = [&] { return find(legacy); };
-        other()->space = 1; // belongs to workspace 2 but is still on screen (a borderless full-screen window, or just re-shown)
-        other()->hidden = false;
-        followForeground(legacy, first);
-        check(current == 0, "a window that is not the foreground one does not switch the workspace");
-        followForeground(legacy, legacy);
-        pump();
-        check(current == 1 && other()->space == 1 && IsWindowVisible(legacy) && !IsWindowVisible(first),
-              "the foreground window of another workspace brings its workspace, the old one is hidden");
-        check(focused[current] == legacy && !pendingFocus && other()->space == 1, "the chosen window stays the focused one and on its own workspace");
-        switchSpace(0);
-        pump();
-        check(current == 0 && other()->hidden && !IsWindowVisible(legacy), "back on the first workspace the other one is hidden");
-        ShowWindow(legacy, SW_SHOWNA); // the application shows it again right after we hid it
-        followForeground(legacy, legacy);
-        check(current == 0, "a window we have just hidden is not mistaken for a choice of the user");
-        other()->hiddenAt -= 1000;
-        followForeground(legacy, legacy);
-        pump();
-        check(current == 1 && other()->space == 1 && IsWindowVisible(legacy), "later the same window does bring its workspace");
-        switchSpace(0);
-        other()->space = 0;
-        other()->hidden = false;
-        refresh();
-        pump();
-        check(current == 0 && other()->space == 0, "workspace follow test leaves the clients where they were");
-    }
+  }
     runSmartTilingTests(first, legacy);
     {
         smartTiling = ribbonTiling = groupTiling = false;

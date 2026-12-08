@@ -173,15 +173,8 @@ static void switchSpace(int space, HWND keep = nullptr) {
             break;
         }
 }
-// The foreground window belongs to another workspace: show that workspace, leave the window itself alone.
-static void followForeground(HWND window, HWND foreground) {
-    auto client = find(window);
-    if (!client || window != foreground || client->pinned || client->scratchpad || client->space == current) return;
-    if (client->space < 0 || client->space >= spaces || !IsWindowVisible(window) || dragging) return;
-    if (client->hidden && GetTickCount64() - client->hiddenAt < 750) return;
-    trace(L"win follow", window);
-    switchSpace(client->space, window);
-}
+// Alt+Tab and Task View stay with Windows: do not switch workspace when the foreground changes.
+static void followForeground(HWND, HWND) {}
 // ---- "Why is this window here?" (window_reason.hpp; asked by the panel's task menu, answered on this thread) -----------
 static void copyName(wchar_t* to, const std::wstring& from) {
     wcsncpy(to, from.c_str(), whyhere::NameLength);

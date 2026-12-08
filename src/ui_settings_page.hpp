@@ -152,7 +152,6 @@ private:
             case 2: return L"\uE765";                 // keyboard
             case 5: return L"\uE721";                 // search
             case 4: return L"\uEA8F";                 // bell
-            case SnipGroup: return L"\uE722";         // camera
             case FilesGroup: return L"\uE838";        // folder
             case RulesGroup: return L"\uE9D5";        // check list
             case PrivacyGroup: return L"\uE72E";      // lock

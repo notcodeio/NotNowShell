@@ -4,14 +4,13 @@
 #include "render.hpp"
 #include <cmath>
 namespace glyphs {
-enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Camera, Layout, Previous, Next, Stack, NewTab, Phone, None };
+enum class Kind { Files, Sound, Network, Power, Settings, WinSettings, Plus, Terminal, Layout, Previous, Next, Stack, NewTab, Phone, None };
 inline Kind kindOf(const std::wstring& target) {
     if (target == L"action:files") return Kind::Files;
     if (target == L"action:sound") return Kind::Sound;
     if (target == L"action:network") return Kind::Network;
     if (target == L"action:power") return Kind::Power;
     if (target == L"action:settings") return Kind::Settings;
-    if (target == L"action:snip" || target == L"action:record") return Kind::Camera;
     if (target == L"action:phone") return Kind::Phone;
     if (target == L"action:save-layout" || target == L"action:restore-layout") return Kind::Layout;
     if (target == L"action:ribbon-previous") return Kind::Previous;
@@ -147,16 +146,6 @@ inline bool draw(ID2D1RenderTarget* rt, ID2D1Factory* factory, Kind kind, const 
             line(rt, factory, brush, D2D1::Point2F(c.x - 5.5f * u, c.y - 3 * u), D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), w);
             line(rt, factory, brush, D2D1::Point2F(c.x - 2 * u, c.y + .5f * u), D2D1::Point2F(c.x - 5.5f * u, c.y + 4 * u), w);
             line(rt, factory, brush, D2D1::Point2F(c.x + .5f * u, c.y + 4 * u), D2D1::Point2F(c.x + 5.5f * u, c.y + 4 * u), w);
-            break;
-        }
-        case Kind::Camera: {
-            // Screenshot tool: a camera body with the bump on top and a round lens.
-            auto body = D2D1::RectF(c.x - 9.5f * u, c.y - 5 * u, c.x + 9.5f * u, c.y + 7.5f * u);
-            rt->DrawRoundedRectangle(D2D1::RoundedRect(body, 2.4f * u, 2.4f * u), brush, w);
-            line(rt, factory, brush, D2D1::Point2F(c.x - 4.5f * u, c.y - 5 * u), D2D1::Point2F(c.x - 3 * u, c.y - 8 * u), w);
-            line(rt, factory, brush, D2D1::Point2F(c.x - 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), w);
-            line(rt, factory, brush, D2D1::Point2F(c.x + 3 * u, c.y - 8 * u), D2D1::Point2F(c.x + 4.5f * u, c.y - 5 * u), w);
-            rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(c.x, c.y + 1.2f * u), 3.6f * u, 3.6f * u), brush, w);
             break;
         }
         case Kind::Phone: {

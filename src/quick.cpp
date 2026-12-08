@@ -32,8 +32,8 @@
 #include <thread>
 #include "media.hpp"
 // Quick settings (--quick) and the notification centre with a calendar (--center): two borderless Direct2D flyouts that open
-// under the panel button (or beside a left/right panel), slide in, close on Esc or when they lose focus, and share one
-// gliding highlight for mouse and keyboard. A second launch of the same flyout closes it (the panel button and the hotkey
+// under the panel button (or beside a left/right panel). Quick settings slide in; the calendar grows out of the clock.
+// Both close on Esc or when they lose focus, and share one gliding highlight for mouse and keyboard. A second launch of the same flyout closes it (the panel button and the hotkey
 // both toggle). No native child controls.
 //   quick  : volume and brightness sliders, tiles for Wi-Fi, Bluetooth, airplane mode, night light, do not disturb and the
 //            Windows power mode.
@@ -83,11 +83,8 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             if (mode == 1 && page == PageDisplay && isScreenOption((int)a)) applyScreenChoice((int)a, (int)b);
             return 0;
         case MediaReady: {
-            bool was = mediaNow.present();
-            mediaNow = mediaService.snapshot();
-            mediaRead = true;
+            noteMedia(mediaService.snapshot());
             if (mode == 3 && !closing) InvalidateRect(w, nullptr, FALSE);
-            (void)was;
             return 0;
         }
         case VolumeReady:
@@ -253,6 +250,14 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_LBUTTONDOWN: {
+            if (mode == 2 && !centerShowsContent()) { // still growing out of the clock: a second press there closes, the rest waits
+                if (hasClock) {
+                    POINT at{GET_X_LPARAM(b), GET_Y_LPARAM(b)};
+                    ClientToScreen(w, &at);
+                    if (PtInRect(&clockFrom, at)) startClose();
+                }
+                return 0;
+            }
             int x = GET_X_LPARAM(b), y = GET_Y_LPARAM(b), index = itemAt(x, y);
             if (index < 0) return 0;
             int id = items[index].id;
@@ -335,6 +340,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             }
             return 0;
         case WM_MOUSEWHEEL: {
+            if (mode == 2 && !centerShowsContent()) return 0;
             int delta = GET_WHEEL_DELTA_WPARAM(a) > 0 ? 1 : -1;
             if (mode == 2) {
                 int most = std::max(0, (int)notices.size() - visibleNotices);
@@ -358,6 +364,7 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         }
         case WM_KEYDOWN:
+            if (mode == 2 && a != VK_ESCAPE && !centerShowsContent()) return 0;
             if (a == VK_ESCAPE && pendingMode.active) { // Esc answers "Keep these display settings?" with no
                 revertMode();
                 relayout();
@@ -413,7 +420,11 @@ static LRESULT CALLBACK proc(HWND w, UINT message, WPARAM a, LPARAM b) {
             return 0;
         case WM_MOUSEACTIVATE: return MA_ACTIVATE;
         case WM_CLOSE: startClose(); return 0;
+        case EV_GAME: // a game came to the front: the previous cover is a device bitmap and goes at once
+            if (a) releaseMediaCovers();
+            return 0;
         case WM_DESTROY:
+            releaseMediaCovers(); // before the render target: the cover bitmaps are built on it
             accessible.detach();
             revertMode(true); // closed while "Keep these display settings?" was up: the old mode comes back
             btService.stop();  // the Bluetooth worker lets go; an attempt still in the driver is not waited for
@@ -451,6 +462,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             else if (!wcscmp(args[i], L"--focus")) mode = 1, page = PageFocus; // the quick settings, on the Focus page
             else if (!wcscmp(args[i], L"--pair")) pairOnStart = true;
             else if (!wcscmp(args[i], L"--center")) mode = 2;
+            else if (!wcscmp(args[i], L"--origin") && i + 4 < argc) {
+                clockFrom.left = _wtoi(args[++i]);
+                clockFrom.top = _wtoi(args[++i]);
+                clockFrom.right = _wtoi(args[++i]);
+                clockFrom.bottom = _wtoi(args[++i]);
+                hasClock = clockFrom.right > clockFrom.left && clockFrom.bottom > clockFrom.top;
+            }
             else if (!wcscmp(args[i], L"--media")) mode = 3;
             else if (!wcscmp(args[i], L"--apply-night")) nightOnly = true; // headless: starts or stops the helper below
             else if (!wcscmp(args[i], L"--night-hold")) nightHold = true;  // the helper that keeps the colour effect alive
@@ -481,6 +499,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     for (const wchar_t* other : {L"NotNow.Quick", L"NotNow.Center", L"NotNow.Player"})
         if (wcscmp(other, className) && FindWindowW(other, nullptr)) PostMessageW(FindWindowW(other, nullptr), WM_CLOSE, 0, 0);
+    if (mode == 2 && !hasClock) hasClock = flyoutOrigin(FlyoutClock, clockFrom, false);
+    if (mode == 2) { // a fullscreen game on the clock's monitor: do not open over it (a second launch already closed it above)
+        HMONITOR home = hasClock ? MonitorFromRect(&clockFrom, MONITOR_DEFAULTTONEAREST) : flyMonitor;
+        if (fullscreenForeground(home)) {
+            if (SUCCEEDED(com)) CoUninitialize();
+            return 0;
+        }
+    }
     tr::setLanguage(ini(configPath.c_str(), L"ui", L"language", L"auto"));
     target.software = true;
     WNDCLASSW wc{};
@@ -541,11 +567,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         quickphone::refresh();
         SetTimer(window, PhoneTimer, 700, nullptr);
     }
+    if (mode == 2) openedAt = nowMs(); // so the first placement is the clock, not a fully open card
     relayout();
-    // Quick settings open at full height (fade and shift only); the other cards still grow from their header.
-    heightShown = ui::reducedMotion() || mode == 1 ? (float)contentHeight : (float)std::min(contentHeight, px(72 + 34));
+    // Quick settings open at full height (fade and shift only). The player still grows from its header.
+    // The calendar grows from the clock, so its height is the final one while that rectangle expands.
+    heightShown = ui::reducedMotion() || mode == 1 || (mode == 2 && hasClock) ? (float)contentHeight : (float)std::min(contentHeight, px(72 + 34));
     place();
-    openedAt = nowMs();
+    if (!openedAt) openedAt = nowMs();
     applyGeometry();
     startDeviceRead();
     ShowWindow(window, SW_SHOWNA);

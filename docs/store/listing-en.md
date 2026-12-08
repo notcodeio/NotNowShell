@@ -6,14 +6,13 @@ NotNow Shell
 ## Short Description (97 / 100 characters)
 Lightweight shell for Windows 11: taskbar, tiling windows, launcher, AI agents status, clipboard.
 
-## Keywords / Search Terms (7 terms)
+## Keywords / Search Terms (6 terms)
 1. tiling window manager
 2. taskbar
 3. launcher
 4. clipboard manager
 5. ai assistant
 6. desktop environment
-7. screen snip
 
 ---
 
@@ -61,17 +60,12 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - History saved to disk is encrypted for your Windows account.
 - **Privacy by Design:** Disabled by default. Automatically respects password manager privacy flags (`ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory=0`), keeping your credentials safe.
 
-#### 7. Screen Snip & Annotation Utility (Win+Shift+S, switch on in Settings > Shortcuts)
-- Quick rectangular area screen capture with a frozen background layer.
-- Built-in vector markup tools: rectangles, arrows, freehand pen, and pixelation/blur mosaic for masking sensitive details.
-- Instant clipboard copy (Enter / Ctrl+C), PNG file export (Ctrl+S), or Pin-to-Desktop mode to keep reference screenshots floating above other windows.
-
-#### 8. Quick Settings & Per-App Audio Mixer
+#### 7. Quick Settings & Per-App Audio Mixer
 - Compact flyout for quick network inspection, Wi-Fi toggling, and power actions (Sleep, Lock, Restart, Shutdown).
 - Focus timer: pick the time on a smooth scrolling wheel; the panel shows the minutes left under the clock while it runs.
 - Native Direct2D volume mixer (`NotNowMixer.exe`) providing individual volume sliders for every running audio application via Core Audio.
 
-#### 9. 100% Offline & Resilient Architecture
+#### 8. 100% Offline & Resilient Architecture
 - **Zero Telemetry:** NotNow Shell has no network code of its own and sends nothing anywhere. The only online step is the Microsoft Store licence check, done by Windows.
 - All configurations are stored locally in plain-text `notnow.ini` and `%LOCALAPPDATA%\NotNow`.
 - Built-in independent crash recovery watchdog: in the rare event of a shell interruption, the watchdog restores normal desktop state and brings back Explorer automatically. Emergency recovery chord (Ctrl+Alt+Shift+Esc) is always available.
@@ -86,7 +80,6 @@ Whether you are a developer, system administrator, power user, or multitasker, N
 - Status monitoring flyout for local AI coding agents (Claude Code, Codex, Antigravity, custom hooks).
 - Privacy-aware clipboard history with tabs, password manager protection and encryption of the saved history.
 - Focus timer with a scrolling time wheel.
-- Built-in screenshot and annotation tool with pin-to-desktop capability.
 - Per-application Core Audio volume mixer and quick settings panel.
 - No telemetry: nothing about you or your work leaves your PC.
 

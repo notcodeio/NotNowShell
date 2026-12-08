@@ -824,7 +824,7 @@ int wmain(int argc, wchar_t** argv) {
     PostMessageW(host, EV_COMMAND, Workspace + 1, 0);
     check(until([&] { return !IsWindowVisible(windows[0]); }), "workspace prepared for live settings test");
     check(until([&] { return (UINT_PTR)GetPropW(windows[0], L"NotNow.Workspace") == 1 && (UINT_PTR)GetPropW(host, L"NotNow.CurrentSpace") == 2; }),
-          "the windows module publishes the workspace of every window and the current one for the overview");
+          "the windows module publishes the workspace of every window and the current one");
     ShowWindow(windows[0], SW_SHOWNOACTIVATE);
     check(until([&] { return !IsWindowVisible(windows[0]); }),
           "window re-shown by its application on another workspace is hidden again");

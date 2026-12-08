@@ -1,32 +1,60 @@
-Finished 	Befejezve
- ago	 ezelőtt
-Waiting for your answer	Válaszra vár
-Thinking	Gondolkodik
-Ready for a task	Feladatra kész
-Asks: 	Kérdése:
-Open	Megnyitás
+ waiting for you	 önre vár
+ working	 dolgozik
+waiting for your answer	a válaszára vár
+needs permission: 	engedélyt kér: 
+thinking	gondolkodik
+working	dolgozik
 done	kész
-ready	kész
+no news for a while	régóta nincs hír
+waiting for a task	feladatra vár
+Go to	Ugrás
+Show all	Összes megjelenítése
+Clear finished	Befejezettek törlése
 AI agents	MI-ügynökök
-waiting: 	várakozik: 
- session	 munkamenet
- sessions	 munkamenet
+%d more	Még %d
 No sessions right now	Jelenleg nincs munkamenet
-Connect an agent below	Csatlakoztasson ügynököt alább
-Start a task in a connected agent: it shows here.	Indítson feladatot egy csatlakoztatott ügynökben: itt megjelenik.
-Then you see here what it does and when it needs you.	Itt látható lesz, mit csinál, és mikor van rá szüksége.
-No supported agent found on this PC	Nem található támogatott ügynök ezen a gépen
-  connected	  csatlakoztatva
-Disconnect	Leválasztás
+Nobody is working right now	Most senki sem dolgozik
+ or 	 vagy 
+Connect an agent on the Connections page.	Csatlakoztasson egy ügynököt a Kapcsolatok oldalon.
+Start a task in %s: it shows up here.	Indítson feladatot ebben: %s – itt jelenik meg.
+Connections ›	Kapcsolatok ›
+Not connected	Nincs csatlakoztatva
+Connected. Open a new session: it shows up here	Csatlakoztatva. Nyisson új munkamenetet – itt jelenik meg
+Connected. Codex asks about the hooks: type /hooks and choose Trust	Csatlakoztatva. A Codex rákérdez a hookokra: írja be: /hooks, és válassza a Trust lehetőséget
+Working · last signal %s	Működik · utolsó jel %s
+Could not change the settings file: it is busy or damaged	A beállításfájl nem módosítható: használatban van vagy sérült
+NotNow added %d commands to the file	A NotNow %d parancsot adott a fájlhoz
+NotNow adds %d commands to the file	A NotNow %d parancsot ad a fájlhoz
+A copy from before the change: %s	Másolat a módosítás előttről: %s
+Other settings stay as they are. A copy of the file is kept: %s	A többi beállítás nem változik. A fájlról másolat készül: %s
 Connect	Csatlakoztatás
-Could not change its settings file	A beállításfájl nem módosítható
-Codex asks once to trust the hooks: confirm in /hooks	A Codex egyszer rákérdez a hookok megbízhatóságára: erősítse meg a /hooks parancsban
+Test connection	Kapcsolat tesztelése
+What changed	Mi változott
+Checking…	Ellenőrzés…
+NotNow receives signals. Now start a session in the agent	A NotNow fogadja a jeleket. Most indítson munkamenetet az ügynökben
+NotNow's helper did not answer. Turn the switch off and on	A NotNow segédprogram nem válaszolt. Kapcsolja ki, majd be a kapcsolót
+Open folder	Mappa megnyitása
+Own icon on the panel	Saját ikon a panelen
+Connections	Kapcsolatok
+NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	A NotNow az ügynök hookjain keresztül tudja meg, mit csinál: rövid parancsok, amelyeket az ügynök maga futtat. A kérések és parancsok szövegét sosem tárolja és nem mutatja.
+Found on this PC	Ezen a gépen található
+No supported agent found on this PC	Nem található támogatott ügynök ezen a gépen
+Not found on this PC: %s	Ezen a gépen nem található: %s
+Your own script or program	Saját szkript vagy program
+For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Saját szkriptekhez: adjon meg egy nevet, és a szkript az alábbi paranccsal jelenti az állapotát. Csak az állapot kerül rögzítésre.
+Copied	Másolva
+Remove	Eltávolítás
++ Add agent	+ Ügynök hozzáadása
+Disconnect all	Összes leválasztása
+Do this before you uninstall NotNow	Tegye meg a NotNow eltávolítása előtt
+Custom agent 	Custom agent 
+Agent name	Az ügynök neve
+How the card and the panel call it	Így jelenik meg a kártyán és a panelen
+Add	Hozzáadás
+Back	Vissza
+Remove from the list	Eltávolítás a listából
 NotNow Shell — AI agents	NotNow Shell — MI-ügynökök
-now	most
- min	 perc
- h 	 óra 
 Windows could not start the Store app.\nError code: 0x%08lX	A Windows nem tudta elindítani a Store alkalmazást.\nHibakód: 0x%08lX
-— Slide 	— Dia 
 Microphone	Mikrofon
 Output device	Kimeneti eszköz
 Connecting…	Csatlakozás…
@@ -37,24 +65,37 @@ Could not disconnect	A leválasztás nem sikerült
 Windows could not connect it	A Windows nem tudta csatlakoztatni
 Connected	Csatlakoztatva
 Paired	Párosítva
-Not connected	Nincs csatlakoztatva
-Retry	Újra
-No Bluetooth adapter found	Nem található Bluetooth-adapter
-No paired devices	Nincsenek párosított eszközök
 Pinned	Kitűzve
 Recent	Legutóbbiak
  item	 elem
  items	 elem
 Image 	Kép
  and 	 és még 
+All	Mind
+Text	Szöveg
+Links	Hivatkozások
+Images	Képek
+Files	Fájlok
+Copied text appears here.	A másolt szöveg itt jelenik meg.
+Copied links appear here.	A másolt hivatkozások itt jelennek meg.
+Copied pictures appear here.	A másolt képek itt jelennek meg.
+Copied files appear here.	A másolt fájlok itt jelennek meg.
+Pin an entry and it stays here.	Tűzzön ki egy bejegyzést, és itt marad.
+Clipboard history is off	A vágólap-előzmények ki vannak kapcsolva
 Nothing copied yet	Még nincs semmi másolva
+Nothing here yet	Itt még nincs semmi
 Nothing found	Nincs találat
+Turn it on in Settings → Laboratory	Kapcsolja be: Beállítások → Labor
 Text, files and images you copy appear here.	A másolt szövegek, fájlok és képek itt jelennek meg.
 Clipboard	Vágólap
 Search	Keresés
+Admin window: press Ctrl+V	Rendszergazdai ablak: nyomja meg a Ctrl+V-t
 Clear	Törlés
 NotNow Shell — clipboard	NotNow Shell — vágólap
  more	
+Launching 	Indítás: 
+Drive not available: 	A meghajtó nem érhető el: 
+Did not start in time: 	Nem indult el időben: 
 Could not launch: 	Az indítás nem sikerült:
 Disconnect from %s?	Leválasztja a következőről: %s?
 Could not disconnect.	A leválasztás nem sikerült.
@@ -67,6 +108,7 @@ No networks found nearby	Nem található hálózat a közelben
 Looking for networks…	Hálózatok keresése…
 Saved	Mentett
 Secured	Védett
+Open	Megnyitás
 , build 	, build
 NotNow Shell version	NotNow Shell verziója
 Monitor 	Monitor
@@ -82,16 +124,16 @@ The desktop folder was not found	Az asztal mappa nem található
 Cannot make a temporary folder	Az ideiglenes mappa nem hozható létre
 Windows could not pack the files (tar.exe)	A Windows nem tudta becsomagolni a fájlokat (tar.exe)
 Cannot start the work	A művelet nem indítható el
+Admin window: keys are blocked	Rendszergazdai ablak: a billentyűk le vannak tiltva
 Keyboard	Billentyűzet
 NotNow Shell — keyboard	NotNow Shell — billentyűzet
 uninstall	eltávolítás
-All	Mind
 Programs	Programok
 Games	Játékok
-Files	Fájlok
 Type a file or folder name	Írjon be egy fájl- vagy mappanevet
 Empty tab: right-click a program and add it here	Üres lap: kattintson jobb gombbal egy programra, és adja hozzá
 OK	OK
+Copied to the clipboard	Copied to the clipboard
 Type a name · Enter save · Esc cancel	Írjon be nevet · Enter mentés · Esc mégse
 No room for more tabs	Nincs hely több lapnak
 New tab · Ctrl+T	Új lap · Ctrl+T
@@ -104,27 +146,42 @@ Enter saves the note · Esc close	Enter menti a jegyzetet · Esc bezárás
 Enter opens the notes file · Esc close	Enter megnyitja a jegyzetfájlt · Esc bezárás
 ? web search · c text in files · Tab category · Esc close	? webes keresés · c szöveg fájlokban · Tab kategória · Esc bezárás
 NotNow setting	NotNow beállítás
-Screenshot or screen recording	Képernyőkép vagy képernyőfelvétel
-Search apps and files	Alkalmazások és fájlok keresése
-Search apps	Alkalmazások keresése
+windowscalculator	Calculator calc калькулятор
+calc.exe	Calculator calc калькулятор
+notepad	Notepad блокнот
+mspaint	Paint пейнт рисование
+windowspaint	Paint пейнт рисование
+snippingtool	Snipping Tool ножницы скриншот
+taskmgr	Task Manager диспетчер задач
+cmd.exe	Command Prompt командная строка
+control.exe	Control Panel панель управления
+Record the screen	Képernyő rögzítése
+Phone	Telefon
 Pinned · 	Kitűzve ·
 Hidden · 	Rejtett ·
 Search the web for 	Keresés a weben:
+Search 	Keresés: 
 Web search · Enter opens the browser	Webes keresés · Enter megnyitja a böngészőt
  · Enter copies the result	 · Enter másolja az eredményt
 Calculator	Számológép
 Percentage	Százalék
 Date	Dátum
+Division by zero	Division by zero
 Emoji	Emodzsi
 Save note: 	Jegyzet mentése:
 Notes · Enter adds it to the notes file in Documents	Jegyzetek · Enter hozzáadja a Dokumentumok mappa jegyzetfájljához
 Open the notes file	Jegyzetfájl megnyitása
 Notes · Enter opens it	Jegyzetek · Enter megnyitja
 Searching file contents…	Keresés a fájlok tartalmában…
+The search did not finish: try a more exact word	The search did not finish: try a more exact word
 Nothing found in file contents	Nincs találat a fájlok tartalmában
 Text files in your folders · c text	Szövegfájlok a mappáiban · c szöveg
 Type text to look for inside files	Írja be a fájlokban keresett szöveget
 c text · text files in your folders	c szöveg · szövegfájlok a mappáiban
+Building the file index…	Building the file index…
+Files will appear here in a few minutes	Files will appear here in a few minutes
+Search apps and files	Alkalmazások és fájlok keresése
+Search apps	Alkalmazások keresése
 Open terminal	Terminál megnyitása
 Run as administrator	Futtatás rendszergazdaként
 NotNow Shell settings (panel, windows, keys)	NotNow Shell beállításai (panel, ablakok, billentyűk)
@@ -165,10 +222,12 @@ Open file location	Fájl helyének megnyitása
 Remove from tab «	Eltávolítás a lapról «
 Add to tab «	Hozzáadás a laphoz «
 Add to a new tab	Hozzáadás új laphoz
-Remove from the list	Eltávolítás a listából
 Add application…	Alkalmazás hozzáadása…
 NotNow Shell ended unexpectedly several times in a row. Start in safe mode (no keyboard or mouse hooks, Explorer's taskbar left alone, no tiling)? Safe mode starts by itself in 10 seconds.	A NotNow Shell többször egymás után váratlanul leállt. Elindítja csökkentett módban (billentyűzet- és egérhookok nélkül, az Explorer tálcája érintetlenül, csempézés nélkül)? A csökkentett mód 10 másodperc múlva magától elindul.
+NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
 Explorer is still running. Use preview mode, or start --shell after signing in with NotNow Shell as your shell.	Az Explorer még fut. Használja az előnézeti módot, vagy indítsa a --shell kapcsolóval, miután a NotNow Shell-lel mint felülettel bejelentkezett.
+NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
+ more — Windows mixer	 további — Windows keverő
 No microphone found	Nem található mikrofon
 Sound	Hang
 Input	Bemenet
@@ -179,40 +238,15 @@ Microphone: 	Mikrofon:
 , muted	, némítva
 Arrow keys change the volume, M mutes	A nyílbillentyűk módosítják a hangerőt, az M némít
 Mute or unmute	Némítás vagy feloldás
-Welcome to NotNow Shell	Üdvözli a NotNow Shell
-A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Felület, amely alkalmazkodik Önhöz: az ablakok maguktól a helyükre kerülnek, és minden, amire szüksége van, egy billentyűnyomásra van.
-Start typing and find anything: programs and files.	Kezdjen el gépelni, és megtalál mindent: programokat és fájlokat.
-Panel	Panel
-Right-click → Edit panel	Jobb kattintás → Panel szerkesztése
-Themes	Témák
-Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Színezzen át mindent egy kattintással: kész témákkal vagy a háttérkép színeivel.
-Settings → Appearance	Beállítások → Megjelenés
-Always at hand	Mindig kéznél
-Find and start anything	Bármi megkeresése és indítása
-WHAT NOTNOW CAN DO	MIRE KÉPES A NOTNOW
-Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Az útmutató semmit sem módosít a fájljaiban és ablakaiban. Újra megnyithatja a panel menüjéből vagy a Beállítások Névjegy részéből.
-What's new	Újdonságok
-Nothing new yet.	Még nincs újdonság.
-VERSION 	VERZIÓ
-GESTURES	GESZTUSOK
-KEYS	BILLENTYŰK
-SETTINGS	BEÁLLÍTÁSOK
-Start	Indítás
-Next: 	Következő:
-Done	Kész
-Close	Bezárás
-Start tiling	Csempézés bekapcsolása
+NotNow Shell · getting started	NotNow Shell · első lépések
+Open the settings	Beállítások megnyitása
+All settings	Összes beállítás
 on	be
 off	ki
 Material (wallpaper)	Material (háttérkép alapján)
 Could not save the setting. Check access to the settings folder.	A beállítás mentése nem sikerült. Ellenőrizze a beállítások mappájának elérését.
 Changes apply at once.	A módosítások azonnal érvénybe lépnek.
-Find a feature	Funkció keresése
-NotNow Shell · getting started	NotNow Shell · első lépések
-All settings	Összes beállítás
-en	hu
 en-	hu-
-Video	Videó
 NEW	ÚJ
 WINDOWS	ABLAKOK
 PANEL AND LAUNCH	PANEL ÉS INDÍTÁS
@@ -251,20 +285,15 @@ Take a tiled window by its title bar and carry it: a highlight shows where it wo
 Drag a tiled window onto another one: they swap places.	Húzzon egy csempézett ablakot egy másikra: helyet cserélnek.
 Drag a floating window to a screen edge: it joins the layout.	Húzzon egy lebegő ablakot a képernyő szélére: csatlakozik az elrendezéshez.
 Highlight the place a dragged window would take.	A húzott ablak leendő helyének kiemelése.
-Overview	Áttekintés
-Every workspace and window on one screen.	Minden munkaterület és ablak egy képernyőn.
-Click a window to go to it; middle click closes it.	Kattintson egy ablakra az átváltáshoz; a középső kattintás bezárja.
-Drag a window onto another panel to move it there.	Húzzon egy ablakot egy másik panelre az áthelyezéséhez.
-Show all windows at once	Az összes ablak megjelenítése egyszerre
 Appearance	Megjelenés
 Theme, window style and panel look in one click.	Téma, ablakstílus és panelkinézet egy kattintással.
 Pick a colour theme or change the appearance of windows and the panel. In Settings you can explore the full gallery and create custom themes.	Válasszon színtémát, vagy módosítsa az ablakok és a panel megjelenését. A Beállításokban böngészheti a teljes galériát, és saját témákat hozhat létre.
 Press "All settings of the section" for theme gallery.	A témagalériához nyomja meg a „A szakasz összes beállítása” gombot.
-Open the settings	Beállítások megnyitása
 Colour theme of the shell.	A felület színtémája.
 Font for interface and menus.	A felület és a menük betűtípusa.
 Round, slightly round or square corners of windows.	Kerek, enyhén kerek vagy szögletes ablaksarkok.
 Windows not in front let the wallpaper through (100 = solid).	A nem előtérben lévő ablakok átengedik a háttérképet (100 = tömör).
+Panel	Panel
 Programs, workspaces, tray and clock in one bar.	Programok, munkaterületek, értesítési terület és óra egy sávban.
 The panel shows your running and pinned programs, the workspaces and the tray. Point at a program button to see a live preview of its window; several windows of one program can share a button. A thin bar under a button means the program is busy. The panel is yours to shape: its size, corners, transparency, the side of the screen and every part on it can be changed.	A panel a futó és kitűzött programokat, a munkaterületeket és az értesítési területet mutatja. Mutasson egy programgombra az ablak élő előnézetéhez; egy program több ablaka osztozhat egy gombon. A gomb alatti vékony sáv azt jelzi, hogy a program dolgozik. A panelt Ön alakíthatja: a mérete, sarkai, átlátszósága, a képernyő oldala és minden eleme módosítható.
 Point at a button: a preview of the window opens above it.	Mutasson egy gombra: fölötte megnyílik az ablak előnézete.
@@ -274,11 +303,19 @@ Windows of one program share a single button.	Egy program ablakai egyetlen gombo
 A click on the button of the active window minimizes it.	Az aktív ablak gombjára kattintva az minimalizálódik.
 Show the windows of every workspace on the panel.	Minden munkaterület ablakainak megjelenítése a panelen.
 Shortcuts with digits 1…9 press the first nine buttons of the panel.	Az 1…9 számjegyes billentyűkombinációk a panel első kilenc gombját nyomják meg.
+Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Kattints jobb gombbal a panel egy üres részére, és válaszd a „Panel szerkesztése” parancsot. Minden alábbi ott történik, az eredmény azonnal látszik.
+Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Vidd a panelt a képernyő bármelyik szélére, nyújtsd végig a szélen vagy igazítsd a tartalomhoz, állítsd be a szélétől mért távolságot.
+Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Húzd a részeket a sáv mentén (logó, asztalok, programok, tálca, óra), és kattints egy részre az elrejtéséhez vagy megjelenítéséhez.
+Floating islands: the bar falls apart into separate floating plates.	Lebegő szigetek: a sáv különálló lebegő lapokra esik szét.
+Drag a part anywhere along the bar: it stays where you let go of it.	Húzzon egy részt a sáv bármely pontjára: ott marad, ahol elengedi.
+Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Bármelyik ikon önálló szigetként kivehető: lejátszó, mikrofon, eszközök töltöttsége, fájlpolc, a rejtett ikonok gombja.
+AI agents island: what your coding agents are doing; switch it on in the editor.	MI-ügynökök szigete: mit csinálnak az ügynökeid; a szerkesztőben kapcsolható be.
+File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Fájlpolc: számlálós ikon a panelen. Dobjon rá fájlokat, majd húzza őket bármelyik programba. Alapból ki van kapcsolva: a szerkesztőben kapcsolható be (Widgetek, Eszközök).
+Your own font and colours for the panel are in Settings → Panel.	A panel saját betűtípusa és színei a Beállítások → Panel alatt vannak.
 One search box for programs, files and sums.	Egy keresőmező programokhoz, fájlokhoz és számításokhoz.
 Press the search key, type a few letters and press Enter. It finds programs and files, and it does arithmetic too. No more hunting through menus.	Nyomja meg a keresés billentyűt, írjon be néhány betűt, és nyomjon Entert. Programokat és fájlokat talál, sőt számol is. Nem kell többé menükben keresgélni.
 Open search	Keresés megnyitása
 Run a command from search	Parancs futtatása a keresőből
-Open the clipboard history	Vágólap-előzmények megnyitása
 Find files on your disks by name.	Fájlok keresése a lemezeken név szerint.
 Type a sum and search gives the answer.	Írjon be egy műveletet, és a keresés megadja az eredményt.
 Find apps from the Microsoft Store too.	A Microsoft Store alkalmazásainak keresése is.
@@ -286,34 +323,61 @@ Remember what you start and offer it first.	Az indított elemek megjegyzése és
 How many results the list shows.	Hány találatot mutat a lista.
 Quick settings	Gyorsbeállítások
 Wi-Fi, sound, night light and notifications at hand.	Wi-Fi, hang, éjszakai fény és értesítések kéznél.
+A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a legutóbbi értesítéseket. A „Fókusz” csempe egy tárcsát nyit az időzítő percekben való beállításához; amíg fut, a sáv az óra alatt a hátralévő perceket mutatja.
+Press the Focus tile, turn the wheels to the time you need and press Start.	Nyomd meg a „Fókusz” csempét, forgasd a kerekeket a kívánt időre, majd nyomd meg az Indítást.
 Open quick settings	Gyorsbeállítások megnyitása
 Open the notification center	Értesítési központ megnyitása
 Notifications of programs appear as a card near the panel.	A programok értesítései kártyaként jelennek meg a panel mellett.
 The standard Windows banner is not shown.	A szokásos Windows-szalagcím nem jelenik meg.
 A player card with the track that is playing.	Lejátszókártya a szóló számmal.
-Screenshots and recording	Képernyőképek és felvétel
-A picture, a GIF or a video of any part of the screen.	Kép, GIF vagy videó a képernyő bármely részéről.
-NotNow's screenshot tool does more than the Windows one: mark the shot with an arrow, a frame, a pen or blur right on the screen, copy it, save it or pin it on top of the windows. The GIF and Video buttons record the chosen area: a GIF for a chat in one click, a video with the computer sound and, if you like, the microphone. The second key, PrintScreen, works in games too. By default the keys belong to the Windows tool; switch NotNow's on below.	A NotNow képernyőkép-eszköze többet tud a Windowsénál: jelölje meg a felvételt nyíllal, kerettel, tollal vagy elmosással közvetlenül a képernyőn, másolja, mentse, vagy rögzítse az ablakok fölé. A GIF és Videó gombok a kijelölt területet rögzítik: GIF a csevegéshez egy kattintással, videó a számítógép hangjával és igény szerint a mikrofonnal. A második billentyű, a PrintScreen, játékokban is működik. Alapértelmezés szerint a billentyűk a Windows eszközéhez tartoznak; a NotNow eszközét alább kapcsolhatja be.
 Select an area with the mouse, then pick a tool on the bar under it.	Jelöljön ki egy területet az egérrel, majd válasszon eszközt az alatta lévő sávon.
-Press GIF or Video: recording starts in 3 seconds. Click the timer to stop; the file goes to Videos, folder Recordings.	Nyomja meg a GIF vagy Videó gombot: a felvétel 3 másodperc múlva indul. A leállításhoz kattintson az időzítőre; a fájl a Videók mappa Recordings almappájába kerül.
-Screenshot (once switched on below)	Képernyőkép (alább bekapcsolva)
-Win+Shift+S and PrintScreen open NotNow's tool instead of the Windows one.	A Win+Shift+S és a PrintScreen a Windows eszköze helyett a NotNow eszközét nyitja meg.
-What plays on the computer is recorded with the video.	A számítógépen szóló hang a videóval együtt rögzül.
-Your voice is recorded with the video too.	A hangja is rögzül a videóval.
 On-screen keyboard	Képernyő-billentyűzet
 Type with the mouse or a touch screen.	Gépeljen egérrel vagy érintőképernyővel.
 A small keyboard with English and Russian layouts stays on the screen and never takes the focus from the program you type in. Open it from quick settings, drag it anywhere and resize it by its edges.	Angol és orosz kiosztású kis billentyűzet marad a képernyőn, és soha nem veszi el a fókuszt attól a programtól, amelybe gépel. Nyissa meg a gyorsbeállításokból, húzza bárhová, és méretezze át a széleinél fogva.
 Paste something you copied a while ago.	Illesszen be valamit, amit korábban másolt.
+Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Minden másolt elem megmarad, így megnyithatja a listát, kiválaszthat egy régebbi szöveget vagy képet, és beillesztheti. A jelszókezelőből másolt jelszavakat a program soha nem őrzi meg. Alapértelmezés szerint az előzmények csak a memóriában élnek, és kilépéskor eltűnnek; megtarthatja őket a lemezen, vagy kikapcsolhatja. A lapok szöveg, hivatkozás, kép, fájl és kitűzött szerint rendezik a listát. A mentett előzmények titkosítva vannak a Windows-fiókodhoz.
+Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	A lapok váltásához nyomd meg a Tab vagy a Ctrl+1…6 billentyűt: Mind, Szöveg, Hivatkozások, Képek, Fájlok, Kitűzöttek.
+Open the clipboard history	Vágólap-előzmények megnyitása
 NotNow keeps the history and opens it with its shortcut (Keys page).	A NotNow őrzi az előzményeket, és a saját billentyűkombinációjával nyitja meg (Billentyűk oldal).
 Keep the history on the disk after you quit.	Az előzmények megtartása a lemezen kilépés után.
+The saved history is readable only from your Windows account.	A mentett előzmények csak a Windows-fiókodból olvashatók.
 How many entries are kept.	Hány bejegyzés maradjon meg.
 Entries older than this many days are deleted.	Az ennél a napszámnál régebbi bejegyzések törlődnek.
+Start tiling	Csempézés bekapcsolása
+Turn on clipboard history	Vágólap-előzmények bekapcsolása
 Welcome	Üdvözöljük
+What's new	Újdonságok
+Welcome to NotNow Shell	Üdvözli a NotNow Shell
+A shell that adapts to you: windows settle into place on their own, and everything you need is one key away.	Felület, amely alkalmazkodik Önhöz: az ablakok maguktól a helyükre kerülnek, és minden, amire szüksége van, egy billentyűnyomásra van.
+Start typing and find anything: programs and files.	Kezdjen el gépelni, és megtalál mindent: programokat és fájlokat.
+Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	A te paneled, a te szabályaid: vidd bármelyik szélre, nyújtsd, rejtsd el az ikonokat, csoportosítsd szigetekbe, válassz saját betűtípust és színeket.
+Right-click → Edit panel	Jobb kattintás → Panel szerkesztése
+Themes	Témák
+Recolour everything in one click: ready-made themes or the colours of your wallpaper.	Színezzen át mindent egy kattintással: kész témákkal vagy a háttérkép színeivel.
+Settings → Appearance	Beállítások → Megjelenés
+Settings → Laboratory	Beállítások → Labor
+Find and start anything	Bármi megkeresése és indítása
+WHAT NOTNOW CAN DO	MIRE KÉPES A NOTNOW
+Nothing in the guide touches your files or windows. Open it again from the panel menu or from Settings, About.	Az útmutató semmit sem módosít a fájljaiban és ablakaiban. Újra megnyithatja a panel menüjéből vagy a Beállítások Névjegy részéből.
+Nothing new yet.	Még nincs újdonság.
+VERSION 	VERZIÓ
+Off for now: turn it on with the button below or in Settings → Laboratory.	Egyelőre kikapcsolva: kapcsold be az alsó gombbal vagy a Beállítások → Laboratórium alatt.
+YOUR PANEL, YOUR WAY	A TE PANELED, A TE MÓDODON
+GESTURES	GESZTUSOK
+KEYS	BILLENTYŰK
+SETTINGS	BEÁLLÍTÁSOK
+Start	Indítás
+Next: 	Következő:
+Done	Kész
+Close	Bezárás
+en	hu
+Find a feature	Funkció keresése
 Dark	Sötét
 Light	Világos
 From wallpaper	Háttérképhez igazodó
 NotNow replaced the taskbar	A NotNow felváltotta a tálcát
 Windows itself is untouched. Three things work differently now:	Maga a Windows változatlan maradt. Három dolog működik most másként:
+The Windows taskbar is hidden; the NotNow panel replaces it	A Windows-tálca el van rejtve, a NotNow panel váltja fel
 The Win key opens the search for programs and files	A Win billentyű megnyitja a programok és fájlok keresését
 Windows take their places side by side by themselves	Az ablakok maguktól egymás mellé rendeződnek, és nem fedik egymást
 Take everything back	Minden visszaállítása az eredetire
@@ -330,6 +394,7 @@ I move and resize windows myself	Magam mozgatom és méretezem az ablakokat
 Switch it later with	Későbbi átváltás:
 The main key	A főbillentyű
 Every NotNow shortcut starts with it.	Minden NotNow billentyűparancs ezzel kezdődik.
+Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Ajánlott. Rövid billentyűk: a Win + Szóköz a keresést nyitja, nem a billentyűzetkiosztás váltását.
 Nothing is taken from Windows; the shortcuts are longer.	A Windowstól semmit sem veszünk el; a billentyűparancsok hosszabbak.
 It worked. Esc closes the search.	Sikerült. Az Esc bezárja a keresést.
 Try it now: press	Próbálja ki most: nyomja meg
@@ -338,17 +403,17 @@ All set	Minden kész
 Three things to start with:	Három dolog a kezdéshez:
 find and start anything	bármit megkereshet és elindíthat
 go to another desktop	átválthat egy másik asztalra
-see every window at once	az összes ablakot egyszerre láthatja
 Start NotNow together with Windows	A NotNow indítása a Windowsszal együtt
 Open the guide to everything  ›	A teljes útmutató megnyitása  ›
 Settings and this guide: right-click the panel.	Beállítások és útmutató: jobb kattintás a panelre.
 Skip	Kihagyás
-Back	Vissza
 Next	Tovább
-Empty	Üres
 New workspace	Új munkaterület
+Workspace 	Munkaterület 
+Empty	Üres
 No open windows	Nincs megnyitott ablak
-NotNow Shell — overview	NotNow Shell — ablakok áttekintése
+Focus 	Fókusz 
+ min	 perc
 Tray icons	Tálcaikonok
 hidden	rejtett
 Off	Ki
@@ -357,18 +422,29 @@ More	Továbbiak
 Cancel	Mégse
 TILE	CSEMP
 FREE	SZAB
+Lang	Nyelv
 Net	Háló
+Speed	Sebesség
+Battery	Akkumulátor
+Quick	Gyors
 CPU	CPU
+Agents	Ügynökök
+Player	Lejátszó
+Mic	Mikr.
+Devs	Eszk.
+Shelf	Polc
+Hidden	Rejtett
 Could not save	Nem sikerült menteni
 Pictures	Képek
 Picture for the logo	Kép a logóhoz
+Panel wallpaper	Panel háttérképe
+Editing cancelled: the screens changed	Editing cancelled: the screens changed
 Calendar and notifications	Naptár és értesítések
 Tiling is on. Click to pause	Csempézés bekapcsolva. Kattintson a szüneteltetéshez
 Windows are free. Click to tile them	Szabad ablakok. Kattintson a csempézéshez
 Keyboard layout	Billentyűzetkiosztás
 Network	Hálózat
 Network speed	Hálózati sebesség
-Battery	Akkumulátor
 System load	Rendszerterhelés
 Exit safe mode (restart)	Kilépés a csökkentett módból (újraindítás)
 Safe mode runs without keyboard hooks, taskbar changes, tray takeover and tiling	A csökkentett mód billentyűhookok, tálcamódosítások, tálcaikon-átvétel és csempézés nélkül fut
@@ -379,12 +455,15 @@ Clock	Óra
 Window title	Ablak címe
 File Explorer	Fájlkezelő
 Show desktop	Asztal megjelenítése
+Device charge	Eszközök töltöttsége
+File shelf	Fájlpolc
+The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
 Restart NotNow	NotNow újraindítása
+Settings and help	Beállítások és súgó
 Edit panel	Panel szerkesztése
 Restart in safe mode	Újraindítás csökkentett módban
 Recovery	Helyreállítás
 Select block	Blokk kijelölése
-Workspace 	Munkaterület 
 Toggle tiling	Csempézés ki-/bekapcsolása
 Remove divider	Elválasztó eltávolítása
 Unpin from panel	Leoldás a panelről
@@ -396,13 +475,65 @@ Why is it here?	Miért van itt?
 New window	Új ablak
 Pin to panel	Rögzítés a panelre
 folder	mappa
-Folder	Mappa
-Text	Szöveg
-files	fájl
-Power saver	Energiatakarékos
-Balanced	Kiegyensúlyozott
-Better performance	Jobb teljesítmény
-Best performance	Legjobb teljesítmény
+File received: 	Fájl érkezett: 
+Sent to the phone: 	Elküldve a telefonra: 
+NotNow Shell — quick settings	NotNow Shell — gyorsbeállítások
+NotNow Shell — now playing	NotNow Shell — most játszott
+NotNow Shell — notifications	NotNow Shell — értesítések
+Show	Megjelenítés
+Volume	Hangerő
+Brightness	Fényerő
+PC screen only	Csak a számítógép képernyője
+Duplicate	Megkettőzés
+Extend	Kiterjesztés
+Second screen only	Csak a második képernyő
+  (recommended)	  (ajánlott)
+ Hz	 Hz
+Mute	Némítás
+Customize	Testreszabás
+Add device	Eszköz hozzáadása
+Hours	Óra
+Minutes	Perc
+Pause	Szünet
+Play	Lejátszás
+Previous	Előző
+Clear all	Összes törlése
+Do not disturb	Ne zavarjanak
+Nothing is playing	Semmi sem szól
+History is off in Privacy	Az előzmények ki vannak kapcsolva az „Adatvédelem” alatt
+No notifications	Nincsenek értesítések
+h	óra
+min	perc
+Notifications pause until it ends.	Az értesítések a végéig szünetelnek.
+Choose how long.	Válassza ki az időtartamot.
+battery 	akku 
+, charging	, töltődik
+Receive files from a phone	Fájlok fogadása telefonról
+Send files to a phone	Fájlok küldése telefonra
+Scan with the phone's camera	Olvassa be a telefon kamerájával
+ min left	 perc van hátra
+Stop sharing	Megosztás leállítása
+Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Közös vágólap, fájlok és hivatkozások, telefonos értesítések és a számítógép vezérlése Android-telefonról. A Windows engedélyt kérhet a NotNow hálózati használatához: engedélyezze privát hálózatokon.
+Turn on phone link	Telefonkapcsolat bekapcsolása
+ wants to connect	 csatlakozni szeretne
+Is this the same number as on the phone?	Ugyanez a szám látszik a telefonon is?
+Now confirm on the phone…	Most erősítse meg a telefonon…
+Same	Egyezik
+Different	Nem egyezik
+On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	A telefonon: nyissa meg a NotNow-t, koppintson a „Számítógép keresése” elemre, és válassza ezt a gépet. Mindkét képernyőn megjelenik egy szám.
+Forget	Elfelejt
+Connect a phone	Telefon csatlakoztatása
+Connect another phone	Másik telefon csatlakoztatása
+Sharing	Megosztás
+Without the app	Alkalmazás nélkül
+Shared clipboard	Közös vágólap
+Phone notifications	Telefonos értesítések
+Receive files from the phone	Fájlok fogadása a telefonról
+Tick the programs the phone can start. The phone shows only these.	Jelölje be azokat a programokat, amelyeket a telefon elindíthat. A telefon csak ezeket mutatja.
+Programs on the phone	Programok a telefonon
+Choose	Kiválasztás
+Received files	Fogadott fájlok
+Phone app (APK)	Telefonos alkalmazás (APK)
 Landscape	Fekvő
 Portrait	Álló
 Landscape (flipped)	Fekvő (megfordított)
@@ -410,8 +541,6 @@ Portrait (flipped)	Álló (megfordított)
 Monitors	Monitorok
 Night light	Éjszakai fény
 Colour filter	Színszűrő
-Built-in display	Beépített kijelző
-Display	Kijelző
 Grey	Szürke
 Invert	Megfordítás
 None	Nincs
@@ -419,25 +548,24 @@ Night, filter	Éjszakai, szűrő
 Night light on	Éjszakai fény be
 Filter: 	Szűrő: 
 Monitors, colour	Monitorok, szín
+ h	 óra
+ h 	 óra 
 No adapter	Nincs adapter
 On	Be
 Airplane mode	Repülési üzemmód
 Unavailable	Nem érhető el
-Do not disturb	Ne zavarjanak
 Power mode	Energiagazdálkodási mód
 Project	Kivetítés
  display	 kijelző
 Focus	Fókusz
- min left	 perc van hátra
 Theme	Téma
- h	 óra
+Display	Kijelző
  d	 nap
 Primary	Elsődleges
 Resolution	Felbontás
 Refresh rate	Frissítési gyakoriság
 Scale	Méretarány
 Orientation	Tájolás
- Hz	 Hz
 In Windows settings	A Windows beállításaiban
 SDR brightness	SDR-fényerő
 all screens	minden képernyőn
@@ -447,22 +575,14 @@ Keep these display settings?	Megtartja ezeket a képernyőbeállításokat?
 Keep	Megtartás
 Revert	Visszaállítás
 Brightness unavailable	A fényerő nem érhető el
-Add device	Eszköz hozzáadása
 Windows display settings	Windows megjelenítési beállításai
-Nothing is playing	Semmi sem szól
-Clear all	Összes törlése
-No notifications	Nincsenek értesítések
-Show	Megjelenítés
-Volume	Hangerő
-Brightness	Fényerő
-PC screen only	Csak a számítógép képernyője
-Duplicate	Megkettőzés
-Extend	Kiterjesztés
-Second screen only	Csak a második képernyő
-  (recommended)	  (ajánlott)
-NotNow Shell — quick settings	NotNow Shell — gyorsbeállítások
-NotNow Shell — now playing	NotNow Shell — most játszott
-NotNow Shell — notifications	NotNow Shell — értesítések
+Power saver	Energiatakarékos
+Balanced	Kiegyensúlyozott
+Better performance	Jobb teljesítmény
+Best performance	Legjobb teljesítmény
+Built-in display	Beépített kijelző
+Search settings	Beállítások keresése
+NotNow Shell settings	NotNow Shell beállítások
 Uninstall 	Eltávolítás 
 The installer is damaged	A telepítő sérült
 Download it again.	Töltse le újra.
@@ -480,37 +600,29 @@ Finish	Befejezés
 Launch NotNow Shell	NotNow Shell indítása
 Remove 	Eltávolítás 
 The program and its settings will be removed.	A program és beállításai törlődnek.
-Remove	Eltávolítás
 Close it and try again.	Zárja be, majd próbálja újra.
  is removed	 el lett távolítva
 Could not remove everything	Nem sikerült mindent eltávolítani
-Shelf	Polc
 Drop files here	Húzza ide a fájlokat
 Drag all	Összes húzása
-The files stay where they are	A fájlok a helyükön maradnak
-Drag a row into any program	Húzza a sort bármely programba
+Drop files here, then drag them out	Dobja ide a fájlokat, majd
+into any program	húzza őket bármelyik programba
+To the phone	Telefonra
 NotNow Shell — shelf	NotNow Shell — polc
- file	 fájl
- files	 fájl
+Change	Módosítás
 NotNow Shell — pinned picture	NotNow Shell — rögzített kép
-Frame	Keret
-Arrow	Nyíl
-Blur	Elmosás
-Pen	Toll
 Pin	Rögzítés
-Save	Mentés
-Copy	Másolás
-Drag to select an area  ·  F whole screen  ·  Esc cancel	Húzással jelöljön ki területet  ·  F teljes képernyő  ·  Esc mégse
-Recording starts in 	A felvétel indul: 
+Window	Ablak
+Click a window  ·  W back to an area  ·  Esc cancel	Kattintson egy ablakra  ·  W vissza a területhez  ·  Esc mégse
+Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Jelöljön ki területet  ·  F teljes képernyő  ·  W ablak  ·  Esc mégse
 Stop	Leállítás
+Resume	Folytatás
+Paused	Szüneteltetve
 Saving…	Mentés…
-No video encoder — try GIF	Nincs videókódoló — próbálja a GIF-et
-Could not record	Nem sikerült a rögzítés
-NotNow Shell — recording	NotNow Shell — képernyőrögzítés
-Select a larger area to record	Jelöljön ki nagyobb területet a rögzítéshez
+The disk is full: free some space and try again	A lemez megtelt: szabadítson fel helyet, és próbálja újra
+Could not write the file: check the folder and access	A fájl nem írható: ellenőrizze a mappát és a hozzáférést
 Saved: 	Mentve: 
 Couldn't save the picture	Nem sikerült menteni a képet
-NotNow Shell — screenshot	NotNow Shell — képernyőkép
 Apps	Alkalmazások
 AI	MI
 System	Rendszer
@@ -543,7 +655,6 @@ Columns	Oszlopok
 Monocle	Egyetlen ablak
 File manager	Fájlkezelő
 Power settings	Energiagazdálkodás
-NotNow Shell settings	NotNow Shell beállítások
 Restore Windows Explorer & Exit	Eredeti Explorer visszaállítása és kilépés
 Exit NotNow	Kilépés a NotNow-ból
 Activate	Megnyitás
@@ -653,7 +764,6 @@ Calculator and unit converter	Számológép és mértékegység-átváltó
 Read the NTFS file table for a fast file index (asks for administrator rights)	Gyors fájlindex az NTFS fájltáblán keresztül (rendszergazdai jogot kér)
 Folders for content search (semicolon-separated; empty = your user folder)	Mappák tartalmi kereséshez (pontosvesszővel elválasztva; üres = felhasználói mappa)
 Notifications and calendar	Értesítések és naptár
-Window overview	Ablakok áttekintése
 Follow Windows	Mint a Windowsban
 English	Angol
 Russian	Orosz
@@ -713,7 +823,6 @@ Motion	Animációk
 Follow system	Rendszer szerint
 This undo also affects another workspace. Undo its newer changes first. If its history has expired, this transfer can no longer be undone.	Ez a visszavonás egy másik munkaterületet is érint. Először vonja vissza az ottani újabb módosításokat. Ha az előzmények lejártak, ez az áthelyezés már nem vonható vissza.
 Got it	Értem
-Change	Módosítás
 Smart layout templates (experimental)	Okos elrendezési sablonok (kísérleti)
 Save this workspace layout	Munkaterület elrendezésének mentése
 Restore this workspace layout	Munkaterület elrendezésének visszaállítása
@@ -756,13 +865,10 @@ Shortcuts with digits 1…9 press the panel buttons (off: workspaces)	Az 1…9 b
 Show where a dragged window will land	Húzott ablak célhelyének megjelenítése
 Tile here	Csempézés ide
 Show the charge of keyboard, mouse and gamepad	Billentyűzet, egér és játékvezérlő töltöttségének megjelenítése
- of 	 / 
-memory	memória
-GPU	GPU
-working	dolgozik
 waiting for you	válaszra vár
 AI agents: click to connect	MI-ágensek: kattintson a csatlakozáshoz
 AI agents: no sessions	MI-ágensek: nincsenek munkamenetek
+No hidden icons	Nincsenek rejtett ikonok
 Order, names, and which icons stay on the panel	Sorrend, nevek és a panelen maradó ikonok
 Order and names of the icons	Az ikonok sorrendje és neve
 No application icons yet	Még nincsenek alkalmazásikonok
@@ -776,17 +882,22 @@ Network: Wi-Fi	Hálózat: Wi-Fi
 Network: Ethernet	Hálózat: Ethernet
 No network connection	Nincs hálózati kapcsolat
 Network speed: 	Hálózati sebesség: 
+Wireless devices: nothing to charge	Vezeték nélküli eszközök: nincs mit tölteni
 , charge it	, ideje feltölteni
+. Middle click turns it off	. A középső egérgomb kikapcsolja
 Microphone off: 	Mikrofon kikapcsolva: 
 . Middle click turns it on	. A középső kattintás bekapcsolja
-Shelf: 	Polc: 
-. Click to open	. Kattintson a megnyitáshoz
+ · right click: arrange	 · jobb gomb: testreszabás
+Player: nothing is playing	Lejátszó: nem szól semmi
 Battery 	Akkumulátor 
 , on mains power	, hálózati tápellátás
 Microphone off	Mikrofon kikapcsolva
 Microphone on	Mikrofon bekapcsolva
+Focus is over	A fókusz véget ért
+Notifications are back on.	Az értesítések újra be vannak kapcsolva.
+Missed: 	Kihagyott: 
+Nothing missed.	Nem maradt ki semmi.
 Unmute	Némítás feloldása
-Mute	Némítás
 Volume mixer	Hangerőkeverő
 Turn the microphone on	Mikrofon bekapcsolása
 Networks and Wi-Fi	Hálózatok és Wi-Fi
@@ -797,13 +908,14 @@ Language and keyboard settings	Nyelvi és billentyűzet-beállítások
 Task Manager	Feladatkezelő
 Open the shelf	Polc megnyitása
 Turn the shelf off	Polc kikapcsolása
-Pause	Szünet
-Play	Lejátszás
 Next track	Következő szám
 Previous track	Előző szám
 Hide the player	Lejátszó elrejtése
 Context menu	Helyi menü
- · right click: arrange	 · jobb gomb: testreszabás
+Your free trial has ended	Az ingyenes próbaidőszak véget ért
+Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz szerezze be a teljes verziót a Telegramon. A beállításai megmaradnak.
+Buy NotNow Shell	NotNow Shell megvásárlása
+Exit	Kilépés
 Style	Stílus
 Elements	Elemek
 Behavior	Viselkedés
@@ -841,19 +953,20 @@ Corner radius	Saroklekerekítés
 Opacity	Átlátszatlanság
 Distance from edge	Távolság a széltől
 Width	Szélesség
+Wallpaper dim	Háttérkép sötétítése
 How many desktops	Munkaterületek száma
 Fit content width	Tartalom szélességéhez igazítás
 Show the panel on this screen	Panel megjelenítése ezen a képernyőn
 Tray icons on this screen	Tálcaikonok ezen a képernyőn
 Floating islands	Lebegő szigetek
-The mouse wheel over the panel switches desktops	Az egérgörgő a panel felett munkaterületet vált
+Wheel over the panel switches desktops	Az egérgörgő a panelen asztalt vált
 Windows of one program share a button	Egy program ablakai egy gombot kapnak
 Windows of every desktop	Minden munkaterület ablakai
 Window thumbnail on hover	Ablak miniatűrje rámutatáskor
 The middle mouse button closes a window	A középső egérgomb bezárja az ablakot
 Show desktop button in the corner	Asztal megjelenítése gomb a sarokban
 AI agents: what your assistants are doing	MI-ágensek: mit csinálnak a segítői
-File shelf at the screen edge	Fájlpolc a képernyő szélén
+File shelf: an icon on the panel	Fájlpolc: ikon a panelen
 Tray icons in a drawer	Ikonok elrejtése fiókba
 12-hour time (AM / PM)	12 órás időkijelzés (AM / PM)
 Keyboard layout (EN / RU)	Billentyűzetkiosztás (EN / RU)
@@ -868,6 +981,8 @@ Accent	Kiemelés
 Muted	Halvány
 ‹ Previous	‹ Előző
 Next ›	Következő ›
+Desktop	Asztal
+File…	Fájl…
 Middle	Középen
 End	Végén
 When window maximized	Ha az ablak teljes méretű
@@ -893,6 +1008,7 @@ Panel text colour (empty = the theme's)	Panel szövegszíne (üres = a témáé)
 Panel edge, px (0 = a thin line)	Panel szegélye, px (0 = vékony vonal)
 Panel edge colour (empty = accent)	Panel szegélyszíne (üres = kiemelés)
 Panel shadow, %	Panel árnyéka, %
+Panel wallpaper dim, %	Panel háttérkép sötétítése, %
 Desktops on the panel	Munkaterületek a panelen
 Desktop labels, comma separated (up to 2 characters each)	Munkaterület-címkék vesszővel elválasztva (max. 2 karakter)
 Frame colour (empty = accent)	Keret színe (üres = kiemelés)
@@ -902,8 +1018,10 @@ Window corners	Ablaksarkok
 Opacity of windows not in front, % (100 = solid)	Nem fókuszban lévő ablakok átlátszatlansága, % (100 = tömör)
 Comfortable window width	Kényelmes ablakszélesség
 Comfortable window height	Kényelmes ablakmagasság
+The mouse wheel over the panel switches desktops	Az egérgörgő a panel felett munkaterületet vált
 Window management (tiling)	Ablakkezelés (csempézés)
 Tray icons in the panel	Tálcaikonok a panelen
+Web search engine	Webes keresőmotor
 More games for the Games tab	További játékok a Játékok fülhöz
 Drives to search for files (empty = all)	Meghajtók a fájlkereséshez (üres = mindegyik)
 Folders left out of the file search	Fájlkeresésből kihagyott mappák
@@ -915,16 +1033,14 @@ Panel length, % of the edge (for the percent mode)	Panel hossza, a szegély %-a 
 Show Windows notifications in NotNow Shell's card	Windows-értesítések megjelenítése a NotNow Shell kártyáján
 Hide the Windows banner of those notifications	A Windows rendszerszalag elrejtése ezeknél az értesítéseknél
 Now playing player	„Most játszott” lejátszó
-Second screenshot key (works in games too)	Második képernyőkép-billentyű (játékokban is működik)
+Clipboard history (turn it on in Laboratory)	Vágólap-előzmények (a Laborban kapcsolható be)
 Run a command (opens search)	Parancs futtatása (megnyitja a keresést)
 Terminal (Windows Terminal)	Terminál (Windows Terminal)
+Hidden tray icons (arrows, Enter, Esc)	Rejtett tálcaikonok (nyilak, Enter, Esc)
 Microphone off / on	Mikrofon ki / be
 Show an icon while the microphone is off	Ikon megjelenítése, amíg a mikrofon ki van kapcsolva
 Programs whose full screen is no game (NotNow shortcuts keep working there)	Programok, amelyek teljes képernyője nem játék (a NotNow billentyűk ott is működnek)
-NotNow screenshots instead of the Windows tool (Win+Shift+S and PrintScreen)	NotNow képernyőképek a Windows eszköze helyett (Win+Shift+S és PrintScreen)
-Screenshot	Képernyőkép
-Computer sound in screen videos	Számítógép hangja a képernyővideókban
-Microphone in screen videos	Mikrofon a képernyővideókban
+Folder for screen videos (empty: Videos\\Recordings)	A képernyővideók mappája (üres: Videos\\Recordings)
 System load (processor, memory, graphics card)	Rendszerterhelés (processzor, memória, videokártya)
 Network speed (download and upload)	Hálózati sebesség (letöltés és feltöltés)
 Keep the Windows Start menu (Win key) with the taskbar hidden	A Windows Start menü megtartása (Win billentyű) rejtett tálca mellett
@@ -933,6 +1049,7 @@ Keep a clipboard history	Vágólap-előzmények vezetése
 Clipboard entries kept	Megőrzött vágólap-bejegyzések
 Clipboard history age, days (0 = no limit)	Vágólap-előzmények megőrzése, nap (0 = nincs korlát)
 Keep the clipboard history after a restart	Vágólap-előzmények megőrzése újraindítás után
+Encrypt the saved clipboard history for this Windows account	A mentett vágólap-előzmények titkosítása ehhez a Windows-fiókhoz
 Application icon shape	Alkalmazásikonok alakja
 Corner radius for custom icons, % of the size (0 square, 50 circle)	Egyéni ikonok saroklekerekítése, a méret %-ában (0 négyzet, 50 kör)
 Seconds on the panel clock	Másodpercek a panel óráján
@@ -943,6 +1060,11 @@ Pin window on top	Ablak rögzítése legfelül
 Floating console (show or hide)	Lebegő konzol (megjelenítés vagy elrejtés)
 Scratchpad 2	Scratchpad 2
 Scratchpad 3	Scratchpad 3
+How windows glide into place	Az ablakok csúszása a helyükre
+A new window appears	Új ablak megjelenése
+Switching workspaces	Asztalváltás
+Layout by number of windows (for example 4:grid;7:columns)	Elrendezés az ablakok száma szerint (pl. 4:grid;7:columns)
+Pointer follows focus shortcuts	A mutató követi a fókuszgyorsbillentyűket
 How many windows glide at once (0 = none)	Egyszerre elcsúszó ablakok száma (0 = egy sem)
 Live wallpaper behind windows	Élő háttérkép az ablakok mögött
 Monospace font for code (empty = automatic)	Rögzített szélességű betűtípus kódhoz (üres = automatikus)
@@ -981,7 +1103,14 @@ Check rules: hold here and drag onto a window	Szabályok ellenőrzése: tartsa l
 Version	Verzió
 Settings file	Beállításfájl
 Emergency exit, at any moment	Vészhelyzeti kilépés — bármikor
+Licence	Licenc
+Free trial	Ingyenes próbaidőszak
+Privacy policy (opens the web page)	Adatvédelmi irányelvek (megnyitja a weboldalt)
+Help	Súgó
+Your settings	Az Ön beállításai
 Third-party licenses (opens the folder)	Harmadik féltől származó licencek (megnyitja a mappát)
+Save settings to a file…	Beállítások mentése fájlba…
+Load settings from a file…	Beállítások betöltése fájlból…
 Open the data folder (settings and logs)	Adatmappa megnyitása (beállítások és naplók)
 Collect report (a zip on the desktop)	Jelentés készítése (zip az asztalra)
 Theme name	Téma neve
@@ -1001,14 +1130,14 @@ More settings (	További beállítások (
 Edit the panel…	Panel szerkesztése…
 Give the Win key back to Windows	A Win billentyű visszaadása a Windowsnak
 Give Windows its dark/light mode back	A Windows módjának visszaállítása (sötét/világos)
-Do not start NotNow with Windows	Ne induljon el a NotNow a Windowsszal
+Windows taskbar	Windows-tálca
+Windows Snap (window snapping)	Windows Snap (ablakok igazítása)
 Give everything back and exit (taskbar, Snap, Explorer)	Minden visszaállítása és kilépés (tálca, Snap, Explorer)
 Leave as is	Változatlanul hagyás
 Tiled	Csempézett
 Floating	Lebegő
 Custom	Egyéni
 Win (recommended)	Win (ajánlott)
-Hidden	Rejtett
 Icon with a player window	Ikon lejátszóablakkal
 Just what is on it	Tartalom szerint
 A share of the edge	A szegély egy része
@@ -1027,12 +1156,51 @@ Numbers	Számok
 While a window is maximized	Amikor az ablak teljes méretű
 Always (shows at the edge or while Win is held)	Mindig (megjelenik a szélénél vagy a Win nyomva tartásakor)
 Never	Soha
+Normal (smaller files)	Normál (kisebb fájlok)
+High (sharp text)	Magas (éles szöveg)
+60 (smooth, bigger files)	60 (folyamatos, nagyobb fájlok)
+Springy (a little overshoot)	Rugalmas (enyhe visszapattanás)
+Quick and sharp	Gyors és éles
+Smooth	Finom
+Just there	Azonnal a helyén
+Grows out of its tile	A helyén nő ki
+Slides away and fades	Oldalra csúszik és elhalványul
+Fades	Elhalványul
 Slightly round	Enyhén lekerekített
 As Windows draws them	Ahogy a Windows rajzolja
 As they are	Eredeti méret
 Roomy	Tágas
 Never pause it	Soha ne szüneteltesse
 Pause while windows cover the desktop	Szüneteltetés, amíg ablakok fedik az asztalt
+Programs and files	Programok és fájlok
+ on the panel	 a panelen
+Cannot be applied: 	Nem alkalmazható: 
+✓ applied	✓ alkalmazva
+yours	saját
+licence: 	licenc: 
+New rule	Új szabály
+New theme	Új téma
+No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Még nincs szabály. A szabály megmondja a NotNow-nak, mit tegyen egy program ablakaival: lebegjen, maradjon felül, melyik asztalon legyen, mekkora legyen.
+The Windows dark/light mode is back as it was	A Windows korábbi módja (sötét/világos) visszaállt
+This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Ez bezárja a NotNow Shellt, és visszaállítja a Windowst az eredeti állapotába:\n\n• visszatér a Windows tálcája és az asztal területe;\n• az ablakok dokkolása (Snap) újra bekapcsol;\n• a bejelentkezési felület beállítása visszaáll az Explorerre, ha a NotNow volt megadva;\n• elindul az Explorer.\n\nA beállításai megmaradnak. Folytatja?
+• NotNow no longer starts with Windows;\n	• a NotNow többé nem indul el a Windows-szal;\n
+• the Windows dark/light mode returns to what it was;\n	• visszaáll a Windows korábbi módja (sötét/világos);\n
+Release the button over the window	Engedje fel a gombot az ablak felett
+Release the button over another program's window	Engedje fel a gombot egy másik program ablaka felett
+Program and class filled in	Program és osztály kitöltve
+No rule matches this window	Egyetlen szabály sem illeszkedik erre az ablakra
+covered by an earlier rule	egy korábbi szabály felülírja
+Hold the mouse button on this row and release it over a window	Tartsa lenyomva az egérgombot ezen a soron, és engedje fel egy ablak felett
+The new emergency shortcut works after NotNow restarts.	Az új vészkilépő billentyűkombináció a NotNow újraindítása után működik.
+Choose a colour or enter six hex digits.	Válasszon színt, vagy adjon meg hat hexadecimális számjegyet.
+Automatic	Automatikus
+Desktop wallpaper	Asztali háttérkép
+Choose picture…	Kép kiválasztása…
+Commercial software, all rights reserved	Kereskedelmi szoftver, minden jog fenntartva
+Days left: %d	Hátralévő napok: %d
+The Windows taskbar is switched. Tray icons move after NotNow restarts.	A Windows-tálca átváltva. Az értesítési területi ikonok a NotNow újraindítása után költöznek át.
+Switched off in Windows: Settings > Apps > Startup	A Windows kikapcsolta: Beállítások > Alkalmazások > Indítás
+Could not change the start with Windows.	Nem sikerült módosítani a Windowsszal való indulást.
 Looking at this computer…	Számítógép vizsgálata…
 Collecting the report…	Jelentés összeállítása…
 The report is on the desktop	A jelentés az asztalon található
@@ -1049,6 +1217,11 @@ Default look applied	Alapértelmezett kinézet alkalmazva
 This theme cannot be applied: 	Ez a téma nem alkalmazható: 
 Theme applied: 	Téma alkalmazva: 
 This build has no licenses folder	Ebben a verzióban nincs licenses mappa
+Could not write the settings file	A beállításfájl nem írható
+Settings saved to the file	A beállítások a fájlba mentve
+This is not a NotNow settings file	Ez nem NotNow beállításfájl
+The file has a value NotNow does not accept: 	A fájlban olyan érték van, amelyet a NotNow nem fogad el: 
+Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Beállítások betöltve. A régiek a notnow.ini.before-load.bak fájlban maradnak; a vészkilépő kombináció újraindítás után változik.
 ignored	kihagyva
 floating	lebegő
 tiled	csempézett
@@ -1061,26 +1234,6 @@ A pattern has unusable characters	A minta érvénytelen karaktereket tartalmaz
 Name a program, a class or a title: a rule for everything is not allowed	Adjon meg programot, osztályt vagy címet: mindenre érvényes szabály nem engedélyezett
 A number is out of range	Egy szám kívül esik a megengedett tartományon
 Fix the highlighted fields first	Először javítsa a kiemelt mezőket
-Release the button over another program's window	Engedje fel a gombot egy másik program ablaka felett
-Program and class filled in	Program és osztály kitöltve
-No rule matches this window	Egyetlen szabály sem illeszkedik erre az ablakra
-✓ applied	✓ alkalmazva
-covered by an earlier rule	egy korábbi szabály felülírja
-Hold the mouse button on this row and release it over a window	Tartsa lenyomva az egérgombot ezen a soron, és engedje fel egy ablak felett
-Choose a colour or enter six hex digits.	Válasszon színt, vagy adjon meg hat hexadecimális számjegyet.
-Automatic	Automatikus
-The Windows dark/light mode is back as it was	A Windows korábbi módja (sötét/világos) visszaállt
-Could not change the start with Windows.	Nem sikerült módosítani a Windowsszal való indulást.
-This will close NotNow Shell and give Windows back as it was:\n\n• the Windows taskbar and desktop area come back;\n• window snapping (Snap) is turned on again;\n• the sign-in shell setting returns to Explorer, if NotNow was set there;\n• Explorer starts.\n\nYour settings are kept. Continue?	Ez bezárja a NotNow Shellt, és visszaállítja a Windowst az eredeti állapotába:\n\n• visszatér a Windows tálcája és az asztal területe;\n• az ablakok dokkolása (Snap) újra bekapcsol;\n• a bejelentkezési felület beállítása visszaáll az Explorerre, ha a NotNow volt megadva;\n• elindul az Explorer.\n\nA beállításai megmaradnak. Folytatja?
-• the Windows dark/light mode returns to what it was;\n	• visszaáll a Windows korábbi módja (sötét/világos);\n
-Release the button over the window	Engedje fel a gombot az ablak felett
-Programs and files	Programok és fájlok
- on the panel	 a panelen
-Cannot be applied: 	Nem alkalmazható: 
-yours	saját
-licence: 	licenc: 
-New rule	Új szabály
-New theme	Új téma
 NotNow is running alongside 	A NotNow mellett fut a(z) 
 . Windows may jump around. Turn off tiling in one of the programs.	. Az ablakok ugrálhatnak. Kapcsolja ki a csempézést az egyik programban.
 This window belongs to a program running as administrator, and Windows does not let NotNow change it. To keep it on top, start NotNow as administrator too.	Ez az ablak egy rendszergazdaként futó programhoz tartozik, és a Windows nem engedi a NotNow-nak módosítani. Ha legfelül szeretné tartani, indítsa a NotNow-t is rendszergazdaként.
@@ -1190,260 +1343,63 @@ Game bar	Xbox Game Bar
 Multitasking	Több feladat egyidejű végrehajtása
 Remote Desktop	Távoli asztal
 USB	USB
-Show all	Összes megjelenítése
+Finished 	Befejezve
+ ago	 ezelőtt
+Waiting for your answer	Válaszra vár
+Thinking	Gondolkodik
+Ready for a task	Feladatra kész
+Asks: 	Kérdése:
+ready	kész
+waiting: 	várakozik: 
+ session	 munkamenet
+ sessions	 munkamenet
+Connect an agent below	Csatlakoztasson ügynököt alább
+Start a task in a connected agent: it shows here.	Indítson feladatot egy csatlakoztatott ügynökben: itt megjelenik.
+Then you see here what it does and when it needs you.	Itt látható lesz, mit csinál, és mikor van rá szüksége.
+  connected	  csatlakoztatva
+Disconnect	Leválasztás
+Could not change its settings file	A beállításfájl nem módosítható
+Codex asks once to trust the hooks: confirm in /hooks	A Codex egyszer rákérdez a hookok megbízhatóságára: erősítse meg a /hooks parancsban
+now	most
+— Slide 	— Dia 
+Retry	Újra
+No Bluetooth adapter found	Nem található Bluetooth-adapter
+No paired devices	Nincsenek párosított eszközök
+Folder	Mappa
+files	fájl
+The files stay where they are	A fájlok a helyükön maradnak
+Drag a row into any program	Húzza a sort bármely programba
+ file	 fájl
+ files	 fájl
+Drag to select an area  ·  F whole screen  ·  Esc cancel	Húzással jelöljön ki területet  ·  F teljes képernyő  ·  Esc mégse
+ of 	 / 
+memory	memória
+GPU	GPU
+Shelf: 	Polc: 
+. Click to open	. Kattintson a megnyitáshoz
+File shelf at the screen edge	Fájlpolc a képernyő szélén
+Do not start NotNow with Windows	Ne induljon el a NotNow a Windowsszal
   active	  aktív
   custom	  saját
-+ Add agent	+ Ügynök hozzáadása
 + Custom	+ Saját
 Add preset or custom agent:	Válasszon előre beállítottat, vagy adjon hozzá sajátot:
 Copied: 	Másolva: 
 Restore removed	Eltávolítottak visszaállítása
-Search settings	Beállítások keresése
-Search 	Keresés: 
-Web search engine	Webes keresőmotor
-Privacy policy (opens the web page)	Adatvédelmi irányelvek (megnyitja a weboldalt)
-Licence	Licenc
-Commercial software, all rights reserved	Kereskedelmi szoftver, minden jog fenntartva
-Agent name	Az ügynök neve
-How the card and the panel call it	Így jelenik meg a kártyán és a panelen
-Add	Hozzáadás
-Save settings to a file…	Beállítások mentése fájlba…
-Load settings from a file…	Beállítások betöltése fájlból…
-Settings saved to the file	A beállítások a fájlba mentve
 Settings loaded from the file	A beállítások betöltve a fájlból
-This is not a NotNow settings file	Ez nem NotNow beállításfájl
-Could not write the settings file	A beállításfájl nem írható
-Help	Súgó
-Your settings	Az Ön beállításai
-Scissors: screenshots, GIFs and screen recording.	Kivágóeszköz: képernyőképek, GIF-ek és képernyőfelvétel.
-Your panel, your rules: move it to any edge, stretch it, hide icons, group them into islands, pick your own font and colours.	A te paneled, a te szabályaid: vidd bármelyik szélre, nyújtsd, rejtsd el az ikonokat, csoportosítsd szigetekbe, válassz saját betűtípust és színeket.
-YOUR PANEL, YOUR WAY	A TE PANELED, A TE MÓDODON
-Right-click an empty place on the panel and choose Edit panel. Everything below is done there, and you see the result at once.	Kattints jobb gombbal a panel egy üres részére, és válaszd a „Panel szerkesztése” parancsot. Minden alábbi ott történik, az eredmény azonnal látszik.
-Move the panel to any edge of the screen, stretch it over the whole edge or shrink it to its content, set the distance from the edge.	Vidd a panelt a képernyő bármelyik szélére, nyújtsd végig a szélen vagy igazítsd a tartalomhoz, állítsd be a szélétől mért távolságot.
-Drag the parts along the bar (logo, workspaces, programs, tray, clock) and click a part to hide or show it.	Húzd a részeket a sáv mentén (logó, asztalok, programok, tálca, óra), és kattints egy részre az elrejtéséhez vagy megjelenítéséhez.
-Floating islands: the bar falls apart into separate floating plates.	Lebegő szigetek: a sáv különálló lebegő lapokra esik szét.
-AI agents island: what your coding agents are doing; switch it on in the editor.	MI-ügynökök szigete: mit csinálnak az ügynökeid; a szerkesztőben kapcsolható be.
-Your own font and colours for the panel are in Settings → Panel.	A panel saját betűtípusa és színei a Beállítások → Panel alatt vannak.
-Off for now: turn it on with the button below or in Settings → Laboratory.	Egyelőre kikapcsolva: kapcsold be az alsó gombbal vagy a Beállítások → Laboratórium alatt.
-Use NotNow screenshots	NotNow-képernyőképek használata
-Turn on clipboard history	Vágólap-előzmények bekapcsolása
-Windows taskbar	Windows-tálca
-Windows Snap (window snapping)	Windows Snap (ablakok igazítása)
-The Windows taskbar is switched. Tray icons move after NotNow restarts.	A Windows-tálca átváltva. Az értesítési területi ikonok a NotNow újraindítása után költöznek át.
-Switched off in Windows: Settings > Apps > Startup	A Windows kikapcsolta: Beállítások > Alkalmazások > Indítás
-• NotNow no longer starts with Windows;\n	• a NotNow többé nem indul el a Windows-szal;\n
-The new emergency shortcut works after NotNow restarts.	Az új vészkilépő billentyűkombináció a NotNow újraindítása után működik.
-The file has a value NotNow does not accept: 	A fájlban olyan érték van, amelyet a NotNow nem fogad el: 
-Settings loaded. The old ones are kept as notnow.ini.before-load.bak; the emergency shortcut changes after a restart	Beállítások betöltve. A régiek a notnow.ini.before-load.bak fájlban maradnak; a vészkilépő kombináció újraindítás után változik.
-Wheel over the panel switches desktops	Az egérgörgő a panelen asztalt vált
-No rules yet. A rule tells NotNow what to do with the windows of one program: float, pin on top, a desktop, a size.	Még nincs szabály. A szabály megmondja a NotNow-nak, mit tegyen egy program ablakaival: lebegjen, maradjon felül, melyik asztalon legyen, mekkora legyen.
-The Windows taskbar is hidden; the NotNow panel replaces it	A Windows-tálca el van rejtve, a NotNow panel váltja fel
-Recommended. Short shortcuts: Win + Space opens the search, not the layout switch.	Ajánlott. Rövid billentyűk: a Win + Szóköz a keresést nyitja, nem a billentyűzetkiosztás váltását.
-Press the overview key and every workspace appears as a panel with icons of its windows, even those hidden on other workspaces. Click a window to go straight to it, or drag it onto another panel to move it there. Esc closes the overview.	Nyomja meg az áttekintő billentyűt, és minden asztal panelként jelenik meg az ablakai ikonjaival, a más asztalokon rejtettekével is. Kattintson egy ablakra, hogy odalépjen, vagy húzza másik panelre az áthelyezéshez. Az Esc bezárja az áttekintést.
-Settings → Laboratory	Beállítások → Labor
-Clipboard history (turn it on in Laboratory)	Vágólap-előzmények (a Laborban kapcsolható be)
 No news for a while	Régóta nincs hír
-Clipboard history is off	A vágólap-előzmények ki vannak kapcsolva
-Turn it on in Settings → Laboratory	Kapcsolja be: Beállítások → Labor
-Admin window: press Ctrl+V	Rendszergazdai ablak: nyomja meg a Ctrl+V-t
-Admin window: keys are blocked	Rendszergazdai ablak: a billentyűk le vannak tiltva
 Could not write the file: check free space and access	A fájl nem írható: ellenőrizze a szabad helyet és a hozzáférést
 The shelf clears when NotNow closes	A polc a NotNow bezárásakor kiürül
-History is off in Privacy	Az előzmények ki vannak kapcsolva az „Adatvédelem” alatt
-Focus is over	A fókusz véget ért
-Notifications are back on.	Az értesítések újra be vannak kapcsolva.
-Missed: 	Kihagyott: 
-Nothing missed.	Nem maradt ki semmi.
- more — Windows mixer	 további — Windows keverő
-Previous	Előző
-Customize	Testreszabás
-Lang	Nyelv
-Speed	Sebesség
-Quick	Gyors
-Agents	Ügynökök
 Works for new sessions. Before uninstalling NotNow, press Remove.	Works for new sessions. Before uninstalling NotNow, press Remove.
-The panel editor needs graphics acceleration, which is not available on this computer right now.	The panel editor needs graphics acceleration, which is not available on this computer right now.
-Editing cancelled: the screens changed	Editing cancelled: the screens changed
-NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.	NotNow Shell could not open its settings folder. Check that your user folder is writable, then start the app again.
-NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.	NotNow Shell could not start one of its parts. Reinstall the app; if it still fails, contact support.
-Custom agent 	Custom agent 
-Copied to the clipboard	Copied to the clipboard
-windowscalculator	Calculator calc калькулятор
-calc.exe	Calculator calc калькулятор
-notepad	Notepad блокнот
-mspaint	Paint пейнт рисование
-windowspaint	Paint пейнт рисование
-snippingtool	Snipping Tool ножницы скриншот
-taskmgr	Task Manager диспетчер задач
-cmd.exe	Command Prompt командная строка
-control.exe	Control Panel панель управления
-Division by zero	Division by zero
-The search did not finish: try a more exact word	The search did not finish: try a more exact word
-Building the file index…	Building the file index…
-Files will appear here in a few minutes	Files will appear here in a few minutes
-Clear finished	Befejezettek törlése
 Drag an island into the left, middle or right third of the bar: the islands spread over the whole edge.	Húzzon egy szigetet a sáv bal, középső vagy jobb harmadába: a szigetek szétoszlanak a teljes szélen.
-Your free trial has ended	Az ingyenes próbaidőszak véget ért
-Thank you for trying NotNow Shell. To keep using it, please get the full version in Telegram. Your settings stay as they are.	Köszönjük, hogy kipróbálta a NotNow Shellt. A további használathoz szerezze be a teljes verziót a Telegramon. A beállításai megmaradnak.
-Buy NotNow Shell	NotNow Shell megvásárlása
-Exit	Kilépés
-Free trial	Ingyenes próbaidőszak
-Days left: %d	Hátralévő napok: %d
-File shelf	Fájlpolc
-File shelf: an icon on the panel	Fájlpolc: ikon a panelen
-Drop files here, then drag them out	Dobja ide a fájlokat, majd
-into any program	húzza őket bármelyik programba
-Settings and help	Beállítások és súgó
-File shelf: an icon on the panel with a file counter. Drop files on it, then drag them out into any program. Off by default: switch it on in the editor (Widgets, Tools).	Fájlpolc: számlálós ikon a panelen. Dobjon rá fájlokat, majd húzza őket bármelyik programba. Alapból ki van kapcsolva: a szerkesztőben kapcsolható be (Widgetek, Eszközök).
- waiting for you	 önre vár
- working	 dolgozik
-waiting for your answer	a válaszára vár
-needs permission: 	engedélyt kér: 
-thinking	gondolkodik
-no news for a while	régóta nincs hír
-waiting for a task	feladatra vár
-Go to	Ugrás
-%d more	Még %d
-Nobody is working right now	Most senki sem dolgozik
- or 	 vagy 
-Connect an agent on the Connections page.	Csatlakoztasson egy ügynököt a Kapcsolatok oldalon.
-Start a task in %s: it shows up here.	Indítson feladatot ebben: %s – itt jelenik meg.
-Connections ›	Kapcsolatok ›
-Connected. Open a new session: it shows up here	Csatlakoztatva. Nyisson új munkamenetet – itt jelenik meg
-Connected. Codex asks about the hooks: type /hooks and choose Trust	Csatlakoztatva. A Codex rákérdez a hookokra: írja be: /hooks, és válassza a Trust lehetőséget
-Working · last signal %s	Működik · utolsó jel %s
-Could not change the settings file: it is busy or damaged	A beállításfájl nem módosítható: használatban van vagy sérült
-NotNow added %d commands to the file	A NotNow %d parancsot adott a fájlhoz
-NotNow adds %d commands to the file	A NotNow %d parancsot ad a fájlhoz
-A copy from before the change: %s	Másolat a módosítás előttről: %s
-Other settings stay as they are. A copy of the file is kept: %s	A többi beállítás nem változik. A fájlról másolat készül: %s
-Test connection	Kapcsolat tesztelése
-What changed	Mi változott
-Checking…	Ellenőrzés…
-NotNow receives signals. Now start a session in the agent	A NotNow fogadja a jeleket. Most indítson munkamenetet az ügynökben
-NotNow's helper did not answer. Turn the switch off and on	A NotNow segédprogram nem válaszolt. Kapcsolja ki, majd be a kapcsolót
-Open folder	Mappa megnyitása
-Own icon on the panel	Saját ikon a panelen
-Connections	Kapcsolatok
-NotNow learns what an agent is doing through its hooks: short commands the agent runs itself. Prompt and command text is never stored or shown.	A NotNow az ügynök hookjain keresztül tudja meg, mit csinál: rövid parancsok, amelyeket az ügynök maga futtat. A kérések és parancsok szövegét sosem tárolja és nem mutatja.
-Found on this PC	Ezen a gépen található
-Not found on this PC: %s	Ezen a gépen nem található: %s
-Your own script or program	Saját szkript vagy program
-For scripts of your own: add a name, then the script reports its state with the command below. Only the state is recorded.	Saját szkriptekhez: adjon meg egy nevet, és a szkript az alábbi paranccsal jelenti az állapotát. Csak az állapot kerül rögzítésre.
-Copied	Másolva
-Disconnect all	Összes leválasztása
-Do this before you uninstall NotNow	Tegye meg a NotNow eltávolítása előtt
 just now	épp most
 %d min ago	%d perce
 %d h ago	%d órája
 %d d ago	%d napja
-Player	Lejátszó
-Mic	Mikr.
-Devs	Eszk.
-Device charge	Eszközök töltöttsége
-Wireless devices: nothing to charge	Vezeték nélküli eszközök: nincs mit tölteni
-. Middle click turns it off	. A középső egérgomb kikapcsolja
-Player: nothing is playing	Lejátszó: nem szól semmi
-Drag a part anywhere along the bar: it stays where you let go of it.	Húzzon egy részt a sáv bármely pontjára: ott marad, ahol elengedi.
-Pull out any icon as an island of its own: player, microphone, device charge, file shelf, the button of hidden icons.	Bármelyik ikon önálló szigetként kivehető: lejátszó, mikrofon, eszközök töltöttsége, fájlpolc, a rejtett ikonok gombja.
-No hidden icons	Nincsenek rejtett ikonok
-Hidden tray icons (arrows, Enter, Esc)	Rejtett tálcaikonok (nyilak, Enter, Esc)
-Launching 	Indítás: 
-Drive not available: 	A meghajtó nem érhető el: 
-Did not start in time: 	Nem indult el időben: 
-Phone	Telefon
-File received: 	Fájl érkezett: 
-battery 	akku 
-, charging	, töltődik
 Phone link is off	A telefonkapcsolat ki van kapcsolva
 No phone is paired yet	Még nincs párosított telefon
  paired	 párosítva
-Share the clipboard, send files and links, see phone notifications and use the PC from your Android phone. Windows may ask to allow NotNow on the network: allow it on private networks.	Közös vágólap, fájlok és hivatkozások, telefonos értesítések és a számítógép vezérlése Android-telefonról. A Windows engedélyt kérhet a NotNow hálózati használatához: engedélyezze privát hálózatokon.
-Turn on phone link	Telefonkapcsolat bekapcsolása
- wants to connect	 csatlakozni szeretne
-Is this the same number as on the phone?	Ugyanez a szám látszik a telefonon is?
-Same	Egyezik
-Different	Nem egyezik
-On the phone: open NotNow, tap “Find computer” and choose this PC. Both screens will show a number.	A telefonon: nyissa meg a NotNow-t, koppintson a „Számítógép keresése” elemre, és válassza ezt a gépet. Mindkét képernyőn megjelenik egy szám.
-Forget	Elfelejt
-Connect a phone	Telefon csatlakoztatása
-Connect another phone	Másik telefon csatlakoztatása
-Shared clipboard	Közös vágólap
-Phone notifications	Telefonos értesítések
-Receive files from the phone	Fájlok fogadása a telefonról
-Received files	Fogadott fájlok
-Phone app (APK)	Telefonos alkalmazás (APK)
 The phone app file was not found next to NotNow Shell.	A telefonos alkalmazás fájlja nem található a NotNow Shell mellett.
 NotNow Shell — phone	NotNow Shell – telefon
-Now confirm on the phone…	Most erősítse meg a telefonon…
-Sharing	Megosztás
-Without the app	Alkalmazás nélkül
-Send files to a phone	Fájlok küldése telefonra
-Receive files from a phone	Fájlok fogadása telefonról
-Scan with the phone's camera	Olvassa be a telefon kamerájával
-Stop sharing	Megosztás leállítása
-To the phone	Telefonra
-Programs on the phone	Programok a telefonon
-Choose	Kiválasztás
-Tick the programs the phone can start. The phone shows only these.	Jelölje be azokat a programokat, amelyeket a telefon elindíthat. A telefon csak ezeket mutatja.
-Sent to the phone: 	Elküldve a telefonra: 
-Links	Hivatkozások
-Images	Képek
-Nothing here yet	Itt még nincs semmi
-Copied text appears here.	A másolt szöveg itt jelenik meg.
-Copied links appear here.	A másolt hivatkozások itt jelennek meg.
-Copied pictures appear here.	A másolt képek itt jelennek meg.
-Copied files appear here.	A másolt fájlok itt jelennek meg.
-Pin an entry and it stays here.	Tűzzön ki egy bejegyzést, és itt marad.
-Hours	Óra
-Minutes	Perc
-Choose how long.	Válassza ki az időtartamot.
-Notifications pause until it ends.	Az értesítések a végéig szünetelnek.
-h	óra
-min	perc
-Focus 	Fókusz 
-A small card with the switches you need often: Wi-Fi, Bluetooth, night light, do not disturb and the on-screen keyboard. The notification center keeps your latest notifications. The Focus tile opens a wheel to set a focus timer in minutes; while it runs, the panel shows the minutes left under the clock.	Kis kártya a gyakran használt kapcsolókkal: Wi-Fi, Bluetooth, éjszakai fény, ne zavarjanak és képernyő-billentyűzet. Az értesítési központ megőrzi a legutóbbi értesítéseket. A „Fókusz” csempe egy tárcsát nyit az időzítő percekben való beállításához; amíg fut, a sáv az óra alatt a hátralévő perceket mutatja.
-Everything you copy is remembered, so you can open the list, pick an older text or picture and paste it. Passwords copied from a password manager are never kept. By default the history lives only in memory and disappears when you quit; you can let it stay on the disk or switch it off. Tabs sort the list into text, links, pictures, files and pinned entries. The saved history is encrypted for your Windows account.	Minden másolt elem megmarad, így megnyithatja a listát, kiválaszthat egy régebbi szöveget vagy képet, és beillesztheti. A jelszókezelőből másolt jelszavakat a program soha nem őrzi meg. Alapértelmezés szerint az előzmények csak a memóriában élnek, és kilépéskor eltűnnek; megtarthatja őket a lemezen, vagy kikapcsolhatja. A lapok szöveg, hivatkozás, kép, fájl és kitűzött szerint rendezik a listát. A mentett előzmények titkosítva vannak a Windows-fiókodhoz.
-Encrypt the saved clipboard history for this Windows account	A mentett vágólap-előzmények titkosítása ehhez a Windows-fiókhoz
-Press Tab or Ctrl+1…6 to switch the tabs: All, Text, Links, Images, Files, Pinned.	A lapok váltásához nyomd meg a Tab vagy a Ctrl+1…6 billentyűt: Mind, Szöveg, Hivatkozások, Képek, Fájlok, Kitűzöttek.
-Press the Focus tile, turn the wheels to the time you need and press Start.	Nyomd meg a „Fókusz” csempét, forgasd a kerekeket a kívánt időre, majd nyomd meg az Indítást.
-The saved history is readable only from your Windows account.	A mentett előzmények csak a Windows-fiókodból olvashatók.
-How windows glide into place	Az ablakok csúszása a helyükre
-A new window appears	Új ablak megjelenése
-Switching workspaces	Asztalváltás
-Springy (a little overshoot)	Rugalmas (enyhe visszapattanás)
-Quick and sharp	Gyors és éles
-Smooth	Finom
-Just there	Azonnal a helyén
-Grows out of its tile	A helyén nő ki
-Slides away and fades	Oldalra csúszik és elhalványul
-Fades	Elhalványul
-Layout by number of windows (for example 4:grid;7:columns)	Elrendezés az ablakok száma szerint (pl. 4:grid;7:columns)
-Pointer follows focus shortcuts	A mutató követi a fókuszgyorsbillentyűket
-Record the screen	Képernyő rögzítése
-Window	Ablak
-Click a window  ·  W back to an area  ·  Esc cancel	Kattintson egy ablakra  ·  W vissza a területhez  ·  Esc mégse
-Select what to record  ·  drag an area  ·  F whole screen  ·  W window  ·  Esc cancel	Mit rögzítsen  ·  jelöljön ki területet  ·  F teljes képernyő  ·  W ablak  ·  Esc mégse
-Drag to select an area  ·  F whole screen  ·  W window  ·  Esc cancel	Jelöljön ki területet  ·  F teljes képernyő  ·  W ablak  ·  Esc mégse
-Resume	Folytatás
-Paused	Szüneteltetve
-The disk is full: free some space and try again	A lemez megtelt: szabadítson fel helyet, és próbálja újra
-Could not write the file: check the folder and access	A fájl nem írható: ellenőrizze a mappát és a hozzáférést
-Screen recording (needs the screenshot switch above)	Képernyőrögzítés (a fenti képernyőkép-kapcsolót igényli)
-Quality of screen videos	A képernyővideók minősége
-Frames per second of screen videos	Képkocka/mp a képernyővideókban
-Highlight the pointer and clicks in screen videos	A mutató és a kattintások kiemelése a képernyővideókban
-Folder for screen videos (empty: Videos\\Recordings)	A képernyővideók mappája (üres: Videos\\Recordings)
-Normal (smaller files)	Normál (kisebb fájlok)
-High (sharp text)	Magas (éles szöveg)
-60 (smooth, bigger files)	60 (folyamatos, nagyobb fájlok)
-Panel wallpaper	Panel háttérképe
-Panel wallpaper dim, %	Panel háttérkép sötétítése, %
-Wallpaper dim	Háttérkép sötétítése
-Desktop	Asztal
-File…	Fájl…
-Desktop wallpaper	Asztali háttérkép
-Choose picture…	Kép kiválasztása…
 Active frame mode	Aktív keret módja
 Windows 11 border (0 ms)	Windows 11-szegély (0 ms)
 Overlay frame (thickness / gradient)	Fedvénykeret (vastagság / átmenet)

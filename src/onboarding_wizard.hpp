@@ -354,7 +354,7 @@ void drawStep(const ui::Canvas& c, int n, float t) {
                     DWRITE_TEXT_ALIGNMENT_CENTER);
     }
     if (n == 4) {
-        title(c, pick(L"All set", L"Всё готово"), pick(L"Three things to start with:", L"Три вещи, с которых стоит начать:"));
+        title(c, pick(L"All set", L"Всё готово"), pick(L"Two things to start with:", L"Две вещи, с которых стоит начать:"));
         tick(c, (float)P(Width - Side - 22), (float)P(68), 18 * c.st.s, span(t, .1f, .45f));
         int spaces = std::clamp((int)GetPrivateProfileIntW(L"windows", L"workspaces", 5, config.c_str()), 1, 9);
         auto space = keyOf(L"workspace2", L"Mod+2");
@@ -363,9 +363,8 @@ void drawStep(const ui::Canvas& c, int n, float t) {
             std::wstring keys;
             const wchar_t *en, *ru;
         } rows[] = {{keyOf(L"launcher", L"Mod+Space"), L"find and start anything", L"найти и запустить что угодно"},
-                    {space, L"go to another desktop", L"перейти на другой рабочий стол"},
-                    {keyOf(L"overview", L"Mod+Tab"), L"see every window at once", L"увидеть все окна сразу"}};
-        for (int i = 0; i < 3; ++i) {
+                    {space, L"go to another desktop", L"перейти на другой рабочий стол"}};
+        for (int i = 0; i < 2; ++i) {
             float y = 150 + i * 52.f, in = span(t, .1f + i * .09f, .32f);
             auto row = render::rect(box(Side, y, inner, 44));
             c.fill(row, ui::radius::Row, render::color(ui::blend(c.st.bg, c.st.fg, 3), in));

@@ -713,7 +713,7 @@ static void hiddenEvent(Client& c) {
     trace(L"win hidden by its application", c.w);
 }
 // A window of another workspace the user brought to the foreground (Alt+Tab to a window that stays visible, a click on its
-// notification, an application that raised itself) is not dragged here: the user goes to ITS workspace (followForeground).
+// notification, an application that raised itself) is not dragged here: workspace switching stays with the user (panel, keys).
 // The delay keeps a window whose asynchronous hide is still pending from being taken for one the user asked for.
 static HWND followTarget = nullptr;
 static bool reclaimed(Client& c) {

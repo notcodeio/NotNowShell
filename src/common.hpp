@@ -409,7 +409,7 @@ inline HWND coveringWindow(HWND w, HMONITOR monitor) {
     // Borderless popups (e.g. Dota 2: WS_POPUP | WS_CAPTION) have no visible title bar, so treat them via hasNoCaption().
     bool caption = !hasNoCaption(w);
     if (caption && (IsZoomed(w) || GetPropW(w, L"NotNow.FullTile"))) return nullptr;
-    // A full-screen layer of ours in another process (the screenshot tool, the overview) is no game either: while it was taken
+    // A full-screen overlay of ours in another process is no game either: while it was taken
     // for one the keyboard hooks were off and a tap on Win opened the Start menu over it.
     if (GetPropW(w, L"NotNow.Overlay")) return nullptr;
     DWORD pid = 0;
@@ -487,6 +487,8 @@ inline void activate(HWND w, bool userChoice = false) { activateWith(w, userChoi
 // Where a flyout belongs: the panel element that opens it with a click (the clock for the calendar, the quick-settings module,
 // the tray). A hotkey asks the same element, so the flyout stands in the same place however it was opened. The panel and the
 // tray answer this message with the screen point where the flyout hangs (packed, see packAnchor), 0 for "not mine".
+// LPARAM 0 is that point. For the clock, LPARAM 1 is the clock rectangle's top-left and LPARAM 2 its bottom-right (same packing):
+// the calendar grows from that rectangle.
 enum FlyoutKind { FlyoutClock = 1, FlyoutQuick = 2, FlyoutTray = 3, FlyoutSound = 4, FlyoutNetwork = 5, FlyoutPower = 6 };
 inline UINT flyoutAnchorMessage() {
     static const UINT message = RegisterWindowMessageW(L"NotNow.FlyoutAnchor");
@@ -519,6 +521,35 @@ inline bool flyoutAnchor(FlyoutKind kind, POINT& out) {
             if (!found || onThisMonitor) { out = at; found = true; }
             if (onThisMonitor) return true;
         }
+    return found;
+}
+// The clock rectangle (screen pixels) of the panel a click would use. `sameProcess`: the panel and the launcher share
+// NotNow.exe; the calendar process passes false because it is NotNowQuick.exe. Coordinates use the same 16-bit packing as the anchor.
+inline bool flyoutOrigin(FlyoutKind kind, RECT& out, bool sameProcess = true) {
+    if (kind != FlyoutClock) return false;
+    POINT cursor{};
+    GetCursorPos(&cursor);
+    auto here = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+    bool found = false;
+    for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"NotNow.Panel", nullptr)) != nullptr;) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        if (sameProcess && pid != GetCurrentProcessId()) continue;
+        auto ask = [&](LPARAM part, POINT& at) {
+            DWORD_PTR answer = 0;
+            return SendMessageTimeoutW(w, flyoutAnchorMessage(), (WPARAM)kind, part, SMTO_ABORTIFHUNG, 200, &answer) &&
+                   unpackAnchor((LRESULT)answer, at);
+        };
+        POINT lt{}, rb{};
+        if (!ask(1, lt) || !ask(2, rb) || rb.x <= lt.x || rb.y <= lt.y) continue;
+        RECT r{lt.x, lt.y, rb.x, rb.y};
+        bool onThis = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST) == here;
+        if (!found || onThis) {
+            out = r;
+            found = true;
+        }
+        if (onThis) return true;
+    }
     return found;
 }
 // A window with no title bar. Dota 2 is a WS_POPUP covering the whole monitor yet carries the WS_CAPTION bits (style

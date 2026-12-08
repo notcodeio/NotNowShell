@@ -32,4 +32,17 @@ template <class Check> void runFlyoutTests(Check check) {
 
     auto loose = place(L"top", topWork, false, POINT{}, RECT{}, RECT{}, width, dpi);
     check(!loose.side && loose.x == 3840 - width - 18 && loose.y == 87 + 18, "without an anchor the flyout stands in the corner of the work area");
+
+    RECT clock{3720, 470, 3780, 530};
+    auto rest = frame(right, 1.f, width, 400, 400, dpi);
+    check(same(grow(clock, rest, 0.f), clock), "a calendar starts on the clock rectangle");
+    check(same(grow(clock, rest, 1.f), rest), "a calendar ends where an open flyout already stands");
+    auto half = grow(clock, rest, 0.5f);
+    int halfMid = (half.left + half.right) / 2, restMid = (rest.left + rest.right) / 2, clockMid = (clock.left + clock.right) / 2;
+    check(halfMid != restMid && std::abs(halfMid - clockMid) < std::abs(restMid - clockMid), "halfway the calendar is closer to the clock than to the middle of the card");
+    auto topRest = frame(top, 1.f, width, 400, 400, dpi);
+    RECT topClock{3360, 20, 3480, 87};
+    auto topHalf = grow(topClock, topRest, 0.5f);
+    int topHalfY = (topHalf.top + topHalf.bottom) / 2, topRestY = (topRest.top + topRest.bottom) / 2, topClockY = (topClock.top + topClock.bottom) / 2;
+    check(topHalfY != topRestY && std::abs(topHalfY - topClockY) < std::abs(topRestY - topClockY), "under a top panel the calendar grows down from the clock, not out of the card's centre");
 }
