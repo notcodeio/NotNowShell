@@ -28,30 +28,17 @@ UQAZz8LHnhRF8pEyukitRp_CpqwxqkweHsrfkYCTZg2h-hK7
 
 ⚠️ Проверяйте адрес по первым и последним символам. **Сид-фразу** (secret words) никому не пишите.
 
-### Текст для закрепа в [t.me/notnowshell](https://t.me/notnowshell)
+### Кнопка в программе (`buyUrl`)
 
-Можно вставить как есть (и приложить картинку `docs/assets/ton-wallet-qr.png` или скрин из Wallet):
+*Поддержать NotNow Shell* открывает ссылку в браузере (Wallet сам по себе без веб-URL).
 
-```text
-Поддержать NotNow Shell — необязательно, программа бесплатная (MIT).
+По умолчанию — **эта страница на GitHub** (адрес TON и QR):
 
-TON (Telegram Wallet → Отправить):
-UQAZz8LHnhRF8pEyukitRp_CpqwxqkweHsrfkYCTZg2h-hK7
+`https://github.com/notcodeio/NotNowShell/blob/main/docs/DONATIONS.md`
 
-Или отсканируйте QR в закрепе.
-Спасибо!
-```
-
-### Что поставить в программе (`buyUrl`)
-
-Кнопка *Поддержать NotNow Shell* открывает **одну ссылку в браузере**. У Wallet нет такой же простой веб-ссылки, как у Ko-fi.
-
-| `buyUrl` | Зачем |
-|----------|--------|
-| `https://t.me/notnowshell` | Пользователь попадает в канал и читает закреп с Wallet |
-| `https://ko-fi.com/notcodeio` | Донат картой / PayPal (если заведёте Ko-fi) |
-
-Пример в `config/notnow.example.ini` — канал + инструкция в закрепе.
+| Другой `buyUrl` | Когда |
+|-----------------|--------|
+| `https://ko-fi.com/notcodeio` | Донат картой / PayPal |
 
 ---
 
@@ -65,8 +52,8 @@ UQAZz8LHnhRF8pEyukitRp_CpqwxqkweHsrfkYCTZg2h-hK7
 
 | Место | Настройка |
 |--------|-----------|
-| Кнопки рядом с репо на GitHub | только `custom:` в FUNDING.yml (Telegram, Ko-fi) |
-| README | ссылки на канал и Ko-fi |
+| Кнопки рядом с репо на GitHub | `custom:` в FUNDING.yml (страница донатов, Ko-fi) |
+| README | ссылка на эту страницу и Ko-fi |
 | NotNow Shell | `[general] buyUrl` в `notnow.ini` |
 
 После смены `buyUrl`: `NotNow.exe --reload` или перезапуск оболочки.

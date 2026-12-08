@@ -11,7 +11,6 @@
 | Способ | Ссылка |
 |--------|--------|
 | TON (Telegram Wallet) | [DONATIONS.md](DONATIONS.md) — адрес и QR |
-| Telegram (канал) | [t.me/notnowshell](https://t.me/notnowshell) |
 | Ko-fi | [ko-fi.com/notcodeio](https://ko-fi.com/notcodeio) (страницу нужно создать на ko-fi.com) |
 
 В приложении: **Настройки → О программе → «Поддержать NotNow Shell»** → `buyUrl` в `notnow.ini`.

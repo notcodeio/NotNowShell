@@ -6,7 +6,7 @@
 
 **Исходники и релизы:** [github.com/notcodeio/NotNowShell](https://github.com/notcodeio/NotNowShell), лицензия **[MIT](LICENSE.txt)** (open source). Готовые сборки — [Releases](https://github.com/notcodeio/NotNowShell/releases) (тег **`v0.0.1`** и дальше по semver `MAJOR.MINOR.PATCH`). Подробнее — [docs/SOURCE-AND-LICENSE.md](docs/SOURCE-AND-LICENSE.md).
 
-**Поддержать проект (донаты):** необязательно. **TON** (Telegram Wallet): адрес и QR — [docs/DONATIONS.md](docs/DONATIONS.md). Канал [t.me/notnowshell](https://t.me/notnowshell); опционально [Ko-fi](https://ko-fi.com/notcodeio). В программе: *Настройки → О программе → «Поддержать NotNow Shell»* → `buyUrl` (по умолчанию канал).
+**Поддержать проект (донаты):** необязательно. **TON** в Telegram Wallet — адрес и QR в [docs/DONATIONS.md](docs/DONATIONS.md); опционально [Ko-fi](https://ko-fi.com/notcodeio). В программе кнопка *Настройки → О программе → «Поддержать NotNow Shell»* открывает ту же страницу (`buyUrl` в INI).
 
 ## Что работает
 

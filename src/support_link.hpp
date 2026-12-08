@@ -12,5 +12,5 @@ inline std::wstring supportUrl(const std::wstring& configPath = L"") {
         GetPrivateProfileStringW(L"general", L"buyUrl", L"", buf, 1024, configPath.c_str());
         if (buf[0]) return buf;
     }
-    return L"https://t.me/notnowshell";
+    return L"https://github.com/notcodeio/NotNowShell/blob/main/docs/DONATIONS.md";
 }
