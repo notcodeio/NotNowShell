@@ -10,11 +10,12 @@
 
 | Способ | Ссылка |
 |--------|--------|
-| Telegram | [t.me/notnowshell](https://t.me/notnowshell) |
-| Кнопка на GitHub | «Sponsor» на странице репозитория (см. [.github/FUNDING.yml](../.github/FUNDING.yml)) |
+| TON (Telegram Wallet) | [DONATIONS.md](DONATIONS.md) — адрес и QR |
+| Telegram (канал) | [t.me/notnowshell](https://t.me/notnowshell) |
+| Ko-fi | [ko-fi.com/notcodeio](https://ko-fi.com/notcodeio) (страницу нужно создать на ko-fi.com) |
 
-В приложении: **Настройки → О программе → «Поддержать NotNow Shell»** открывает URL из `buyUrl` в `notnow.ini` (по умолчанию Telegram).
+В приложении: **Настройки → О программе → «Поддержать NotNow Shell»** → `buyUrl` в `notnow.ini`.
 
-Позже можно добавить [GitHub Sponsors](https://github.com/sponsors), Ko-fi или Boosty — достаточно прописать ссылку в `FUNDING.yml` и при желании в `buyUrl`.
+GitHub Sponsors отключён. Крипта через **Telegram Wallet** — см. [DONATIONS.md](DONATIONS.md).
 
 Исторические ссылки в [CHANGELOG.md](../CHANGELOG.md) на `notcodemikenovum` относятся к старому хостингу.

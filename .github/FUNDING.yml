@@ -1,4 +1,4 @@
-# Кнопка «Sponsor» работает после одобрения профиля на https://github.com/sponsors
-github: notcodeio
+# GitHub Sponsors не используем (для РФ банк недоступен). Кнопки «Sponsor» на репо нет.
 custom:
   - https://t.me/notnowshell
+  - https://ko-fi.com/notcodeio
