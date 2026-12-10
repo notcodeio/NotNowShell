@@ -281,9 +281,9 @@ Show or hide the scratchpad	Kladblok tonen of verbergen
 Games and fullscreen programs stay out of tiling.	Games en programma's op volledig scherm blijven buiten het tegelen.
 Dragging windows	Vensters verslepen
 Move a window with the mouse and it finds its place.	Verplaats een venster met de muis en het vindt zijn plek.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Pak een getegeld venster bij de titelbalk en sleep het: een markering toont waar het terechtkomt en bij loslaten wisselt het van plek met dat venster. Een zwevend venster dat u naar een schermrand sleept, voegt zich daar in de indeling.
-Drag a tiled window onto another one: they swap places.	Sleep een getegeld venster op een ander: ze wisselen van plek.
-Drag a floating window to a screen edge: it joins the layout.	Sleep een zwevend venster naar een schermrand: het voegt zich in de indeling.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Sleep een venster aan de titelbalk: een markering toont waar het komt. De rand van een ander venster voegt ernaast in, het midden wisselt, een andere monitor neemt het venster over. Houd Ctrl ingedrukt om het zwevend neer te zetten. Een zwevend venster dat aan de schermrand wordt gehouden, komt in de indeling.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Laat los op de rand van een venster om ernaast in te voegen, of in het midden om te wisselen.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Houd Ctrl ingedrukt tijdens het slepen om het venster zwevend te laten. Aan de schermrand komt een zwevend venster in de indeling.
 Highlight the place a dragged window would take.	De plek markeren die een versleept venster zou innemen.
 Appearance	Weergave
 Theme, window style and panel look in one click.	Thema, vensterstijl en paneeluiterlijk met één klik.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Deze rangschikking past niet voor de vensters. Uw vorige indeling is behouden.
 Retry tiling	Tegelweergave opnieuw proberen
 Not enough room	Niet genoeg ruimte
-Edge: insert  ·  Center: swap	Rand: invoegen  ·  Midden: omwisselen
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Rand: invoegen  ·  Midden: omwisselen  ·  Ctrl: zwevend
 Move to this display	Naar dit beeldscherm verplaatsen
 Tiling preset	Tegelprofiel
 Custom settings	Aangepaste instellingen

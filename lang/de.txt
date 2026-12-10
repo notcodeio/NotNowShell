@@ -281,9 +281,9 @@ Show or hide the scratchpad	Notizfenster ein- oder ausblenden
 Games and fullscreen programs stay out of tiling.	Spiele und Vollbildprogramme bleiben von der Kachelung ausgenommen.
 Dragging windows	Fenster ziehen
 Move a window with the mouse and it finds its place.	Fenster mit der Maus bewegen, und es findet seinen Platz.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Ziehen Sie ein gekacheltes Fenster an der Titelleiste: Eine Markierung zeigt, wo es landet, und beim Loslassen tauscht es den Platz mit jenem Fenster. Ein schwebendes Fenster am Bildschirmrand reiht sich dort ins Layout ein.
-Drag a tiled window onto another one: they swap places.	Gekacheltes Fenster auf ein anderes ziehen: Sie tauschen die Plätze.
-Drag a floating window to a screen edge: it joins the layout.	Schwebendes Fenster an den Bildschirmrand ziehen: Es reiht sich ins Layout ein.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Ziehen Sie ein Fenster an der Titelleiste: eine Markierung zeigt, wo es landet. Der Rand eines anderen Fensters fügt daneben ein, die Mitte tauscht, ein anderer Monitor übernimmt das Fenster. Strg gedrückt lassen, dann bleibt es frei. Ein freies Fenster, das am Bildschirmrand gehalten wird, reiht sich in die Anordnung ein.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Am Rand eines Fensters loslassen, um daneben einzufügen, oder in der Mitte, um zu tauschen.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Strg beim Ziehen halten, damit das Fenster frei bleibt. Am Bildschirmrand gehalten, reiht sich ein freies Fenster in die Anordnung ein.
 Highlight the place a dragged window would take.	Zielplatz des gezogenen Fensters markieren.
 Appearance	Darstellung
 Theme, window style and panel look in one click.	Design, Fensterstil und Leistenaussehen mit einem Klick.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Diese Anordnung kann die Fenster nicht aufnehmen. Das bisherige Layout wurde beibehalten.
 Retry tiling	Kachelung wiederholen
 Not enough room	Nicht genügend Platz
-Edge: insert  ·  Center: swap	Rand: Einfügen  ·  Mitte: Tauschen
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Rand: Einfügen  ·  Mitte: Tauschen  ·  Strg: frei
 Move to this display	Auf diesen Bildschirm verschieben
 Tiling preset	Kachel-Voreinstellung
 Custom settings	Benutzerdefinierte Einstellungen

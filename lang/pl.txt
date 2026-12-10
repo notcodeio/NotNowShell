@@ -281,9 +281,9 @@ Show or hide the scratchpad	Pokaż lub ukryj konsolę pływającą
 Games and fullscreen programs stay out of tiling.	Gry i programy pełnoekranowe nie podlegają kafelkowaniu.
 Dragging windows	Przeciąganie okien
 Move a window with the mouse and it finds its place.	Przesuń okno myszą, a samo znajdzie swoje miejsce.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Chwyć kafelkowane okno za pasek tytułu i przenieś je: podświetlenie pokaże, gdzie trafi, a po puszczeniu zamieni się miejscami z tamtym oknem. Okno pływające przeniesione do krawędzi ekranu dołącza w tym miejscu do układu.
-Drag a tiled window onto another one: they swap places.	Przeciągnij kafelkowane okno na inne: zamienią się miejscami.
-Drag a floating window to a screen edge: it joins the layout.	Przeciągnij okno pływające do krawędzi ekranu: dołączy do układu.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Nieś okno za pasek tytułu: podświetlenie pokaże, gdzie się znajdzie. Krawędź innego okna wstawia obok, środek zamienia miejscami, inny monitor przejmuje okno. Przytrzymaj Ctrl, aby zostało pływające. Pływające okno przytrzymane przy krawędzi ekranu wchodzi do układu.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Upuść na krawędzi okna, aby wstawić obok, albo na środku, aby zamienić miejscami.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Przytrzymaj Ctrl podczas przeciągania, aby okno zostało pływające. Przy krawędzi ekranu pływające okno wchodzi do układu.
 Highlight the place a dragged window would take.	Podświetlaj miejsce, które zajmie przeciągane okno.
 Appearance	Wygląd
 Theme, window style and panel look in one click.	Motyw, styl okien i wygląd panelu w jednym kliknięciu.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Okna nie mieszczą się w wybranym wariancie. Poprzedni układ został zachowany.
 Retry tiling	Ponów kafelkowanie
 Not enough room	Za mało miejsca
-Edge: insert  ·  Center: swap	Krawędź — wstaw  ·  Środek — zamień
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Krawędź — wstaw  ·  Środek — zamień  ·  Ctrl — pływające
 Move to this display	Przenieś na ten ekran
 Tiling preset	Profil kafelkowania
 Custom settings	Własne ustawienia

@@ -281,9 +281,9 @@ Show or hide the scratchpad	Show or hide the scratchpad
 Games and fullscreen programs stay out of tiling.	Games and fullscreen programs stay out of tiling.
 Dragging windows	Dragging windows
 Move a window with the mouse and it finds its place.	Move a window with the mouse and it finds its place.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.
-Drag a tiled window onto another one: they swap places.	Drag a tiled window onto another one: they swap places.
-Drag a floating window to a screen edge: it joins the layout.	Drag a floating window to a screen edge: it joins the layout.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Drop on the edge of a window to insert beside it, or on its centre to swap.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.
 Highlight the place a dragged window would take.	Highlight the place a dragged window would take.
 Appearance	Appearance
 Theme, window style and panel look in one click.	Theme, window style and panel look in one click.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	This arrangement cannot fit the windows. Your previous layout has been kept.
 Retry tiling	Retry tiling
 Not enough room	Not enough room
-Edge: insert  ·  Center: swap	Edge: insert  ·  Center: swap
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Edge: insert  ·  Center: swap  ·  Ctrl: float
 Move to this display	Move to this display
 Tiling preset	Tiling preset
 Custom settings	Custom settings

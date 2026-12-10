@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Dragging a tiled or floating window shows where it will land, and letting go puts it there. The centre of another window swaps with it, an edge inserts beside it, and an empty monitor takes the window. Hold Ctrl to drop the window floating instead. While the window is in hand, Windows' "Snap windows" switch is paused so a snap layout does not take the drop; it is turned back on when you let go. Moving a window to another workspace is still Win+Shift+number.
+
 ## 0.0.1 (2026-12-08)
 
 First public open-source release under [MIT](LICENSE.txt).

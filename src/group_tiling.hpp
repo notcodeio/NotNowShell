@@ -1,5 +1,6 @@
 #pragma once
 #include "tiling_group_layout.hpp"
+#include "tiling_interaction.hpp"
 
 namespace grouped {
 struct State {
@@ -224,9 +225,64 @@ inline const tilegroups::PlacedSlot* tabDropTarget(const tilegroups::BoardSoluti
     }
     return nullptr;
 }
-inline void finishDrag(Client& client, const RECT& before, const RECT& after, bool resized, HMONITOR monitor) {
+struct DropHit {
+    tiletree::DropZone zone = tiletree::DropZone::None;
+    tiletree::WindowId target = 0;
+    layout::Rect bounds{};
+    layout::Rect targetBounds{};
+    bool tab = false;
+    bool allowed = false;
+};
+// The cell under the pointer: the tab strip joins the group, the centre swaps, an edge inserts beside that cell.
+// `allowed` is false when the tree cannot make the split (the overlay then says there is no room).
+inline DropHit hitDrop(const State& state, tiletree::WindowId moving, POINT cursor, int tabBand) {
+    DropHit result;
+    if (!state.board.leafFor(moving)) return result;
+    RECT tabBounds{};
+    if (auto* target = tabDropTarget(state.last, moving, cursor, tabBand, &tabBounds)) {
+        result.tab = true;
+        result.allowed = true;
+        result.zone = tiletree::DropZone::Tab;
+        result.target = target->slot.window;
+        result.bounds = {tabBounds.left, tabBounds.top, tabBounds.right - tabBounds.left, tabBounds.bottom - tabBounds.top};
+        return result;
+    }
+    for (const auto& placement : state.last.visible) {
+        if (placement.slot.window == moving) continue;
+        bool mine = false;
+        for (auto member : placement.slot.members)
+            if (member == moving) mine = true;
+        if (mine) continue;
+        const auto& content = placement.geometry.content;
+        auto zone = tiletree::dropZone(content, cursor.x, cursor.y);
+        if (zone == tiletree::DropZone::None) continue;
+        result.zone = zone;
+        result.target = placement.slot.window;
+        result.targetBounds = content;
+        auto board = state.board;
+        if (board.nudge(moving, result.target, zone)) {
+            auto solved = board.solve();
+            for (const auto& placed : solved.visible) {
+                bool found = placed.slot.window == moving;
+                if (!found)
+                    for (auto member : placed.slot.members)
+                        if (member == moving) found = true;
+                if (!found) continue;
+                result.bounds = placed.geometry.content;
+                result.allowed = true;
+                break;
+            }
+        }
+        if (!result.allowed) result.bounds = content;
+        return result;
+    }
+    return result;
+}
+inline void finishDrag(Client& client, const RECT& before, const RECT& after, bool resized, HMONITOR monitor, const POINT* dropAt = nullptr) {
     client.monitorOverride = dragOverride;
     client.preferredMonitor = dragPreference;
+    if (!resized && dropAt)
+        if (auto under = MonitorFromPoint(*dropAt, MONITOR_DEFAULTTONULL)) monitor = under;
     auto& state = stateFor(dragMonitor);
     auto snapshot = state.board;
     if (monitor != dragMonitor) {
@@ -238,19 +294,14 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
     }
     if (!resized) {
         POINT cursor{};
-        GetCursorPos(&cursor);
-        if (auto* target = tabDropTarget(state.last, client.generation, cursor, MulDiv(34, monitorDpi(monitor), 96))) {
-            if (state.board.join(client.generation, target->slot.window, input(dragMonitor))) save(state, snapshot);
+        if (dropAt) cursor = *dropAt;
+        else GetCursorPos(&cursor);
+        auto hit = hitDrop(state, client.generation, cursor, MulDiv(34, monitorDpi(monitor), 96));
+        if (hit.tab) {
+            if (state.board.join(client.generation, hit.target, input(dragMonitor))) save(state, snapshot);
             return;
         }
-        auto centerX = (std::int64_t(after.left)+after.right)/2;
-        auto centerY = (std::int64_t(after.top)+after.bottom)/2;
-        for (const auto& placement : state.last.visible) if (placement.slot.window != client.generation &&
-            centerX >= placement.geometry.content.x && centerX < std::int64_t(placement.geometry.content.x)+placement.geometry.content.w &&
-            centerY >= placement.geometry.content.y && centerY < std::int64_t(placement.geometry.content.y)+placement.geometry.content.h) {
-            if (state.board.swap(client.generation,placement.slot.window)) save(state,snapshot);
-            break;
-        }
+        if (hit.target && hit.allowed && state.board.nudge(client.generation, hit.target, hit.zone)) save(state, snapshot);
         return;
     }
     auto left = std::abs(after.left-before.left), right = std::abs(after.right-before.right);

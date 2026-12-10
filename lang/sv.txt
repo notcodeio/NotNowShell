@@ -281,9 +281,9 @@ Show or hide the scratchpad	Visa eller dölj anteckningsytan
 Games and fullscreen programs stay out of tiling.	Spel och helskärmsprogram ingår inte i tiling.
 Dragging windows	Dra fönster
 Move a window with the mouse and it finds its place.	Flytta ett fönster med musen så hittar det sin plats.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Ta tag i ett tilat fönster i dess namnlist och bär det: en markering visar var det hamnar, och när du släpper byter det plats med det fönstret. Ett flytande fönster som förs till en skärmkant går med i layouten där.
-Drag a tiled window onto another one: they swap places.	Dra ett tilat fönster till ett annat: de byter plats.
-Drag a floating window to a screen edge: it joins the layout.	Dra ett flytande fönster till en skärmkant: det går med i layouten.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Dra ett fönster i namnlisten: en markering visar var det hamnar. Kanten på ett annat fönster infogar bredvid, mitten byter plats, en annan skärm tar fönstret. Håll Ctrl för att släppa det flytande. Ett flytande fönster som hålls vid skärmkanten går in i layouten.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Släpp vid kanten av ett fönster för att infoga bredvid, eller i mitten för att byta plats.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Håll Ctrl medan du drar för att släppa fönstret flytande. Vid skärmkanten går ett flytande fönster in i layouten.
 Highlight the place a dragged window would take.	Markera platsen som ett draget fönster skulle ta.
 Appearance	Utseende
 Theme, window style and panel look in one click.	Tema, fönsterstil och panelutseende med ett klick.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Det här arrangemanget rymmer inte fönstren. Din tidigare layout har behållits.
 Retry tiling	Försök igen med tiling
 Not enough room	Inte tillräckligt med utrymme
-Edge: insert  ·  Center: swap	Kant: infoga  ·  Mitten: byt plats
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Kant: infoga  ·  Mitten: byt plats  ·  Ctrl: flytande
 Move to this display	Flytta till den här bildskärmen
 Tiling preset	Tiling-profil
 Custom settings	Egna inställningar

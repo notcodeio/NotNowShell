@@ -281,9 +281,9 @@ Show or hide the scratchpad	Jegyzettömb megjelenítése vagy elrejtése
 Games and fullscreen programs stay out of tiling.	A játékok és teljes képernyős programok kimaradnak a csempézésből.
 Dragging windows	Ablakok húzása
 Move a window with the mouse and it finds its place.	Mozgasson egy ablakot az egérrel, és az megtalálja a helyét.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Fogja meg a csempézett ablakot a címsoránál, és vigye: a kiemelés mutatja, hova kerülne, és elengedéskor helyet cserél az ottani ablakkal. A képernyő széléhez vitt lebegő ablak ott csatlakozik az elrendezéshez.
-Drag a tiled window onto another one: they swap places.	Húzzon egy csempézett ablakot egy másikra: helyet cserélnek.
-Drag a floating window to a screen edge: it joins the layout.	Húzzon egy lebegő ablakot a képernyő szélére: csatlakozik az elrendezéshez.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Húzza az ablakot a címsoránál: a kiemelés megmutatja, hová kerül. Egy másik ablak széle mellé szúrja, a közepe cserél, egy másik monitor átveszi az ablakot. Tartsa lenyomva a Ctrl-t, hogy lebegve tegye le. A képernyő szélén tartott lebegő ablak bekerül az elrendezésbe.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Engedje el egy ablak szélén, hogy mellé szúrja, vagy a közepén, hogy cseréljen.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Tartsa lenyomva a Ctrl-t húzás közben, hogy az ablak lebegve maradjon. A képernyő szélén a lebegő ablak bekerül az elrendezésbe.
 Highlight the place a dragged window would take.	A húzott ablak leendő helyének kiemelése.
 Appearance	Megjelenés
 Theme, window style and panel look in one click.	Téma, ablakstílus és panelkinézet egy kattintással.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Az ablakok nem férnek el a választott elrendezésben. Az előző elrendezés megmaradt.
 Retry tiling	Csempézés újrapróbálása
 Not enough room	Nincs elég hely
-Edge: insert  ·  Center: swap	Szél: beszúrás  ·  Közép: csere
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Szél: beszúrás  ·  Közép: csere  ·  Ctrl: lebegő
 Move to this display	Áthelyezés erre a kijelzőre
 Tiling preset	Csempézési profil
 Custom settings	Egyéni beállítások

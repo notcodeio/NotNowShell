@@ -281,9 +281,9 @@ Show or hide the scratchpad	Karalama penceresini göster veya gizle
 Games and fullscreen programs stay out of tiling.	Oyunlar ve tam ekran programlar döşemeye dahil edilmez.
 Dragging windows	Pencere sürükleme
 Move a window with the mouse and it finds its place.	Pencereyi fareyle taşıyın, yerini kendisi bulur.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Döşenmiş bir pencereyi başlık çubuğundan tutup taşıyın: vurgu nereye ineceğini gösterir, bırakınca o pencereyle yer değiştirir. Ekran kenarına getirilen yüzen pencere orada düzene katılır.
-Drag a tiled window onto another one: they swap places.	Döşenmiş bir pencereyi diğerinin üzerine sürükleyin: yer değiştirirler.
-Drag a floating window to a screen edge: it joins the layout.	Yüzen pencereyi ekran kenarına sürükleyin: düzene katılır.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Bir pencereyi başlık çubuğundan taşıyın: vurgu, nereye oturacağını gösterir. Başka bir pencerenin kenarı yanına ekler, ortası yer değiştirir, başka bir monitör pencereyi alır. Ctrl basılıyken bırakırsanız yüzen kalır. Ekran kenarında tutulan yüzen bir pencere düzene katılır.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Yanına eklemek için bir pencerenin kenarında bırakın, yer değiştirmek için ortasında.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Sürüklerken Ctrl basılı tutun, pencere yüzen kalsın. Ekran kenarında tutulan yüzen bir pencere düzene katılır.
 Highlight the place a dragged window would take.	Sürüklenen pencerenin alacağı yeri vurgula.
 Appearance	Görünüm
 Theme, window style and panel look in one click.	Tema, pencere stili ve panel görünümü tek tıkla.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Bu düzenleme pencerelere sığmıyor. Önceki düzeniniz korundu.
 Retry tiling	Döşemeyi yeniden dene
 Not enough room	Yetersiz alan
-Edge: insert  ·  Center: swap	Kenar: ekle  ·  Orta: değiştir
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Kenar: ekle  ·  Orta: değiştir  ·  Ctrl: yüzen
 Move to this display	Bu ekrana taşı
 Tiling preset	Döşeme profili
 Custom settings	Özel ayarlar

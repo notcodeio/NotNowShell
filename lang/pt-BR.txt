@@ -281,9 +281,9 @@ Show or hide the scratchpad	Mostrar ou ocultar o scratchpad
 Games and fullscreen programs stay out of tiling.	Jogos e programas em tela cheia ficam fora do tiling.
 Dragging windows	Arrastar janelas
 Move a window with the mouse and it finds its place.	Mova uma janela com o mouse e ela encontra seu lugar.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Pegue uma janela do tiling pela barra de título e leve-a: um destaque mostra onde ela ficaria, e ao soltar ela troca de lugar com essa janela. Uma janela flutuante levada até a borda da tela entra no layout ali.
-Drag a tiled window onto another one: they swap places.	Arraste uma janela sobre outra: elas trocam de lugar.
-Drag a floating window to a screen edge: it joins the layout.	Arraste uma janela flutuante até a borda da tela: ela entra no layout.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Leve uma janela pela barra de título: um destaque mostra onde ela vai ficar. A borda de outra janela insere ao lado, o centro troca, e outro monitor recebe a janela. Segure Ctrl para deixá-la flutuante. Uma janela flutuante segurada na borda da tela entra na disposição.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Solte na borda de uma janela para inserir ao lado, ou no centro para trocar.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Segure Ctrl ao arrastar para deixar a janela flutuante. Na borda da tela, uma janela flutuante entra na disposição.
 Highlight the place a dragged window would take.	Destacar o lugar que a janela arrastada ocuparia.
 Appearance	Aparência
 Theme, window style and panel look in one click.	Tema, estilo das janelas e visual do painel com um clique.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Esta disposição não acomoda as janelas. Seu layout anterior foi mantido.
 Retry tiling	Repetir organização
 Not enough room	Espaço insuficiente
-Edge: insert  ·  Center: swap	Borda: inserir  ·  Centro: trocar
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Borda: inserir  ·  Centro: trocar  ·  Ctrl: flutuante
 Move to this display	Mover para esta tela
 Tiling preset	Predefinição de organização
 Custom settings	Configurações personalizadas

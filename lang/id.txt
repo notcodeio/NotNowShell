@@ -281,9 +281,9 @@ Show or hide the scratchpad	Tampilkan atau sembunyikan scratchpad
 Games and fullscreen programs stay out of tiling.	Game dan program layar penuh tidak ikut tiling.
 Dragging windows	Menyeret jendela
 Move a window with the mouse and it finds its place.	Geser jendela dengan mouse dan jendela menemukan tempatnya.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Pegang jendela tiling pada bilah judulnya dan bawa: sorotan menunjukkan di mana jendela akan mendarat, dan saat dilepas jendela bertukar tempat dengan jendela itu. Jendela mengambang yang dibawa ke tepi layar bergabung ke tata letak di sana.
-Drag a tiled window onto another one: they swap places.	Seret jendela tiling ke jendela lain: keduanya bertukar tempat.
-Drag a floating window to a screen edge: it joins the layout.	Seret jendela mengambang ke tepi layar: jendela bergabung ke tata letak.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Seret jendela pada bilah judul: sorotan menunjukkan di mana jendela akan mendarat. Tepi jendela lain menyisipkan di sampingnya, tengah menukar, monitor lain mengambil jendela. Tahan Ctrl untuk menjatuhkannya mengambang. Jendela mengambang yang ditahan di tepi layar ikut ke dalam tata letak.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Lepas di tepi jendela untuk menyisipkan di samping, atau di tengah untuk menukar.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Tahan Ctrl saat menyeret agar jendela tetap mengambang. Di tepi layar, jendela mengambang ikut ke dalam tata letak.
 Highlight the place a dragged window would take.	Sorot tempat yang akan ditempati jendela yang diseret.
 Appearance	Tampilan
 Theme, window style and panel look in one click.	Tema, gaya jendela, dan tampilan panel dalam satu klik.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Susunan ini tidak dapat memuat jendela. Tata letak sebelumnya dipertahankan.
 Retry tiling	Coba tiling lagi
 Not enough room	Ruang tidak cukup
-Edge: insert  ·  Center: swap	Tepi: sisipkan  ·  Tengah: tukar
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Tepi: sisipkan  ·  Tengah: tukar  ·  Ctrl: mengambang
 Move to this display	Pindah ke layar ini
 Tiling preset	Preset tiling
 Custom settings	Pengaturan kustom

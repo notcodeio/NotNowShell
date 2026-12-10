@@ -301,21 +301,8 @@ inline void finishDrag(Client& client, const RECT& before, const RECT& after, bo
     save();
     client.monitorOverride = monitor;
     client.preferredMonitor = smart::monitorName(monitor);
-    if (resized) {
-        client.ribbonWidthDip = std::clamp(MulDiv(after.right - after.left, 96, monitorDpi(monitor)), 1, 8192);
-    } else {
-        auto& state = stateFor(monitor);
-        auto input = columns(monitor);
-        state.model.sync(input);
-        auto center = (std::int64_t(after.left) + after.right) / 2;
-        for (const auto& placement : state.last.visible) if (placement.window != client.generation &&
-            center >= placement.bounds.x && center < std::int64_t(placement.bounds.x) + placement.bounds.w) {
-            auto first = std::find(state.model.order.begin(), state.model.order.end(), client.generation);
-            auto second = std::find(state.model.order.begin(), state.model.order.end(), placement.window);
-            if (first != state.model.order.end() && second != state.model.order.end()) std::iter_swap(first, second);
-            break;
-        }
-    }
+    // A move is ordered by the drop preview (windows_drag.hpp). A resize only changes this column's width.
+    if (resized) client.ribbonWidthDip = std::clamp(MulDiv(after.right - after.left, 96, monitorDpi(monitor)), 1, 8192);
     stateFor(monitor).model.selected = client.generation;
 }
 }

@@ -281,9 +281,9 @@ Show or hide the scratchpad	Mostrar u ocultar el bloc flotante
 Games and fullscreen programs stay out of tiling.	Los juegos y programas a pantalla completa quedan fuera del mosaico.
 Dragging windows	Arrastrar ventanas
 Move a window with the mouse and it finds its place.	Mueva una ventana con el mouse y encontrará su lugar.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Tome una ventana del mosaico por la barra de título y llévela: un resaltado indica dónde quedaría y, al soltarla, se intercambia con esa ventana. Una ventana flotante llevada al borde de la pantalla se une al diseño allí.
-Drag a tiled window onto another one: they swap places.	Arrastre una ventana del mosaico sobre otra: intercambian lugares.
-Drag a floating window to a screen edge: it joins the layout.	Arrastre una ventana flotante al borde de la pantalla: se une al diseño.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Lleve una ventana por su barra de título: un resalte muestra dónde quedará. El borde de otra ventana la inserta al lado, el centro intercambia, y otro monitor se queda con ella. Mantenga Ctrl para dejarla flotante. Una ventana flotante sostenida en el borde de la pantalla entra en la disposición.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Suelte en el borde de una ventana para insertarla al lado, o en el centro para intercambiar.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Mantenga Ctrl al arrastrar para dejar la ventana flotante. En el borde de la pantalla, una ventana flotante entra en la disposición.
 Highlight the place a dragged window would take.	Resaltar el lugar que ocuparía la ventana arrastrada.
 Appearance	Apariencia
 Theme, window style and panel look in one click.	Tema, estilo de ventanas y aspecto del panel en un clic.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Esta distribución no puede acomodar las ventanas. Se ha mantenido su diseño anterior.
 Retry tiling	Reintentar organización
 Not enough room	No hay suficiente espacio
-Edge: insert  ·  Center: swap	Borde: insertar  ·  Centro: intercambiar
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Borde: insertar  ·  Centro: intercambiar  ·  Ctrl: flotante
 Move to this display	Mover a esta pantalla
 Tiling preset	Perfil de organización
 Custom settings	Configuración personalizada

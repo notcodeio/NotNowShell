@@ -281,9 +281,9 @@ Show or hide the scratchpad	Hiện hoặc ẩn cửa sổ nháp
 Games and fullscreen programs stay out of tiling.	Trò chơi và chương trình toàn màn hình không tham gia xếp ô.
 Dragging windows	Kéo cửa sổ
 Move a window with the mouse and it finds its place.	Di chuyển cửa sổ bằng chuột và nó sẽ tự tìm vị trí.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Nắm thanh tiêu đề của cửa sổ đã xếp ô và kéo đi: vùng sáng cho biết nó sẽ đặt ở đâu, thả ra sẽ hoán đổi với cửa sổ đó. Cửa sổ nổi kéo tới mép màn hình sẽ tham gia bố cục tại đó.
-Drag a tiled window onto another one: they swap places.	Kéo một cửa sổ đã xếp ô lên cửa sổ khác: chúng đổi chỗ cho nhau.
-Drag a floating window to a screen edge: it joins the layout.	Kéo cửa sổ nổi tới mép màn hình: nó tham gia bố cục.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Kéo một cửa sổ bằng thanh tiêu đề: vùng sáng cho thấy nó sẽ nằm ở đâu. Mép cửa sổ khác chèn bên cạnh, giữa thì đổi chỗ, màn hình khác nhận cửa sổ. Giữ Ctrl để thả nó nổi. Cửa sổ nổi giữ ở mép màn hình sẽ vào bố cục.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Thả ở mép cửa sổ để chèn bên cạnh, hoặc ở giữa để đổi chỗ.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Giữ Ctrl khi kéo để cửa sổ nổi. Ở mép màn hình, cửa sổ nổi sẽ vào bố cục.
 Highlight the place a dragged window would take.	Tô sáng vị trí cửa sổ đang kéo sẽ chiếm.
 Appearance	Giao diện
 Theme, window style and panel look in one click.	Chủ đề, kiểu cửa sổ và diện mạo thanh chỉ với một cú nhấp.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Cách sắp xếp này không vừa với các cửa sổ. Bố cục trước đó của bạn đã được giữ lại.
 Retry tiling	Thử sắp xếp lại
 Not enough room	Không đủ chỗ
-Edge: insert  ·  Center: swap	Mép: chèn  ·  Giữa: hoán đổi
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Mép: chèn  ·  Giữa: hoán đổi  ·  Ctrl: nổi
 Move to this display	Chuyển sang màn hình này
 Tiling preset	Cài đặt trước sắp xếp
 Custom settings	Cài đặt tùy chỉnh

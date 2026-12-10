@@ -281,9 +281,9 @@ Show or hide the scratchpad	Arată sau ascunde consola flotantă
 Games and fullscreen programs stay out of tiling.	Jocurile și programele pe ecran complet nu intră în mozaic.
 Dragging windows	Tragerea ferestrelor
 Move a window with the mouse and it finds its place.	Mutați o fereastră cu mouse-ul și își găsește locul.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Prindeți o fereastră din mozaic de bara de titlu și duceți-o: o evidențiere arată unde ar ajunge, iar la eliberare se schimbă cu acea fereastră. O fereastră flotantă dusă la marginea ecranului se alătură aranjamentului acolo.
-Drag a tiled window onto another one: they swap places.	Trageți o fereastră din mozaic peste alta: își schimbă locurile.
-Drag a floating window to a screen edge: it joins the layout.	Trageți o fereastră flotantă la marginea ecranului: se alătură aranjamentului.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Purtați o fereastră de bara de titlu: o evidențiere arată unde va ajunge. Marginea altei ferestre o inserează alături, centrul schimbă locurile, alt monitor preia fereastra. Țineți Ctrl ca să o lăsați flotantă. O fereastră flotantă ținută la marginea ecranului intră în aranjament.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Eliberați pe marginea unei ferestre ca să inserați alături, sau în centru ca să schimbați locurile.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Țineți Ctrl în timp ce trageți ca fereastra să rămână flotantă. La marginea ecranului, o fereastră flotantă intră în aranjament.
 Highlight the place a dragged window would take.	Evidențiază locul pe care l-ar ocupa fereastra trasă.
 Appearance	Aspect
 Theme, window style and panel look in one click.	Tema, stilul ferestrelor și aspectul panoului dintr-un clic.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Această dispunere nu poate cuprinde ferestrele. Aspectul anterior a fost păstrat.
 Retry tiling	Reîncercare aranjare
 Not enough room	Spațiu insuficient
-Edge: insert  ·  Center: swap	Margine: inserare  ·  Centru: schimbare
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Margine: inserare  ·  Centru: schimbare  ·  Ctrl: flotant
 Move to this display	Mutare pe acest ecran
 Tiling preset	Presetare de aranjare
 Custom settings	Setări personalizate
