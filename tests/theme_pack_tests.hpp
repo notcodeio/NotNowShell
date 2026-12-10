@@ -124,7 +124,7 @@ template <class Check> void runThemePackTests(Check check) {
     write(root / L"v2" / L"a" / L"logo.png", "not really a png, only the size and the name are checked");
     write(root / L"v2" / L"b" / L"theme.ini", "[theme]\nformat=2\nrequires=99.0\n[colors]\naccent=FF8800\n");
     write(root / L"v2" / L"c" / L"theme.ini", "[theme]\nformat=2\n[panel]\nlogoImage=..\\evil.png\n");
-    write(root / L"v2" / L"d" / L"theme.ini", "[theme]\nrequires=0.1\n[appearance]\npanelLogoImage=missing.png\n");
+    write(root / L"v2" / L"d" / L"theme.ini", "[theme]\nrequires=0.0.0\n[appearance]\npanelLogoImage=missing.png\n");
     auto two = tp::scan({{root / L"v2", true}});
     auto byTwo = [&](const wchar_t* id) -> const tp::Pack* {
         for (const auto& pack : two) if (pack.id == id) return &pack;
