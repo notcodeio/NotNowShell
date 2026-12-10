@@ -225,6 +225,9 @@ inline const std::vector<Field>& fields() {
         {AdvancedGroup, L"launcher", L"refreshSeconds", L"60", Kind::Number, 5, 3600},
         {AdvancedGroup, L"launcher", L"fileIndexMft", L"0", Kind::Toggle},
         {AdvancedGroup, L"launcher", L"fileContentFolders", L"", Kind::Text},
+        // Not theme keys: the user's own switch. On, the shell rebuilds themes\from-wallpaper when the picture changes.
+        {0, L"appearance", L"wallpaperTheme", L"0", Kind::Toggle},
+        {0, L"appearance", L"wallpaperThemeScheme", L"auto", Kind::Choice, 0, 0, {L"auto", L"dark", L"light"}},
     };
     return values;
 }

@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	添加到分组
 Drag the elements along the bar. Logo: click = type your nickname.	沿栏拖动元素。徽标：点击输入昵称。
 monitor (ID)	显示器 (ID)
+Follow the wallpaper	跟随壁纸
+Light or dark variant	浅色或深色
+Match the picture	跟随图片
+Make a theme from the wallpaper	从壁纸制作主题
+Make a theme from a picture…	从图片制作主题…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	已根据壁纸生成主题，并保存在你的主题里。可以再改。
+A theme was made from the picture and saved with your themes. You can edit it.	已根据图片生成主题，并保存在你的主题里。可以再改。
+That picture could not be read.	无法读取这张图片。
+Windows has no wallpaper picture to read.	Windows 没有可读取的壁纸图片。
+The theme could not be saved.	主题未能保存。

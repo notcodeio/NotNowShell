@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	グループに追加
 Drag the elements along the bar. Logo: click = type your nickname.	バーに沿って要素をドラッグ。ロゴ：クリックでニックネームを入力。
 monitor (ID)	モニター (ID)
+Follow the wallpaper	壁紙に合わせる
+Light or dark variant	ライトまたはダーク
+Match the picture	画像に合わせる
+Make a theme from the wallpaper	壁紙からテーマを作る
+Make a theme from a picture…	画像からテーマを作る…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	壁紙からテーマを作り、自分のテーマとして保存しました。あとから直せます。
+A theme was made from the picture and saved with your themes. You can edit it.	画像からテーマを作り、自分のテーマとして保存しました。あとから直せます。
+That picture could not be read.	この画像を読み取れませんでした。
+Windows has no wallpaper picture to read.	読み取れる壁紙が Windows にありません。
+The theme could not be saved.	テーマを保存できませんでした。

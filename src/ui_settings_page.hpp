@@ -12,6 +12,7 @@
 #include "version.hpp"
 #include "theme_pack.hpp"
 #include "theme_preview.hpp"
+#include "wallpaper_theme.hpp"
 #include "accessibility_types.hpp"
 #include "confirm_dialog.hpp"
 #include "autostart.hpp"

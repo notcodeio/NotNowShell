@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Thêm vào nhóm
 Drag the elements along the bar. Logo: click = type your nickname.	Kéo các mục dọc thanh. Logo: nhấp = nhập biệt danh.
 monitor (ID)	màn hình (ID)
+Follow the wallpaper	Theo hình nền
+Light or dark variant	Biến thể sáng hoặc tối
+Match the picture	Theo ảnh
+Make a theme from the wallpaper	Tạo chủ đề từ hình nền
+Make a theme from a picture…	Tạo chủ đề từ một ảnh…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Đã tạo chủ đề từ hình nền và lưu cùng các chủ đề của bạn. Bạn có thể sửa nó.
+A theme was made from the picture and saved with your themes. You can edit it.	Đã tạo chủ đề từ ảnh và lưu cùng các chủ đề của bạn. Bạn có thể sửa nó.
+That picture could not be read.	Không đọc được ảnh đó.
+Windows has no wallpaper picture to read.	Windows không có hình nền để đọc.
+The theme could not be saved.	Không lưu được chủ đề.

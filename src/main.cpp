@@ -10,6 +10,7 @@
 #include "config_transaction.hpp"
 #include "ini_unicode.hpp"
 #include "wallpaper_seed.hpp"
+#include "wallpaper_theme.hpp"
 #include "accessibility_provider.hpp"
 #include "tiling_group_ui_types.hpp"
 #include "fullscreen_shift.hpp"
@@ -317,17 +318,20 @@ static void signalShellReady() {
 // Windows light/dark app mode. True when the colours the windows would pick changed (new wallpaper, or the mode flipped).
 static int lastLight = -1; // the app mode the windows were last coloured for (-1: the theme does not follow it)
 static bool refreshThemeSeed() {
+    // A theme built from the wallpaper rewrites the colour keys when the picture changes. Do that before the
+    // palette name is read, so this reload paints the new colours.
+    bool generated = wallpapertheme::follow(configPath.c_str());
     auto palette = ini(configPath.c_str(), L"appearance", L"palette", L"custom");
     bool accent = ini(configPath.c_str(), L"appearance", L"accentFrom", L"theme") == L"wallpaper"; // any palette, accent from the wallpaper
     if (!skin::followsAppMode(palette)) {
         lastLight = -1;
-        return accent && wallpaperseed::refresh();
+        return generated || (accent && wallpaperseed::refresh());
     }
     bool changed = (palette == L"material" || accent) && wallpaperseed::refresh(); // clarity only follows the app mode
     int light = skin::appsUseLight() ? 1 : 0;
     if (lastLight >= 0 && lastLight != light) changed = true;
     lastLight = light;
-    return changed;
+    return generated || changed;
 }
 static void reload() {
     if (moduleActivity || reloading) {

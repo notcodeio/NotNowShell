@@ -118,6 +118,8 @@ inline std::wstring fieldName(const Field& field) {
         {L"windows/borderWidth", {L"Frame thickness", L"Толщина рамки"}},
         {L"windows/borderStyle", {L"Active frame mode", L"Режим активной рамки"}},
         {L"appearance/accentFrom", {L"Accent colour", L"Цвет акцента"}},
+        {L"appearance/wallpaperTheme", {L"Follow the wallpaper", L"Следовать за обоями"}},
+        {L"appearance/wallpaperThemeScheme", {L"Light or dark variant", L"Светлый или тёмный вариант"}},
         {L"appearance/cornerRadius", {L"Corner rounding of menus, buttons and cards (0 = square)", L"Скругление меню, кнопок и карточек (0 — острые)"}},
         {L"appearance/motionSpeed", {L"Animation speed", L"Скорость анимаций"}},
         {L"clock/dateFormat", {L"Date on the clock", L"Дата на часах"}},
@@ -252,6 +254,8 @@ inline std::wstring fieldName(const Field& field) {
     }
     if (field.section == L"@themes") {
         if (field.key == L"new") return tr::pick(L"Create your own theme from the current look…", L"Создать свою тему из текущего оформления…");
+        if (field.key == L"wallpaper") return tr::pick(L"Make a theme from the wallpaper", L"Сделать тему из обоев");
+        if (field.key == L"picture") return tr::pick(L"Make a theme from a picture…", L"Сделать тему из картинки…");
         if (field.key == L"undo") return tr::pick(L"Go back to the look before the themes", L"Вернуть оформление, что было до тем");
         if (field.key == L"default") return tr::pick(L"Default look", L"Оформление по умолчанию");
         return tr::pick(L"Open the themes folder (your own themes go there)", L"Открыть папку тем (сюда класть свои темы)");
@@ -332,6 +336,9 @@ inline std::wstring choiceLabel(const Field& field, const std::wstring& value) {
     }
     if (field.section == L"appearance" && field.key == L"accentFrom") // skin::wallpaperAccent
         return value == L"wallpaper" ? tr::pick(L"From the wallpaper", L"Из обоев") : tr::pick(L"From the theme", L"Из темы");
+    if (field.section == L"appearance" && field.key == L"wallpaperThemeScheme")
+        return value == L"dark" ? tr::pick(L"Dark", L"Тёмная") : value == L"light" ? tr::pick(L"Light", L"Светлая")
+                                                                       : tr::pick(L"Match the picture", L"Как на картинке");
     if (field.section == L"appearance" && field.key == L"motionSpeed") // motion::useSpeed
         return value == L"calm" ? tr::pick(L"Calm", L"Спокойно") : value == L"snappy" ? tr::pick(L"Snappy", L"Быстро") : tr::pick(L"Normal", L"Обычно");
     if (field.section == L"appearance" && field.key == L"panelSpaces") // panel_spaces.hpp

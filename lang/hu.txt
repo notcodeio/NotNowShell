@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Hozzáadás csoporthoz
 Drag the elements along the bar. Logo: click = type your nickname.	Húzza az elemeket a sávon. Logó: kattintás = becenév beírása.
 monitor (ID)	monitor (azonosító)
+Follow the wallpaper	A háttérkép követése
+Light or dark variant	Világos vagy sötét változat
+Match the picture	Mint a képen
+Make a theme from the wallpaper	Téma készítése a háttérképből
+Make a theme from a picture…	Téma készítése egy képből…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	A háttérképből téma készült, és elmentettük a témái közé. Szerkesztheti.
+A theme was made from the picture and saved with your themes. You can edit it.	A képből téma készült, és elmentettük a témái közé. Szerkesztheti.
+That picture could not be read.	Ezt a képet nem sikerült beolvasni.
+Windows has no wallpaper picture to read.	A Windowsnak nincs olvasható háttérképe.
+The theme could not be saved.	A témát nem sikerült menteni.
