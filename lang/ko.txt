@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	�
 That picture could not be read.	이 그림을 읽지 못했습니다.
 Windows has no wallpaper picture to read.	Windows에 읽을 배경 화면 그림이 없습니다.
 The theme could not be saved.	테마를 저장하지 못했습니다.
+Copy	복사
+Save	저장
+Administrator	관리자
+ — Administrator (not tiled)	 — 관리자(타일 안 함)
+ — Administrator	 — 관리자
+ displays	 개 디스플레이
+Open source (MIT License)	오픈 소스(MIT 라이선스)

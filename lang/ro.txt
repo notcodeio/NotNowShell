@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	O
 That picture could not be read.	Această imagine nu a putut fi citită.
 Windows has no wallpaper picture to read.	Windows nu are o imagine de fundal de citit.
 The theme could not be saved.	Tema nu a putut fi salvată.
+Copy	Copiază
+Save	Salvează
+Administrator	Administrator
+ — Administrator (not tiled)	 — Administrator (fără dale)
+ — Administrator	 — Administrator
+ displays	 ecrane
+Open source (MIT License)	Sursă deschisă (licența MIT)

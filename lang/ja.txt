@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	�
 That picture could not be read.	この画像を読み取れませんでした。
 Windows has no wallpaper picture to read.	読み取れる壁紙が Windows にありません。
 The theme could not be saved.	テーマを保存できませんでした。
+Copy	コピー
+Save	保存
+Administrator	管理者
+ — Administrator (not tiled)	 — 管理者（タイルしない）
+ — Administrator	 — 管理者
+ displays	 台のディスプレイ
+Open source (MIT License)	オープンソース（MIT ライセンス）

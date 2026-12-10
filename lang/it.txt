@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	U
 That picture could not be read.	Impossibile leggere questa immagine.
 Windows has no wallpaper picture to read.	Windows non ha un'immagine di sfondo da leggere.
 The theme could not be saved.	Impossibile salvare il tema.
+Copy	Copia
+Save	Salva
+Administrator	Amministratore
+ — Administrator (not tiled)	 — Amministratore (non affiancata)
+ — Administrator	 — Amministratore
+ displays	 schermi
+Open source (MIT License)	Open source (licenza MIT)

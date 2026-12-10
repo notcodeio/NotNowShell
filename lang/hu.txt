@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	A
 That picture could not be read.	Ezt a képet nem sikerült beolvasni.
 Windows has no wallpaper picture to read.	A Windowsnak nincs olvasható háttérképe.
 The theme could not be saved.	A témát nem sikerült menteni.
+Copy	Másolás
+Save	Mentés
+Administrator	Rendszergazda
+ — Administrator (not tiled)	 — Rendszergazda (nem csempézett)
+ — Administrator	 — Rendszergazda
+ displays	 kijelző
+Open source (MIT License)	Nyílt forráskód (MIT-licenc)

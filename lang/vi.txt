@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	�
 That picture could not be read.	Không đọc được ảnh đó.
 Windows has no wallpaper picture to read.	Windows không có hình nền để đọc.
 The theme could not be saved.	Không lưu được chủ đề.
+Copy	Sao chép
+Save	Lưu
+Administrator	Quản trị viên
+ — Administrator (not tiled)	 — Quản trị viên (không xếp ô)
+ — Administrator	 — Quản trị viên
+ displays	 màn hình
+Open source (MIT License)	Mã nguồn mở (giấy phép MIT)

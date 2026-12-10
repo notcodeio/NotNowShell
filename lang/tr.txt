@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	R
 That picture could not be read.	Bu resim okunamadı.
 Windows has no wallpaper picture to read.	Windows'ta okunacak bir duvar kağıdı yok.
 The theme could not be saved.	Tema kaydedilemedi.
+Copy	Kopyala
+Save	Kaydet
+Administrator	Yönetici
+ — Administrator (not tiled)	 — Yönetici (döşemesiz)
+ — Administrator	 — Yönetici
+ displays	 ekran
+Open source (MIT License)	Açık kaynak (MIT Lisansı)

@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	S
 That picture could not be read.	No se pudo leer esa imagen.
 Windows has no wallpaper picture to read.	Windows no tiene una imagen de fondo que se pueda leer.
 The theme could not be saved.	No se pudo guardar el tema.
+Copy	Copiar
+Save	Guardar
+Administrator	Administrador
+ — Administrator (not tiled)	 — Administrador (sin mosaico)
+ — Administrator	 — Administrador
+ displays	 pantallas
+Open source (MIT License)	Código abierto (licencia MIT)

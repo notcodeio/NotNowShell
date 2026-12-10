@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	�
 That picture could not be read.	无法读取这张图片。
 Windows has no wallpaper picture to read.	Windows 没有可读取的壁纸图片。
 The theme could not be saved.	主题未能保存。
+Copy	复制
+Save	保存
+Administrator	管理员
+ — Administrator (not tiled)	 — 管理员（未平铺）
+ — Administrator	 — 管理员
+ displays	 个显示器
+Open source (MIT License)	开源（MIT 许可证）

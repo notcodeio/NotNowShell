@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	T
 That picture could not be read.	Gambar itu tidak dapat dibaca.
 Windows has no wallpaper picture to read.	Windows tidak memiliki gambar wallpaper untuk dibaca.
 The theme could not be saved.	Tema tidak dapat disimpan.
+Copy	Salin
+Save	Simpan
+Administrator	Administrator
+ — Administrator (not tiled)	 — Administrator (tidak berpetak)
+ — Administrator	 — Administrator
+ displays	 layar
+Open source (MIT License)	Sumber terbuka (Lisensi MIT)

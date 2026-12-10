@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	M
 That picture could not be read.	Nie udało się odczytać tego obrazu.
 Windows has no wallpaper picture to read.	Windows nie ma tapety, którą można odczytać.
 The theme could not be saved.	Nie udało się zapisać motywu.
+Copy	Kopiuj
+Save	Zapisz
+Administrator	Administrator
+ — Administrator (not tiled)	 — Administrator (bez kafelków)
+ — Administrator	 — Administrator
+ displays	 ekrany
+Open source (MIT License)	Otwarte źródło (licencja MIT)

@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	�
 That picture could not be read.	Це зображення не вдалося прочитати.
 Windows has no wallpaper picture to read.	У Windows немає зображення шпалер, яке можна прочитати.
 The theme could not be saved.	Тему не вдалося зберегти.
+Copy	Копіювати
+Save	Зберегти
+Administrator	Адміністратор
+ — Administrator (not tiled)	 — Адміністратор (без тайлингу)
+ — Administrator	 — Адміністратор
+ displays	 екрани
+Open source (MIT License)	Відкритий вихідний код (ліцензія MIT)

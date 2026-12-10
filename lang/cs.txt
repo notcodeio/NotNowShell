@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	M
 That picture could not be read.	Tento obrázek se nepodařilo přečíst.
 Windows has no wallpaper picture to read.	Windows nemá tapetu, kterou by šlo přečíst.
 The theme could not be saved.	Motiv se nepodařilo uložit.
+Copy	Kopírovat
+Save	Uložit
+Administrator	Správce
+ — Administrator (not tiled)	 — Správce (bez dlaždic)
+ — Administrator	 — Správce
+ displays	 obrazovky
+Open source (MIT License)	Otevřený zdroj (licence MIT)

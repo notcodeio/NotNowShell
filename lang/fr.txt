@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	U
 That picture could not be read.	Cette image n'a pas pu être lue.
 Windows has no wallpaper picture to read.	Windows n'a pas d'image de fond à lire.
 The theme could not be saved.	Le thème n'a pas pu être enregistré.
+Copy	Copier
+Save	Enregistrer
+Administrator	Administrateur
+ — Administrator (not tiled)	 — Administrateur (hors mosaïque)
+ — Administrator	 — Administrateur
+ displays	 écrans
+Open source (MIT License)	Open source (licence MIT)

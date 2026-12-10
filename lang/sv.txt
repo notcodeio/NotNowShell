@@ -1421,3 +1421,10 @@ A theme was made from the picture and saved with your themes. You can edit it.	E
 That picture could not be read.	Den bilden kunde inte läsas.
 Windows has no wallpaper picture to read.	Windows har ingen bakgrundsbild att läsa.
 The theme could not be saved.	Temat kunde inte sparas.
+Copy	Kopiera
+Save	Spara
+Administrator	Administratör
+ — Administrator (not tiled)	 — Administratör (inte sida vid sida)
+ — Administrator	 — Administratör
+ displays	 skärmar
+Open source (MIT License)	Öppen källkod (MIT-licens)
