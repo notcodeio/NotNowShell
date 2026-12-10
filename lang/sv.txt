@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Lägg till i grupp
 Drag the elements along the bar. Logo: click = type your nickname.	Dra elementen längs fältet. Logotyp: klick = skriv smeknamn.
 monitor (ID)	bildskärm (ID)
+Follow the wallpaper	Följ bakgrunden
+Light or dark variant	Ljus eller mörk variant
+Match the picture	Som på bilden
+Make a theme from the wallpaper	Skapa ett tema från bakgrunden
+Make a theme from a picture…	Skapa ett tema från en bild…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Ett tema skapades från bakgrunden och sparades bland dina teman. Du kan redigera det.
+A theme was made from the picture and saved with your themes. You can edit it.	Ett tema skapades från bilden och sparades bland dina teman. Du kan redigera det.
+That picture could not be read.	Den bilden kunde inte läsas.
+Windows has no wallpaper picture to read.	Windows har ingen bakgrundsbild att läsa.
+The theme could not be saved.	Temat kunde inte sparas.

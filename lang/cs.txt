@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Přidat do skupiny
 Drag the elements along the bar. Logo: click = type your nickname.	Přetáhněte prvky podél lišty. Logo: klik = napsat přezdívku.
 monitor (ID)	monitor (ID)
+Follow the wallpaper	Sledovat tapetu
+Light or dark variant	Světlá nebo tmavá varianta
+Match the picture	Jako na obrázku
+Make a theme from the wallpaper	Vytvořit motiv z tapety
+Make a theme from a picture…	Vytvořit motiv z obrázku…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Motiv byl vytvořen z tapety a uložen mezi vaše motivy. Můžete ho upravit.
+A theme was made from the picture and saved with your themes. You can edit it.	Motiv byl vytvořen z obrázku a uložen mezi vaše motivy. Můžete ho upravit.
+That picture could not be read.	Tento obrázek se nepodařilo přečíst.
+Windows has no wallpaper picture to read.	Windows nemá tapetu, kterou by šlo přečíst.
+The theme could not be saved.	Motiv se nepodařilo uložit.

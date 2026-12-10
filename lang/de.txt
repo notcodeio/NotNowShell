@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Zur Gruppe hinzufügen
 Drag the elements along the bar. Logo: click = type your nickname.	Elemente entlang der Leiste ziehen. Logo: Klick = Spitznamen eingeben.
 monitor (ID)	Monitor (ID)
+Follow the wallpaper	Dem Hintergrundbild folgen
+Light or dark variant	Helle oder dunkle Variante
+Match the picture	Wie auf dem Bild
+Make a theme from the wallpaper	Thema aus dem Hintergrundbild erstellen
+Make a theme from a picture…	Thema aus einem Bild erstellen…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Ein Thema wurde aus dem Hintergrundbild erzeugt und bei Ihren Themen gespeichert. Sie können es bearbeiten.
+A theme was made from the picture and saved with your themes. You can edit it.	Ein Thema wurde aus dem Bild erzeugt und bei Ihren Themen gespeichert. Sie können es bearbeiten.
+That picture could not be read.	Dieses Bild konnte nicht gelesen werden.
+Windows has no wallpaper picture to read.	Windows hat kein Hintergrundbild, das gelesen werden kann.
+The theme could not be saved.	Das Thema konnte nicht gespeichert werden.

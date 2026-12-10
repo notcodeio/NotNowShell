@@ -15,7 +15,7 @@ It runs on top of Explorer, needs no administrator rights, and gives your deskto
 - **Built-in tools:** quick settings, per-app volume mixer, notification centre, clipboard history (off by default).
 - **Android link (optional):** clipboard, notifications, files and remote control over your home network. No account, no cloud.
 - **AI agent status (optional):** see whether Claude Code, Codex or Antigravity is working, waiting or done.
-- **Yours to change:** 18 themes, 21 interface languages, settings window or plain INI file.
+- **Yours to change:** 18 themes, or a theme made from your wallpaper or any picture, 21 interface languages, settings window or plain INI file.
 
 | Launcher | Themes | AI agents |
 | --- | --- | --- |

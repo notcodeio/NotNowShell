@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Додати до групи
 Drag the elements along the bar. Logo: click = type your nickname.	Перетягуйте елементи вздовж панелі. Логотип: клік — ввести нік.
 monitor (ID)	монітор (за ID)
+Follow the wallpaper	Слідувати за шпалерами
+Light or dark variant	Світлий або темний варіант
+Match the picture	Як на зображенні
+Make a theme from the wallpaper	Зробити тему зі шпалер
+Make a theme from a picture…	Зробити тему із зображення…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Тему зібрано зі шпалер і збережено серед ваших тем. Її можна змінити.
+A theme was made from the picture and saved with your themes. You can edit it.	Тему зібрано із зображення і збережено серед ваших тем. Її можна змінити.
+That picture could not be read.	Це зображення не вдалося прочитати.
+Windows has no wallpaper picture to read.	У Windows немає зображення шпалер, яке можна прочитати.
+The theme could not be saved.	Тему не вдалося зберегти.

@@ -123,31 +123,40 @@ inline std::wstring keyFor(const std::wstring& path) {
     return path + L"|" + std::to_wstring(((unsigned long long)data.ftLastWriteTime.dwHighDateTime << 32) | data.ftLastWriteTime.dwLowDateTime) +
            L"|" + std::to_wstring(data.nFileSizeLow);
 }
-inline skin::Seed decode(const std::wstring& path) {
-    skin::Seed seed;
-    if (path.empty()) return seed;
+// The picture scaled to `width` x `height`, pixels as 0xAARRGGBB with blue in the low byte (what
+// skin::seedFromPixels and palettegen::fromPixels read). COM must already be initialised. False when
+// the file cannot be decoded; `pixels` is then empty.
+inline bool readPixels(const std::wstring& path, std::vector<uint32_t>& pixels, int width = 128, int height = 72) {
+    pixels.clear();
+    if (path.empty() || width <= 0 || height <= 0 || width > 512 || height > 512) return false;
     IWICImagingFactory* factory = nullptr;
     IWICBitmapDecoder* decoder = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
     IWICBitmapScaler* scaler = nullptr;
     IWICFormatConverter* converter = nullptr;
+    bool ok = false;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) &&
         SUCCEEDED(factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) &&
         SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
-        SUCCEEDED(scaler->Initialize(frame, 128, 72, WICBitmapInterpolationModeFant)) &&
+        SUCCEEDED(scaler->Initialize(frame, (UINT)width, (UINT)height, WICBitmapInterpolationModeFant)) &&
         SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
         SUCCEEDED(converter->Initialize(scaler, GUID_WICPixelFormat32bppBGR, WICBitmapDitherTypeNone, nullptr, 0,
                                         WICBitmapPaletteTypeCustom))) {
-        std::vector<uint32_t> pixels(128 * 72);
-        if (SUCCEEDED(converter->CopyPixels(nullptr, 128 * 4, (UINT)(pixels.size() * 4), (BYTE*)pixels.data())))
-            seed = skin::seedFromPixels(pixels.data(), 128, 72);
+        pixels.resize((size_t)width * (size_t)height);
+        ok = SUCCEEDED(converter->CopyPixels(nullptr, (UINT)width * 4, (UINT)(pixels.size() * 4), (BYTE*)pixels.data()));
     }
     if (converter) converter->Release();
     if (scaler) scaler->Release();
     if (frame) frame->Release();
     if (decoder) decoder->Release();
     if (factory) factory->Release();
-    return seed;
+    if (!ok) pixels.clear();
+    return ok;
+}
+inline skin::Seed decode(const std::wstring& path) {
+    std::vector<uint32_t> pixels;
+    if (!readPixels(path, pixels)) return {};
+    return skin::seedFromPixels(pixels.data(), 128, 72);
 }
 // Brings the cache up to date; true when the hue the shell should use changed (a reload of the windows is due).
 // Decoded hues are remembered per picture for the life of the core: a picture seen before decodes nothing.

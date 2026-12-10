@@ -353,7 +353,14 @@
             return 0;
         }
         if (field.section == L"@edit") return field.key == L"name" ? 6300 : field.key == L"author" ? 6301 : field.key == L"description" ? 6302 : field.key == L"save" ? 6304 : field.key == L"replace" ? 6306 : field.key == L"keep" ? 6307 : 6305;
-        if (field.section == L"@themes") return field.key == L"new" ? 6193 : field.key == L"undo" ? 6190 : field.key == L"default" ? 6191 : 6192;
+        if (field.section == L"@themes") {
+            if (field.key == L"undo") return 6190;
+            if (field.key == L"default") return 6191;
+            if (field.key == L"new") return 6193;
+            if (field.key == L"wallpaper") return 6194;
+            if (field.key == L"picture") return 6195;
+            return 6192; // the themes folder
+        }
         if (field.section == L"@diag") {
             for (size_t index = 0; index < diagRows.size(); ++index) if (diagRows[index].key == field.key) return 6400 + (LONG)index;
             return 6399; // the button

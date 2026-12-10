@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Adaugă la grup
 Drag the elements along the bar. Logo: click = type your nickname.	Trage elementele de-a lungul barei. Logo: clic = scrie porecla.
 monitor (ID)	monitor (ID)
+Follow the wallpaper	Urmează fundalul
+Light or dark variant	Variantă deschisă sau închisă
+Match the picture	Ca în imagine
+Make a theme from the wallpaper	Creează o temă din fundal
+Make a theme from a picture…	Creează o temă dintr-o imagine…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	O temă a fost creată din fundal și salvată printre temele dvs. O puteți modifica.
+A theme was made from the picture and saved with your themes. You can edit it.	O temă a fost creată din imagine și salvată printre temele dvs. O puteți modifica.
+That picture could not be read.	Această imagine nu a putut fi citită.
+Windows has no wallpaper picture to read.	Windows nu are o imagine de fundal de citit.
+The theme could not be saved.	Tema nu a putut fi salvată.

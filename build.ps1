@@ -220,7 +220,7 @@ try {
             if ($LASTEXITCODE) { throw 'Popup menu tests failed' }
         } -Requires @("$out\menu-ui-tests.exe")
         Invoke-TestStep 'Tiling feedback UI test build failed' {
-            & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
+            & $Compiler c++ @common tests/tiling_ui.cpp -o "$out\tiling-ui-tests.exe" @libs -luuid -lwindowscodecs -ld2d1 -ldwrite -ld3d11 -ldxgi -ldcomp -loleacc -loleaut32
             if ($LASTEXITCODE) { throw 'Tiling feedback UI test build failed' }
         } -Produces "$out\tiling-ui-tests.exe"
         Invoke-TestStep 'Tiling feedback UI tests failed' {

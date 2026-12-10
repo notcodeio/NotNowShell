@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Gruba ekle
 Drag the elements along the bar. Logo: click = type your nickname.	Öğeleri çubuk boyunca sürükleyin. Logo: tıklama = takma adınızı yazın.
 monitor (ID)	monitör (kimlik)
+Follow the wallpaper	Duvar kağıdını izle
+Light or dark variant	Açık veya koyu çeşit
+Match the picture	Resimdeki gibi
+Make a theme from the wallpaper	Duvar kağıdından tema oluştur
+Make a theme from a picture…	Bir resimden tema oluştur…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Duvar kağıdından bir tema oluşturuldu ve temalarınıza kaydedildi. Düzenleyebilirsiniz.
+A theme was made from the picture and saved with your themes. You can edit it.	Resimden bir tema oluşturuldu ve temalarınıza kaydedildi. Düzenleyebilirsiniz.
+That picture could not be read.	Bu resim okunamadı.
+Windows has no wallpaper picture to read.	Windows'ta okunacak bir duvar kağıdı yok.
+The theme could not be saved.	Tema kaydedilemedi.

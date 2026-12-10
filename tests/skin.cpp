@@ -1,6 +1,7 @@
 #include "../src/skin.hpp"
 #include "../src/icon_pixels.hpp"
 #include "../src/windows_mode.hpp"
+#include "palette_gen_tests.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -178,6 +179,7 @@ int main() {
             check(halfAlpha[3] == 128 && halfAlpha[2] > 100 && halfAlpha[2] <= 128, "alpha is kept, colour stays premultiplied");
         }
         check(!skin::seedFromPixels(nullptr, 10, 10).valid && !skin::seedFromPixels(nullptr, 0, 0).valid, "empty input");
+        runPaletteGenTests(check);
         // Windows dark/light mode that follows the theme (windows_mode.hpp): only a test branch of the registry is written
         {
             using winmode::Mode;

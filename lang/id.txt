@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Tambahkan ke grup
 Drag the elements along the bar. Logo: click = type your nickname.	Seret elemen di sepanjang bilah. Logo: klik = ketik nama panggilan.
 monitor (ID)	monitor (ID)
+Follow the wallpaper	Ikuti wallpaper
+Light or dark variant	Varian terang atau gelap
+Match the picture	Sesuai gambar
+Make a theme from the wallpaper	Buat tema dari wallpaper
+Make a theme from a picture…	Buat tema dari gambar…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	Tema dibuat dari wallpaper dan disimpan bersama tema Anda. Anda dapat mengubahnya.
+A theme was made from the picture and saved with your themes. You can edit it.	Tema dibuat dari gambar dan disimpan bersama tema Anda. Anda dapat mengubahnya.
+That picture could not be read.	Gambar itu tidak dapat dibaca.
+Windows has no wallpaper picture to read.	Windows tidak memiliki gambar wallpaper untuk dibaca.
+The theme could not be saved.	Tema tidak dapat disimpan.

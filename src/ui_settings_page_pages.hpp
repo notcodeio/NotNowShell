@@ -363,6 +363,8 @@
         if (selected >= 0 && selected < (int)themeRows.size()) section = themeRows[selected].section, key = themeRows[selected].key;
         themeRows.clear();
         themeRows.push_back({ThemesGroup, L"@themes", L"new", L"", Kind::Action});
+        themeRows.push_back({ThemesGroup, L"@themes", L"wallpaper", L"", Kind::Action});
+        themeRows.push_back({ThemesGroup, L"@themes", L"picture", L"", Kind::Action});
         for (const auto& pack : packs) themeRows.push_back({ThemesGroup, L"@theme", pack.id, pack.shownName(tr::russian()), Kind::Action});
         for (auto key : {L"themeKeepPanel", L"themeKeepFont"}) // the locks: ordinary switches of the INI, shown in the gallery
             themeRows.push_back({ThemesGroup, L"appearance", key, L"0", Kind::Toggle});
@@ -439,6 +441,75 @@
         for (const auto& change : themepack::forCurrent(changes, current)) queue(change.section, change.key, change.value, origin); // the user's tray widgets on the bar stay
         markThemes();
     }
+    // A picture for "make a theme from a picture". Empty when the dialog is cancelled or cannot open.
+    std::wstring askPicture() {
+        IFileDialog* dialog = nullptr;
+        if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return L"";
+        COMDLG_FILTERSPEC filters[] = {{L"Pictures", L"*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.jfif"}};
+        dialog->SetFileTypes(1, filters);
+        dialog->SetTitle(tr::pick(L"Make a theme from a picture…", L"Сделать тему из картинки…"));
+        FILEOPENDIALOGOPTIONS options = 0;
+        dialog->GetOptions(&options);
+        dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR | FOS_FILEMUSTEXIST);
+        std::wstring path;
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->Show(window)) && SUCCEEDED(dialog->GetResult(&item))) {
+            PWSTR text = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text))) {
+                path = text;
+                CoTaskMemFree(text);
+            }
+            item->Release();
+        }
+        dialog->Release();
+        return path;
+    }
+    // Following the desktop would replace a theme the user just chose. The switch is theirs, not a theme key.
+    void stopFollowingWallpaper() {
+        if (read(L"appearance", L"wallpaperTheme", L"0") == L"1") queue(L"appearance", L"wallpaperTheme", L"0");
+    }
+    // Builds a theme from the current wallpaper, or from a picture the user picks, saves it as the
+    // `from-wallpaper` pack and applies it. A picked picture turns following off so the desktop does not replace it.
+    void makeWallpaperTheme(bool picture) {
+        notice.clear();
+        noticeBad = false;
+        std::wstring path = picture ? askPicture() : wallpaperseed::currentPath();
+        if (picture && path.empty()) return; // the dialog was cancelled
+        auto scheme = palettegen::schemeOf(read(L"appearance", L"wallpaperThemeScheme", L"auto"));
+        auto theme = path.empty() ? palettegen::Result{} : wallpapertheme::fromFile(path, scheme);
+        if (!theme.ok) {
+            noticeBad = true;
+            notice = picture ? tr::pick(L"That picture could not be read.", L"Эту картинку не удалось прочитать.")
+                             : tr::pick(L"Windows has no wallpaper picture to read.", L"У Windows нет картинки обоев, которую можно прочитать.");
+            changed();
+            return;
+        }
+        auto folder = wallpapertheme::packFolder(host.config);
+        if (!wallpapertheme::savePack(folder, theme)) {
+            noticeBad = true;
+            notice = tr::pick(L"The theme could not be saved.", L"Тему не удалось сохранить.");
+            changed();
+            return;
+        }
+        if (device && device->factories())
+            themepreview::savePng(device->d2dFactory, std::filesystem::path(folder) / L"preview.png",
+                                  themepreview::Mock{theme.background, theme.foreground, theme.accent, theme.muted});
+        rememberLook();
+        std::vector<themepack::Change> changes;
+        for (const auto& item : palettegen::assignments(theme, false)) changes.push_back({item.section, item.key, item.value});
+        applyChanges(changes, L"theme/from-wallpaper");
+        if (picture) stopFollowingWallpaper();
+        else queue(L"appearance", L"wallpaperThemeKey", wallpaperseed::keyFor(path) + L"|" + palettegen::schemeName(scheme));
+        reloadThemes();
+        for (int index = 0; index < (int)themeRows.size(); ++index)
+            if (themeRows[index].section == L"@theme" && themeRows[index].key == wallpapertheme::PackId) selected = index;
+        ensureVisible();
+        notice = picture ? tr::pick(L"A theme was made from the picture and saved with your themes. You can edit it.",
+                                    L"Тема собрана из картинки и сохранена среди ваших тем. Её можно править.")
+                         : tr::pick(L"A theme was made from the wallpaper and saved with your themes. You can edit it.",
+                                    L"Тема собрана из обоев и сохранена среди ваших тем. Её можно править.");
+        changed();
+    }
     void themeActivate(const Field& field) {
         notice.clear(); noticeBad = false;
         if (field.section == L"@themes" && field.key == L"folder") {
@@ -448,6 +519,7 @@
             return;
         }
         if (field.section == L"@themes" && field.key == L"undo") {
+            stopFollowingWallpaper();
             auto back = lookBefore;
             lookBefore.clear();
             applyChanges(back, L"theme/undo");
@@ -457,6 +529,7 @@
             return;
         }
         if (field.section == L"@themes" && field.key == L"default") {
+            stopFollowingWallpaper();
             rememberLook();
             applyChanges(themepack::defaultLook(), L"theme/default");
             applyWindowsMode(themepack::defaultLook());
@@ -464,6 +537,10 @@
             return;
         }
         if (field.section == L"@themes" && field.key == L"new") { openThemeEditor(); return; }
+        if (field.section == L"@themes" && (field.key == L"wallpaper" || field.key == L"picture")) {
+            makeWallpaperTheme(field.key == L"picture");
+            return;
+        }
         const auto* pack = packOf(field.key);
         if (!pack) return;
         if (!pack->problem.empty()) {
@@ -471,6 +548,7 @@
             noticeBad = true;
             return;
         }
+        if (pack->id != wallpapertheme::PackId) stopFollowingWallpaper();
         rememberLook();
         applyChanges(pack->changes, L"theme/" + pack->id);
         applyWindowsMode(pack->changes);

@@ -1411,3 +1411,13 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	그룹에 추가
 Drag the elements along the bar. Logo: click = type your nickname.	막대를 따라 요소를 드래그하세요. 로고: 클릭하면 별명을 입력할 수 있습니다.
 monitor (ID)	모니터 (ID)
+Follow the wallpaper	배경 화면 따라가기
+Light or dark variant	밝은 또는 어두운 변형
+Match the picture	그림에 맞추기
+Make a theme from the wallpaper	배경 화면으로 테마 만들기
+Make a theme from a picture…	그림으로 테마 만들기…
+A theme was made from the wallpaper and saved with your themes. You can edit it.	배경 화면으로 테마를 만들어 내 테마에 저장했습니다. 나중에 고칠 수 있습니다.
+A theme was made from the picture and saved with your themes. You can edit it.	그림으로 테마를 만들어 내 테마에 저장했습니다. 나중에 고칠 수 있습니다.
+That picture could not be read.	이 그림을 읽지 못했습니다.
+Windows has no wallpaper picture to read.	Windows에 읽을 배경 화면 그림이 없습니다.
+The theme could not be saved.	테마를 저장하지 못했습니다.
