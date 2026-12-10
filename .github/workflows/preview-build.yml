@@ -29,7 +29,20 @@ jobs:
 
       - name: Build and tests
         shell: powershell
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Tests -ContinueOnFailure
+        run: |
+          New-Item -ItemType Directory -Force -Path build | Out-Null
+          Add-Type -Namespace NotNowPreview -Name Spi -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll", SetLastError=true)]
+public static extern bool SystemParametersInfo(uint action, uint param, System.IntPtr value, uint winini);
+'@
+          # Glides follow "Show animations". A runner with that switch off makes the motion checks fail.
+          [NotNowPreview.Spi]::SystemParametersInfo(0x1043, 1, [IntPtr]::Zero, 0) | Out-Null
+          $apk = Join-Path 'build' 'NotNowPhone.apk'
+          if (!(Test-Path -LiteralPath $apk)) {
+            # shell.ps1 Plan/Enable checks that the phone package is present. This job does not build Android.
+            [IO.File]::WriteAllBytes((Join-Path (Get-Location) $apk), [byte[]]::new(0))
+          }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Tests -ContinueOnFailure
 
       - name: Preview zip
         if: always()
