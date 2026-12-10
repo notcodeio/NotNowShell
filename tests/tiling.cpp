@@ -333,10 +333,10 @@ int main() {
                   shown.bounds.left >= other.left - 40 && shown.bounds.right <= other.right + 40 && shown.bounds.top >= other.top - 40 && shown.bounds.bottom <= other.bottom + 40,
               "classic layout: a drag over the centre of another tile previews the swap");
         POINT edge{(other.left * 7 + other.right) / 8, (other.top + other.bottom) / 2};
-        POINT far{(other.left + other.right * 7) / 8, (other.top + other.bottom) / 2};
+        POINT farEdge{(other.left + other.right * 7) / 8, (other.top + other.bottom) / 2};
         check(QueryTilingPreview(first, edge, &shown) && shown.allowed && shown.zone == tiletree::DropZone::Left,
               "classic layout: the leading edge of a tile previews an insert before it");
-        check(QueryTilingPreview(first, far, &shown) && shown.allowed &&
+        check(QueryTilingPreview(first, farEdge, &shown) && shown.allowed &&
                   (shown.zone == tiletree::DropZone::Right || shown.zone == tiletree::DropZone::Bottom),
               "classic layout: the far edge of a tile previews an insert after it");
         check(!QueryTilingPreview(first, nowhere, &shown), "classic layout: a drag over no tile previews nothing");
