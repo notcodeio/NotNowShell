@@ -338,6 +338,11 @@ void ipcListen() {
             continue;
         }
         state.listening.store((uintptr_t)pipe);
+        if (state.stopping) {
+            uintptr_t owned = (uintptr_t)pipe;
+            if (state.listening.compare_exchange_strong(owned, 0)) CloseHandle(pipe);
+            break;
+        }
         BOOL connected = ConnectNamedPipe(pipe, nullptr);
         DWORD error = GetLastError();
         uintptr_t owned = (uintptr_t)pipe;
@@ -491,10 +496,18 @@ inline void stop() {
             if (sub->wake) SetEvent(sub->wake);
         }
     }
-    uintptr_t listening = state.listening.exchange(0);
-    if (listening) CloseHandle((HANDLE)listening);
+    // The listener can create the next pipe after this thread has already looked. Closing that
+    // pipe, and also connecting to it, both wake ConnectNamedPipe, so quit does not wait forever.
     if (state.listener.joinable()) {
-        CancelSynchronousIo((HANDLE)state.listener.native_handle());
+        HANDLE thread = (HANDLE)state.listener.native_handle();
+        for (int attempt = 0; attempt < 40; ++attempt) {
+            uintptr_t listening = state.listening.exchange(0);
+            if (listening) CloseHandle((HANDLE)listening);
+            CancelSynchronousIo(thread);
+            HANDLE poke = CreateFileW(IpcPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (poke != INVALID_HANDLE_VALUE) CloseHandle(poke);
+            if (WaitForSingleObject(thread, 50) == WAIT_OBJECT_0) break;
+        }
         state.listener.join();
     }
     std::vector<std::thread> workers;
