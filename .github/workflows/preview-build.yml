@@ -1,0 +1,85 @@
+name: Preview build
+
+# A combined test build for preview/** branches. Not a release: nothing is published,
+# and the logon shell is not changed. The zip is the same Zig/MinGW build as build.ps1.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "preview/**"
+
+concurrency:
+  group: preview-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compiler
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\setup-toolchain.ps1
+
+      - name: Build and tests
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Tests -ContinueOnFailure
+
+      - name: Preview zip
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path 'build' 'NotNow.exe'
+          if (!(Test-Path -LiteralPath $exe)) { throw 'NotNow.exe was not built, so there is no preview zip' }
+          $stage = Join-Path $env:RUNNER_TEMP 'NotNow-preview'
+          if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          $buildOut = Join-Path $stage 'build'
+          New-Item -ItemType Directory -Force -Path $buildOut | Out-Null
+          $core = @(
+            'NotNow.exe','NotNowSession.exe','NotNowControl.exe','NotNowMixer.exe','NotNowApps.exe',
+            'NotNowIndex.exe','NotNowQuick.exe','NotNowClip.exe','NotNowPhone.exe','NotNowShelf.exe',
+            'NotNowAgent.exe','NotNowAgents.exe','NotNowKeys.exe','NotNowOnboarding.exe',
+            'windows.dll','panel.dll','launcher.dll','tray.dll'
+          )
+          foreach ($file in $core) {
+            $source = Join-Path 'build' $file
+            if (!(Test-Path -LiteralPath $source)) { throw "Build did not produce $file" }
+            Copy-Item -LiteralPath $source -Destination (Join-Path $buildOut $file)
+          }
+          Copy-Item -LiteralPath 'assets\onboarding' -Destination $buildOut -Recurse -Force
+          New-Item -ItemType Directory -Force -Path (Join-Path $buildOut 'themes'), (Join-Path $buildOut 'lang') | Out-Null
+          Copy-Item -Path 'config\themes\*' -Destination (Join-Path $buildOut 'themes') -Recurse -Force
+          Copy-Item -Path 'lang\*.txt' -Destination (Join-Path $buildOut 'lang') -Force
+          Copy-Item -LiteralPath 'config\notnow.ini' -Destination (Join-Path $buildOut 'notnow.ini') -Force
+          Copy-Item -LiteralPath 'config\notnow.ini' -Destination (Join-Path $buildOut 'notnow.example.ini') -Force
+          foreach ($script in @('restore-explorer.ps1','restore-explorer.cmd','shell.ps1','start-preview.ps1')) {
+            Copy-Item -LiteralPath $script -Destination (Join-Path $stage $script) -Force
+          }
+          Copy-Item -LiteralPath 'docs\TESTERS.txt' -Destination (Join-Path $stage 'README-TEST.txt') -Force
+          Copy-Item -LiteralPath 'docs\preview-how-to-run.txt' -Destination (Join-Path $stage 'HOW-TO-RUN.txt') -Force
+          Copy-Item -LiteralPath 'LICENSE.txt' -Destination (Join-Path $stage 'LICENSE.txt') -Force
+          New-Item -ItemType Directory -Force -Path (Join-Path $stage 'docs\examples') | Out-Null
+          Copy-Item -LiteralPath 'docs\IPC.md' -Destination (Join-Path $stage 'docs\IPC.md') -Force
+          Copy-Item -Path 'docs\examples\*' -Destination (Join-Path $stage 'docs\examples') -Force
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
+          $zip = Join-Path (Get-Location) 'dist\NotNow-preview.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -LiteralPath $stage -DestinationPath $zip -Force
+          Write-Host "Preview zip: $zip"
+          Get-Item -LiteralPath $zip | Format-List FullName, Length
+
+      - name: Upload preview zip
+        if: always() && hashFiles('dist/NotNow-preview.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NotNow-preview
+          path: dist/NotNow-preview.zip
+          if-no-files-found: error
+          retention-days: 14
