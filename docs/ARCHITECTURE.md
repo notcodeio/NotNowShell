@@ -14,6 +14,12 @@
 - `src/files.cpp` is split the same way (4.11.2026, same method). Parts after the existing pure `files_model/preview/watch/recycle/dialog/dnd.hpp`: `files_nav.hpp` (navigation, listing, recycle bin loading), `files_ops.hpp` (file commands, clipboard, delete, properties), `files_actions.hpp` (command actions, view modes, sidebar places, layout), `files_list.hpp` (list scrollbar, marquee, item painting, list procedure), `files_menus.hpp` (context/sort/view menus), `files_draw.hpp` (rendering, breadcrumbs, sidebar, preview pane, banner), `files_input.hpp` (chrome, theme tracking, main window procedure).
 - `game.hpp` game detection by process tree (never inject into games), `paths.hpp` `--user-config` for Steam.
 
+## IPC и бинды на команды (10.12.2026)
+
+- `NotNow.exe msg ...` говорит с уже запущенной оболочкой по локальному каналу `\\.\pipe\NotNow.IPC` (только текущий пользователь, удалённые клиенты отвергаются). Команды попадают в тот же `EV_COMMAND`, что и горячие клавиши; запуск программы — в тот же `run()`, что лаунчер и scratchpad. Запросы `get_tree` / `get_windows` / `get_workspaces` / `get_monitors` / `get_binds` отвечают JSON. `subscribe` шлёт события (окно, рабочий стол, монитор, перечитка настроек, сработавший бинд), чтобы скрипты не опрашивали оболочку.
+- `[binds]` в ini: сочетание запускает программу или строку `msg ...`. Тап/удержание одной клавиши (sxhkd: короткое нажатие — буква, долгое — модификатор) не сделано: хоткеи срабатывают в момент нажатия и не ждут отпускания, не переписывая общий перехват клавиатуры.
+- Тот же JSON-объект команды рассчитан на будущие модули панели (клик или прокрутка шлёт команду). Сами модули панели здесь не делались. Подробно: `docs/IPC.md`.
+
 ## Decisions
 - (17.10.2026, superseded) First Steam release = hot-swap over the session (`NotNow.exe --hot-swap --user-config`); logon-shell replacement
   (NotNowSession.exe, autostart C1, logon path C3) is postponed. See docs/PRODUCT-PLAN.md [удалён, см. историю git], docs/STEAM.md.

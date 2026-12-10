@@ -50,6 +50,10 @@ The binaries are not code-signed, so SmartScreen or your antivirus may warn you.
 
 All shortcuts can be changed in Settings.
 
+## Scripting
+
+`NotNow.exe msg` talks to the running shell: switch workspace, move a window, ask which windows are open, or follow events. A line in `[binds]` runs a program or one of those commands on a shortcut. See [IPC](docs/IPC.md).
+
 ## Build from source
 
 In PowerShell, from the repository root:
@@ -87,7 +91,7 @@ Bug reports are welcome in [Issues](https://github.com/notcodeio/NotNowShell/iss
 
 ## Documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Themes](docs/THEMES.md) · [Phone link](docs/PHONE.md) · [Roadmap](ROADMAP.md)
+[Architecture](docs/ARCHITECTURE.md) · [IPC](docs/IPC.md) · [Themes](docs/THEMES.md) · [Phone link](docs/PHONE.md) · [Roadmap](ROADMAP.md)
 
 ## License and support
 
