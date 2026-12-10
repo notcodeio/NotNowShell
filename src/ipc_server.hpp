@@ -60,6 +60,7 @@ struct IpcState {
     bool started = false;
     std::atomic<bool> stopping{false};
     std::atomic<uintptr_t> listening{0};
+    HANDLE stopEvent = nullptr; // set by stop(); the listener waits on it instead of blocking forever
     PSECURITY_DESCRIPTOR sd = nullptr;
     SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), nullptr, FALSE};
     std::vector<unsigned char> sid;
@@ -142,9 +143,36 @@ bool ipcSameUser(HANDLE pipe) {
 }
 
 HANDLE ipcCreatePipe() {
-    return CreateNamedPipeW(IpcPipeName, PIPE_ACCESS_DUPLEX,
+    return CreateNamedPipeW(IpcPipeName, PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
                             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 16,
                             256 * 1024, (DWORD)ipc::MaxMessage, 0, &ipcState().security);
+}
+
+// One read or write. Returns 0 on success, or the Win32 error. Quit cancels a wait so the shell can leave.
+DWORD ipcTransfer(HANDLE pipe, bool write, void* data, DWORD size, DWORD& transferred) {
+    transferred = 0;
+    OVERLAPPED ov{};
+    ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ov.hEvent) return ERROR_NOT_ENOUGH_MEMORY;
+    BOOL ok = write ? WriteFile(pipe, data, size, nullptr, &ov) : ReadFile(pipe, data, size, nullptr, &ov);
+    DWORD error = ok ? 0 : GetLastError();
+    if (error == ERROR_IO_PENDING) {
+        HANDLE waits[2] = {ov.hEvent, ipcState().stopEvent};
+        DWORD which = WaitForMultipleObjects(ipcState().stopEvent ? 2 : 1, waits, FALSE, INFINITE);
+        if (which != WAIT_OBJECT_0) {
+            CancelIoEx(pipe, &ov);
+            GetOverlappedResult(pipe, &ov, &transferred, TRUE);
+            CloseHandle(ov.hEvent);
+            return ERROR_OPERATION_ABORTED;
+        }
+        ok = GetOverlappedResult(pipe, &ov, &transferred, FALSE);
+        error = ok ? 0 : GetLastError();
+    } else if (ok) {
+        ok = GetOverlappedResult(pipe, &ov, &transferred, FALSE);
+        error = ok ? 0 : GetLastError();
+    }
+    CloseHandle(ov.hEvent);
+    return error;
 }
 
 bool ipcReadMessage(HANDLE pipe, std::string& out) {
@@ -152,20 +180,20 @@ bool ipcReadMessage(HANDLE pipe, std::string& out) {
     char buf[8192];
     for (;;) {
         DWORD read = 0;
-        BOOL ok = ReadFile(pipe, buf, sizeof buf, &read, nullptr);
+        DWORD error = ipcTransfer(pipe, false, buf, sizeof buf, read);
         if (read) {
             if (out.size() + read > ipc::MaxMessage) return false;
             out.append(buf, buf + read);
         }
-        if (ok) return !out.empty();
-        if (GetLastError() != ERROR_MORE_DATA) return false;
+        if (error == 0) return !out.empty();
+        if (error != ERROR_MORE_DATA) return false;
     }
 }
 
 bool ipcWriteMessage(HANDLE pipe, const std::string& message) {
     if (message.empty() || message.size() > 1024 * 1024) return false;
     DWORD wrote = 0;
-    return WriteFile(pipe, message.data(), (DWORD)message.size(), &wrote, nullptr) && wrote == message.size();
+    return ipcTransfer(pipe, true, const_cast<char*>(message.data()), (DWORD)message.size(), wrote) == 0 && wrote == message.size();
 }
 
 int ipcResolve(const ipc::Request& request, std::string& error) {
@@ -338,25 +366,31 @@ void ipcListen() {
             continue;
         }
         state.listening.store((uintptr_t)pipe);
-        if (state.stopping) {
-            uintptr_t owned = (uintptr_t)pipe;
-            if (state.listening.compare_exchange_strong(owned, 0)) CloseHandle(pipe);
-            break;
+        OVERLAPPED wait{};
+        wait.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        bool connected = false;
+        if (wait.hEvent && !state.stopping) {
+            BOOL called = ConnectNamedPipe(pipe, &wait);
+            DWORD error = GetLastError();
+            if (called || error == ERROR_PIPE_CONNECTED) connected = true;
+            else if (error == ERROR_IO_PENDING) {
+                HANDLE wakes[2] = {wait.hEvent, state.stopEvent};
+                DWORD which = WaitForMultipleObjects(state.stopEvent ? 2 : 1, wakes, FALSE, INFINITE);
+                if (which == WAIT_OBJECT_0) {
+                    DWORD unused = 0;
+                    connected = GetOverlappedResult(pipe, &wait, &unused, FALSE) || GetLastError() == ERROR_PIPE_CONNECTED;
+                } else {
+                    CancelIoEx(pipe, &wait);
+                    DWORD unused = 0;
+                    GetOverlappedResult(pipe, &wait, &unused, TRUE);
+                }
+            }
         }
-        BOOL connected = ConnectNamedPipe(pipe, nullptr);
-        DWORD error = GetLastError();
-        uintptr_t owned = (uintptr_t)pipe;
-        if (!state.listening.compare_exchange_strong(owned, 0)) {
-            // stop() closed this instance to unblock ConnectNamedPipe.
+        if (wait.hEvent) CloseHandle(wait.hEvent);
+        state.listening.store(0);
+        if (state.stopping || !connected || !ipcSameUser(pipe)) {
+            CloseHandle(pipe);
             if (state.stopping) break;
-            continue;
-        }
-        if (state.stopping) {
-            CloseHandle(pipe);
-            break;
-        }
-        if ((!connected && error != ERROR_PIPE_CONNECTED) || !ipcSameUser(pipe)) {
-            CloseHandle(pipe);
             continue;
         }
         std::lock_guard lock(state.threadsMu);
@@ -463,7 +497,9 @@ inline bool start(HWND window, const wchar_t* config) {
     state.window = window;
     state.config = config ? config : L"";
     state.stopping = false;
-    if (!ipcBuildSecurity()) return false;
+    if (!state.stopEvent) state.stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    else ResetEvent(state.stopEvent);
+    if (!state.stopEvent || !ipcBuildSecurity()) return false;
     try {
         state.listener = std::thread(ipcListen);
     } catch (...) {
@@ -496,20 +532,9 @@ inline void stop() {
             if (sub->wake) SetEvent(sub->wake);
         }
     }
-    // The listener can create the next pipe after this thread has already looked. Closing that
-    // pipe, and also connecting to it, both wake ConnectNamedPipe, so quit does not wait forever.
-    if (state.listener.joinable()) {
-        HANDLE thread = (HANDLE)state.listener.native_handle();
-        for (int attempt = 0; attempt < 40; ++attempt) {
-            uintptr_t listening = state.listening.exchange(0);
-            if (listening) CloseHandle((HANDLE)listening);
-            CancelSynchronousIo(thread);
-            HANDLE poke = CreateFileW(IpcPipeName, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-            if (poke != INVALID_HANDLE_VALUE) CloseHandle(poke);
-            if (WaitForSingleObject(thread, 50) == WAIT_OBJECT_0) break;
-        }
-        state.listener.join();
-    }
+    // Wakes ConnectNamedPipe and any client read. The listener closes its own pipe.
+    if (state.stopEvent) SetEvent(state.stopEvent);
+    if (state.listener.joinable()) state.listener.join();
     std::vector<std::thread> workers;
     {
         std::lock_guard lock(state.threadsMu);
