@@ -311,9 +311,10 @@ int main() {
             return std::find(list.begin(), list.end(), std::make_pair(m, k)) != list.end();
         };
         auto defaults = blockedChords(blockedIni.c_str());
-        check(has(defaults, MOD_WIN, 'D') && has(defaults, MOD_WIN, 'M') && has(defaults, MOD_WIN | MOD_CONTROL, VK_LEFT) &&
-                  has(defaults, MOD_WIN, VK_OEM_COMMA) && has(defaults, MOD_WIN, 'Q') && !has(defaults, MOD_WIN, 'E') && !has(defaults, MOD_WIN, 'L'),
-              "blocked chords default list swallows show-desktop and friends, leaves Win+E and Win+L");
+        check(has(defaults, MOD_WIN, 'D') && has(defaults, MOD_WIN, 'M') && has(defaults, MOD_WIN, VK_OEM_COMMA) &&
+                  has(defaults, MOD_WIN, 'Q') && !has(defaults, MOD_WIN, 'E') && !has(defaults, MOD_WIN, 'L') &&
+                  !has(defaults, MOD_WIN | MOD_CONTROL, VK_LEFT),
+              "blocked chords default list swallows show-desktop and friends, leaves Win+E, Win+L and the virtual desktops");
         WritePrivateProfileStringW(L"keys", L"blocked", L"Win+D;nonsense;Win+Q;Win+D", blockedIni.c_str());
         auto custom = blockedChords(blockedIni.c_str());
         check(custom.size() == 2 && has(custom, MOD_WIN, 'D') && has(custom, MOD_WIN, 'Q'), "blocked chords skip unparsable and repeated entries");
