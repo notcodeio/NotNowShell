@@ -364,7 +364,7 @@ int main() {
         Sleep((DWORD)FloatEdgeDwell + 60);
         check(QueryTilingPreview(floater, atRight, &other2) && other2.allowed && other2.bounds.right > screen.right - 80 && other2.bounds.left > join.bounds.left,
               "floating window at the right edge: preview of the last slot");
-        check(!QueryTilingPreview(floater, middle, &join), "floating window away from the edges: no preview, it stays floating");
+        check(!QueryTilingPreview(floater, nowhere, &join), "floating window over no tile: no preview, it stays floating");
         check(!QueryTilingPreview(first, atLeft, &join), "a tiled window is not given the join preview");
         find(floater)->floatSource = whyhere::SourceFrame;
         dragEvent(EVENT_SYSTEM_MOVESIZEEND, floater);
