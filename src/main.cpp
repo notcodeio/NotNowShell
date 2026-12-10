@@ -17,6 +17,7 @@
 #include "render_share.hpp"
 #include "steam_env.hpp"
 #include "windows_version.hpp"
+#include "ipc_server.hpp"
 #include <fstream>
 #include <atomic>
 
@@ -362,6 +363,7 @@ static void reload() {
     reloading = false;
     if (reloadPending) PostMessageW(controller, EV_RELOAD, 0, 0);
     PostMessageW(controller, EV_REFRESH, 0, 0);
+    ipc::noteConfigReloaded();
 }
 // Starts a fresh core (same arguments, safe mode on or off) that waits for this one to end, then closes this one.
 static void restartSelf(bool safe) {
@@ -463,6 +465,10 @@ static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_USER + 79 || m == WM_USER + 64 || m == WM_USER + 65) { // overlay icon, progress value, progress state
         for (auto& module : modules)
             if (module.name == L"panel" && module.event) module.event(m, a, b);
+        return 0;
+    }
+    if (m == ipc::Message) {
+        ipc::handleUi((int)a, (unsigned)b);
         return 0;
     }
     switch (m) {
@@ -788,6 +794,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         for (int i = 1; i < argc; ++i) arguments.emplace_back(argv[i]);
         LocalFree(argv);
     }
+    if (!arguments.empty() && arguments[0] == L"msg") return ipc::clientMain(arguments);
     // A packaged install (config/notnow.package beside the program: Steam depot, installer) started without options, from a
     // shortcut of the user's own or a double click in the folder, uses the per-user settings like the Steam launch option.
     // Otherwise it would read the shipped notnow.ini that Steam overwrites on every update (review 6.11.2026).
@@ -1170,6 +1177,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     applyTaskbar();
     applySnap();
     initialized = true;
+    if (!ipc::start(controller, configPath.c_str())) trace(L"IPC pipe did not start");
     SetPropW(controller, L"NotNow.ConfigRevision", (HANDLE)++configRevision);
     if (hotSwapMode) {
         HWND explorerTray = nullptr;
@@ -1258,6 +1266,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         snapOff = false;
     }
     startmenu::sync(false); // the Start menu belongs to Explorer again
+    ipc::stop();
     stopEvents();
     DeregisterShellHookWindow(controller);
     // Stop and unload modules first (so tray's Shell_TrayWnd goes away before SHAppBarMessage talks to Explorer's taskbar).

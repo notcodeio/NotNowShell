@@ -56,6 +56,8 @@ add_test(NAME onboarding COMMAND onboarding-tests $<TARGET_FILE:NotNowOnboarding
 add_executable(unit-tests tests/unit.cpp)
 target_link_libraries(unit-tests PRIVATE user32 gdi32 dwmapi d2d1 dwrite windowscodecs ole32 uuid crypt32 bcrypt)
 add_test(NAME unit COMMAND unit-tests)
+add_executable(ipc-protocol-tests tests/ipc_protocol_main.cpp)
+add_test(NAME ipc_protocol COMMAND ipc-protocol-tests)
 add_executable(tiling-tests tests/tiling.cpp)
 target_link_libraries(tiling-tests PRIVATE user32 gdi32 shell32 ole32 dwmapi advapi32 comctl32)
 add_test(NAME tiling COMMAND tiling-tests)

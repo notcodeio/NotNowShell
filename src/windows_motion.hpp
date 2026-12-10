@@ -6,6 +6,7 @@
 // moves (window_ghost.hpp); the window itself is placed once, on the final rectangle. If that picture cannot be taken, each
 // frame places the real window instead. A window that is being dragged or has the pressed mouse under it is never animated.
 // `[windows] motion=off`, the Windows "Show animations" switch and `motionLimit=N` (windows gliding at once; more jump) turn it off or bound it.
+static void ipcObserveWindows();
 static motion::TileMotion tileGlide;
 static motion::TileCost tileCost, tileLastRun; // the run in progress and the one that ended last
 static int tileFramesTotal = 0, tileRunsTotal = 0; // since start, published for the tests
@@ -694,5 +695,6 @@ static void refresh(HWND hintWindow) {
         followTarget = nullptr;
         followForeground(target, GetForegroundWindow());
     }
+    ipcObserveWindows();
 }
 #include "smart_tiling_memory.hpp"

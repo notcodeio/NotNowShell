@@ -139,6 +139,14 @@ try {
             & "$out\qr-tests.exe"
             if ($LASTEXITCODE) { throw 'QR code tests failed' }
         } -Requires @("$out\phone-server-tests.exe")
+        Invoke-TestStep 'IPC protocol test build failed' {
+            & $Compiler c++ @common tests/ipc_protocol_main.cpp -o "$out\ipc-protocol-tests.exe"
+            if ($LASTEXITCODE) { throw 'IPC protocol test build failed' }
+        } -Produces "$out\ipc-protocol-tests.exe"
+        Invoke-TestStep 'IPC protocol tests failed' {
+            & "$out\ipc-protocol-tests.exe"
+            if ($LASTEXITCODE) { throw 'IPC protocol tests failed' }
+        } -Requires @("$out\ipc-protocol-tests.exe")
         Invoke-TestStep 'Test build failed' {
             & $Compiler c++ @common tests/unit.cpp -o "$out\unit-tests.exe" -luser32 -lgdi32 -ldwmapi -ld2d1 -ldwrite -lwindowscodecs -lole32 -luuid -lcrypt32 -lbcrypt
             if ($LASTEXITCODE) { throw 'Test build failed' }
