@@ -281,9 +281,9 @@ Show or hide the scratchpad	顯示或隱藏浮動主控台
 Games and fullscreen programs stay out of tiling.	遊戲和全螢幕程式不會納入自動排列。
 Dragging windows	拖曳視窗
 Move a window with the mouse and it finds its place.	用滑鼠移動視窗，它就會自動找到位置。
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	抓住已排列視窗的標題列並拖曳：醒目提示會顯示它將落下的位置，放開後便會與該視窗交換。將浮動視窗拖到螢幕邊緣，就會在該處加入版面配置。
-Drag a tiled window onto another one: they swap places.	將已排列的視窗拖到另一個視窗上：兩者會交換位置。
-Drag a floating window to a screen edge: it joins the layout.	將浮動視窗拖到螢幕邊緣：它會加入版面配置。
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	按住標題列拖曳視窗：亮顯會顯示它將落在哪裡。另一個視窗的邊緣會把它插到旁邊，中央則對調，另一部螢幕會接住它。按住 Ctrl 再放開，它就保持浮動。在螢幕邊緣停住的浮動視窗會加入排列。
+Drop on the edge of a window to insert beside it, or on its centre to swap.	在視窗邊緣放開即可插到旁邊，在中央放開則對調位置。
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	拖曳時按住 Ctrl，視窗會浮動放下。在螢幕邊緣停住的浮動視窗會加入排列。
 Highlight the place a dragged window would take.	醒目提示拖曳中的視窗將佔用的位置。
 Appearance	外觀
 Theme, window style and panel look in one click.	一鍵設定主題、視窗樣式和面板外觀。
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	此排列方式無法容納這些視窗。已保留先前的版面配置。
 Retry tiling	重新排列
 Not enough room	空間不足
-Edge: insert  ·  Center: swap	邊緣：插入  ·  中央：對調
+Edge: insert  ·  Center: swap  ·  Ctrl: float	邊緣：插入  ·  中央：對調  ·  Ctrl：浮動
 Move to this display	移至此螢幕
 Tiling preset	自動排列預設設定
 Custom settings	自訂設定

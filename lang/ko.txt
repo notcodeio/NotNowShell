@@ -281,9 +281,9 @@ Show or hide the scratchpad	스크래치패드 표시 또는 숨기기
 Games and fullscreen programs stay out of tiling.	게임과 전체 화면 프로그램은 타일링에서 제외됩니다.
 Dragging windows	창 끌기
 Move a window with the mouse and it finds its place.	마우스로 창을 옮기면 알아서 자리를 찾습니다.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	타일링된 창의 제목 표시줄을 잡고 옮기면 놓일 위치가 강조 표시되며, 놓으면 해당 창과 자리가 바뀝니다. 플로팅 창을 화면 가장자리로 옮기면 그 자리에서 레이아웃에 합류합니다.
-Drag a tiled window onto another one: they swap places.	타일링된 창을 다른 창 위로 끌면 서로 자리가 바뀝니다.
-Drag a floating window to a screen edge: it joins the layout.	플로팅 창을 화면 가장자리로 끌면 레이아웃에 합류합니다.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	제목 표시줄을 잡고 창을 옮기면, 어디에 놓일지 밝게 보입니다. 다른 창의 가장자리는 그 옆에 넣고, 가운데는 자리를 바꾸며, 다른 화면은 그 창을 받습니다. Ctrl을 누른 채 놓으면 떠 있는 채로 둡니다. 화면 가장자리에서 멈추면 떠 있는 창이 배치에 들어갑니다.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	창 가장자리에서 놓으면 옆에 넣고, 가운데에서 놓으면 자리를 바꿉니다.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	끄는 동안 Ctrl을 누르고 있으면 창이 떠 있는 채로 놓입니다. 화면 가장자리에서 멈추면 떠 있는 창이 배치에 들어갑니다.
 Highlight the place a dragged window would take.	끌고 있는 창이 놓일 위치를 강조 표시합니다.
 Appearance	모양
 Theme, window style and panel look in one click.	테마, 창 스타일, 패널 모양을 한 번에 설정합니다.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	이 정렬로는 창을 맞출 수 없습니다. 이전 레이아웃이 유지되었습니다.
 Retry tiling	타일 정렬 재시도
 Not enough room	공간 부족
-Edge: insert  ·  Center: swap	가장자리: 삽입  ·  가운데: 위치 교환
+Edge: insert  ·  Center: swap  ·  Ctrl: float	가장자리: 삽입  ·  가운데: 위치 교환  ·  Ctrl: 띄우기
 Move to this display	이 디스플레이로 이동
 Tiling preset	타일 정렬 프리셋
 Custom settings	사용자 지정 설정

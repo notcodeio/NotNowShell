@@ -281,9 +281,9 @@ Show or hide the scratchpad	Mostra o nascondi lo scratchpad
 Games and fullscreen programs stay out of tiling.	Giochi e programmi a schermo intero restano fuori dal tiling.
 Dragging windows	Trascinamento delle finestre
 Move a window with the mouse and it finds its place.	Sposta una finestra con il mouse e troverà il suo posto.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Afferra una finestra in tiling per la barra del titolo e trascinala: un'evidenziazione mostra dove si posizionerà e, rilasciandola, scambia posto con quella finestra. Una finestra mobile portata al bordo dello schermo entra nel layout in quel punto.
-Drag a tiled window onto another one: they swap places.	Trascina una finestra in tiling su un'altra: si scambiano di posto.
-Drag a floating window to a screen edge: it joins the layout.	Trascina una finestra mobile al bordo dello schermo: entra nel layout.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Trascina una finestra dalla barra del titolo: un'evidenziazione mostra dove si poserà. Il bordo di un'altra finestra la inserisce accanto, il centro scambia, un altro schermo la prende. Tieni premuto Ctrl per lasciarla mobile. Una finestra mobile tenuta sul bordo dello schermo entra nella disposizione.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Rilascia sul bordo di una finestra per inserirla accanto, o al centro per scambiare.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Tieni premuto Ctrl mentre trascini per lasciare la finestra mobile. Sul bordo dello schermo, una finestra mobile entra nella disposizione.
 Highlight the place a dragged window would take.	Evidenzia il posto che occuperebbe la finestra trascinata.
 Appearance	Aspetto
 Theme, window style and panel look in one click.	Tema, stile delle finestre e aspetto del pannello con un clic.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Questa disposizione non può contenere le finestre. Il layout precedente è stato mantenuto.
 Retry tiling	Riprova tiling
 Not enough room	Spazio insufficiente
-Edge: insert  ·  Center: swap	Bordo: inserisci  ·  Centro: scambia
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Bordo: inserisci  ·  Centro: scambia  ·  Ctrl: mobile
 Move to this display	Sposta su questo schermo
 Tiling preset	Preset di tiling
 Custom settings	Impostazioni personalizzate

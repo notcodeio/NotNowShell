@@ -281,9 +281,9 @@ Show or hide the scratchpad	Afficher ou masquer le bloc-bureau flottant
 Games and fullscreen programs stay out of tiling.	Les jeux et programmes en plein écran restent hors de la mosaïque.
 Dragging windows	Déplacement des fenêtres
 Move a window with the mouse and it finds its place.	Déplacez une fenêtre à la souris et elle trouve sa place.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Saisissez une fenêtre en mosaïque par sa barre de titre et déplacez-la : une surbrillance montre où elle se placera, et la relâcher l’échange avec cette fenêtre. Une fenêtre flottante amenée au bord de l’écran rejoint la disposition à cet endroit.
-Drag a tiled window onto another one: they swap places.	Glissez une fenêtre en mosaïque sur une autre : elles échangent leur place.
-Drag a floating window to a screen edge: it joins the layout.	Glissez une fenêtre flottante au bord de l’écran : elle rejoint la disposition.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Portez une fenêtre par sa barre de titre : un surlignage montre où elle va se poser. Le bord d'une autre fenêtre l'insère à côté, le centre échange, un autre écran la reçoit. Maintenez Ctrl pour la laisser flottante. Une fenêtre flottante maintenue au bord de l'écran rejoint la disposition.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Relâchez sur le bord d'une fenêtre pour l'insérer à côté, ou au centre pour échanger.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Maintenez Ctrl pendant le glisser pour laisser la fenêtre flottante. Au bord de l'écran, une fenêtre flottante rejoint la disposition.
 Highlight the place a dragged window would take.	Mettre en surbrillance la place que prendrait la fenêtre déplacée.
 Appearance	Apparence
 Theme, window style and panel look in one click.	Thème, style des fenêtres et aspect du panneau en un clic.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Cette disposition ne peut pas contenir les fenêtres. Votre disposition précédente a été conservée.
 Retry tiling	Réessayer la mosaïque
 Not enough room	Espace insuffisant
-Edge: insert  ·  Center: swap	Bord : insérer  ·  Centre : échanger
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Bord : insérer  ·  Centre : échanger  ·  Ctrl : flottant
 Move to this display	Déplacer vers cet écran
 Tiling preset	Préréglage de mosaïque
 Custom settings	Paramètres personnalisés

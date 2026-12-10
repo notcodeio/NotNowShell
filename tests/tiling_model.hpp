@@ -1,6 +1,7 @@
 #pragma once
 #include "../src/tiling_tree.hpp"
 #include "../src/tiling_interaction.hpp"
+#include "../src/drag_tile.hpp"
 #include <chrono>
 #include <climits>
 #include <cstdlib>
@@ -351,6 +352,75 @@ inline void run() {
         }
     }
 
+    {
+        layout::Rect area{0, 0, 1000, 800};
+        auto slots = layout::tile(area, 2, 10, 58, layout::Mode::Master);
+        expect(slots.size() == 2, "two master slots");
+        auto centre = slots[1];
+        dragtile::Input input;
+        input.area = area;
+        input.gap = 10;
+        input.percent = 58;
+        input.mode = layout::Mode::Master;
+        input.slots = slots;
+        input.moving = 0;
+        input.x = centre.x + centre.w / 2;
+        input.y = centre.y + centre.h / 2;
+        auto swapped = dragtile::plan(input);
+        expect(swapped.kind == dragtile::Kind::Tile && swapped.allowed && swapped.zone == tiletree::DropZone::Swap &&
+                   swapped.order.size() == 2 && swapped.order[0] == 1 && swapped.order[1] == 0 &&
+                   swapped.preview.x == slots[1].x && swapped.preview.w == slots[1].w,
+               "centre of the other tile swaps and previews that slot");
+        input.x = centre.x + centre.w / 8;
+        auto before = dragtile::plan(input);
+        expect(before.kind == dragtile::Kind::Tile && before.zone == tiletree::DropZone::Left && before.order.size() == 2 &&
+                   before.order[0] == 0 && before.order[1] == 1 && before.preview.x == slots[0].x,
+               "leading edge inserts before the tile, which keeps the master in front");
+        input.x = centre.x + centre.w * 7 / 8;
+        auto after = dragtile::plan(input);
+        expect(after.kind == dragtile::Kind::Tile && after.zone == tiletree::DropZone::Right && after.order[0] == 1 &&
+                   after.order[1] == 0,
+               "far edge inserts after the tile");
+        auto three = layout::tile(area, 3, 10, 58, layout::Mode::Master);
+        input.slots = three;
+        input.moving = 2;
+        input.x = three[0].x + three[0].w * 7 / 8;
+        input.y = three[0].y + three[0].h / 2;
+        auto inserted = dragtile::plan(input);
+        expect(inserted.zone == tiletree::DropZone::Right && inserted.order.size() == 3 && inserted.order[0] == 0 &&
+                   inserted.order[1] == 2 && inserted.order[2] == 1 && inserted.preview.x > three[0].x,
+               "inserting after the master lands in the first stack slot");
+        input.moving = -1;
+        input.slots = {three[0]};
+        input.x = three[0].x + three[0].w / 2;
+        input.y = three[0].y + three[0].h / 2;
+        auto joined = dragtile::plan(input);
+        expect(joined.kind == dragtile::Kind::Tile && joined.zone == tiletree::DropZone::Right && joined.order.size() == 2 &&
+                   joined.order[0] == 0 && joined.order[1] == -1 && joined.preview.x > three[0].x,
+               "a window that is not tiled yet takes the side instead of swapping");
+        input.slots.clear();
+        input.x = 500;
+        input.y = 400;
+        auto filled = dragtile::plan(input);
+        expect(filled.kind == dragtile::Kind::Tile && filled.zone == tiletree::DropZone::Fill && filled.order.size() == 1 &&
+                   filled.order[0] == -1 && filled.preview.w > 900 && filled.preview.x >= area.x,
+               "an empty monitor previews the whole work area");
+        input.slots = slots;
+        input.moving = 0;
+        input.x = -50;
+        input.y = -50;
+        auto missed = dragtile::plan(input);
+        expect(missed.kind == dragtile::Kind::None && missed.order.empty(), "a pointer outside every tile previews nothing");
+        input.x = centre.x + centre.w / 2;
+        input.y = centre.y + centre.h / 2;
+        input.wantFloat = true;
+        auto floating = dragtile::plan(input);
+        expect(floating.kind == dragtile::Kind::Float && floating.allowed && floating.order.empty(),
+               "the float key drops the window where it is and does not retile");
+        input.wantFloat = false;
+        input.moving = 9;
+        expect(dragtile::plan(input).kind == dragtile::Kind::None, "a slot index that is not in the list is ignored");
+    }
     auto measured = balanced(20, {0, 0, 1920, 1080}, 10);
     benchmark("persistent tree", [&] {
         auto solution = measured.solve({0, 0, 1920, 1080}, 10);

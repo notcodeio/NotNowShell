@@ -45,6 +45,7 @@ The binaries are not code-signed, so SmartScreen or your antivirus may warn you.
 | Next layout | Ctrl+Alt+L |
 | Wider / narrower master | Win+O / Win+I |
 | Move / resize with the mouse | Win+left drag / Win+right drag |
+| Drop a window into the layout | Drag it: the edge inserts, the centre swaps. Hold Ctrl to leave it floating |
 | Pin on top / scratchpad | Win+P / Win+` |
 | Switch workspace / move window there | Win+1…5 / Win+Shift+1…5 |
 

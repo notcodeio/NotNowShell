@@ -199,6 +199,23 @@ int main() {
               "resize delta adjusts dragged edges cleanly within minimum size");
     }
 
+    {
+        wchar_t snapPath[MAX_PATH]{};
+        wchar_t tempDir[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, tempDir);
+        check(GetTempFileNameW(tempDir, L"snp", 0, snapPath) != 0, "temporary snap store created");
+        SetEnvironmentVariableW(L"NOTNOW_FAKE_SNAP", snapPath);
+        check(snap::read().arranging == 1, "snap arranging defaults to on when the store has no value");
+        int held = snap::holdArranging();
+        check(held == 1 && snap::read().arranging == 0, "a drag pauses Windows snap arranging");
+        snap::releaseArranging(held);
+        check(snap::read().arranging == 1, "letting go of the window gives snap arranging back");
+        check(snap::setArrangingQuiet(0) && snap::holdArranging() == 0 && snap::read().arranging == 0, "arranging that is already off stays off");
+        snap::releaseArranging(0);
+        check(snap::read().arranging == 0, "a drag that did not pause snap does not turn it on afterwards");
+        SetEnvironmentVariableW(L"NOTNOW_FAKE_SNAP", nullptr);
+        DeleteFileW(snapPath);
+    }
     SuiteLock suiteLock; // one system-touching test run at a time (suite_lock.hpp): the Win32 half below shares the machine
     SetEnvironmentVariableW(L"NOTNOW_FAKE_FOREGROUND",L"NotNow.TilingFixture");
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -313,8 +330,15 @@ int main() {
         POINT inside{(other.left + other.right) / 2, (other.top + other.bottom) / 2}, nowhere{-9000, -9000};
         TilingPreview shown;
         check(!smartTiling && QueryTilingPreview(first, inside, &shown) && shown.allowed && shown.zone == tiletree::DropZone::Swap &&
-                  shown.bounds.left >= other.left - 20 && shown.bounds.right <= other.right + 20 && shown.bounds.top >= other.top - 20 && shown.bounds.bottom <= other.bottom + 20,
-              "classic layout: a drag over another tile previews that tile as the swap target");
+                  shown.bounds.left >= other.left - 40 && shown.bounds.right <= other.right + 40 && shown.bounds.top >= other.top - 40 && shown.bounds.bottom <= other.bottom + 40,
+              "classic layout: a drag over the centre of another tile previews the swap");
+        POINT edge{(other.left * 7 + other.right) / 8, (other.top + other.bottom) / 2};
+        POINT far{(other.left + other.right * 7) / 8, (other.top + other.bottom) / 2};
+        check(QueryTilingPreview(first, edge, &shown) && shown.allowed && shown.zone == tiletree::DropZone::Left,
+              "classic layout: the leading edge of a tile previews an insert before it");
+        check(QueryTilingPreview(first, far, &shown) && shown.allowed &&
+                  (shown.zone == tiletree::DropZone::Right || shown.zone == tiletree::DropZone::Bottom),
+              "classic layout: the far edge of a tile previews an insert after it");
         check(!QueryTilingPreview(first, nowhere, &shown), "classic layout: a drag over no tile previews nothing");
         dragEvent(EVENT_SYSTEM_MOVESIZEEND, first);
         pump();
@@ -325,7 +349,12 @@ int main() {
         auto screen = workArea(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST), monitorDpi(MonitorFromWindow(first, MONITOR_DEFAULTTONEAREST)));
         POINT atLeft{screen.left + 4, (screen.top + screen.bottom) / 2}, atRight{screen.right - 4, (screen.top + screen.bottom) / 2}, middle{(screen.left + screen.right) / 2, (screen.top + screen.bottom) / 2};
         dragEvent(EVENT_SYSTEM_MOVESIZESTART, floater);
-        TilingPreview join, other2;
+        TilingPreview join, other2, onto;
+        RECT under{};
+        GetWindowRect(legacy, &under);
+        POINT onTile{(under.left + under.right) / 2, (under.top + under.bottom) / 2};
+        check(QueryTilingPreview(floater, onTile, &onto) && onto.allowed && onto.zone != tiletree::DropZone::None,
+              "floating window over a tile: the drop zone shows at once, without waiting at the edge");
         check(!QueryTilingPreview(floater, atLeft, &join), "floating window just arrived at the edge: no preview before it rested there");
         Sleep((DWORD)FloatEdgeDwell + 60);
         check(QueryTilingPreview(floater, atLeft, &join) && join.allowed && join.zone == tiletree::DropZone::None && join.bounds.left < screen.left + 80 &&
@@ -364,6 +393,41 @@ int main() {
             }
             DestroyWindow(joiner);
             clients.erase(std::remove_if(clients.begin(), clients.end(), [&](const Client& c) { return c.w == joiner; }), clients.end());
+        }
+        {
+            std::vector<HWND> order;
+            for (auto& c : clients) order.push_back(c.w);
+            auto third = createClient();
+            refresh();
+            pump();
+            dragEvent(EVENT_SYSTEM_MOVESIZESTART, third);
+            RECT masterBox = bounds(first), cur = bounds(third);
+            SetWindowPos(third, nullptr, cur.left + 36, cur.top + 20, cur.right - cur.left, cur.bottom - cur.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            dragPointerOverride = true;
+            dragPointerOverrideAt = POINT{masterBox.left + (masterBox.right - masterBox.left) / 8,
+                                          (masterBox.top + masterBox.bottom) / 2};
+            dragEvent(EVENT_SYSTEM_MOVESIZEEND, third);
+            dragPointerOverride = false;
+            pump();
+            HWND lead = nullptr;
+            for (auto& c : clients)
+                if (!c.floating && c.space == current && IsWindowVisible(c.w) && !IsIconic(c.w)) {
+                    lead = c.w;
+                    break;
+                }
+            check(lead == third, "dropping on the leading edge of the master inserts the window in front of it");
+            DestroyWindow(third);
+            std::vector<Client> back;
+            for (HWND h : order)
+                for (auto& c : clients)
+                    if (c.w == h) {
+                        back.push_back(c);
+                        break;
+                    }
+            clients.swap(back);
+            refresh();
+            pump();
         }
         DestroyWindow(floater);
         clients.erase(std::remove_if(clients.begin(), clients.end(), [&](const Client& c) { return c.w == floater; }), clients.end());

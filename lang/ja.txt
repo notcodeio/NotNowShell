@@ -281,9 +281,9 @@ Show or hide the scratchpad	スクラッチパッドの表示/非表示
 Games and fullscreen programs stay out of tiling.	ゲームと全画面プログラムはタイル表示の対象外です。
 Dragging windows	ウィンドウのドラッグ
 Move a window with the mouse and it finds its place.	マウスで動かすと、ウィンドウが配置先を見つけます。
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	タイル表示中のウィンドウのタイトル バーをつかんで動かすと、配置先が強調表示され、放すとそのウィンドウと入れ替わります。フローティング ウィンドウを画面の端へ動かすと、そこでレイアウトに加わります。
-Drag a tiled window onto another one: they swap places.	タイル表示のウィンドウを別のウィンドウへドラッグすると、位置が入れ替わります。
-Drag a floating window to a screen edge: it joins the layout.	フローティング ウィンドウを画面の端へドラッグすると、レイアウトに加わります。
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	タイトルバーを持って窓を運ぶと、置かれる場所が明るく示されます。別の窓の端ではその横に挿入し、中央では入れ替え、別の画面ではその画面へ移します。Ctrl を押したまま離すと浮動のままです。画面の端で止めた浮動の窓は配置に加わります。
+Drop on the edge of a window to insert beside it, or on its centre to swap.	窓の端で離すとその横に挿入し、中央で離すと入れ替えます。
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	ドラッグ中に Ctrl を押したままにすると、窓は浮動のまま置かれます。画面の端で止めた浮動の窓は配置に加わります。
 Highlight the place a dragged window would take.	ドラッグ中のウィンドウの配置先を強調表示します。
 Appearance	個人用設定
 Theme, window style and panel look in one click.	テーマ、ウィンドウ スタイル、パネルの見た目をワンクリックで。
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	この配置ではウィンドウを収められません。以前のレイアウトが保持されました。
 Retry tiling	タイル配置を再試行
 Not enough room	領域が足りません
-Edge: insert  ·  Center: swap	端: 挿入  ·  中央: 入れ替え
+Edge: insert  ·  Center: swap  ·  Ctrl: float	端: 挿入  ·  中央: 入れ替え  ·  Ctrl: フローティング
 Move to this display	このディスプレイへ移動
 Tiling preset	タイル配置プリセット
 Custom settings	カスタム設定

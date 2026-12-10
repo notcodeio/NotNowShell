@@ -281,9 +281,9 @@ Show or hide the scratchpad	Zobrazit nebo skrýt odkládací okno
 Games and fullscreen programs stay out of tiling.	Hry a celoobrazovkové programy se do dlaždic nezařazují.
 Dragging windows	Přetahování oken
 Move a window with the mouse and it finds its place.	Přesuňte okno myší a samo najde své místo.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Uchopte dlaždicové okno za záhlaví a přenášejte ho: zvýraznění ukáže, kam dopadne, a po uvolnění se vymění s tím oknem. Plovoucí okno přenesené k okraji obrazovky se tam zařadí do rozložení.
-Drag a tiled window onto another one: they swap places.	Přetáhněte dlaždicové okno na jiné: vymění si místa.
-Drag a floating window to a screen edge: it joins the layout.	Přetáhněte plovoucí okno k okraji obrazovky: zařadí se do rozložení.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Táhněte okno za záhlaví: zvýraznění ukáže, kam se položí. Okraj jiného okna vloží vedle, střed vymění, jiný monitor okno převezme. Podržte Ctrl a okno zůstane plovoucí. Plovoucí okno podržené u okraje obrazovky se zařadí do rozložení.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Pusťte na okraji okna, chcete-li vložit vedle, nebo uprostřed, chcete-li vyměnit.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Podržte Ctrl při tažení, aby okno zůstalo plovoucí. U okraje obrazovky se plovoucí okno zařadí do rozložení.
 Highlight the place a dragged window would take.	Zvýraznit místo, které by přetahované okno zaujalo.
 Appearance	Vzhled
 Theme, window style and panel look in one click.	Motiv, styl oken a vzhled panelu jedním kliknutím.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Do vybraného rozvržení se okna nevejdou. Předchozí rozvržení bylo zachováno.
 Retry tiling	Zkusit znovu
 Not enough room	Není dost místa
-Edge: insert  ·  Center: swap	Okraj — vložit  ·  Střed — vyměnit
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Okraj — vložit  ·  Střed — vyměnit  ·  Ctrl — plovoucí
 Move to this display	Přesunout na tento monitor
 Tiling preset	Profil rozvržení
 Custom settings	Vlastní nastavení

@@ -646,13 +646,18 @@ inline Drop prepareDrop(Client& client, HMONITOR monitor, POINT point) {
 
 inline BOOL preview(HWND window, POINT point, TilingPreview& result) {
     result = TilingPreview{};
-    if (!smartTiling || !tiling || dragging != window) return FALSE;
+    if (!smartTiling || !tiling) return FALSE;
     auto client = find(window);
-    if (!client || client->generation != dragGeneration || client->floating || client->space != current || !active(*client)) return FALSE;
-    RECT bounds{};
-    GetWindowRect(window, &bounds);
-    if (bounds.right - bounds.left != dragBefore.right - dragBefore.left ||
-        bounds.bottom - bounds.top != dragBefore.bottom - dragBefore.top) return FALSE;
+    bool joining = client && client->floating && floatDrag == window;
+    if (!joining && dragging != window) return FALSE;
+    if (!client || client->space != current || !active(*client)) return FALSE;
+    if (!joining && (client->generation != dragGeneration || client->floating)) return FALSE;
+    if (!joining) {
+        RECT bounds{};
+        GetWindowRect(window, &bounds);
+        if (bounds.right - bounds.left != dragBefore.right - dragBefore.left ||
+            bounds.bottom - bounds.top != dragBefore.bottom - dragBefore.top) return FALSE;
+    }
     auto prepared = prepareDrop(*client, MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), point);
     result = prepared.preview;
     return prepared.found;
@@ -673,7 +678,7 @@ inline bool finishDrop(Client& client, HMONITOR monitor, POINT point) {
     return true;
 }
 
-inline void finishDrag(Client& client, RECT before, RECT after, bool resized, HMONITOR monitor) {
+inline void finishDrag(Client& client, RECT before, RECT after, bool resized, HMONITOR monitor, const POINT* dropAt = nullptr) {
     struct Rollback {
         Client& client;
         bool accepted = false;
@@ -689,7 +694,8 @@ inline void finishDrag(Client& client, RECT before, RECT after, bool resized, HM
     if (EqualRect(&before, &after)) return;
     if (!resized) {
         POINT point{};
-        GetCursorPos(&point);
+        if (dropAt) point = *dropAt;
+        else GetCursorPos(&point);
         rollback.accepted = finishDrop(client, MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), point);
         return;
     }

@@ -158,6 +158,7 @@ constexpr UINT_PTR MouseFollowTimer = 14;
 constexpr UINT_PTR HoverFocusTimer = 15;
 static ULONGLONG suppressHoverUntil = 0;
 static HWND dragging = nullptr;
+static HWND floatDrag = nullptr; // a floating window the user is carrying (windows_drag.hpp)
 static ULONGLONG dragStartedAt = 0;
 static RECT dragBefore{};
 static RECT visibleDragBefore{};
@@ -1305,74 +1306,19 @@ extern "C" __declspec(dllexport) void Event(UINT m, WPARAM a, LPARAM b) {
         refresh();
     }
 }
-// The classic, ribbon and group layouts all drop a dragged window by swapping it with the tile it is dropped on (the code at the
-// end of dragEvent and the finishDrag of ribbon_tiling.hpp / group_tiling.hpp). The preview shows that tile before the button
-// is let go, with the same overlay the smart layout uses for its zones.
-static BOOL swapPreview(HWND window, POINT point, TilingPreview& result) {
-    result = TilingPreview{};
-    if (smartTiling || !tiling || dragging != window) return FALSE;
-    auto client = find(window);
-    if (!client || client->generation != dragGeneration || client->floating || client->smartFloating || client->space != current) return FALSE;
-    RECT now{};
-    GetWindowRect(window, &now);
-    if (now.right - now.left != dragBefore.right - dragBefore.left || now.bottom - now.top != dragBefore.bottom - dragBefore.top)
-        return FALSE; // being resized: a resize drops nothing
-    auto monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
-    RECT hit{};
-    bool found = false;
-    if (groupTiling) {
-        if (monitor != dragMonitor) return FALSE;
-        RECT tabBounds{};
-        if (grouped::tabDropTarget(grouped::stateFor(dragMonitor).last, client->generation, point,
-                                   MulDiv(34, monitorDpi(monitor), 96), &tabBounds)) {
-            result.zone = tiletree::DropZone::Tab;
-            result.bounds = tabBounds;
-            result.allowed = TRUE;
-            return TRUE;
-        }
-        auto centerX = (std::int64_t(now.left) + now.right) / 2, centerY = (std::int64_t(now.top) + now.bottom) / 2;
-        for (const auto& placement : grouped::stateFor(dragMonitor).last.visible) {
-            const auto& content = placement.geometry.content;
-            if (placement.slot.window != client->generation && centerX >= content.x && centerX < std::int64_t(content.x) + content.w &&
-                centerY >= content.y && centerY < std::int64_t(content.y) + content.h) {
-                hit = {content.x, content.y, content.x + content.w, content.y + content.h};
-                found = true;
-                break;
-            }
-        }
-    } else if (ribbonTiling) {
-        auto center = (std::int64_t(now.left) + now.right) / 2;
-        for (const auto& placement : ribbon::stateFor(monitor).last.visible)
-            if (placement.window != client->generation && center >= placement.bounds.x && center < std::int64_t(placement.bounds.x) + placement.bounds.w) {
-                hit = {placement.bounds.x, placement.bounds.y, placement.bounds.x + placement.bounds.w, placement.bounds.y + placement.bounds.h};
-                found = true;
-                break;
-            }
-    } else {
-        for (auto& other : clients)
-            if (other.w != window && valid(other) && other.space == current && !other.floating && !other.hidden && !IsIconic(other.w) &&
-                IsWindowVisible(other.w) && monitorFor(other) == monitor) {
-                RECT outer{};
-                GetWindowRect(other.w, &outer);
-                if (!PtInRect(&outer, point)) continue;
-                hit = outer;
-                DwmGetWindowAttribute(other.w, DWMWA_EXTENDED_FRAME_BOUNDS, &hit, sizeof(hit)); // the visible frame, not the invisible resize border
-                found = true;
-                break;
-            }
-    }
-    if (!found) return FALSE;
-    result.zone = tiletree::DropZone::Swap;
-    result.bounds = hit;
-    result.allowed = TRUE;
-    return TRUE;
-}
+// The highlight is the slot the window will take: the centre of a tile swaps, an edge inserts beside it,
+// an empty monitor fills. Ctrl hides it (the window is put down floating). See dragtile::plan and previewDragTile.
 extern "C" __declspec(dllexport) BOOL QueryTilingPreview(HWND window, POINT point, TilingPreview* preview) {
     Activity active(host);
     if (!preview || preview->size != sizeof(TilingPreview)) return FALSE;
-    if (floatDrag == window) return floatTilePreview(window, point, *preview);
+    if (dragWantsFloat()) return FALSE;
+    if (floatDrag == window) {
+        if (smartTiling && smart::preview(window, point, *preview)) return TRUE;
+        if (previewDragTile(window, point, *preview)) return TRUE;
+        return floatTilePreview(window, point, *preview);
+    }
     if (smartTiling) return smart::preview(window, point, *preview);
-    return swapPreview(window, point, *preview);
+    return previewDragTile(window, point, *preview);
 }
 
 extern "C" __declspec(dllexport) BOOL QueryTilingGroups(groupui::Snapshot* snapshot) {

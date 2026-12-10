@@ -133,6 +133,38 @@ inline Values off(bool* done = nullptr) {
     if (done) *done = ok;
     return before;
 }
+// Test programs (*tests.exe) must not change the Snap of the machine they run on. A fake store still records
+// the pause, so the hold itself can be checked without touching Windows.
+inline bool snapPauseAllowed() {
+    if (!fakeStore().empty()) return true;
+    wchar_t path[MAX_PATH]{};
+    DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+    if (!length || length >= MAX_PATH) return true;
+    const wchar_t* base = path;
+    for (const wchar_t* scan = path; *scan; ++scan)
+        if (*scan == L'\\' || *scan == L'/') base = scan + 1;
+    return wcsstr(base, L"tests") == nullptr;
+}
+// "Snap windows" only, for the length of one drag. The registry keys and the WM_SETTINGCHANGE broadcast stay
+// untouched: a broadcast makes the shell lay the windows out again while the user is still holding one.
+inline bool setArrangingQuiet(int value) {
+    auto fake = fakeStore();
+    if (!fake.empty()) {
+        writeFake(fake, L"arranging", value);
+        return true;
+    }
+    return SystemParametersInfoW(SPI_SETWINARRANGING, value ? 1 : 0, nullptr, 0) != FALSE;
+}
+// Turns arranging off when it is on. Returns the value that was there (1, 0 or Unknown).
+inline int holdArranging() {
+    int now = read().arranging;
+    if (snapPauseAllowed() && now == 1) setArrangingQuiet(0);
+    return now;
+}
+// Gives arranging back only when this drag turned it off and nothing else has changed it since.
+inline void releaseArranging(int previous) {
+    if (snapPauseAllowed() && previous == 1 && read().arranging == 0) setArrangingQuiet(1);
+}
 // Gives `original` back (see planBack). True when nothing is left to give back afterwards.
 inline bool back(const Values& original) {
     auto step = planBack(original, read());

@@ -281,9 +281,9 @@ Show or hide the scratchpad	Показати або сховати плаваю�
 Games and fullscreen programs stay out of tiling.	Ігри та повноекранні програми не потрапляють в авторозкладку.
 Dragging windows	Перетягування вікон
 Move a window with the mouse and it finds its place.	Пересувайте вікно мишею, і воно знайде своє місце.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Візьміть вікно в авторозкладці за заголовок і несіть: підсвічування покаже, куди воно стане, а якщо відпустити, воно помінюється місцями з тим вікном. Плаваюче вікно, піднесене до краю екрана, стає в розкладку на цьому місці.
-Drag a tiled window onto another one: they swap places.	Перетягніть вікно на інше вікно: вони поміняються місцями.
-Drag a floating window to a screen edge: it joins the layout.	Перетягніть плаваюче вікно до краю екрана: воно стане в розкладку.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Несіть вікно за заголовок: підсвітка покаже, куди воно стане. Край іншого вікна вставляє поруч, центр міняє місцями, інший монітор забирає вікно. Утримуйте Ctrl, щоб лишити його плаваючим. Плаваюче вікно біля краю екрана стає в розкладку.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Відпустіть на краю вікна, щоб вставити поруч, або в центрі, щоб поміняти місцями.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Утримуйте Ctrl під час перетягування, щоб вікно лишилося плаваючим. Біля краю екрана плаваюче вікно стає в розкладку.
 Highlight the place a dragged window would take.	Підсвічувати місце, куди стане вікно, що перетягується.
 Appearance	Вигляд
 Theme, window style and panel look in one click.	Колірна тема, стиль панелі та вигляд вікон.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Вікна не вміщуються у вибраний варіант. Попередня розкладка збережена.
 Retry tiling	Повторити
 Not enough room	Не вистачає місця
-Edge: insert  ·  Center: swap	Край — вставити  ·  Центр — поміняти
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Край — вставити  ·  Центр — поміняти  ·  Ctrl — плаваюче
 Move to this display	Перенести на цей монітор
 Tiling preset	Профіль розкладки
 Custom settings	Свої налаштування

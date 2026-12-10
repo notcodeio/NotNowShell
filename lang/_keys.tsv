@@ -281,9 +281,9 @@ Show or hide the scratchpad	Показать или спрятать плава�
 Games and fullscreen programs stay out of tiling.	Игры и полноэкранные программы не попадают в авто-раскладку.
 Dragging windows	Перетаскивание окон
 Move a window with the mouse and it finds its place.	Двигайте окно мышью, и оно найдёт своё место.
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	Возьмите окно в авто-раскладке за заголовок и несите: подсветка покажет, куда оно встанет, а если отпустить, оно поменяется местами с тем окном. Плавающее окно, поднесённое к краю экрана, встаёт в раскладку на этом месте.
-Drag a tiled window onto another one: they swap places.	Перетащите окно на другое окно: они поменяются местами.
-Drag a floating window to a screen edge: it joins the layout.	Перетащите плавающее окно к краю экрана: оно встанет в раскладку.
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	Несите окно за заголовок: подсветка покажет, куда оно встанет. Край другого окна вставляет рядом, центр меняет местами, другой монитор забирает окно. Удерживайте Ctrl, чтобы оставить его плавающим. Плавающее окно у края экрана встаёт в раскладку.
+Drop on the edge of a window to insert beside it, or on its centre to swap.	Отпустите на краю окна, чтобы вставить рядом, или в центре, чтобы поменять местами.
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	Удерживайте Ctrl при перетаскивании, чтобы окно осталось плавающим. У края экрана плавающее окно встаёт в раскладку.
 Highlight the place a dragged window would take.	Подсвечивать место, куда встанет перетаскиваемое окно.
 Appearance	Внешний вид
 Theme, window style and panel look in one click.	Цветовая тема, стиль панели и вид окон.
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	Окна не помещаются в выбранный вариант. Предыдущая раскладка сохранена.
 Retry tiling	Повторить
 Not enough room	Не хватает места
-Edge: insert  ·  Center: swap	Край — вставить  ·  Центр — поменять
+Edge: insert  ·  Center: swap  ·  Ctrl: float	Край — вставить  ·  Центр — поменять  ·  Ctrl — плавающее
 Move to this display	Перенести на этот монитор
 Tiling preset	Профиль раскладки
 Custom settings	Свои настройки

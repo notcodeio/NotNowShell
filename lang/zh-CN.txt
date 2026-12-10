@@ -281,9 +281,9 @@ Show or hide the scratchpad	显示或隐藏便笺窗口
 Games and fullscreen programs stay out of tiling.	游戏和全屏程序不参与平铺。
 Dragging windows	拖动窗口
 Move a window with the mouse and it finds its place.	用鼠标移动窗口，它会自动找到位置。
-Take a tiled window by its title bar and carry it: a highlight shows where it would land, and letting go swaps it with that window. A floating window carried to a screen edge joins the layout there.	拖动平铺窗口的标题栏：高亮会显示它将落下的位置，松开后与该窗口互换。将浮动窗口拖到屏幕边缘，它会在那里加入布局。
-Drag a tiled window onto another one: they swap places.	将平铺窗口拖到另一个窗口上：二者互换位置。
-Drag a floating window to a screen edge: it joins the layout.	将浮动窗口拖到屏幕边缘：它会加入布局。
+Carry a window by its title bar: a highlight shows where it will land. The edge of another window inserts beside it, the centre swaps, and another monitor takes the window. Hold Ctrl to drop it floating. A floating window held at a screen edge joins the layout.	按住标题栏拖动窗口：高亮会显示它将落在哪里。另一个窗口的边缘会把它插到旁边，中央则交换，另一台显示器会接住它。按住 Ctrl 再松开，它就保持浮动。在屏幕边缘停住的浮动窗口会加入排列。
+Drop on the edge of a window to insert beside it, or on its centre to swap.	在窗口边缘松开即可插到旁边，在中央松开则交换位置。
+Hold Ctrl while dragging to drop the window floating. Held at a screen edge, a floating window joins the layout.	拖动时按住 Ctrl，窗口会浮动放下。在屏幕边缘停住的浮动窗口会加入排列。
 Highlight the place a dragged window would take.	高亮显示被拖动窗口将占据的位置。
 Appearance	外观
 Theme, window style and panel look in one click.	一键设置主题、窗口样式和面板外观。
@@ -791,7 +791,7 @@ This application did not accept its tiled size. The window remains floating and 
 This arrangement cannot fit the windows. Your previous layout has been kept.	无法按此方案排列窗口。已保留先前的布局。
 Retry tiling	重新平铺
 Not enough room	空间不足
-Edge: insert  ·  Center: swap	边缘：插入  ·  中央：交换
+Edge: insert  ·  Center: swap  ·  Ctrl: float	边缘：插入  ·  中央：交换  ·  Ctrl：浮动
 Move to this display	移至此显示器
 Tiling preset	平铺预设
 Custom settings	自定义设置

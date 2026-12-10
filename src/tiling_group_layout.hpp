@@ -1,5 +1,6 @@
 #pragma once
 #include "tiling_groups.hpp"
+#include "tiling_types.hpp"
 
 namespace tilegroups {
 struct Binding {
@@ -172,6 +173,21 @@ public:
         auto first = leafFor(window), second = leafFor(target);
         if (!first || first == second || !proposal.swap(first, second) ||
             proposal.solve(area_, gap_).status != tiletree::Status::Ready) return false;
+        tree_ = std::move(proposal);
+        return true;
+    }
+    // Centre swaps the two leaves. An edge lifts the dragged leaf out and inserts it on that side of the target.
+    bool nudge(WindowId window, WindowId target, tiletree::DropZone zone) {
+        if (zone == tiletree::DropZone::None || zone == tiletree::DropZone::Tab || zone == tiletree::DropZone::Fill)
+            return false;
+        auto moving = leafFor(window), other = leafFor(target);
+        if (!moving || !other || moving == other) return false;
+        auto proposal = tree_;
+        bool horizontal = zone == tiletree::DropZone::Left || zone == tiletree::DropZone::Right;
+        bool before = zone == tiletree::DropZone::Left || zone == tiletree::DropZone::Top;
+        bool ok = zone == tiletree::DropZone::Swap ? proposal.swap(moving, other)
+                                                   : proposal.move(moving, other, horizontal ? tiletree::Axis::Horizontal : tiletree::Axis::Vertical, before);
+        if (!ok || proposal.solve(area_, gap_).status != tiletree::Status::Ready) return false;
         tree_ = std::move(proposal);
         return true;
     }
