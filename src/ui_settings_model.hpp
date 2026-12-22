@@ -209,7 +209,7 @@ inline const std::vector<Field>& fields() {
         {AdvancedGroup, L"windows", L"includeProcesses", L"", Kind::Text},
         {AdvancedGroup, L"windows", L"excludeProcesses", L"", Kind::Text},
         {AdvancedGroup, L"game", L"keepHooks", L"brave.exe;chrome.exe;msedge.exe;firefox.exe;opera.exe;vivaldi.exe;browser.exe;vlc.exe;mpv.exe;mpc-hc64.exe;mpc-hc.exe;potplayermini64.exe;potplayermini.exe;video.ui.exe;kodi.exe", Kind::Text},
-        {AdvancedGroup, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+Ctrl+D;Win+Ctrl+Left;Win+Ctrl+Right;Win+Ctrl+F4;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma", Kind::Text},
+        {AdvancedGroup, L"keys", L"blocked", L"Win+D;Win+M;Win+Home;Win+W;Win+C;Win+G;Win+Z;Win+Q;Win+H;Win+U;Win+Period;Win+Comma", Kind::Text},
         {AdvancedGroup, L"keys", L"focusLeft", L"", Kind::Hotkey},
         {AdvancedGroup, L"keys", L"focusRight", L"", Kind::Hotkey},
         {AdvancedGroup, L"keys", L"focusUp", L"", Kind::Hotkey},
