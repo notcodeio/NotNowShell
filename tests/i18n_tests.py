@@ -33,7 +33,7 @@ def test_i18n():
         return False
 
     keys = []
-    with open(KEYS_FILE, 'r', encoding='utf-8') as f:
+    with open(KEYS_FILE, 'r', encoding='utf-8-sig') as f:
         for line_no, line in enumerate(f, 1):
             line = line.rstrip('\r\n')
             if not line or line.startswith('#'):
@@ -57,7 +57,7 @@ def test_i18n():
 
         file_keys = []
         translations = {}
-        with open(lang_file, 'r', encoding='utf-8') as f:
+        with open(lang_file, 'r', encoding='utf-8-sig') as f:
             for line_no, line in enumerate(f, 1):
                 line = line.rstrip('\r\n')
                 if not line or line.startswith('#'):
@@ -120,7 +120,7 @@ def test_code_keys():
     extract = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(extract)
     listed = set()
-    with open(KEYS_FILE, 'r', encoding='utf-8') as f:
+    with open(KEYS_FILE, 'r', encoding='utf-8-sig') as f:
         for line in f:
             line = line.rstrip(chr(13) + chr(10))
             if line and not line.startswith('#'):
