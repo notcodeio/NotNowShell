@@ -1411,3 +1411,10 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Thêm vào nhóm
 Drag the elements along the bar. Logo: click = type your nickname.	Kéo các mục dọc thanh. Logo: nhấp = nhập biệt danh.
 monitor (ID)	màn hình (ID)
+ — Administrator	 — Quản trị viên
+ — Administrator (not tiled)	 — Quản trị viên (không sắp xếp)
+Administrator	Quản trị viên
+Copy	Sao chép
+Open source (MIT License)	Mã nguồn mở (giấy phép MIT)
+Save	Lưu
+Two things to start with:	Hai điều để bắt đầu:

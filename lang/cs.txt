@@ -1411,3 +1411,10 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Přidat do skupiny
 Drag the elements along the bar. Logo: click = type your nickname.	Přetáhněte prvky podél lišty. Logo: klik = napsat přezdívku.
 monitor (ID)	monitor (ID)
+ — Administrator	 — Správce
+ — Administrator (not tiled)	 — Správce (nedlaždicováno)
+Administrator	Správce
+Copy	Kopírovat
+Open source (MIT License)	Otevřený zdrojový kód (licence MIT)
+Save	Uložit
+Two things to start with:	Dvě věci pro začátek:

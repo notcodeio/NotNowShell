@@ -1411,3 +1411,10 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	新增至群組
 Drag the elements along the bar. Logo: click = type your nickname.	沿著工具列拖曳項目。標誌：點擊輸入暱稱。
 monitor (ID)	螢幕 (ID)
+ — Administrator	 — 系統管理員
+ — Administrator (not tiled)	 — 系統管理員（未自動排列）
+Administrator	系統管理員
+Copy	複製
+Open source (MIT License)	開放原始碼（MIT 授權）
+Save	儲存
+Two things to start with:	開始前有兩件事：

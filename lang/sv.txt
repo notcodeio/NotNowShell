@@ -1411,3 +1411,10 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Lägg till i grupp
 Drag the elements along the bar. Logo: click = type your nickname.	Dra elementen längs fältet. Logotyp: klick = skriv smeknamn.
 monitor (ID)	bildskärm (ID)
+ — Administrator	 — Administratör
+ — Administrator (not tiled)	 — Administratör (utan tiling)
+Administrator	Administratör
+Copy	Kopiera
+Open source (MIT License)	Öppen källkod (MIT-licens)
+Save	Spara
+Two things to start with:	Två saker att börja med:

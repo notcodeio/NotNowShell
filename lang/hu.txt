@@ -1411,3 +1411,10 @@ This window runs as administrator. Windows (UIPI) blocks standard apps from movi
 Add to group	Hozzáadás csoporthoz
 Drag the elements along the bar. Logo: click = type your nickname.	Húzza az elemeket a sávon. Logó: kattintás = becenév beírása.
 monitor (ID)	monitor (azonosító)
+ — Administrator	 — Rendszergazda
+ — Administrator (not tiled)	 — Rendszergazda (nem csempézve)
+Administrator	Rendszergazda
+Copy	Másolás
+Open source (MIT License)	Nyílt forráskód (MIT licenc)
+Save	Mentés
+Two things to start with:	Két dolog a kezdéshez:
