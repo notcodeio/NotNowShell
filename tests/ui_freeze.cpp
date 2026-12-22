@@ -512,6 +512,27 @@ static void glideStallScenario(const std::wstring& exe) {
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
 }
 
+// Scenarios that create fixture windows run on a fresh thread: on some Windows builds a thread that owned a visible
+// window can no longer call SetThreadDesktop afterwards (ERROR_BUSY for every desktop), so the next scenario's start()
+// fails on the switch. A fresh thread per scenario keeps the main thread window-free whatever the Windows build does.
+static void onFreshThread(void (*scenario)(const std::wstring&), const std::wstring& exe) {
+    struct Params {
+        const std::wstring& exe;
+        void (*scenario)(const std::wstring&);
+    } params{exe, scenario};
+    if (auto thread = CreateThread(nullptr, 0,
+                                   [](void* p) -> DWORD {
+                                       auto* q = static_cast<Params*>(p);
+                                       q->scenario(q->exe);
+                                       return 0;
+                                   },
+                                   &params, 0, nullptr)) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    } else
+        check(false, "a fresh thread for the scenario started");
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) {
         printf("usage: ui-freeze-tests.exe <NotNow.exe> [--only launch|appbar|refresh|glide|storm] [--repeat N]\n");
@@ -539,18 +560,9 @@ int wmain(int argc, wchar_t** argv) {
             appBarScenario(exe, true);
             appBarScenario(exe, false);
         }
-        if (only.empty() || only == L"refresh") refreshScenario(exe);
-        if (only.empty() || only == L"glide") glideStallScenario(exe);
-        if (only.empty() || only == L"storm") {
-            // A fresh thread: the main thread already owned fixture windows, and SetThreadDesktop refuses a thread with windows.
-            static std::wstring stormExe;
-            stormExe = exe;
-            if (auto thread = CreateThread(nullptr, 0, [](void*) -> DWORD { stormScenario(stormExe); return 0; }, nullptr, 0, nullptr)) {
-                WaitForSingleObject(thread, INFINITE);
-                CloseHandle(thread);
-            } else
-                check(false, "storm: test thread started");
-        }
+        if (only.empty() || only == L"refresh") onFreshThread(refreshScenario, exe);
+        if (only.empty() || only == L"glide") onFreshThread(glideStallScenario, exe);
+        if (only.empty() || only == L"storm") onFreshThread(stormScenario, exe);
     }
     DeleteFileW(fakeSnap.c_str());
     printf("%d checks, %d failed, %d skipped\n", checks, failures, skipped);
