@@ -1,14 +1,14 @@
 # NotNow Shell — rules for agents
 
-Lightweight Windows 11 shell (C++17, Win32, Direct2D) that runs next to Explorer: own taskbar/panel, tray, tiling, launcher, AI agents status. Commercial; first release in the Microsoft Store (MSIX). The owner is not a programmer: talk to them in Russian, plainly.
+Lightweight Windows 11 shell (C++17, Win32, Direct2D) that runs next to Explorer: own taskbar/panel, tray, tiling, launcher, AI agents status. Free (MIT), spread freely outside any store (22.12.2026: no Store, no sales; `docs/DECISIONS.md`). The owner is not a programmer: talk to them in Russian, plainly.
 
 ## Where to read
 - How modules work, design decisions, "Guide window" -> `docs/ARCHITECTURE.md`
 - UI kit, motion, press rule, reduced motion -> `docs/UI-SYSTEM.md`; tokens, colour roles, states, icons, copy -> `docs/DESIGN-SYSTEM.md`
-- Current to-do before the Store release -> `docs/REVIEW-2026-11-13-STORE.md`; Store materials -> `docs/store/`
+- Release to-do list -> `docs/REVIEW-2026-11-13-STORE.md` (written for the Store plan, cancelled 22.12.2026; the checklist stays); Store materials -> `docs/store/` (history; the README uses its screenshots)
 - Open items, unstable tests, crash dumps, perf, status log -> `docs/INVESTIGATIONS.md`
 - Owner decisions with dates and reasons -> `docs/DECISIONS.md`; old plans and audits -> `docs/history/` (history, not current)
-- Local data and paths -> `docs/LOCAL-DATA.md`; Steam (later) -> `docs/STEAM.md`
+- Local data and paths -> `docs/LOCAL-DATA.md`
 
 ## Product rules
 - Release = overlay next to Explorer (`NotNow.exe --user-config`); Explorer stays the file manager. Hot swap / logon shell is experimental.

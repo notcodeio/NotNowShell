@@ -1,5 +1,7 @@
 # Выпуск в Steam
 
+> **22.12.2026: план выпуска в Steam отменён** — только свободное распространение (см. `DECISIONS.md`). Документ — история.
+
 ## Содержимое депо
 `./build.ps1 -Tests`, затем `./package-steam.ps1` → `dist\steam\content`. В депо попадают
 только EXE/DLL, стандартный `notnow.ini` и темы. `NotNowSession.exe` (замена оболочки при
